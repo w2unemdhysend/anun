@@ -28,7 +28,12 @@ let epoch = 0;
 
 async function adapter(): Promise<NetworkAdapter> {
   if (new URLSearchParams(location.search).get('net') === 'local') return (await import('../net/broadcast')).broadcastAdapter;
-  return (await import('../net/peerjs')).peerJsAdapter;
+  const [{ peerJsAdapter }, { relayAdapter }, { withFallback }] = await Promise.all([
+    import('../net/peerjs'),
+    import('../net/relay'),
+    import('../net/fallback'),
+  ]);
+  return withFallback(peerJsAdapter, relayAdapter);
 }
 
 const profile = (): Profile => {

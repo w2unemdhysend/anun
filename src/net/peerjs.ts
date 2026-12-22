@@ -3,7 +3,7 @@ import { NetError, type HostPort, type Link, type NetworkAdapter } from './adapt
 
 const PREFIX = 'anun-io-v1-';
 const JOIN_TIMEOUT = 16000;
-/** Replaces the PeerJS defaults: the relay hosts listed there no longer resolve. There is no free relay to put here. */
+/** Replaces the PeerJS defaults: the relay hosts listed there no longer resolve. relay.ts covers for them. */
 const STUN: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
 
 /** Free public PeerJS broker by default; point VITE_PEER_HOST at your own server to replace it. */

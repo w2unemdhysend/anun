@@ -32,14 +32,16 @@ The workflow in `.github/workflows/deploy.yml` tests, builds and publishes. All 
 - A player who drops out keeps the seat, and a bot-like autopilot moves for them until they return. A guest who joins a running game takes over a bot's seat.
 - Empty seats can be filled with bots: Chill, Smart or Ruthless.
 
-Connections use the free public PeerJS broker for the introduction and then go directly between browsers. That broker is a shared service with no uptime guarantee, and some strict office or mobile networks block direct connections. You can point the build at your own servers:
+Connections use the free public PeerJS broker for the introduction and then go directly between browsers. When a direct connection does not open within four seconds (a VPN, some mobile operators, strict routers), the game switches by itself to a backup path: free public MQTT relays, `broker.emqx.io` and `broker.hivemq.com`. Messages are encrypted end to end, so the relays only see random-looking data.
+
+All of these are shared services with no uptime guarantee, and the relays are offered for testing and experiments, not for a large audience. For something sturdier, point the build at your own servers:
 
 | Variable | Meaning |
 | --- | --- |
 | `VITE_PEER_HOST`, `VITE_PEER_PORT`, `VITE_PEER_PATH`, `VITE_PEER_SECURE` | Your own [PeerServer](https://github.com/peers/peerjs-server) |
 | `VITE_ICE_SERVERS` | JSON array of STUN/TURN servers |
 
-No relay (TURN) server is included, so a player whose network blocks direct connections cannot join until you add one. On GitHub, put the JSON in a repository variable named `VITE_ICE_SERVERS` (**Settings → Secrets and variables → Actions → Variables**) and run the deploy again.
+A TURN server of your own makes the backup path rarely needed. On GitHub, put the JSON in a repository variable named `VITE_ICE_SERVERS` (**Settings → Secrets and variables → Actions → Variables**) and run the deploy again.
 
 These values end up in the public site, so use only TURN credentials that are safe to expose.
 
@@ -102,6 +104,6 @@ The usual rules apply. These are the calls this game makes where house rules dif
 | `src/stickers`, `src/audio` | Emoji pack and throwing, synthesized sound |
 | `src/i18n` | `uk.ts` defines the shape; `en.ts` must match it or the build fails |
 
-**Changing the network.** The game only knows the `NetworkAdapter` interface in `src/net/adapter.ts` (`host(code)` and `join(code)`). To move to Trystero, WebSockets or something else, write one adapter and return it from `adapter()` in `src/app/session.ts`. `src/net/broadcast.ts` is a complete small example: add `?net=local` to the address to play between tabs of one browser with no network at all.
+**Changing the network.** The game only knows the `NetworkAdapter` interface in `src/net/adapter.ts` (`host(code)` and `join(code)`). To move to Trystero, WebSockets or something else, write one adapter and return it from `adapter()` in `src/app/session.ts`. `src/net/fallback.ts` combines two of them (direct first, `src/net/relay.ts` as the backup). `src/net/broadcast.ts` is a complete small example: add `?net=local` to the address to play between tabs of one browser with no network at all.
 
 **Trust.** The host's browser knows every hand, so a determined host could cheat. That is fine among friends, but it is not built for games with strangers or stakes.
