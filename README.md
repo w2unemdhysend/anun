@@ -1,0 +1,107 @@
+# ANUN.io
+
+A 3D multiplayer card game for 2 to 12 friends that runs entirely in the browser. No server, no accounts: one player opens a table, sends the link, and everyone plays peer to peer.
+
+The interface is in Ukrainian by default, with an instant `UA / EN` switch.
+
+## Run it
+
+Needs Node 22.12 or newer.
+
+```bash
+npm install
+npm run dev      # development server
+npm test         # rules engine tests
+npm run build    # type check + static site in dist/
+npm run preview  # serve the built site locally
+```
+
+## Put it online for free (GitHub Pages)
+
+1. Push this folder to a **public** GitHub repository, on the `main` (or `master`) branch. On the free plan Pages does not work for private ones.
+2. In the repository open **Settings → Pages** and set **Source** to **GitHub Actions**.
+3. Push again, or start **Deploy to GitHub Pages** from the **Actions** tab.
+
+The workflow in `.github/workflows/deploy.yml` tests, builds and publishes. All paths are relative (`base: './'`), so the site works at `username.github.io/repo/`, on a custom domain, or on any other static host: just upload `dist/`.
+
+## How a game with friends works
+
+- **Create a room** gives you a 6-character code and an invite link, `?room=CODE`.
+- The host's browser runs the game and deals the cards. Each guest receives only their own hand.
+- **Keep the host's tab open.** If the host reloads, the room comes back and guests reconnect on their own. If the host closes the tab for good, the game ends.
+- A player who drops out keeps the seat, and a bot-like autopilot moves for them until they return. A guest who joins a running game takes over a bot's seat.
+- Empty seats can be filled with bots: Chill, Smart or Ruthless.
+
+Connections use the free public PeerJS broker for the introduction and then go directly between browsers. That broker is a shared service with no uptime guarantee, and some strict office or mobile networks block direct connections. You can point the build at your own servers:
+
+| Variable | Meaning |
+| --- | --- |
+| `VITE_PEER_HOST`, `VITE_PEER_PORT`, `VITE_PEER_PATH`, `VITE_PEER_SECURE` | Your own [PeerServer](https://github.com/peers/peerjs-server) |
+| `VITE_ICE_SERVERS` | JSON array of STUN/TURN servers |
+
+No relay (TURN) server is included, so a player whose network blocks direct connections cannot join until you add one. On GitHub, put the JSON in a repository variable named `VITE_ICE_SERVERS` (**Settings → Secrets and variables → Actions → Variables**) and run the deploy again.
+
+These values end up in the public site, so use only TURN credentials that are safe to expose.
+
+## Glow and Eye-Comfort
+
+Both controls are in **Settings** and in the in-game menu. They apply at once and are saved in the browser.
+
+- **Glow intensity (0-100%)** scales all light on the table and in the interface. At 0% there is none: playable cards keep a drawn outline and stay raised, and the turn arrows stay solid.
+- **Eye-Comfort Mode** dims the table and roughly halves the glow. It turns off shaking, flashes and fireworks, makes alerts steady, and shows emoji as one small picture near the sender. It starts switched on if the system asks for reduced motion and the player has not chosen yet.
+
+## Bluemoji
+
+All 108 emoji from [bluemoji.io](https://bluemoji.io/) are included in `public/bluemoji/`, in the original blue and exactly as the site serves them.
+
+- **Throwing.** The emoji button opens the whole set. The first nine are also on keys `1` to `9`.
+- **Reactions.** The game shows an emoji by itself only at key moments: a called bluff, a penalty of 6 or more cards, and a win. One emoji at a time, next to the player it happened to. Players can turn this off in **Settings**.
+- **Your own pictures.** Open **Bluemoji** in the game and drop a file on a slot to change it in your browser only. To change it for everyone, put the file in `public/bluemoji/` and build again. Naming rules are in [`public/bluemoji/README.txt`](public/bluemoji/README.txt).
+
+**Licence.** The artwork belongs to bluemoji.io. Its [licence](https://bluemoji.io/license) (version of 7 June 2023) allows free use in personal, entertainment and non-profit projects, and commercial use only as part of a larger work. It asks for a visible credit, so keep the "bluemoji.io" link in the emoji tray. Check the current terms before you publish.
+
+## Controls
+
+| | Mouse and keyboard | Touch |
+| --- | --- | --- |
+| Look through the hand | Hover, or arrow keys | Slide a finger across the cards |
+| Play a card | Click, or `Enter` | Tap the raised card, or flick it up |
+| Draw | `D`, or click the pile | Draw button |
+| ANUN! | `Space` | ANUN! button |
+| Catch a player who forgot ANUN! | `C` | Button |
+| Challenge a +4 | Button | Button |
+| Pick a colour | `1` to `4` | Tap a sector |
+| Throw an emoji | `1` to `9`, or the emoji button | Emoji button |
+| Mute, close | `M`, `Esc` | Buttons |
+
+## Rules where tables disagree
+
+The usual rules apply. These are the calls this game makes where house rules differ:
+
+- **Decks.** 108 cards for up to 6 players, 216 from 7 players.
+- **Two players.** Reverse works as Skip.
+- **Opening card.** An action card takes effect at once: Skip and +2 hit the first player, and on Reverse the dealer leads. On a Wild the first player picks the colour. A Wild +4 never opens a round.
+- **ANUN!** Call it with two cards in hand before you play, or right after you are left with one. If someone catches you first, you draw 2.
+- **Bluffing on.** You may play a +4 while holding the active colour, and the next player may challenge it. A caught bluffer draws the whole stack. A wrong challenger draws the stack plus 2.
+- **Bluffing off.** A +4 is only allowed without the active colour, except as an answer to a penalty stack, where it is always allowed.
+- **7–0.** Going out on a 7 or a 0 wins before any swap. A one-card hand you get in a swap counts as already announced.
+- **Jump-In.** Only an identical colour and symbol. Wilds cannot jump in.
+- **Force Play** never forces you to bluff.
+- **Nobody can move.** If the deck runs out and everyone is stuck, the lightest hand wins the round.
+- **Scoring (Classic 500).** Numbers count at face value, action cards 20, wilds 50.
+
+## How the code is laid out
+
+| Folder | What is in it |
+| --- | --- |
+| `src/engine` | Rules, scoring and bots. Pure and deterministic, no browser code |
+| `src/net` | `HostGame` (the authority), message format, and transports |
+| `src/app` | Session, settings, and the director that turns game events into animation |
+| `src/scene` | Three.js arena, card artwork, table layout for 2 to 12 players |
+| `src/ui` | Preact menus and HUD, icons, input |
+| `src/stickers`, `src/audio` | Emoji pack and throwing, synthesized sound |
+| `src/i18n` | `uk.ts` defines the shape; `en.ts` must match it or the build fails |
+
+**Changing the network.** The game only knows the `NetworkAdapter` interface in `src/net/adapter.ts` (`host(code)` and `join(code)`). To move to Trystero, WebSockets or something else, write one adapter and return it from `adapter()` in `src/app/session.ts`. `src/net/broadcast.ts` is a complete small example: add `?net=local` to the address to play between tabs of one browser with no network at all.
+
+**Trust.** The host's browser knows every hand, so a determined host could cheat. That is fine among friends, but it is not built for games with strangers or stakes.

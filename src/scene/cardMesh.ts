@@ -1,0 +1,263 @@
+import {
+  BufferGeometry,
+  CanvasTexture,
+  Color,
+  DynamicDrawUsage,
+  Float32BufferAttribute,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  LinearMipmapLinearFilter,
+  Matrix4,
+  MeshStandardMaterial,
+  Quaternion,
+  SRGBColorSpace,
+  Vector3,
+} from 'three';
+import { ATLAS_COLS, ATLAS_ROWS } from './cardArt';
+import { CARD_H, CARD_W } from './layout';
+import { light } from './light';
+
+export const THICK = 0.022;
+
+/** Rounded card with real thickness. aCard = u, v, part (0 edge, 1 face, 2 back). Rows let it bend in flight. */
+export function cardGeometry(): BufferGeometry {
+  const r = 0.095;
+  const seg = 6;
+  const hw = CARD_W / 2;
+  const hh = CARD_H / 2;
+  // Right-hand outline from bottom to top; the left side mirrors it.
+  const side: [number, number, number, number][] = [];
+  for (let i = 0; i <= seg; i++) {
+    const a = -Math.PI / 2 + (i / seg) * (Math.PI / 2);
+    side.push([hw - r + Math.cos(a) * r, -hh + r + Math.sin(a) * r, Math.cos(a), Math.sin(a)]);
+  }
+  for (let i = 1; i < 8; i++) side.push([hw, -hh + r + (i / 8) * (CARD_H - 2 * r), 1, 0]);
+  for (let i = 0; i <= seg; i++) {
+    const a = (i / seg) * (Math.PI / 2);
+    side.push([hw - r + Math.cos(a) * r, hh - r + Math.sin(a) * r, Math.cos(a), Math.sin(a)]);
+  }
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const card: number[] = [];
+  const idx: number[] = [];
+  const vert = (x: number, y: number, z: number, nx: number, ny: number, nz: number, part: number) => {
+    pos.push(x, y, z);
+    const l = Math.hypot(nx, ny, nz);
+    nor.push(nx / l, ny / l, nz / l);
+    card.push(part === 2 ? 0.5 - x / CARD_W : x / CARD_W + 0.5, y / CARD_H + 0.5, part);
+    return pos.length / 3 - 1;
+  };
+  const z = THICK / 2;
+  for (const [part, zz, nz] of [
+    [1, z, 1],
+    [2, -z, -1],
+  ] as const) {
+    let prev: [number, number] | null = null;
+    for (const [x, y] of side) {
+      // A faint crown in the normals gives the lacquer a moving highlight.
+      const l = vert(-x, y, zz, -x * 0.16, y * 0.12, nz, part);
+      const rgt = vert(x, y, zz, x * 0.16, y * 0.12, nz, part);
+      if (prev) {
+        const [pl, pr] = prev;
+        if (nz > 0) idx.push(pl, pr, rgt, pl, rgt, l);
+        else idx.push(pr, pl, l, pr, l, rgt);
+      }
+      prev = [l, rgt];
+    }
+  }
+  const loop = [...side, ...[...side].reverse().map(([x, y, nx, ny]) => [-x, y, -nx, ny] as [number, number, number, number])];
+  const ring = loop.map(([x, y, nx, ny]) => [vert(x, y, -z, nx, ny, 0, 0), vert(x, y, z, nx, ny, 0, 0)] as const);
+  ring.forEach(([a, b], i) => {
+    const [c, d] = ring[(i + 1) % ring.length]!;
+    idx.push(a, c, d, a, d, b);
+  });
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new Float32BufferAttribute(nor, 3));
+  g.setAttribute('aCard', new Float32BufferAttribute(card, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+export const cardUniforms = {
+  uAtlas: { value: null as CanvasTexture | null },
+  uMirror: { value: 0 },
+  uTime: { value: 0 },
+  uGlow: { value: new Color('#ffd34d') },
+  ...light,
+};
+
+export function atlasTexture(canvas: HTMLCanvasElement, anisotropy: number): CanvasTexture {
+  const t = new CanvasTexture(canvas);
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = anisotropy;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  return t;
+}
+
+export function cardMaterial(): MeshStandardMaterial {
+  const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0, envMapIntensity: 0.2 });
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, cardUniforms);
+    s.vertexShader = s.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        attribute vec3 aCard; attribute vec4 iFx; attribute vec3 iArt;
+        varying vec3 vCard; varying vec4 vFx; varying float vArt; varying float vWy; varying float vEdge;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        transformed.z += iArt.z * (position.y * position.y - 0.2) * 0.42;
+        vCard = aCard; vFx = iFx; vArt = aCard.z > 1.5 ? iArt.y : iArt.x; vEdge = position.z / ${THICK.toFixed(4)};
+        vWy = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).y;`,
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform sampler2D uAtlas; uniform float uMirror; uniform float uTime; uniform vec3 uGlow; uniform float uGlowK; uniform float uCalm;
+        varying vec3 vCard; varying vec4 vFx; varying float vArt; varying float vWy; varying float vEdge;`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `
+        vec3 art;
+        float rim = 0.0;
+        if (vCard.z < 0.5) {
+          art = mix(vec3(0.93, 0.9, 0.84), vec3(0.42, 0.36, 0.31), smoothstep(0.24, 0.5, abs(vEdge)));
+        } else {
+          float cell = floor(vArt + 0.5);
+          vec2 at = (vec2(mod(cell, ${ATLAS_COLS}.0), floor(cell / ${ATLAS_COLS}.0)) + vec2(vCard.x, 1.0 - vCard.y)) / vec2(${ATLAS_COLS}.0, ${ATLAS_ROWS}.0);
+          art = texture2D(uAtlas, vec2(at.x, 1.0 - at.y)).rgb;
+          // Distance in from the rounded outline, in card widths.
+          vec2 b = abs(vCard.xy - 0.5) * vec2(1.0, 1.5) - vec2(0.405, 0.655);
+          float inset = 0.095 - length(max(b, 0.0)) - min(max(b.x, b.y), 0.0);
+          rim = 1.0 - smoothstep(0.015, 0.075, inset);
+          // Shadow dropped by the neighbour that overlaps this card: a tight contact line and a soft falloff.
+          float gap = max(vFx.z >= 0.0 ? vFx.z - vCard.x : vCard.x + vFx.z, 0.0);
+          art *= 1.0 - (0.4 * exp(-gap * 9.0) + 0.34 * exp(-gap * 48.0)) * step(0.001, abs(vFx.z));
+          // Playable cards wear a drawn outline, so they stay obvious with every glow switched off.
+          float mark = smoothstep(0.3, 0.7, vFx.x);
+          art = mix(art, vec3(0.03, 0.015, 0.02), mark * (1.0 - smoothstep(0.044, 0.05, inset)));
+          art = mix(art, vec3(1.0, 0.86, 0.42), mark * (1.0 - smoothstep(0.03, 0.036, inset)));
+        }
+        float grey = dot(art, vec3(0.3, 0.6, 0.1));
+        art = mix(art, mix(vec3(grey), art, 0.88) * 0.34, vFx.y);
+        diffuseColor.rgb *= art;
+        `,
+      )
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        // Reflections lie over the print as a milky film, so they stay thin and leave dimmed cards alone.
+        float sheen = uGlowK * (1.0 - 0.85 * vFx.y);
+        reflectedLight.directSpecular *= 0.7 * sheen;
+        reflectedLight.indirectSpecular *= 0.3 * sheen;`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        totalEmissiveRadiance += art * 0.26;
+        totalEmissiveRadiance += uGlow * rim * vFx.x * (0.85 + 0.35 * sin(uTime * 5.0) * (1.0 - uCalm)) * uGlowK;
+        totalEmissiveRadiance += vec3(1.0) * vFx.w * uGlowK * (1.0 - uCalm);`,
+      )
+      .replace(
+        '#include <dithering_fragment>',
+        `#include <dithering_fragment>
+        if (uMirror > 0.5) {
+          float f = pow(clamp(1.0 - vWy / 1.75, 0.0, 1.0), 1.35);
+          gl_FragColor = vec4(gl_FragColor.rgb * f, f);
+        }`,
+      );
+  };
+  return m;
+}
+
+/** One moving card. Everything on the table and in every hand is one of these. */
+export class Card3D {
+  /** Real card id, or -1 while its face is unknown to this player. */
+  id = -1;
+  face = 0;
+  back = 54;
+  readonly p = new Vector3();
+  readonly q = new Quaternion();
+  s = 1;
+  readonly tp = new Vector3();
+  readonly tq = new Quaternion();
+  ts = 1;
+  /** Follow speed towards the target slot. */
+  k = 13;
+  glow = 0;
+  dim = 0;
+  occ = 0;
+  flash = 0;
+  bend = 0;
+  tGlow = 0;
+  tDim = 0;
+  tOcc = 0;
+  /** Drawn in the un-mirrored hand layer. */
+  local = false;
+  thin = 1;
+  flight: Flight | null = null;
+}
+
+export interface Flight {
+  t: number;
+  dur: number;
+  delay: number;
+  p0: Vector3;
+  q0: Quaternion;
+  s0: number;
+  arc: number;
+  side: Vector3 | null;
+  spin: number;
+  ease: (u: number) => number;
+  onLand?: () => void;
+}
+
+const M = new Matrix4();
+const S = new Vector3();
+
+export class CardLayer {
+  readonly mesh: InstancedMesh;
+  private readonly fx: InstancedBufferAttribute;
+  private readonly art: InstancedBufferAttribute;
+  private n = 0;
+
+  constructor(
+    material: MeshStandardMaterial,
+    readonly capacity: number,
+  ) {
+    const g = cardGeometry();
+    this.fx = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
+    this.art = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
+    g.setAttribute('iFx', this.fx);
+    g.setAttribute('iArt', this.art);
+    this.mesh = new InstancedMesh(g, material, capacity);
+    this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+    this.mesh.frustumCulled = false;
+    this.mesh.count = 0;
+  }
+
+  begin(): void {
+    this.n = 0;
+  }
+
+  push(c: Card3D): void {
+    if (this.n >= this.capacity) return;
+    const i = this.n++;
+    M.compose(c.p, c.q, S.set(c.s, c.s, c.s * c.thin)).toArray(this.mesh.instanceMatrix.array, i * 16);
+    this.fx.setXYZW(i, c.glow, c.dim, c.occ, c.flash);
+    this.art.setXYZ(i, c.face, c.back, c.bend);
+  }
+
+  end(): void {
+    this.mesh.count = this.n;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.fx.needsUpdate = true;
+    this.art.needsUpdate = true;
+  }
+}

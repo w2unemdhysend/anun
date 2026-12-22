@@ -1,0 +1,282 @@
+import { effect } from '@preact/signals';
+import { inviteUrl, NetError, newRoomCode, type Link, type NetworkAdapter } from '../net/adapter';
+import { forgetHost, HostGame, savedHost } from '../net/host';
+import { PROTOCOL, type Profile, type ToGuest, type ToHost } from '../net/protocol';
+import type { Action, Rules } from '../engine';
+import { patch, playerToken, settings, t } from './settings';
+import * as S from './state';
+
+type GameMessage = Extract<ToGuest, { t: 'game' }>;
+
+/** Set by the table once it exists. */
+export const table = {
+  onGame: (_: GameMessage & { at: number }): void => {},
+  onSticker: (_seat: number, _slot: number): void => {},
+  onLeave: (): void => {},
+};
+
+const ROOM_KEY = 'anun.room';
+const RETRIES = 14;
+
+let send: ((m: ToHost) => void) | null = null;
+let link: Link | null = null;
+export let host: HostGame | null = null;
+let heartbeat: ReturnType<typeof setInterval> | undefined;
+let lastPong = 0;
+/** Bumped on every leave so that late async work from an old room is ignored. */
+let epoch = 0;
+
+async function adapter(): Promise<NetworkAdapter> {
+  if (new URLSearchParams(location.search).get('net') === 'local') return (await import('../net/broadcast')).broadcastAdapter;
+  return (await import('../net/peerjs')).peerJsAdapter;
+}
+
+const profile = (): Profile => {
+  const s = settings.value;
+  return { name: s.name.trim() || t.value.menu.defaultName, avatar: s.avatar, back: s.back };
+};
+
+function setUrl(code: string | null): void {
+  const url = new URL(location.href);
+  if (code) url.searchParams.set('room', code);
+  else url.searchParams.delete('room');
+  history.replaceState(null, '', url);
+}
+
+const problemOf = (e: unknown): S.Problem => (e instanceof NetError ? e.code : 'network');
+
+/* ------------------------------------------------------------ entering */
+
+function startHost(code: string, port: ConstructorParameters<typeof HostGame>[1], restore: ReturnType<typeof savedHost>): void {
+  host = new HostGame(code, port, settings.value.rules, restore);
+  send = host.attachLocal(playerToken(), profile(), receive);
+}
+
+export async function createRoom(): Promise<void> {
+  leave(true);
+  const mine = epoch;
+  S.connecting.value = { kind: 'creating', code: '' };
+  try {
+    const net = await adapter();
+    for (let attempt = 0; ; attempt++) {
+      const code = newRoomCode();
+      try {
+        const port = await net.host(code);
+        if (mine !== epoch) return port.close();
+        startHost(code, port, null);
+        setUrl(code);
+        break;
+      } catch (e) {
+        if (attempt >= 3 || problemOf(e) !== 'taken') throw e;
+      }
+    }
+  } catch (e) {
+    if (mine === epoch) S.problem.value = problemOf(e);
+  } finally {
+    if (mine === epoch) S.connecting.value = null;
+  }
+}
+
+export function playSolo(): void {
+  leave(true);
+  startHost('', null, null);
+  for (let i = 0; i < 3; i++) host!.addBot('smart');
+}
+
+export async function joinRoom(code: string): Promise<void> {
+  leave(true);
+  const mine = epoch;
+  S.connecting.value = { kind: 'joining', code };
+  try {
+    const l = await (await adapter()).join(code);
+    if (mine !== epoch) return l.close();
+    bind(l, code);
+    setUrl(code);
+  } catch (e) {
+    if (mine === epoch) {
+      S.connecting.value = null;
+      S.problem.value = problemOf(e);
+    }
+  }
+}
+
+function bind(l: Link, code: string): void {
+  link = l;
+  const mine = epoch;
+  l.onData((d) => link === l && receive(d as ToGuest));
+  l.onClose(() => link === l && mine === epoch && void reconnect(code));
+  send = (m) => l.send(m);
+  l.send({ t: 'hello', v: PROTOCOL, token: playerToken(), profile: profile() } satisfies ToHost);
+  sessionStorage.setItem(ROOM_KEY, code);
+  lastPong = Date.now();
+  clearInterval(heartbeat);
+  heartbeat = setInterval(() => {
+    if (link !== l) return;
+    // Data channels can die without a close event: silence counts as a drop.
+    if (Date.now() - lastPong > 13000) l.close();
+    else l.send({ t: 'ping' } satisfies ToHost);
+  }, 4000);
+}
+
+async function reconnect(code: string): Promise<void> {
+  const mine = epoch;
+  link = null;
+  send = null;
+  clearInterval(heartbeat);
+  S.connecting.value = { kind: 'reconnecting', code };
+  for (let i = 0; i < RETRIES; i++) {
+    await new Promise((r) => setTimeout(r, i ? Math.min(5000, 700 + i * 600) : 50));
+    if (mine !== epoch) return;
+    try {
+      const l = await (await adapter()).join(code);
+      if (mine !== epoch) return l.close();
+      bind(l, code);
+      return;
+    } catch {
+      // Keep trying: the host may be reloading their page.
+    }
+  }
+  if (mine !== epoch) return;
+  leave();
+  S.problem.value = 'lost';
+}
+
+/* ------------------------------------------------------------ messages */
+
+function receive(m: ToGuest): void {
+  switch (m.t) {
+    case 'welcome':
+      S.myId.value = m.id;
+      S.connecting.value = null;
+      break;
+    case 'lobby':
+      S.lobby.value = m.lobby;
+      if (!m.lobby.playing) {
+        if (S.screen.value === 'game') table.onLeave();
+        S.screen.value = 'lobby';
+      }
+      break;
+    case 'avatar':
+      S.pictures.value = { ...S.pictures.value, [m.id]: m.data };
+      break;
+    case 'game':
+      S.screen.value = 'game';
+      table.onGame({ ...m, at: performance.now() });
+      break;
+    case 'sticker':
+      table.onSticker(m.seat, m.slot);
+      break;
+    case 'reject':
+      S.toast.value = { key: m.error, at: performance.now() };
+      break;
+    case 'pong':
+      lastPong = Date.now();
+      break;
+    case 'refused':
+      leave();
+      S.problem.value = m.reason;
+      break;
+    case 'bye':
+      leave();
+      S.problem.value = 'hostLeft';
+      break;
+  }
+}
+
+/* ------------------------------------------------------------ leaving and resuming */
+
+export function leave(silent = false): void {
+  epoch++;
+  clearInterval(heartbeat);
+  const leaving = host;
+  host = null;
+  if (leaving) leaving.close();
+  else if (link) {
+    link.send({ t: 'bye' } satisfies ToHost);
+    const l = link;
+    setTimeout(() => l.close(), 200);
+  }
+  link = null;
+  send = null;
+  sessionStorage.removeItem(ROOM_KEY);
+  if (S.screen.value === 'game') table.onLeave();
+  S.lobby.value = null;
+  S.pictures.value = {};
+  S.connecting.value = null;
+  S.modal.value = null;
+  S.screen.value = 'menu';
+  S.invitedTo.value = '';
+  if (!silent) setUrl(null);
+}
+
+/** Picks up where a reload left off, or prepares an invite. */
+export async function boot(): Promise<void> {
+  const code = (new URLSearchParams(location.search).get('room') ?? '').toUpperCase();
+  const saved = savedHost();
+  if (saved && saved.code === code && (code || saved.state)) {
+    if (!code) return startHost('', null, saved);
+    const mine = epoch;
+    S.connecting.value = { kind: 'reconnecting', code };
+    for (let i = 0; i < 8; i++) {
+      try {
+        const port = await (await adapter()).host(code);
+        if (mine !== epoch) return port.close();
+        startHost(code, port, saved);
+        return;
+      } catch {
+        // The broker frees the old id a few seconds after a reload.
+        await new Promise((r) => setTimeout(r, 1500));
+        if (mine !== epoch) return;
+      }
+    }
+    S.connecting.value = null;
+    S.problem.value = 'network';
+    return;
+  }
+  forgetHost();
+  if (!code) return;
+  // Back after a reload: keep trying, the host may be reloading too.
+  if (sessionStorage.getItem(ROOM_KEY) === code) await reconnect(code);
+  else S.invitedTo.value = code;
+}
+
+window.addEventListener('pagehide', () => host?.suspend());
+
+/* ------------------------------------------------------------ commands */
+
+export const act = (action: Action): void => send?.({ t: 'act', action });
+export const sendSticker = (slot: number): void => send?.({ t: 'sticker', slot });
+export const mySeat = (): number => S.lobby.value?.seats.findIndex((s) => s.id === S.myId.value) ?? -1;
+
+export function setRules(p: Partial<Rules>): void {
+  if (!host) return;
+  host.setRules(p);
+  patch({ rules: { ...settings.value.rules, ...p } });
+}
+
+export async function copyInvite(): Promise<boolean> {
+  const url = inviteUrl(S.lobby.value?.code ?? '');
+  try {
+    await navigator.clipboard.writeText(url);
+    return true;
+  } catch {
+    // Clipboard API needs focus and HTTPS: fall back to a hidden field.
+    const area = document.createElement('textarea');
+    area.value = url;
+    area.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  }
+}
+
+// Profile edits reach the table straight away.
+let lastProfile = '';
+effect(() => {
+  const key = JSON.stringify([settings.value.name, settings.value.avatar, settings.value.back]);
+  if (key === lastProfile) return;
+  lastProfile = key;
+  send?.({ t: 'profile', profile: profile() });
+});

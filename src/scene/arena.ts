@@ -1,0 +1,1129 @@
+import {
+  AmbientLight,
+  CanvasTexture,
+  Color,
+  DirectionalLight,
+  Euler,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Mesh,
+  MeshBasicMaterial,
+  NoToneMapping,
+  PCFShadowMap,
+  PerspectiveCamera,
+  PlaneGeometry,
+  PMREMGenerator,
+  Quaternion,
+  Scene,
+  ShaderMaterial,
+  SRGBColorSpace,
+  Vector3,
+  WebGLRenderer,
+  CustomBlending,
+  OneFactor,
+  OneMinusSrcColorFactor,
+} from 'three';
+import { faceIndex } from '../engine';
+import { backCell, drawAtlas, fontsReady } from './cardArt';
+import { atlasTexture, Card3D, CardLayer, cardMaterial, cardUniforms, THICK, type Flight } from './cardMesh';
+import { Callout, Particles, Shards, TurnRing } from './effects';
+import { CARD_H, CARD_W, LEAN, pickHand, planHand, solveLayout, type HandPlan, type TableLayout } from './layout';
+import { light } from './light';
+import { THEME, type BackId, type SkinId, type ThemeId } from './palette';
+import { MOODS, Reaction, type Mood } from './reaction';
+import { MIRROR_LAYER, TableSurface } from './surface';
+
+export type Quality = 'high' | 'low';
+export interface Look {
+  theme: ThemeId;
+  skin: SkinId;
+  symbols: boolean;
+}
+
+const E = new Euler();
+const FACE_UP = new Quaternion().setFromEuler(new Euler(-Math.PI / 2, 0, 0));
+const FACE_DOWN = new Quaternion().setFromEuler(new Euler(Math.PI / 2, 0, Math.PI, 'XYZ'));
+const TURN = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI);
+const Y = new Vector3(0, 1, 0);
+const Z = new Vector3(0, 0, 1);
+
+export const ease = {
+  linear: (u: number) => u,
+  out: (u: number) => 1 - (1 - u) ** 3,
+  inOut: (u: number) => (u < 0.5 ? 4 * u ** 3 : 1 - (-2 * u + 2) ** 3 / 2),
+  in: (u: number) => u * u,
+  /** Accelerates into the table: gives throws their slap. */
+  slam: (u: number) => (u < 0.7 ? 0.62 * (1 - (1 - u / 0.7) ** 2) : 0.62 + 0.38 * ((u - 0.7) / 0.3) ** 1.6),
+};
+
+interface Tween {
+  t: number;
+  dur: number;
+  fn: (u: number) => void;
+  done: () => void;
+}
+
+export interface FlightOptions {
+  dur?: number;
+  delay?: number;
+  arc?: number;
+  spin?: number;
+  side?: Vector3;
+  ease?: (u: number) => number;
+  onLand?: () => void;
+}
+
+const DISCARD_LIMIT = 16;
+/** Depth between two resting neighbours of the big hand, as a share of its nearness scale. */
+const NEAR_STEP = 0.0011;
+
+export class Arena {
+  readonly renderer: WebGLRenderer;
+  readonly scene = new Scene();
+  readonly camera = new PerspectiveCamera();
+  readonly surface = new TableSurface();
+  readonly ring = new TurnRing();
+  readonly particles = new Particles();
+  readonly shards = new Shards();
+  readonly callout = new Callout();
+  readonly reaction: Reaction;
+  private readonly baseCam = new PerspectiveCamera();
+  private readonly key = new DirectionalLight(0xffffff, 1.35);
+  private readonly tableCards: CardLayer;
+  private readonly handCards: CardLayer;
+  private readonly halo: InstancedMesh;
+  private readonly handShade: InstancedMesh;
+  private readonly atlas = document.createElement('canvas');
+
+  layout!: TableLayout;
+  handPlan: HandPlan = { slots: [], cardW: 0, cardH: 0, rows: 0, top: 0 };
+  /** Called after every relayout so the DOM HUD can follow the seats. */
+  onLayout: (l: TableLayout) => void = () => {};
+
+  /** Seat order: hands[0] is always the local player, then clockwise. */
+  hands: Card3D[][] = [[]];
+  pile: Card3D[] = [];
+  discard: Card3D[] = [];
+  private loose = new Set<Card3D>();
+  private backs: number[] = [54];
+  private readonly recycled: Card3D[] = [];
+
+  focus = -1;
+  selected = -1;
+  timeScale = 1;
+  menu = true;
+  private look: Look = { theme: 'arena', skin: 'prism', symbols: false };
+  private tweens: Tween[] = [];
+  private shake = 0;
+  private spotTo = new Vector3();
+  private spotPower = 0;
+  private danger = 0;
+  private dangerTo = 0;
+  private pointer = { x: 0, y: 0, sx: 0, sy: 0 };
+  private time = 0;
+  private last = 0;
+  private seats = 3;
+  private quality: Quality = 'high';
+  private slow = 0;
+  private maxDpr = 2;
+  private raf = 0;
+  autoQuality = true;
+  private glowTo = 1;
+  private calm = false;
+  private lightSet = false;
+
+  constructor(readonly canvas: HTMLCanvasElement) {
+    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = NoToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFShadowMap;
+    this.renderer.autoClear = true;
+
+    const material = cardMaterial();
+    this.tableCards = new CardLayer(material, 300);
+    this.handCards = new CardLayer(material, 230);
+    this.tableCards.mesh.castShadow = true;
+    this.tableCards.mesh.receiveShadow = true;
+    this.tableCards.mesh.layers.enable(MIRROR_LAYER);
+    this.halo = this.makeHalo();
+    this.handShade = this.makeHandShade();
+
+    this.key.position.set(-4.5, 11, 3.5);
+    this.key.castShadow = true;
+    this.key.shadow.mapSize.set(2048, 2048);
+    this.key.shadow.radius = 3;
+    this.key.shadow.bias = -0.0006;
+    this.key.shadow.normalBias = 0.012;
+    const fill = new AmbientLight(0xffffff, 0.5);
+    const front = new DirectionalLight(0xffffff, 0.6);
+    front.position.set(1.5, 5, 9);
+    for (const l of [this.key, fill, front]) l.layers.enable(MIRROR_LAYER);
+    this.shards.mesh.layers.enable(MIRROR_LAYER);
+    this.particles.mesh.layers.enable(MIRROR_LAYER);
+    this.scene.add(this.surface.mesh, this.surface.shadow, this.ring.mesh, this.shards.mesh, this.tableCards.mesh, this.handCards.mesh, this.halo, this.handShade);
+    this.scene.add(this.particles.mesh, this.callout.group, this.key, this.key.target, fill, front);
+    this.reaction = new Reaction(this.scene, this.renderer);
+    this.scene.environment = this.makeEnvironment();
+    this.surface.setTheme(THEME.arena);
+    this.resize();
+  }
+
+  /* ------------------------------------------------------------ setup */
+
+  private makeEnvironment() {
+    const env = new Scene();
+    const add = (color: string, power: number, w: number, h: number, pos: [number, number, number]) => {
+      const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(color).multiplyScalar(power), side: 2 }));
+      m.position.set(...pos);
+      m.lookAt(0, 0, 0);
+      env.add(m);
+    };
+    env.background = new Color('#5a4038');
+    add('#fff4e0', 9, 7, 3, [-5, 8, 3]);
+    add('#ffd9b0', 5, 3, 8, [9, 4, 1]);
+    add('#bcd4ff', 3, 9, 2, [0, 5, -9]);
+    add('#ffffff', 5, 6, 1.4, [2, 6, 9]);
+    const gen = new PMREMGenerator(this.renderer);
+    const tex = gen.fromScene(env, 0.03).texture;
+    gen.dispose();
+    return tex;
+  }
+
+  /**
+   * Soft shadow each card of the big hand throws on whatever lies behind it. It hangs just under the card's face,
+   * so the depth buffer decides what it falls on and it moves with the card at every moment of a hover.
+   */
+  private makeHandShade(): InstancedMesh {
+    const g = new PlaneGeometry(CARD_W + 0.8, CARD_H + 0.8);
+    g.setAttribute('iPow', new InstancedBufferAttribute(new Float32Array(120), 1));
+    const m = new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader:
+        'attribute float iPow; varying vec2 vP; varying float vA; void main(){ vP = position.xy; vA = iPow; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position,1.0); }',
+      fragmentShader: `varying vec2 vP; varying float vA;
+        void main(){ vec2 d = abs(vP) - vec2(${(CARD_W / 2 - 0.095).toFixed(3)}, ${(CARD_H / 2 - 0.095).toFixed(3)});
+        float gap = max(length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - 0.095, 0.0);
+        // A tight contact line and a soft falloff, faded out before the edge of the quad.
+        float a = (0.4 * exp(-gap * 9.0) + 0.34 * exp(-gap * 48.0)) * (1.0 - smoothstep(0.24, 0.4, gap));
+        gl_FragColor = vec4(0.0, 0.0, 0.0, (1.0 - pow(1.0 - a, 0.4545)) * vA); }`,
+    });
+    const mesh = new InstancedMesh(g, m, 120);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = -1;
+    mesh.count = 0;
+    return mesh;
+  }
+
+  private makeHalo(): InstancedMesh {
+    const g = new PlaneGeometry(2.2, 2.7);
+    const strength = new InstancedBufferAttribute(new Float32Array(120), 1);
+    g.setAttribute('iPow', strength);
+    const m = new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      // Screen, not add: on a pale table the halo tints instead of burning out to white.
+      blending: CustomBlending,
+      blendSrc: OneFactor,
+      blendDst: OneMinusSrcColorFactor,
+      uniforms: { uGlow: cardUniforms.uGlow, uTime: cardUniforms.uTime, ...light },
+      vertexShader:
+        'attribute float iPow; varying vec2 vP; varying float vA; void main(){ vP = position.xy; vA = iPow; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position,1.0); }',
+      fragmentShader: `varying vec2 vP; varying float vA; uniform vec3 uGlow; uniform float uTime, uGlowK, uCalm;
+        void main(){ vec2 d = abs(vP) - vec2(0.42, 0.67); float s = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+        float g = exp(-max(s, 0.0) * 9.5) * step(-0.12, s) * 0.55; gl_FragColor = vec4(uGlow * g * vA * (0.75 + 0.2 * sin(uTime * 5.0) * (1.0 - uCalm)) * uGlowK, 1.0);
+        #include <colorspace_fragment>
+        }`,
+    });
+    const mesh = new InstancedMesh(g, m, 120);
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    mesh.renderOrder = 5;
+    return mesh;
+  }
+
+  async setLook(look: Look): Promise<void> {
+    const repaint = look.skin !== this.look.skin || look.symbols !== this.look.symbols || !cardUniforms.uAtlas.value;
+    this.look = { ...look };
+    this.surface.setTheme(THEME[look.theme]);
+    this.ring.pale = THEME[look.theme].pattern === 3;
+    this.key.color.set(THEME[look.theme].key);
+    this.shards.tint(this.surface.lineColor, 9, THEME[look.theme].shard);
+    if (!repaint) return;
+    await fontsReady();
+    const small = this.renderer.capabilities.maxTextureSize < 8192 || Math.min(innerWidth, innerHeight) < 500;
+    drawAtlas(this.atlas, this.look.skin, this.look.symbols, small ? 256 : 320);
+    cardUniforms.uAtlas.value?.dispose();
+    const tex: CanvasTexture = atlasTexture(this.atlas, Math.min(8, this.renderer.capabilities.getMaxAnisotropy()));
+    tex.colorSpace = SRGBColorSpace;
+    cardUniforms.uAtlas.value = tex;
+  }
+
+  /** Glow 0..1 and Eye-Comfort. Only targets change here; frame() eases the shared uniforms. */
+  setLight(glow: number, calm: boolean): void {
+    this.glowTo = glow;
+    this.calm = this.particles.calm = this.ring.calm = calm;
+    if (calm) this.shake = 0;
+    if (this.lightSet) return;
+    this.lightSet = true;
+    light.uGlowK.value = glow;
+    light.uCalm.value = calm ? 1 : 0;
+  }
+
+  private easeLight(dt: number): void {
+    const k = 1 - Math.exp(-dt * 12);
+    for (const [u, to] of [[light.uGlowK, this.glowTo], [light.uCalm, this.calm ? 1 : 0]] as const) {
+      u.value += (to - u.value) * k;
+      if (Math.abs(to - u.value) < 0.002) u.value = to;
+    }
+    this.key.intensity = 1.35 - 0.27 * light.uCalm.value;
+  }
+
+  setQuality(q: Quality | 'auto'): void {
+    this.autoQuality = q === 'auto';
+    this.quality = q === 'low' ? 'low' : 'high';
+    this.maxDpr = q === 'low' ? 1.25 : 2;
+    this.renderer.shadowMap.enabled = this.quality === 'high';
+    this.surface.shadow.visible = this.quality === 'high';
+    this.resize();
+  }
+
+  start(): void {
+    cancelAnimationFrame(this.raf);
+    const loop = (now: number) => {
+      this.raf = requestAnimationFrame(loop);
+      this.frame(now);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+
+  resize(): void {
+    const W = Math.max(280, this.canvas.clientWidth || innerWidth);
+    const H = Math.max(240, this.canvas.clientHeight || innerHeight);
+    const dpr = Math.min(devicePixelRatio || 1, this.maxDpr);
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(W, H, false);
+    this.surface.resize(W * dpr, H * dpr, this.quality === 'high' ? 0.75 : 0.45);
+    this.layout = solveLayout(this.baseCam, W, H, Math.max(1, this.seats - 1));
+    const l = this.layout;
+    this.camera.copy(this.baseCam);
+    this.camera.layers.enable(0);
+    this.ring.radius = l.ringR;
+    this.ring.mesh.position.x = 0;
+    // The arena ellipse passes just outside the farthest hands.
+    const reachX = Math.max(5, ...l.seats.map((s) => Math.abs(s.pos.x))) + 0.6;
+    const reachZ = Math.max(3.4, ...l.seats.map((s) => Math.abs(Math.min(0, s.pos.z)))) + 0.9;
+    this.surface.setExtent(reachX, reachZ);
+    const cam = this.key.shadow.camera;
+    cam.left = -reachX - 1.5;
+    cam.right = reachX + 1.5;
+    cam.top = reachZ + 3;
+    cam.bottom = -reachZ - 2;
+    cam.near = 1;
+    cam.far = 30;
+    cam.updateProjectionMatrix();
+    this.relayout(true);
+    this.onLayout(l);
+  }
+
+  setPointer(x: number, y: number): void {
+    this.pointer.x = x;
+    this.pointer.y = y;
+  }
+
+  /* ------------------------------------------------------------ cards */
+
+  private make(id: number, back: number): Card3D {
+    const c = this.recycled.pop() ?? new Card3D();
+    c.id = id;
+    c.face = id < 0 ? 0 : faceIndex(id);
+    c.back = back;
+    c.s = c.ts = 1;
+    c.glow = c.dim = c.occ = c.flash = c.bend = c.tGlow = c.tDim = c.tOcc = 0;
+    c.k = 13;
+    c.thin = 1;
+    c.local = false;
+    c.flight = null;
+    return c;
+  }
+
+  setBacks(backs: BackId[]): void {
+    this.backs = backs.map(backCell);
+  }
+
+  /** Clears the table for `n` seats. */
+  reset(n: number, backs: BackId[]): void {
+    this.seats = n;
+    this.setBacks(backs);
+    this.hands = Array.from({ length: n }, () => []);
+    this.pile = [];
+    this.discard = [];
+    this.loose.clear();
+    this.tweens.forEach((t) => t.done());
+    this.tweens = [];
+    this.reaction.stop();
+    this.focus = this.selected = -1;
+    this.menu = false;
+    this.danger = this.dangerTo = 0;
+    this.resize();
+  }
+
+  private pileGap(): number {
+    return this.seats >= 7 ? 0.0056 : 0.0082;
+  }
+
+  private pileSlot(c: Card3D, i: number): void {
+    const jitter = Math.sin(i * 91.7) * 0.5 + Math.sin(i * 13.3) * 0.5;
+    const { drawPos, portrait } = this.layout;
+    c.tp.set(drawPos.x + jitter * 0.022, (i + 0.5) * this.pileGap() + 0.004, drawPos.z + Math.sin(i * 47.1) * 0.018);
+    const twist = (this.layout.seats.length > 7 || portrait ? 0.12 : 0.62) + jitter * 0.045;
+    c.tq.setFromAxisAngle(Y, twist).multiply(FACE_DOWN);
+    c.ts = 1;
+    c.thin = this.pileGap() / THICK;
+    c.tOcc = 0;
+  }
+
+  private discardSlot(c: Card3D, i: number): void {
+    const seed = c.id * 12.9898 + 4.1;
+    const r1 = (Math.sin(seed) * 43758.5) % 1;
+    const r2 = (Math.sin(seed * 1.7) * 23421.6) % 1;
+    const r3 = (Math.sin(seed * 2.3) * 9341.2) % 1;
+    const { discardPos } = this.layout;
+    c.tp.set(discardPos.x + r1 * 0.17, 0.014 + i * THICK * 0.92, discardPos.z + r2 * 0.13);
+    c.tq.setFromAxisAngle(Y, r3 * 0.62).multiply(FACE_UP);
+    c.ts = 1;
+    c.thin = 1;
+    c.tOcc = 0;
+  }
+
+  /** Recomputes every target. `snap` moves cards there at once. */
+  relayout(snap = false): void {
+    if (!this.layout) return;
+    this.pile.forEach((c, i) => this.pileSlot(c, i));
+    this.discard.forEach((c, i) => this.discardSlot(c, i));
+    this.hands.forEach((_, i) => this.arrange(i));
+    if (snap) {
+      for (const c of this.everyCard()) {
+        if (c.flight) continue;
+        c.p.copy(c.tp);
+        c.q.copy(c.tq);
+        c.s = c.ts;
+      }
+    }
+  }
+
+  private *everyCard(): Generator<Card3D> {
+    yield* this.pile;
+    yield* this.discard;
+    for (const h of this.hands) yield* h;
+    yield* this.loose;
+  }
+
+  /** Lays out one hand: upright in front of its seat, or the big fan for the local player. */
+  arrange(seat: number): void {
+    const hand = this.hands[seat];
+    if (!hand || !this.layout) return;
+    if (seat === 0) {
+      this.arrangeLocal(hand);
+      return;
+    }
+    const spot = this.layout.seats[seat - 1];
+    if (!spot) return;
+    const n = hand.length;
+    const s = spot.scale;
+    const span = Math.min(spot.row - 1, (n - 1) * 0.34);
+    const step = n > 1 ? span / (n - 1) : 0;
+    const base = new Quaternion().setFromAxisAngle(Y, spot.yaw).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -LEAN));
+    const right = new Vector3(1, 0, 0).applyQuaternion(base);
+    const up = new Vector3(0, 1, 0).applyQuaternion(base);
+    const out = new Vector3(0, 0, 1).applyQuaternion(base);
+    const tilt = Math.min(0.028, 0.2 / Math.max(1, n));
+    hand.forEach((c, i) => {
+      const u = i - (n - 1) / 2;
+      const front = spot.side < 0 ? n - 1 - i : i;
+      const lift = (CARD_H / 2 + 0.05) * s;
+      c.tp
+        .copy(spot.pos)
+        .addScaledVector(right, u * step * s)
+        .addScaledVector(up, lift - u * u * step * tilt * 0.5 * s)
+        .addScaledVector(out, front * 0.026 * s);
+      // The back faces the table, the face stays with its owner.
+      c.tq.copy(base).multiply(new Quaternion().setFromAxisAngle(Z, -u * tilt)).multiply(TURN);
+      c.ts = s;
+      c.thin = 1;
+      c.back = this.backs[seat] ?? 54;
+      // Shadow on the part next to the overlapping neighbour (mirrored: we look at the back).
+      const last = front === n - 1;
+      c.tOcc = last ? 0 : spot.side < 0 ? -Math.max(0.02, 1 - step) : Math.min(0.99, step);
+      c.tGlow = 0;
+      c.tDim = 0;
+    });
+  }
+
+  /** Camera-space placement in pixels: keeps the hand inside the viewport on any screen. */
+  private toHandSpace(x: number, y: number, depth: number, out: Vector3): Vector3 {
+    const { W, H } = this.layout;
+    const half = depth * Math.tan((this.baseCam.fov * Math.PI) / 360);
+    out.set(((x / W) * 2 - 1) * half * this.baseCam.aspect, (1 - (y / H) * 2) * half, -depth);
+    return out.applyMatrix4(this.baseCam.matrixWorld);
+  }
+
+  private get handDepth(): number {
+    return this.baseCam.near * 2.6;
+  }
+
+  private arrangeLocal(hand: Card3D[]): void {
+    const { W, H, hand: box } = this.layout;
+    const plan = planHand(box, hand.length, W);
+    this.handPlan = plan;
+    const depth = this.handDepth;
+    const perPx = (2 * depth * Math.tan((this.baseCam.fov * Math.PI) / 360)) / H;
+    const f = this.focus;
+    const fr = f >= 0 ? plan.slots[f]?.row : undefined;
+    hand.forEach((c, i) => {
+      const slot = plan.slots[i]!;
+      let { x, y, angle } = slot;
+      let grow = 1;
+      let near = i * NEAR_STEP + slot.row * 0.05;
+      if (f >= 0 && slot.row === fr) {
+        const d = i - f;
+        if (d === 0) {
+          grow = Math.max(1.16, Math.min(1.55, (H * (this.layout.portrait ? 0.17 : 0.24)) / plan.cardH));
+          y -= plan.cardH * (0.16 + (grow - 1) * 0.5);
+          angle *= 0.3;
+          near = 0.42;
+          x = Math.max((slot.w * grow) / 2 + 5, Math.min(W - (slot.w * grow) / 2 - 5, x));
+        } else {
+          // Neighbours part, more so when they are packed tightly.
+          const push = Math.max(0, slot.w * 0.66 - slot.strip) * Math.exp(-(Math.abs(d) - 1) / 2.4);
+          x += Math.sign(d) * push * (d > 0 ? 0.95 : 0.25);
+        }
+      }
+      if (c.tGlow > 0.5 && i !== f) y -= plan.cardH * 0.055;
+      x = Math.max(slot.w / 2 + 2, Math.min(W - slot.w / 2 - 2, x));
+      this.toHandSpace(x, y, depth * (1 - near * 0.09), c.tp);
+      c.tq.copy(this.baseCam.quaternion).multiply(new Quaternion().setFromAxisAngle(Z, angle));
+      c.ts = (slot.w * grow * perPx * (1 - near * 0.09)) / CARD_W;
+      c.thin = 1;
+      c.back = this.backs[0] ?? 54;
+      // drawHalo() gives this hand real shadows: a target could not keep up with cards that lift and part.
+      c.tOcc = 0;
+      c.k = 17;
+    });
+  }
+
+  setFocus(i: number): void {
+    if (i === this.focus) return;
+    const old = this.hands[0]![this.focus];
+    const slot = this.handPlan.slots[this.focus];
+    this.focus = i;
+    if (old?.local && !old.flight && slot) {
+      // Slide the leaving card along the line of sight to just above its slot. Nothing moves on screen, but it now
+      // slips under its neighbour halfway down instead of jumping there after it has already come to rest.
+      const near = (this.hands[0]!.indexOf(old) + 4) * NEAR_STEP + slot.row * 0.05;
+      const eye = this.baseCam.position;
+      const sight = this.baseCam.getWorldDirection(new Vector3());
+      const by = (this.handDepth * (1 - near * 0.09)) / old.p.clone().sub(eye).dot(sight);
+      if (by > 1) {
+        old.p.sub(eye).multiplyScalar(by).add(eye);
+        old.s *= by;
+      }
+    }
+    this.arrange(0);
+  }
+
+  pick(x: number, y: number): number {
+    const hand = this.hands[0]!;
+    if (!hand.length) return -1;
+    const f = this.handPlan.slots[this.focus];
+    // The raised card keeps the pointer while it is over its own strip or its raised body.
+    if (f && y < f.y - this.handPlan.cardH / 2 && y > f.y - this.handPlan.cardH * 1.15 && Math.abs(x - f.x) < f.w * 0.6) return this.focus;
+    return pickHand(this.handPlan, x, y);
+  }
+
+  /** Marks playable cards: lit and slightly raised; the rest are dimmed when `dimRest`. */
+  mark(playable: ReadonlySet<number>, dimRest: boolean): void {
+    this.hands[0]!.forEach((c) => {
+      c.tGlow = playable.has(c.id) ? 1 : 0;
+      c.tDim = dimRest && !playable.has(c.id) ? 1 : 0;
+    });
+    this.arrange(0);
+  }
+
+  /* ------------------------------------------------------------ flights */
+
+  fly(c: Card3D, o: FlightOptions = {}): Promise<void> {
+    // Eye-Comfort: same timing, but a low, level glide.
+    if (this.calm) o = { ...o, arc: (o.arc ?? 1.2) * 0.5, spin: 0, ease: ease.inOut };
+    // The timer guarantees progress even if the card is recycled mid-air by a resync.
+    const timeout = this.wait((o.delay ?? 0) + (o.dur ?? 0.45) + 0.2);
+    const landed = new Promise<void>((resolve) => {
+      const flight: Flight = {
+        t: 0,
+        dur: o.dur ?? 0.45,
+        delay: o.delay ?? 0,
+        p0: c.p.clone(),
+        q0: c.q.clone(),
+        s0: c.s,
+        arc: o.arc ?? 1.2,
+        side: o.side ?? null,
+        spin: o.spin ?? 0,
+        ease: o.ease ?? ease.inOut,
+        onLand: () => {
+          o.onLand?.();
+          resolve();
+        },
+      };
+      c.flight = flight;
+    });
+    return Promise.race([landed, timeout]);
+  }
+
+  tween(dur: number, fn: (u: number) => void): Promise<void> {
+    return new Promise((done) => this.tweens.push({ t: 0, dur, fn, done }));
+  }
+  wait(sec: number): Promise<void> {
+    return this.tween(sec, () => {});
+  }
+
+  /** Brings pile and hand sizes in line with the authoritative state without animating. */
+  sync(counts: number[], hand: number[], drawCount: number, discard: number[]): void {
+    while (this.pile.length > drawCount) this.recycled.push(this.pile.pop()!);
+    while (this.pile.length < drawCount) {
+      const c = this.make(-1, this.backs[0] ?? 54);
+      this.pileSlot(c, this.pile.length);
+      c.p.copy(c.tp);
+      c.q.copy(c.tq);
+      this.pile.push(c);
+    }
+    this.hands.forEach((cards, seat) => {
+      if (seat === 0) return;
+      const want = counts[seat] ?? 0;
+      while (cards.length > want) this.recycled.push(cards.pop()!);
+      while (cards.length < want) cards.push(this.spawnAt(seat));
+      cards.forEach((c) => (c.id = -1));
+    });
+    this.syncLocal(hand);
+    const top = discard[discard.length - 1];
+    if (top !== undefined && this.discard[this.discard.length - 1]?.id !== top) {
+      this.discard = discard.map((id, i) => {
+        const c = this.make(id, this.backs[0] ?? 54);
+        this.discardSlot(c, i);
+        c.p.copy(c.tp);
+        c.q.copy(c.tq);
+        return c;
+      });
+    }
+    this.hands.forEach((_, i) => this.arrange(i));
+  }
+
+  private spawnAt(seat: number): Card3D {
+    const c = this.make(-1, this.backs[seat] ?? 54);
+    const spot = this.layout.seats[seat - 1];
+    if (spot) c.p.copy(spot.pos);
+    return c;
+  }
+
+  /** Reorders and re-labels the local hand to match `ids`, keeping card objects where possible. */
+  syncLocal(ids: number[]): void {
+    const pool = [...this.hands[0]!];
+    const next = ids.map((id) => {
+      const at = pool.findIndex((c) => c.id === id);
+      return at >= 0 ? pool.splice(at, 1)[0]! : null;
+    });
+    const blanks = pool;
+    this.hands[0] = ids.map((id, i) => {
+      const c = next[i] ?? blanks.pop() ?? this.make(id, this.backs[0] ?? 54);
+      if (c.id !== id) {
+        c.id = id;
+        c.face = faceIndex(id);
+      }
+      c.local = !c.flight;
+      return c;
+    });
+    this.recycled.push(...blanks);
+    if (this.focus >= ids.length) this.focus = -1;
+    this.arrange(0);
+  }
+
+  setPile(count: number): void {
+    this.pile = [];
+    for (let i = 0; i < count; i++) {
+      const c = this.make(-1, this.backs[0] ?? 54);
+      this.pileSlot(c, i);
+      c.p.copy(c.tp);
+      c.q.copy(c.tq);
+      this.pile.push(c);
+    }
+  }
+
+  /** Takes the top card of the pile and sends it to a hand. */
+  drawTo(seat: number, id: number, o: FlightOptions = {}): Promise<void> {
+    const c = this.pile.pop() ?? this.spawnPile();
+    c.thin = 1;
+    c.id = id;
+    if (id >= 0) c.face = faceIndex(id);
+    const hand = this.hands[seat]!;
+    if (seat === 0) hand.push(c);
+    else hand.splice(this.layout.seats[seat - 1]!.side < 0 ? 0 : hand.length, 0, c);
+    c.back = this.backs[seat] ?? 54;
+    this.arrange(seat);
+    return this.fly(c, {
+      dur: 0.42,
+      arc: seat === 0 ? 0.6 : 1.3,
+      spin: seat === 0 ? 0 : 0.5,
+      ...o,
+      onLand: () => {
+        if (seat === 0) c.local = true;
+        o.onLand?.();
+      },
+    });
+  }
+
+  private spawnPile(): Card3D {
+    const c = this.make(-1, this.backs[0] ?? 54);
+    this.pileSlot(c, 0);
+    c.p.copy(c.tp);
+    c.q.copy(c.tq);
+    return c;
+  }
+
+  /** Throws a card from a hand onto the discard pile. */
+  throwCard(seat: number, id: number, o: FlightOptions = {}): Promise<void> {
+    const hand = this.hands[seat]!;
+    let at = seat === 0 ? hand.findIndex((c) => c.id === id) : Math.floor(hand.length / 2);
+    if (at < 0) at = hand.length - 1;
+    const c = hand.splice(at, 1)[0] ?? this.spawnAt(seat);
+    if (seat === 0) this.focus = this.selected = -1;
+    this.arrange(seat);
+    return this.land(c, id, { spin: seat === 0 ? 0 : 1, ...o });
+  }
+
+  /** Any loose card onto the discard pile. */
+  land(c: Card3D, id: number, o: FlightOptions = {}): Promise<void> {
+    c.local = false;
+    c.id = id;
+    c.face = faceIndex(id);
+    c.tGlow = c.tDim = c.glow = c.dim = c.tOcc = c.occ = 0;
+    this.discard.push(c);
+    this.discard.forEach((d, i) => {
+      // Sink older cards instead of growing the heap forever.
+      this.discardSlot(d, i - Math.max(0, this.discard.length - DISCARD_LIMIT));
+    });
+    return this.fly(c, {
+      dur: 0.42,
+      arc: 1.5,
+      ease: ease.slam,
+      ...o,
+      onLand: () => {
+        while (this.discard.length > DISCARD_LIMIT) this.recycled.push(this.discard.shift()!);
+        c.flash = 0.35;
+        o.onLand?.();
+      },
+    });
+  }
+
+  openCard(id: number): Promise<void> {
+    const c = this.pile.pop() ?? this.spawnPile();
+    c.thin = 1;
+    return this.land(c, id, { dur: 0.62, arc: 1.7, ease: ease.inOut });
+  }
+
+  /** Discards slide back under the pile. */
+  async reshuffle(count: number): Promise<void> {
+    const top = this.discard.pop();
+    const moving = this.discard;
+    this.discard = top ? [top] : [];
+    moving.forEach((c) => this.loose.add(c));
+    await Promise.all(
+      moving.map((c, i) => {
+        this.pileSlot(c, i);
+        c.thin = 1;
+        return this.fly(c, { delay: i * 0.025, dur: 0.4, arc: 0.9 });
+      }),
+    );
+    moving.forEach((c) => {
+      this.loose.delete(c);
+      this.recycled.push(c);
+    });
+    this.setPile(count);
+  }
+
+  /** Hands trade places. `map[i]` is the seat that receives hand i. */
+  async moveHands(map: number[], newLocal: number[], stagger = 0.03): Promise<void> {
+    const before = this.hands;
+    const after: Card3D[][] = before.map(() => []);
+    before.forEach((h, i) => (after[map[i]!] = h));
+    this.hands = after;
+    this.focus = this.selected = -1;
+    const flights: Promise<void>[] = [];
+    after.forEach((hand, to) => {
+      const from = map.indexOf(to);
+      if (from === to) return;
+      if (to === 0) {
+        hand.forEach((c, i) => {
+          c.id = newLocal[i] ?? -1;
+          if (c.id >= 0) c.face = faceIndex(c.id);
+        });
+      } else hand.forEach((c) => (c.id = -1));
+      this.arrange(to);
+      const a = from === 0 ? new Vector3(0, 0, 4) : this.layout.seats[from - 1]!.pos;
+      const b = to === 0 ? new Vector3(0, 0, 4) : this.layout.seats[to - 1]!.pos;
+      // Both hands curve to their own right, so crossing swaps never collide.
+      const side = new Vector3().subVectors(b, a).cross(Y).normalize().multiplyScalar(-1.5);
+      hand.forEach((c, i) => {
+        c.local = false;
+        c.tGlow = c.tDim = 0;
+        flights.push(
+          this.fly(c, {
+            delay: i * Math.min(stagger, 0.35 / hand.length),
+            dur: 0.78,
+            arc: 1.1 + (i % 3) * 0.12,
+            side,
+            spin: 1,
+            onLand: () => {
+              if (to === 0) c.local = true;
+            },
+          }),
+        );
+      });
+    });
+    await Promise.all(flights);
+  }
+
+  /** Lifts an offender's hand to the centre, face up. Returns a function that sends it back. */
+  async reveal(seat: number, ids: number[], guilty: (id: number) => boolean): Promise<() => Promise<void>> {
+    const hand = this.hands[seat]!;
+    const cards = hand.slice(0, ids.length);
+    while (cards.length < ids.length) cards.push(this.spawnAt(seat));
+    const { W, H, portrait } = this.layout;
+    const n = ids.length;
+    const depth = this.baseCam.near * 3.4;
+    const perPx = (2 * depth * Math.tan((this.baseCam.fov * Math.PI) / 360)) / H;
+    const cardW = Math.min(portrait ? 84 : H * 0.17, (W * 0.8) / (1 + (n - 1) * 0.55));
+    const step = Math.min(cardW * 0.82, (W * 0.84 - cardW) / Math.max(1, n - 1));
+    const state = cards.map((c) => ({ c, id: c.id, face: c.face, local: c.local }));
+    await Promise.all(
+      cards.map((c, i) => {
+        c.local = false;
+        c.id = ids[i]!;
+        c.face = faceIndex(ids[i]!);
+        const u = i - (n - 1) / 2;
+        this.toHandSpace(W / 2 + u * step, H * 0.4 + u * u * 1.2, depth - i * 0.02, c.tp);
+        c.tq.copy(this.baseCam.quaternion).multiply(new Quaternion().setFromAxisAngle(Z, -u * 0.03));
+        c.ts = cardW * perPx;
+        c.tOcc = i < n - 1 ? Math.min(0.99, step / cardW) : 0;
+        c.tGlow = 0;
+        return this.fly(c, { dur: 0.5, delay: i * 0.05, arc: 0.8, ease: ease.out });
+      }),
+    );
+    cards.forEach((c) => {
+      c.tGlow = guilty(c.id) ? 1 : 0;
+      c.tDim = guilty(c.id) ? 0 : 1;
+      if (guilty(c.id)) c.flash = 0.6;
+    });
+    return async () => {
+      state.forEach(({ c, id, face }) => {
+        c.id = seat === 0 ? c.id : id;
+        if (seat !== 0) c.face = face;
+        c.tGlow = c.tDim = 0;
+      });
+      this.arrange(seat);
+      await Promise.all(
+        state.map(({ c, local }, i) => this.fly(c, { dur: 0.4, delay: i * 0.02, arc: 0.4, onLand: () => (c.local = local) })),
+      );
+    };
+  }
+
+  /** Winner fountain: loose cards spiral up from the pile. */
+  celebrate(): void {
+    if (this.calm) return;
+    const origin = this.layout.discardPos;
+    for (let i = 0; i < 34; i++) {
+      const c = this.make(Math.floor(Math.random() * 108), this.backs[i % this.backs.length] ?? 54);
+      c.p.set(origin.x, 0.1, origin.z);
+      const a = (i / 34) * Math.PI * 6;
+      c.tp.set(Math.cos(a) * (3 + Math.random() * 6), -1.5, Math.sin(a) * (2 + Math.random() * 3) + 1);
+      c.tq.setFromEuler(E.set(Math.random() * 3, Math.random() * 3, Math.random() * 3));
+      c.ts = 0.7;
+      this.loose.add(c);
+      void this.fly(c, { dur: 1.9 + Math.random() * 0.8, delay: i * 0.035, arc: 5 + Math.random() * 2, spin: 2 + Math.random() * 2, ease: ease.linear }).then(() => {
+        this.loose.delete(c);
+        this.recycled.push(c);
+      });
+    }
+  }
+
+  /* ------------------------------------------------------------ mood */
+
+  /** Point in front of a seat, used by bursts and the spotlight. */
+  seatPoint(seat: number, height = 0.6): Vector3 {
+    const s = this.layout.seats[seat - 1];
+    return s ? s.pos.clone().setY(height) : this.groundAt(this.layout.W / 2, this.layout.hand.bottom - this.layout.hand.budget - 30).setY(height);
+  }
+
+  private groundAt(x: number, y: number): Vector3 {
+    const { W, H } = this.layout;
+    const d = new Vector3((x / W) * 2 - 1, 1 - (y / H) * 2, 0.5).unproject(this.baseCam).sub(this.baseCam.position).normalize();
+    return this.baseCam.position.clone().addScaledVector(d, -this.baseCam.position.y / d.y);
+  }
+
+  toScreen(v: Vector3): { x: number; y: number } {
+    const p = v.clone().project(this.baseCam);
+    return { x: ((p.x + 1) / 2) * this.layout.W, y: ((1 - p.y) / 2) * this.layout.H };
+  }
+
+  spotlight(seat: number | null): void {
+    this.spotPower = seat === null ? 0 : 0.55;
+    if (seat !== null) this.spotTo.copy(this.seatPoint(seat, 0));
+  }
+
+  recolor(suit: number, power: number): void {
+    this.surface.recolor(suit, power, this.layout.discardPos);
+  }
+
+  setDanger(stack: number): void {
+    this.dangerTo = stack <= 0 ? 0 : Math.min(1, 0.25 + stack * 0.07);
+  }
+
+  impact(strength: number): void {
+    if (this.calm) return;
+    this.shake = Math.min(1.4, this.shake + strength);
+    this.surface.uniforms.uPulse!.value = Math.max(this.surface.uniforms.uPulse!.value, strength);
+  }
+
+  /** One big emoji hops out of a player's portrait and lands on the glass in front of their hand. */
+  react(seat: number, portrait: { x: number; y: number }, url: string, mood: Mood, onTouch: (n: number) => void): void {
+    const l = this.layout;
+    const px = Math.max(112, Math.min(236, Math.min(l.W, l.H) * 0.29)) * (l.seats.length > 7 ? 0.84 : 1);
+    const right = new Vector3(1, 0, 0).applyQuaternion(this.baseCam.quaternion);
+    const spot = l.seats[seat - 1];
+    const to = spot ? spot.pos.clone().setY(0) : this.groundAt(l.W * (l.portrait ? 0.5 : 0.34), l.hand.bottom - l.hand.budget - (l.portrait ? 34 : 14));
+    const size = px / Math.max(1, this.toScreen(to.clone().add(right)).x - this.toScreen(to).x);
+    if (spot) to.copy(this.standing(seat, to, size, px, portrait));
+    const { sparks } = MOODS[mood];
+    const middle = (): Vector3 => to.clone().setY(size * 0.35);
+    void this.reaction.play({
+      url,
+      mood,
+      from: this.groundAt(portrait.x, portrait.y),
+      to,
+      size,
+      onTouch: (n) => {
+        if (n === 0) this.particles.emit({ at: to.clone().setY(0.05), count: 26, colors: sparks, sprite: mood === 'pain' ? 'dot' : 'star', speed: 3.4, up: 0.75, gravity: 7, size: 0.1, life: 0.7, radius: size * 0.18 });
+        onTouch(n);
+      },
+      onLeave: () => this.particles.emit({ at: middle().setY(size * 0.8), count: 22, colors: sparks, sprite: 'star', speed: 2.6, up: 0.3, gravity: 1.2, size: 0.12, life: 0.75, radius: size * 0.12 }),
+    });
+  }
+
+  /** The clearest place near a hand: towards the middle, off both piles and the portrait, inside the screen. */
+  private standing(seat: number, hand: Vector3, size: number, px: number, portrait: { x: number; y: number }): Vector3 {
+    const l = this.layout;
+    const inward = l.discardPos.clone().sub(hand).setY(0).normalize();
+    const card = Math.abs(this.toScreen(l.drawPos.clone().setX(l.drawPos.x + CARD_W)).x - this.toScreen(l.drawPos).x);
+    const busy = [
+      { ...this.toScreen(l.drawPos), r: card * 0.8, cost: 1.4 },
+      { ...this.toScreen(l.discardPos), r: card * 0.7, cost: 1 },
+      { ...portrait, r: l.avatar * 0.6, cost: 1.4 },
+      // Never in front of somebody else's cards: it must be obvious whose face this is.
+      ...l.seats.filter((_, i) => i !== seat - 1).map((s) => ({ ...this.toScreen(s.pos), r: card * s.scale, cost: 1.6 })),
+    ];
+    const r = px * 0.4;
+    let best = hand;
+    let least = Infinity;
+    for (const step of [0.62, 0.85, 0.42, 0.22]) {
+      for (const turn of [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4]) {
+        const at = hand.clone().addScaledVector(inward.clone().applyAxisAngle(Y, turn), size * step);
+        const foot = this.toScreen(at);
+        const c = { x: foot.x, y: foot.y - px * 0.33 };
+        let cost = Math.abs(turn) * 0.06 + Math.abs(0.62 - step) * 0.4;
+        for (const b of busy) cost += (Math.max(0, r + b.r - Math.hypot(b.x - c.x, b.y - c.y)) / px) * b.cost;
+        cost += (Math.max(0, r - c.x) + Math.max(0, c.x + r - l.W) + Math.max(0, r - c.y)) / (px * 0.25);
+        if (cost < least) [best, least] = [at, cost];
+      }
+    }
+    return best;
+  }
+
+  /* ------------------------------------------------------------ frame */
+
+  private stepCard(c: Card3D, dt: number): void {
+    const f = c.flight;
+    if (f) {
+      if (f.delay > 0) {
+        f.delay -= dt;
+        return;
+      }
+      f.t += dt;
+      const raw = Math.min(1, f.t / f.dur);
+      const u = f.ease(raw);
+      c.p.lerpVectors(f.p0, c.tp, u);
+      const hump = 4 * raw * (1 - raw);
+      c.p.y += f.arc * hump;
+      if (f.side) c.p.addScaledVector(f.side, hump);
+      c.q.slerpQuaternions(f.q0, c.tq, Math.min(1, raw * 1.12));
+      if (f.spin) c.q.premultiply(new Quaternion().setFromAxisAngle(Y, (1 - raw) ** 1.5 * f.spin * Math.PI * raw * 1.6));
+      c.s = f.s0 + (c.ts - f.s0) * u;
+      c.bend = Math.sin(raw * Math.PI) * 0.55;
+      if (raw >= 1) {
+        c.flight = null;
+        c.bend = 0;
+        f.onLand?.();
+      }
+    } else {
+      const a = 1 - Math.exp(-dt * c.k);
+      c.p.lerp(c.tp, a);
+      c.q.slerp(c.tq, a);
+      c.s += (c.ts - c.s) * a;
+    }
+    const b = 1 - Math.exp(-dt * 11);
+    c.glow += (c.tGlow - c.glow) * b;
+    c.dim += (c.tDim - c.dim) * b;
+    c.occ = Math.abs(c.tOcc) < 0.001 ? 0 : c.occ === 0 || Math.sign(c.occ) !== Math.sign(c.tOcc) ? c.tOcc : c.occ + (c.tOcc - c.occ) * b;
+    c.flash *= Math.exp(-dt * 9);
+  }
+
+  frame(now: number): void {
+    const real = Math.min(0.25, (now - this.last) / 1000 || 0.016);
+    this.last = now;
+    this.watchSpeed(real);
+    this.easeLight(real);
+    const dt = Math.min(real, 0.05) * this.timeScale;
+    this.time += dt;
+    cardUniforms.uTime.value = this.time;
+
+    for (const tw of [...this.tweens]) {
+      tw.t += dt;
+      tw.fn(Math.min(1, tw.t / tw.dur));
+      if (tw.t >= tw.dur) {
+        this.tweens.splice(this.tweens.indexOf(tw), 1);
+        tw.done();
+      }
+    }
+
+    this.tableCards.begin();
+    this.handCards.begin();
+    for (const c of this.everyCard()) {
+      this.stepCard(c, dt);
+      (c.local ? this.handCards : this.tableCards).push(c);
+    }
+    this.tableCards.end();
+    this.handCards.end();
+    this.drawHalo();
+
+    /* camera: idle sway, pointer parallax, impact shake */
+    const pt = this.pointer;
+    pt.sx += (pt.x - pt.sx) * (1 - Math.exp(-real * 3));
+    pt.sy += (pt.y - pt.sy) * (1 - Math.exp(-real * 3));
+    this.shake *= Math.exp(-dt * 6.5);
+    const amp = this.baseCam.near * 0.05;
+    this.camera.position.copy(this.baseCam.position);
+    this.camera.quaternion.copy(this.baseCam.quaternion);
+    this.camera.fov = this.baseCam.fov;
+    if (this.menu) {
+      const a = Math.sin(this.time * 0.13) * 0.16 * (1 - 0.7 * light.uCalm.value);
+      this.camera.position.applyAxisAngle(Y, a);
+      this.camera.quaternion.premultiply(new Quaternion().setFromAxisAngle(Y, a));
+    } else {
+      const jolt = this.shake * amp * 1.5;
+      const drift = amp * (1 - light.uCalm.value);
+      this.camera.translateX((pt.sx * 0.5 + Math.sin(this.time * 0.4) * 0.12) * drift + Math.sin(this.time * 71) * jolt);
+      this.camera.translateY((-pt.sy * 0.35 + Math.cos(this.time * 0.33) * 0.1) * drift + Math.cos(this.time * 83) * jolt);
+      this.camera.rotateZ(Math.sin(this.time * 64) * this.shake * 0.006);
+    }
+    this.camera.updateMatrixWorld(true);
+
+    /* mood */
+    this.danger += (this.dangerTo - this.danger) * (1 - Math.exp(-dt * 4));
+    const u = this.surface.uniforms;
+    u.uDanger!.value = this.danger;
+    const spot = u.uSpot!.value;
+    const g = 1 - Math.exp(-dt * 5);
+    spot.x += (this.spotTo.x - spot.x) * g;
+    spot.y += (this.spotTo.z - spot.y) * g;
+    spot.w += (this.spotPower - spot.w) * g;
+    this.surface.update(dt, this.time);
+    this.ring.tint(this.surface.lineColor, dt);
+    this.ring.update(dt, this.time);
+    this.shards.tint(this.surface.lineColor, dt, THEME[this.look.theme].shard);
+    this.shards.update(this.time);
+    this.particles.update(dt);
+    this.reaction.update(dt, this.time, this.camera);
+    const { W, H, portrait } = this.layout;
+    this.callout.update(dt, this.camera, W, H, Math.min(W * (portrait ? 0.86 : 0.46), 860), portrait ? 0.38 : 0.45);
+
+    this.surface.renderMirror(this.renderer, this.scene, this.camera);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Light and shadow around the big hand, placed from where the cards are right now. */
+  private drawHalo(): void {
+    const pow = this.halo.geometry.getAttribute('iPow') as InstancedBufferAttribute;
+    const shade = this.handShade.geometry.getAttribute('iPow') as InstancedBufferAttribute;
+    // Resting neighbours lie only this far apart, so the shadow has to fit in between.
+    const under = this.layout ? this.handDepth * 0.09 * NEAR_STEP * 0.4 : 0;
+    let n = 0;
+    let k = 0;
+    const m = this.halo.matrix.clone();
+    const p = new Vector3();
+    const s = new Vector3();
+    for (const c of this.hands[0] ?? []) {
+      if (k < 120 && (c.local || c.flight)) {
+        p.set(0, 0, (THICK / 2) * c.s - under).applyQuaternion(c.q).add(c.p);
+        this.handShade.setMatrixAt(k, m.compose(p, c.q, s.setScalar(c.s)));
+        // A card on its way in brings its shadow along gradually.
+        shade.setX(k, c.flight ? Math.min(1, c.flight.t / c.flight.dur) ** 3 : 1);
+        k++;
+      }
+      if (!c.local || c.glow < 0.03 || n >= 120) continue;
+      p.set(0, 0, -THICK * 1.4).applyQuaternion(c.q).multiplyScalar(c.s).add(c.p);
+      this.halo.setMatrixAt(n, m.compose(p, c.q, s.setScalar(c.s)));
+      pow.setX(n, c.glow * 0.85);
+      n++;
+    }
+    this.handShade.count = k;
+    this.handShade.instanceMatrix.needsUpdate = shade.needsUpdate = true;
+    this.halo.count = n;
+    this.halo.visible = light.uGlowK.value > 0;
+    if (n) {
+      this.halo.instanceMatrix.needsUpdate = true;
+      pow.needsUpdate = true;
+    }
+  }
+
+  /** Steps down resolution and shadows on machines that cannot hold the frame rate. */
+  private watchSpeed(dt: number): void {
+    if (!this.autoQuality || document.hidden || dt > 0.2) return;
+    this.slow = this.slow * 0.985 + (dt > 1 / 38 ? 0.015 : 0);
+    if (this.slow > 0.55) {
+      this.slow = 0;
+      if (this.maxDpr > 1.3) this.maxDpr = 1.25;
+      else if (this.quality === 'high') {
+        this.quality = 'low';
+        this.renderer.shadowMap.enabled = false;
+        this.surface.shadow.visible = false;
+      } else if (this.maxDpr > 0.9) this.maxDpr = 0.85;
+      else return;
+      this.resize();
+    }
+  }
+
+  /* ------------------------------------------------------------ attract mode */
+
+  /** Menu backdrop: a fan of cards standing around the ring. */
+  attract(): void {
+    this.reset(5, ['ember', 'orbit', 'lattice', 'tide', 'ember']);
+    this.menu = true;
+    this.setPile(64);
+    for (let s = 1; s < 5; s++) for (let i = 0; i < 7; i++) this.hands[s]!.push(this.spawnAt(s));
+    [5, 33, 62, 90, 104, 58].forEach((id) => {
+      const c = this.make(id, 54);
+      this.discard.push(c);
+    });
+    this.relayout(true);
+    this.ring.visible(true);
+    this.spotlight(null);
+    this.recolor(-1, 0);
+  }
+}

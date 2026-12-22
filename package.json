@@ -1,0 +1,29 @@
+{
+  "name": "anun-io",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "ANUN.io: a 3D multiplayer colour-matching card game that runs entirely in the browser.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/rubik": "^5.3.1",
+    "@fontsource-variable/unbounded": "^5.3.1",
+    "@preact/signals": "^2.12.0",
+    "peerjs": "^1.5.5",
+    "preact": "^11.3.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^4.1.12"
+  }
+}
