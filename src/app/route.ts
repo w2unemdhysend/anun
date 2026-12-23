@@ -2,7 +2,7 @@ import { cleanCode, CODE_LENGTH } from '../net/adapter';
 
 /** Which screen leads where. No signals and no DOM in here: src/app/nav.ts connects it to the page. */
 
-/** hub: the shelf of cartridges. menu: ANUN's own main menu. online: open a room or enter a code. */
+/** hub: the shelf of cartridges. menu: the main menu of the game that has been put in. online: open a room or enter a code. */
 export type Screen = 'hub' | 'menu' | 'online' | 'lobby' | 'game';
 
 /** One step back with Esc. Leaving a lobby also leaves its room; a match asks first. */

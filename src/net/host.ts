@@ -30,6 +30,8 @@ interface Snapshot {
   seats: Seat[];
   /** The running match in full, or null in the lobby. Never leaves this browser. */
   state: unknown;
+  /** What each game remembers of its last match in this room. */
+  past?: Record<string, unknown>;
   at: number;
 }
 
@@ -59,6 +61,11 @@ export class HostGame {
   private game: string;
   private readonly rules: Record<string, unknown>;
   private state: unknown = null;
+  private past: Record<string, unknown> = {};
+  /** Places of people who dropped out of the lobby, by token: a reload does not cost anybody their team. */
+  private readonly kept = new Map<string, string>();
+  /** The language the host reads the game in right now. */
+  lang: () => string = () => 'en';
   private driver: Driver | null = null;
   private readonly links = new Map<string, (m: ToGuest) => void>();
   private readonly closers = new Map<string, () => void>();
@@ -82,6 +89,7 @@ export class HostGame {
     if (restore && this.game === restore.game) {
       this.seats = restore.seats.map((s) => ({ ...s, online: s.bot !== null, seen: Date.now() }));
       this.state = restore.state;
+      this.past = restore.past ?? {};
       if (this.state) this.driver = this.seatDriver();
     }
     port?.onGuest((link) => this.accept(link));
@@ -128,24 +136,26 @@ export class HostGame {
     const p = cleanProfile(rawProfile);
     let seat = this.seats.find((s) => s.token === token && s.bot === null);
     if (!seat && this.state) {
-      // Joining mid-game: back to an own abandoned seat (new tab, new token), else a bot's, else any empty one.
-      const idle = this.seats.filter((s) => s.bot === null && !s.online);
-      const free = idle.find((s) => s.name === p.name) ?? this.seats.find((s) => s.bot !== null) ?? idle[0];
-      if (!free) {
+      const free = this.freeSeat(p.name);
+      if (!free && !(this.core.seating && this.seats.length < ROOM_SEATS)) {
         send({ t: 'refused', reason: 'playing' });
         return null;
       }
-      free.bot = null;
-      free.token = token;
-      seat = free;
+      if (free) {
+        free.bot = null;
+        free.token = token;
+        seat = free;
+      }
     }
     if (!seat) {
       if (this.seats.length >= ROOM_SEATS) {
         send({ t: 'refused', reason: 'full' });
         return null;
       }
-      seat = { id: crypto.randomUUID().slice(0, 8), token, name: '', avatar: 'p0', image: null, back: 'ember', frame: 'none', title: 'rookie', level: 1, medal: null, bot: null, host, online: true, vote: null, seen: 0 };
+      seat = { id: crypto.randomUUID().slice(0, 8), token, name: '', avatar: 'p0', image: null, back: 'ember', frame: 'none', title: 'rookie', level: 1, medal: null, bot: null, host, online: true, vote: null, seen: 0, ...(this.core.seating && { role: null }) };
       this.seats.push(seat);
+      const place = this.kept.get(token);
+      if (place && !this.state && this.isFree(place)) seat.role = place;
     }
     this.applyProfile(seat, p);
     seat.host = host;
@@ -161,6 +171,18 @@ export class HostGame {
       this.driver?.update();
     }
     return seat.id;
+  }
+
+  /** A seat for somebody who joins while a match is on. */
+  private freeSeat(name: string): Seat | undefined {
+    const idle = this.seats.filter((s) => s.bot === null && !s.online);
+    const { seating } = this.core;
+    // Back to an own abandoned seat (new tab, new token), else a bot's, else any empty one.
+    if (!seating) return idle.find((s) => s.name === name) ?? this.seats.find((s) => s.bot !== null) ?? idle[0];
+    // With teams and secrets a newcomer only watches. A seat that knows something waits for its own tab.
+    const open = idle.filter((s) => !seating.secret(this.state, this.seats.indexOf(s)));
+    const late = seating.roles(this.state).length;
+    return open.find((s) => s.name === name) ?? open.find((s) => this.seats.indexOf(s) >= late);
   }
 
   private applyProfile(seat: Seat, p: Profile): void {
@@ -188,7 +210,10 @@ export class HostGame {
     const seat = this.seats.find((s) => s.id === id);
     if (!seat || seat.bot) return;
     seat.online = false;
-    if (!this.state) this.seats = this.seats.filter((s) => s !== seat);
+    if (!this.state) {
+      this.seats = this.seats.filter((s) => s !== seat);
+      if (seat.role) this.kept.set(seat.token, seat.role);
+    }
     this.syncLobby();
     // A bot minds the seat until its owner comes back with the same token.
     this.driver?.update();
@@ -207,10 +232,11 @@ export class HostGame {
       this.links.get(id)?.({ t: 'refused', reason: 'kicked' });
       this.links.delete(id);
       this.albums.delete(id);
-      seat.bot = 'smart';
+      const plays = this.plays(seat);
+      seat.bot = plays ? 'smart' : null;
       seat.medal = null;
       seat.token = '';
-      seat.online = true;
+      seat.online = plays;
       seat.vote = null;
       this.driver?.update();
     } else {
@@ -227,7 +253,8 @@ export class HostGame {
 
   /* ------------------------------------------------------------ lobby (host only) */
 
-  addBot(level: BotLevel): void {
+  /** `role` puts it straight on a team, in games that have them. */
+  addBot(level: BotLevel, role: string | null = null): void {
     if (this.state || this.seats.length >= ROOM_SEATS) return;
     const names = new Set(this.seats.map((s) => s.name));
     const free = BOT_NAMES.filter((n) => !names.has(n));
@@ -253,6 +280,7 @@ export class HostGame {
       online: true,
       vote: null,
       seen: 0,
+      ...(this.core.seating && { role: this.isFree(role) ? role : null }),
     });
     this.syncLobby();
   }
@@ -265,11 +293,80 @@ export class HostGame {
     }
   }
 
+  /* ------------------------------------------------------------ free seating */
+
+  /** Has a part in the match, rather than watching it. */
+  private plays(s: Seat): boolean {
+    const { seating } = this.core;
+    return !seating || seating.places(this.rules[this.game]).some((p) => p.role === s.role && !p.idle);
+  }
+
+  private isFree(role: string | null): boolean {
+    const place = this.core.seating?.places(this.rules[this.game]).find((p) => p.role === role);
+    return !!place && !place.idle && !(place.single && this.seats.some((s) => s.role === role));
+  }
+
+  /** Somebody picks a place. A person holding it keeps it; a bot makes way. Returns false when it is taken. */
+  private sit(seat: Seat, role: string | null): boolean {
+    const { seating } = this.core;
+    if (this.state || !seating) return true;
+    if (role !== null) {
+      const place = seating.places(this.rules[this.game]).find((p) => p.role === role);
+      if (!place) return true;
+      const holder = place.single ? this.seats.find((s) => s !== seat && s.role === role) : undefined;
+      if (holder && !holder.bot) return false;
+      if (holder) holder.role = place.spare ?? null;
+    }
+    seat.role = role;
+    this.syncLobby();
+    return true;
+  }
+
+  /** Places that do not exist under the current rules are given up; without teams nobody has one. */
+  private checkRoles(): void {
+    const { seating } = this.core;
+    const places = seating?.places(this.rules[this.game]);
+    for (const s of this.seats) {
+      if (!places) delete s.role;
+      else if (!s.role || !places.some((p) => p.role === s.role)) s.role = null;
+    }
+  }
+
+  /** Mixes the teams, or evens them out. Whoever chose to watch keeps watching. */
+  arrange(how: 'shuffle' | 'balance'): void {
+    if (this.state || !this.core.seating) return;
+    const roles = this.core.seating.arrange(this.rules[this.game], how, this.seats.map((s) => s.role ?? null), Math.random);
+    this.seats.forEach((s, i) => (s.role = roles[i] ?? null));
+    this.syncLobby();
+  }
+
+  /** Bots take every place a match cannot start without. */
+  fillRoles(level: BotLevel): void {
+    if (this.state || !this.core.seating) return;
+    this.fillIdle();
+    for (const role of this.missing()) this.addBot(level, role);
+    this.syncLobby();
+  }
+
+  private missing(): string[] {
+    return this.core.seating?.missing(this.rules[this.game], this.seats.map((s) => s.role ?? null)) ?? [];
+  }
+
+  /** Bots never stand about: they take what is missing, and whoever is left over joins a team as well. */
+  private fillIdle(): void {
+    const places = this.core.seating?.places(this.rules[this.game]).filter((p) => !p.single && !p.idle);
+    if (!places) return;
+    const crowd = (role: string): number => this.seats.filter((s) => s.role === role).length;
+    for (const s of this.seats) if (s.bot && !s.role) s.role = this.missing()[0] ?? places.reduce((a, b) => (crowd(b.role) < crowd(a.role) ? b : a)).role;
+  }
+
   /** Puts another game on the table. Everybody stays in their seat. */
   selectGame(id: string): void {
     if (this.state || id === this.game || !this.playable(id)) return;
     this.game = id;
     for (const s of this.seats) if (s.vote === id) s.vote = null;
+    this.checkRoles();
+    this.fillIdle();
     this.syncLobby();
   }
 
@@ -277,6 +374,9 @@ export class HostGame {
   setRules(patch: object): unknown {
     if (!this.state) {
       this.rules[this.game] = this.core.cleanRules({ ...(this.rules[this.game] as object), ...patch });
+      this.checkRoles();
+      // A smaller mode has no use for the bots of the team that is gone.
+      if (this.core.seating) this.seats = this.seats.filter((s) => !s.bot || s.role);
       this.syncLobby();
     }
     return this.rules[this.game];
@@ -284,11 +384,19 @@ export class HostGame {
 
   /** Starts a match, or the next one with the same people. */
   start(): void {
+    const { core } = this;
+    const rules = this.rules[this.game];
+    const roles = (): (string | null)[] => this.seats.map((s) => s.role ?? null);
+    if (core.seating) {
+      if (core.seating.missing(rules, roles()).length) return;
+      // Bots without a place, and people who left while they were only watching, have no part in this match.
+      this.seats = this.seats.filter((s) => this.plays(s) || (!s.bot && s.online));
+    }
     const players = this.seats.length;
-    if (players < this.core.minPlayers || players > this.core.maxPlayers) return;
+    if (players < core.minPlayers || players > core.maxPlayers) return;
     this.endMatch();
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
-    const { state, events } = this.core.create({ players, rules: this.rules[this.game], seed });
+    const { state, events } = core.create({ players, rules, seed, lang: this.lang(), past: this.past[this.game], ...(core.seating && { roles: roles() }) });
     this.state = state;
     this.driver = this.seatDriver();
     this.syncLobby();
@@ -348,6 +456,9 @@ export class HostGame {
         this.syncLobby();
         break;
       }
+      case 'role':
+        if ((typeof m.role === 'string' || m.role === null) && !this.sit(seat, m.role)) this.links.get(id)?.({ t: 'reject', error: 'placeTaken' });
+        break;
       case 'act': {
         if (!this.state || !m.action || typeof m.action !== 'object') break;
         const action = this.core.claim(m.action, index, seat.host);
@@ -399,7 +510,7 @@ export class HostGame {
 
   private save(): void {
     if (this.dead) return;
-    const snap: Snapshot = { v: PROTOCOL, code: this.code, game: this.game, rules: this.rules, seats: this.seats, state: this.state, at: Date.now() };
+    const snap: Snapshot = { v: PROTOCOL, code: this.code, game: this.game, rules: this.rules, seats: this.seats, state: this.state, past: this.past, at: Date.now() };
     try {
       sessionStorage.setItem(SAVE_KEY, JSON.stringify(snap));
     } catch {
@@ -428,6 +539,7 @@ export class HostGame {
   }
 
   private endMatch(): void {
+    if (this.state && this.core.memory) this.past[this.game] = this.core.memory(this.state);
     this.driver?.stop();
     this.driver = null;
     this.state = null;
@@ -440,6 +552,11 @@ export class HostGame {
     const r = this.core.reduce(this.state, action);
     if ('error' in r) return r.error;
     this.state = r.state;
+    // Somebody who joined a team during the match keeps that place for the next one.
+    const roles = this.core.seating?.roles(r.state);
+    const moved = roles ? this.seats.filter((s, i) => roles[i] !== undefined && roles[i] !== s.role) : [];
+    for (const s of moved) s.role = roles![this.seats.indexOf(s)]!;
+    if (moved.length) this.syncLobby();
     this.publish(r.events);
     return null;
   }

@@ -362,27 +362,27 @@
   width: 32px;
   height: 32px;
 }
-.compact .lvl {
+.pcard.compact .lvl {
   display: none;
 }
-.compact .pcard-text {
+.pcard.compact .pcard-text {
   grid-template-columns: auto auto;
   align-items: center;
   gap: 1px 10px;
 }
-.compact b {
+.pcard.compact b {
   max-width: 130px;
   font-size: 13px;
 }
-.compact .pcard-line,
-.compact .pcard-line em {
+.pcard.compact .pcard-line,
+.pcard.compact .pcard-line em {
   display: contents;
 }
-.compact .pcard-line em,
-.compact small {
+.pcard.compact .pcard-line em,
+.pcard.compact small {
   display: none;
 }
-.compact .pcard-line .coins {
+.pcard.compact .pcard-line .coins {
   grid-column: 2;
   grid-row: 1;
   font-size: 13px;

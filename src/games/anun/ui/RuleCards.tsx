@@ -1,48 +1,13 @@
-import type { VNode } from 'preact';
 import { t } from '../../../app/settings';
-import { sfx } from '../../../audio/sfx';
-import type { Tone } from '../../../ui/bits';
+import { RuleCard, type Option } from '../../../ui/RuleCard';
 import type { Rules } from '../engine';
 import { tx } from '../state';
 import { BluffingDiagram, DrawMatchDiagram, ForcePlayDiagram, FormatDiagram, JumpInDiagram, SevenZeroDiagram, StackingDiagram, TimerDiagram } from './ruleArt';
 
-interface Option {
-  label: string;
-  patch: Partial<Rules>;
-  picked: boolean;
-}
-
-const RuleCard = (p: { name: string; text: string; on: boolean; tone: Tone; art: VNode; options: Option[]; locked: boolean; set(patch: Partial<Rules>): void }) => {
-  const at = p.options.findIndex((o) => o.picked);
-  const pick = (o: Option): void => {
-    if (p.locked || o.picked) return;
-    sfx.toggle(p.options.indexOf(o) > 0);
-    p.set(o.patch);
-  };
-  return (
-    <article class={`rule ${p.tone} ${p.on ? 'on' : 'off'} ${p.locked ? 'locked' : ''}`}>
-      {/* The whole card is the switch; the pips below pick a value directly. */}
-      <button type="button" class="rule-hit" disabled={p.locked} aria-label={`${p.name}: ${p.options[at]?.label ?? ''}. ${p.text}`} onClick={() => pick(p.options[(at + 1) % p.options.length]!)} />
-      <div class="rule-art" key={at}>
-        {p.art}
-      </div>
-      <h3>{p.name}</h3>
-      <p>{p.text}</p>
-      <div class="pips" role="radiogroup" aria-label={p.name}>
-        {p.options.map((o) => (
-          <button key={o.label} type="button" role="radio" aria-checked={o.picked} disabled={p.locked} class={o.picked ? 'on' : ''} onClick={() => pick(o)}>
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </article>
-  );
-};
-
 export const RuleCards = ({ rules, locked, set }: { rules: Rules; locked: boolean; set(patch: Partial<Rules>): void }) => {
   const tr = tx.value.rules;
   const c = t.value.common;
-  const flag = (key: 'sevenZero' | 'jumpIn' | 'drawToMatch' | 'forcePlay' | 'bluffing'): Option[] => [
+  const flag = (key: 'sevenZero' | 'jumpIn' | 'drawToMatch' | 'forcePlay' | 'bluffing'): Option<Rules>[] => [
     { label: c.off, patch: { [key]: false }, picked: !rules[key] },
     { label: c.on, patch: { [key]: true }, picked: rules[key] },
   ];

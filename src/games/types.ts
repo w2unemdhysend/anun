@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import type { Dict } from '../i18n/uk';
+import type { LobbyState } from '../net/protocol';
 import type { Deeds } from '../profile/stats';
 import type { Arena } from '../scene/arena';
 
@@ -46,6 +47,41 @@ export interface Driver {
   stop(): void;
 }
 
+/** A place on a team that people choose for themselves. */
+export interface Place {
+  role: string;
+  /** Room for one person only. A bot in it makes way for a person and moves on to `spare`. */
+  single?: boolean;
+  spare?: string;
+  /** Not for bots: a place to watch from. */
+  idle?: boolean;
+}
+
+/** Free seating, for games with teams and roles. Games without it treat all seats alike. */
+export interface Seating<State = unknown, Rules = unknown> {
+  places(rules: Rules): Place[];
+  /** Places that somebody has to take before a match can start. */
+  missing(rules: Rules, roles: readonly (string | null)[]): string[];
+  /** New places for everybody who is not watching on purpose. */
+  arrange(rules: Rules, how: 'shuffle' | 'balance', roles: readonly (string | null)[], random: () => number): (string | null)[];
+  /** Who sits where in a running match, by seat. Seats beyond the end belong to people who came to watch. */
+  roles(state: State): readonly (string | null)[];
+  /** Whether a seat knows something the others must not. Such a seat is only given back to the very same tab. */
+  secret(state: State, seat: number): boolean;
+}
+
+export interface MatchSetup<Rules = unknown> {
+  players: number;
+  rules: Rules;
+  seed: number;
+  /** Only for games with free seating. */
+  roles?: readonly (string | null)[];
+  /** The language the host plays in. */
+  lang?: string;
+  /** What memory() kept of this room's last match. */
+  past?: unknown;
+}
+
 export interface GameCore<State = unknown, Action = unknown, Event = unknown, View = unknown, Rules = unknown> {
   readonly id: string;
   readonly minPlayers: number;
@@ -53,7 +89,10 @@ export interface GameCore<State = unknown, Action = unknown, Event = unknown, Vi
   readonly defaultRules: Rules;
   /** Saved rules can come from an older version: anything unknown falls back to the default. */
   cleanRules(raw: unknown): Rules;
-  create(setup: { players: number; rules: Rules; seed: number }): Step<State, Event>;
+  create(setup: MatchSetup<Rules>): Step<State, Event>;
+  /** What the next match in the same room should know about this one. */
+  memory?(state: State): unknown;
+  readonly seating?: Seating<State, Rules>;
   /** Pure and deterministic: all randomness comes from the seed inside the state. */
   reduce(state: State, action: Action): Step<State, Event> | { error: string };
   /** Turns a raw guest message into an action of exactly that seat, or null when it may not be sent. */
@@ -101,6 +140,10 @@ export interface GameText {
   /** Messages for the errors that reduce() can return. */
   errors: Record<string, string>;
   help: { items: [string, string][]; keyList: [string, string][] };
+  /** The game's own words for its main menu. */
+  menu?: { tagline: string; solo: string; soloHint: string; friendsHint: string };
+  /** Games with teams have no number of rivals to choose: what the lobby says about bots instead. */
+  solo?: { title: string; text: string };
 }
 
 export type CartTone = 'red' | 'blue' | 'green' | 'yellow';
@@ -114,7 +157,15 @@ export interface GameFace<View = unknown, Event = unknown, Rules = unknown> {
   /** Name of a house rule reported by deeds(). */
   ruleName?(d: Dict, rule: string): string;
   /** One fact for the lobby's bottom line. */
-  note?(d: Dict, players: number): { title: string; text: string };
+  note?(d: Dict, players: number, rules: Rules): { title: string; text: string };
+  /** Pictures for its main menu, instead of the ones with cards. The logo stands above the choices. */
+  readonly menu?: { Logo(): ComponentChildren; Solo(): ComponentChildren; Friends(): ComponentChildren; /** Moves by itself next to the choices. */ Show(): ComponentChildren };
+  /** Teams and places to pick, instead of the plain list of seats. */
+  Crew?(p: { room: LobbyState; hosting: boolean }): ComponentChildren;
+  /** Why this room cannot start yet, or null. Replaces the plain head count. */
+  blocked?(d: Dict, room: LobbyState): string | null;
+  /** Fills the whole screen by itself: no cards on the table, and it finds a place for <Toast /> and <PerfOffer /> on its own. */
+  readonly ownScreen?: boolean;
   /** The main view, drawn over the 3D table inside the shared frame. */
   Arena(): ComponentChildren;
   /** What the table asks of the player right now. Shown in the strip between the piles and the hand. */

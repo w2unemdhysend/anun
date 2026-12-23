@@ -12,7 +12,7 @@ export const mountFx = (el: HTMLElement | null): void => {
 type Point = { x: number; y: number };
 
 /** Large see-through flashes repaint most of the screen: they go with Eye-Comfort, with the glow, and with light presets. */
-const noFlash = (): boolean => calm.value || glow.value === 0 || plan.value.detail < 2;
+export const noFlash = (): boolean => calm.value || glow.value === 0 || plan.value.detail < 2;
 
 /** The free middle of the table. Big words and wheels stay inside it, so they never cover a face or a hand. */
 const stage = (): { x: number; y: number; w: number; h: number } => layout.value?.stage ?? { x: innerWidth * 0.1, y: innerHeight * 0.2, w: innerWidth * 0.8, h: innerHeight * 0.5 };
@@ -24,7 +24,7 @@ const fit = (text: string, room: number, most: number): number => {
   return Math.max(14, Math.min(most, one >= Math.min(most, 24) ? one : Math.min(word, 24)));
 };
 
-function spawn(cls: string, html: string, at: Point, frames: Keyframe[], ms: number, easing = 'ease-out', vars: Record<string, number> = {}): void {
+export function spawn(cls: string, html: string, at: Point, frames: Keyframe[], ms: number, easing = 'ease-out', vars: Record<string, number> = {}): void {
   if (!root || document.hidden) return;
   const el = document.createElement('div');
   el.className = cls;
@@ -42,7 +42,7 @@ function spawn(cls: string, html: string, at: Point, frames: Keyframe[], ms: num
 }
 
 const escape = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const C = 'translate(-50%,-50%)';
+export const C = 'translate(-50%,-50%)';
 
 /** Eye-Comfort version of every alert: it appears, stays put and leaves. `pose` is its resting transform. */
 const steady = (pose = ''): Keyframe[] => [

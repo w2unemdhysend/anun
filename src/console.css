@@ -164,7 +164,7 @@
 .rack ul {
   position: relative;
   display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr 1fr;
+  grid-template-columns: 1.4fr 1.4fr 1fr 1fr;
   align-items: end;
   gap: clamp(8px, 1.4vw, 20px);
   /* The rail hides the contacts, not the shells. */
@@ -1244,12 +1244,9 @@ main:has(~ .studio) {
     padding: 0 4px;
   }
   .rack ul {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px 7px;
     padding-inline: 8px;
-  }
-  .gc.ready {
-    grid-column: 1 / -1;
   }
   .gc.ready .gc-shell {
     height: clamp(224px, 35vh, 330px);
@@ -1497,12 +1494,9 @@ main:has(~ .studio) {
     align-self: end;
   }
   .rack ul {
-    grid-template-columns: 1.5fr 1fr 1fr 1fr;
+    grid-template-columns: 1.4fr 1.4fr 1fr 1fr;
     gap: 10px;
     padding: 9px 12px 20px;
-  }
-  .gc.ready {
-    grid-column: auto;
   }
   .gc.ready .gc-shell {
     height: clamp(186px, 62vh, 260px);

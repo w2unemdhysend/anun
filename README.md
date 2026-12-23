@@ -2,7 +2,7 @@
 
 A party room for 2 to 12 friends that runs entirely in the browser. No server, no accounts: one player opens a room, sends the link, and everyone plays peer to peer. The room stays together while the host changes the game in it.
 
-One game is playable today: **ANUN**, a 3D card game. Three more cartridges, VoxRush, CipherGrid and MemeForge, stand on the shelf marked "Coming soon". Guests can vote for them, but they have no rules yet and cannot be started.
+Two games are playable today: **ANUN**, a 3D card game, and **SpyGrid**, a word game for teams of spies. Two more cartridges, VoxRush and MemeForge, stand on the shelf marked "Coming soon". Guests can vote for them, but they have no rules yet and cannot be started.
 
 The interface starts in English, with an instant `EN / UA` switch.
 
@@ -30,16 +30,16 @@ The workflow in `.github/workflows/deploy.yml` tests, builds and publishes. All 
 
 The site opens on the shelf of cartridges. Putting one in switches an old television off and on again, and the game's own main menu appears. An invite link (`?room=CODE`) skips all of this and leads straight into the room.
 
-ANUN's menu has six ways to go: **Play with bots** (1 to 11 rivals, three levels), **Play with friends**, **MyDesign**, **Profile and medals**, **How to play** and **Settings**, and **Eject cartridge** back to the shelf. Arrow keys choose, `Enter` opens, `Esc` goes back.
+ANUN's menu has six ways to go: **Play with bots** (1 to 11 rivals, three levels), **Play with friends**, **MyDesign**, **Profile and medals**, **How to play** and **Settings**, and **Eject cartridge** back to the shelf. SpyGrid's menu has the same ways to go. Arrow keys choose, `Enter` opens, `Esc` goes back.
 
 ## How a game with friends works
 
 - **Create a room** gives you a 6-character code and an invite link, `?room=CODE`.
 - The host picks a cartridge on the shelf in the lobby. Everyone else sees the choice and its rules, and can vote for another game.
 - After a match the host chooses **Play again** or **Switch game**, which takes everybody back to the lobby. Friends, bots and votes stay. **Switch game** is also in the in-game menu.
-- The host's browser runs the game. Each guest receives only what that seat may see: in ANUN, their own hand.
+- The host's browser runs the game. Each guest receives only what that seat may see: in ANUN, their own hand; in SpyGrid, the colours of closed words go to captains only. The host's browser holds everything, so a curious host could look.
 - **Keep the host's tab open.** If the host reloads, the room comes back and guests reconnect on their own. If the host closes the tab for good, the game ends.
-- A player who drops out keeps the seat, and a bot-like autopilot moves for them until they return. A guest who joins a running game takes over a bot's seat.
+- A player who drops out keeps the seat, and a bot-like autopilot moves for them until they return. A guest who joins a running game takes over a bot's seat. In SpyGrid a late guest watches until the next match.
 - Empty seats can be filled with bots: Chill, Smart or Ruthless.
 - Everyone in a room needs the same version of the site. After an update, friends with an old tab open have to refresh it.
 
@@ -153,12 +153,28 @@ The usual rules apply. These are the calls ANUN makes where house rules differ:
 - **Nobody can move.** If the deck runs out and everyone is stuck, the lightest hand wins the round.
 - **Scoring (Classic 500).** Numbers count at face value, action cards 20, wilds 50.
 
+## SpyGrid
+
+Captains see which words belong to which team and give one word and a number. Agents vote for the words they think it points at and turn them over. The first team with all its words open wins.
+
+- **Seats.** In the lobby everybody starts in the lounge and picks a place: captain, agent, or just watching. A team needs one captain and at least one agent, people or AI. Teams may be of any size and need not be equal. **Randomize**, **Auto-balance** and **Fill with AI** are there for the host, and never required.
+- **Modes.** Two teams, three teams, or one team against a budget of turns.
+- **Boards.** 4×4, 5×5 or 6×6, with one or two Black Signals. An upright phone shows the 6×6 board as 4 columns of 9, so the words stay readable.
+- **Clues.** One word that is not on the board, not part of a word there and does not contain one. In Ukrainian, forms of the same word count as the same word.
+- **Guesses.** One more than the number, or no limit for 0 and endless. A neutral word ends the turn. A rival's word helps them and ends the turn. The Black Signal ends the match; with three teams it only knocks that team out.
+- **Watching.** A spectator can ask for the captain's view. Whoever has seen the key cannot join a team until the match is over.
+- **Words.** Four packs in English and Ukrainian, about 600 words each, plus your own list. A word does not come back until the chosen packs run out.
+- **AI players** know only the associations they were given. A captain who leads AI agents sees whether they understand the clue.
+
+Keys: arrows walk over the board, `Enter` votes, `R` reveals, `K` shows or hides the keycard.
+
 ## How the code is laid out
 
 | Folder | What is in it |
 | --- | --- |
 | `src/games` | The game registry. `types.ts` is the contract, `cores.ts` the host's list, `index.tsx` the visible list |
 | `src/games/anun` | Everything that is only ANUN: `engine/` (pure, deterministic rules and bots), host driver, animation director, HUD, rule cards |
+| `src/games/spygrid` | Everything that is only SpyGrid: `engine.ts` with the deal, clue check, seats and bots beside it (pure and tested), `words/`, the screen in `ui/` |
 | `src/net` | `HostGame` (the authority, knows no game's rules), message format, and transports |
 | `src/app` | Session, settings, and what is on the screen now |
 | `src/profile` | Levels, medals, statistics, unlocks, designs and packs, the `.anun` file, and `ProfileStorage`: the one interface a cloud save would have to implement |

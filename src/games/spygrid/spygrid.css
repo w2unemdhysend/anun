@@ -1,0 +1,1706 @@
+/* SpyGrid. The board is slate on purpose: nothing on it is brighter than the words themselves. */
+
+.c0 {
+  --c: #d93a2b;
+  --cl: #ff8d75;
+  --cd: #8d1710;
+}
+.c1 {
+  --c: #2b5fe8;
+  --cl: #86adff;
+  --cd: #122f8c;
+}
+.c2 {
+  --c: #0b8560;
+  --cl: #5fe0b1;
+  --cd: #04472f;
+}
+.c3 {
+  --c: #857158;
+  --cl: #cdb999;
+  --cd: #55452f;
+}
+.c4 {
+  --c: #1b151d;
+  --cl: #a48fae;
+  --cd: #000;
+}
+.emblem {
+  display: block;
+  flex: none;
+}
+
+/* ------------------------------------------------------------ the screen */
+
+.spy {
+  --side: clamp(168px, 17vw, 290px);
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / var(--side) minmax(0, 1fr) var(--side);
+  grid-template-areas: 'crews banner aside' 'crews board aside' 'crews dock aside';
+  gap: 10px clamp(10px, 1.4vw, 24px);
+  padding: calc(10px + var(--safe-t)) calc(12px + var(--safe-r)) calc(10px + var(--safe-b)) calc(12px + var(--safe-l));
+  pointer-events: none;
+}
+.spy > * {
+  pointer-events: auto;
+  min-width: 0;
+}
+.spy.behind > * {
+  pointer-events: none;
+}
+.spy .face {
+  display: block;
+  position: relative;
+  flex: none;
+}
+
+/* ------------------------------------------------------------ tiles */
+
+.spy-board {
+  grid-area: board;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: clamp(5px, 0.8vmin, 11px);
+  width: 100%;
+  max-width: 1720px;
+  /* Tiles stay wider than tall, however high the window is. */
+  max-height: calc((100vw - 2 * var(--side)) * 0.72);
+  margin: auto;
+  height: 100%;
+}
+.spy-board.s4 {
+  --cols: 4;
+  --cap: max(34px, 26cqh);
+}
+.spy-board.s5 {
+  --cols: 5;
+  --cap: max(30px, 26cqh);
+}
+.spy-board.s6 {
+  --cols: 6;
+  --cap: max(26px, 26cqh);
+}
+.tile {
+  container: tile / size;
+  position: relative;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  cursor: default;
+  color: #f6f0e4;
+  border-radius: 9px;
+}
+.tile:disabled {
+  opacity: 1;
+}
+.tile-in,
+.tile-front,
+.tile-back {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.tile-front {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 3px 3px 6px;
+  background: linear-gradient(#4a5262 0 3px, #3b4251 3px calc(100% - 4px), #232833 0);
+  box-shadow: 0 3px 6px rgb(8 4 8 / 0.45);
+  transition: transform 0.14s ease-out;
+}
+/* fit.ts measures every word, so the type is as large as its tile allows and the word is never cut. */
+.tile b {
+  max-width: 100%;
+  --most: min(var(--cap), 40cqh, 74cqh / var(--lines) / 1.08);
+  font: 800 min(var(--most), calc((100cqw - max(6px, 9cqw)) / var(--ems))) / 1.08 var(--body);
+  text-transform: uppercase;
+  text-align: center;
+  letter-spacing: 0.01em;
+}
+.spy-board.live .tile:not(.open) {
+  cursor: pointer;
+}
+/* On the narrowest phones the hint ends in dots; the line below says it in full. */
+.spy-row input:placeholder-shown {
+  text-overflow: ellipsis;
+}
+@media (hover: hover) {
+  .spy-board.live .tile:not(.open):hover .tile-front {
+    transform: translateY(-3px);
+    background: linear-gradient(#667084 0 3px, #4b5466 3px calc(100% - 4px), #2a303d 0);
+  }
+}
+.tile:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 1px;
+}
+.tile.voted .tile-front {
+  background: linear-gradient(#6b7488 0 3px, #465064 3px calc(100% - 4px), #232833 0);
+}
+.tile.mine .tile-front {
+  box-shadow: inset 0 0 0 2.5px var(--yellow), 0 3px 6px rgb(8 4 8 / 0.45);
+}
+.tile-votes {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  max-width: 100%;
+  height: clamp(13px, 34cqh, 46px);
+}
+.tile-votes .face {
+  height: 100%;
+  aspect-ratio: 1;
+  animation: vote-in 0.24s var(--pop);
+}
+.tile-votes em {
+  font: 800 clamp(10px, 18cqh, 15px) / 1 var(--body);
+  color: var(--yellow-l);
+}
+@keyframes vote-in {
+  from {
+    transform: scale(0.2) translateY(-12px);
+  }
+}
+.tile:has(.tile-votes) b {
+  --most: min(var(--cap), 34cqh, 52cqh / var(--lines) / 1.08);
+}
+/* Low tiles: the word and the faces under it take every pixel. */
+@container tile (max-height: 44px) {
+  .tile-front:has(.tile-votes) {
+    gap: 1px;
+    padding: 2px 3px 5px;
+  }
+  .tile-front:has(.tile-votes) b {
+    --most: min(29cqh, 46cqh / var(--lines));
+    line-height: 1;
+  }
+  .tile-votes {
+    height: 42cqh;
+  }
+}
+
+/* What only a captain sees: a folded corner and an edge. The word keeps the whole middle to itself. */
+.tile-key {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(to top left, var(--c) 0 calc(11px + 7cqh), transparent calc(11.6px + 7cqh)), linear-gradient(var(--c), var(--c)) bottom / 100% 5px no-repeat;
+  box-shadow: inset 0 0 0 1.5px var(--c);
+}
+.tile-key .emblem {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: calc(6px + 6cqh);
+  height: calc(6px + 6cqh);
+  color: #fff;
+}
+.tile-key.c4 {
+  background: linear-gradient(to top left, #000 0 calc(11px + 7cqh), transparent calc(11.6px + 7cqh)), repeating-linear-gradient(115deg, #000 0 7px, var(--yellow) 7px 12px) bottom / 100% 5px no-repeat;
+  box-shadow: inset 0 0 0 1.5px #000;
+}
+.tile-key.c4 .emblem {
+  color: var(--yellow);
+}
+
+/* Face up: one flat colour, the emblem large behind the word. */
+.tile-back {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  padding: 3px 4px 6px;
+  overflow: hidden;
+  color: #fff;
+  background: linear-gradient(var(--cl) 0 3px, var(--c) 3px calc(100% - 4px), var(--cd) 0);
+}
+.tile-back > * {
+  grid-area: 1 / 1;
+}
+.tile-back .emblem {
+  width: min(78cqh, 46cqw);
+  height: min(78cqh, 46cqw);
+  color: var(--cd);
+  opacity: 0.62;
+}
+.tile-back.c4 {
+  background: repeating-linear-gradient(115deg, #000 0 9px, #2b212e 9px 18px);
+  box-shadow: inset 0 0 0 2.5px var(--yellow);
+}
+.tile-back.c4 .emblem {
+  color: var(--yellow);
+  opacity: 0.5;
+}
+.tile-back b {
+  position: relative;
+  text-shadow: 0 1px 0 var(--cd), 0 0 4px var(--cd);
+}
+/* Half a turn away, half a turn back. Nothing stays on a layer of its own afterwards. */
+.tile.open {
+  z-index: 1;
+}
+.tile.open .tile-front {
+  visibility: hidden;
+  animation: tile-away 0.2s ease-in;
+}
+.tile.open .tile-back {
+  animation: tile-over 0.36s 0.2s cubic-bezier(0.2, 1.3, 0.5, 1) backwards;
+}
+@keyframes tile-away {
+  from {
+    visibility: visible;
+    transform: perspective(700px) rotateY(0);
+  }
+  to {
+    visibility: visible;
+    transform: perspective(700px) translateZ(60px) rotateY(90deg);
+  }
+}
+@keyframes tile-over {
+  from {
+    transform: perspective(700px) translateZ(60px) rotateY(-90deg);
+  }
+}
+[data-calm] .tile.open .tile-front {
+  animation: none;
+}
+[data-calm] .tile.open .tile-back {
+  animation: tile-fade 0.4s backwards;
+}
+@keyframes tile-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ------------------------------------------------------------ whose turn, which clue */
+
+.spy-banner {
+  grid-area: banner;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 760px);
+  min-height: 66px;
+  margin: 0 auto;
+  padding: 7px 18px 11px 14px;
+  color: #fff;
+  background: linear-gradient(var(--c) 0 calc(100% - 5px), var(--cd) 0);
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+}
+.spy-banner > .emblem {
+  width: 36px;
+  height: 36px;
+  color: #fff;
+}
+.spy-banner > div {
+  container: say / inline-size;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.spy-banner small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.spy-banner b {
+  font: 850 19px/1.15 var(--display);
+}
+.spy-banner .clue {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: min(27px, calc((100cqw - 56px) / (var(--len) * 0.86)));
+  text-transform: uppercase;
+  animation: clue-in 0.34s var(--pop);
+}
+.spy-banner .clue {
+  transform-origin: 0 50%;
+}
+@keyframes clue-in {
+  from {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+.clue i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 32px;
+  padding: 0 6px;
+  font-size: 22px;
+  color: var(--cd);
+  background: var(--paper);
+  border-radius: 6px;
+}
+.spy-clock {
+  flex: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+}
+.spy-clock i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--paper) calc(var(--left) * 360deg), rgb(0 0 0 / 0.3) 0);
+}
+.spy-clock b {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  font-size: 15px;
+  border-radius: 50%;
+  background: var(--cd);
+}
+.spy-clock.late i {
+  background: conic-gradient(var(--yellow) calc(var(--left) * 360deg), rgb(0 0 0 / 0.3) 0);
+}
+.spy-clock.late b {
+  color: var(--yellow);
+}
+.spy-tally {
+  display: none;
+}
+
+/* ------------------------------------------------------------ teams */
+
+.spy-crews {
+  grid-area: crews;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 58px;
+}
+.crew-plate {
+  container: plate / inline-size;
+  min-height: 0;
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  background: rgb(30 12 18 / 0.92);
+  border-left: 5px solid var(--c);
+  border-radius: 4px 9px 9px 4px;
+}
+.crew-plate header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  color: #fff;
+  background: var(--cd);
+  border-radius: 0 8px 0 0;
+}
+.crew-plate.on header {
+  background: var(--c);
+}
+.crew-plate header .emblem {
+  width: 20px;
+  height: 20px;
+}
+.crew-plate h3 {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(12px, 9cqw, 16px);
+}
+.crew-plate strong {
+  font: 900 24px/1 var(--display);
+  animation: score-in 0.4s var(--pop);
+}
+.crew-plate.out strong {
+  font-size: 13px;
+}
+.crew-plate.out {
+  filter: grayscale(0.85);
+}
+@keyframes score-in {
+  from {
+    transform: scale(1.7);
+  }
+}
+.crew-plate ul {
+  min-height: 0;
+  display: grid;
+  gap: 9px;
+  padding: 9px 9px 9px 11px;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3) transparent;
+}
+.crew-plate li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.crew-plate li .face {
+  width: 32px;
+  height: 32px;
+}
+.crew-plate li.lead .face {
+  width: 40px;
+  height: 40px;
+}
+.crew-plate li > .icon {
+  position: absolute;
+  left: 27px;
+  bottom: -2px;
+  color: var(--yellow);
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000);
+}
+.crew-plate li b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.crew-plate li.me b {
+  color: var(--yellow-l);
+}
+.crew-plate li.away {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+/* ------------------------------------------------------------ key, clues, spectators */
+
+.spy-aside {
+  grid-area: aside;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding-top: 58px;
+}
+.keycard {
+  flex: none;
+  padding: 7px 8px 8px;
+  color: var(--paper);
+  background: rgb(30 12 18 / 0.92);
+  border-radius: 9px;
+}
+.keycard-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: 700 12.5px/1.2 var(--display);
+}
+.keycard:hover .keycard-name {
+  color: var(--yellow-l);
+}
+.keycard-grid {
+  display: grid;
+  gap: 3px;
+  margin-top: 7px;
+}
+.keycard.s4 .keycard-grid {
+  grid-template-columns: repeat(4, 1fr);
+}
+.keycard.s5 .keycard-grid {
+  grid-template-columns: repeat(5, 1fr);
+}
+.keycard.s6 .keycard-grid {
+  grid-template-columns: repeat(6, 1fr);
+}
+.keycard-grid i {
+  display: grid;
+  place-items: center;
+  height: clamp(13px, 2.6vh, 24px);
+  color: #fff;
+  background: var(--c);
+  border-radius: 3px;
+}
+.keycard-grid .c4 {
+  color: var(--yellow);
+  background: #000;
+  box-shadow: inset 0 0 0 1px var(--yellow);
+}
+.keycard-grid .emblem {
+  width: 62%;
+  height: 62%;
+}
+.keycard-grid .gone {
+  opacity: 0.28;
+}
+.spy-log {
+  flex: 0 1 auto;
+  min-height: 62px;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 9px 9px;
+  background: rgb(30 12 18 / 0.92);
+  border-radius: 9px;
+}
+.spy-log h3 {
+  flex: none;
+  margin-bottom: 5px;
+  font-size: 13px;
+}
+.spy-log p {
+  font-size: 13px;
+  color: var(--paper-2);
+}
+.spy-log ol {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 5px;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3) transparent;
+}
+.spy-log li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 6px;
+  font-size: 13.5px;
+  line-height: 1.2;
+}
+.spy-log li > .emblem {
+  color: var(--cl);
+}
+.spy-log li b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}
+.spy-log li > i {
+  display: inline-flex;
+  font-weight: 800;
+  color: var(--cl);
+}
+.spy-log li > i .icon {
+  width: 17px;
+  height: 17px;
+}
+.spy-log li > span {
+  display: flex;
+  gap: 2px;
+}
+.spy-log em {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  color: #fff;
+  background: var(--c);
+  border-radius: 3px;
+}
+.spy-log em.c4 {
+  color: var(--yellow);
+}
+.spy-watchers {
+  flex: none;
+  padding: 7px 9px 8px;
+  background: rgb(30 12 18 / 0.92);
+  border-radius: 9px;
+}
+.spy-watchers small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--paper-2);
+}
+.spy-watchers ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.spy-watchers .face {
+  width: 30px;
+  height: 30px;
+}
+.spy .fps {
+  position: static;
+  align-self: flex-end;
+}
+.spy .perf-offer {
+  flex: none;
+  flex-wrap: wrap;
+}
+
+/* ------------------------------------------------------------ controls */
+
+.spy-dock {
+  grid-area: dock;
+  width: min(100%, 760px);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+.spy-row {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 8px;
+  min-height: 54px;
+}
+.spy-row .btn {
+  min-width: 0;
+  min-height: 54px;
+}
+.spy-row .reveal {
+  flex: 1 1 60%;
+  max-width: 460px;
+}
+.spy-row .reveal small {
+  display: block;
+}
+.spy-row .end {
+  flex: 0 1 auto;
+}
+.spy-row.choices {
+  flex-wrap: wrap;
+}
+.spy-row.choices .btn {
+  flex: 0 1 auto;
+  min-width: min-content;
+}
+.spy-row .join {
+  --face: var(--c);
+  --edge: var(--cd);
+  --text: #fff;
+}
+.spy-row .join .emblem {
+  width: 20px;
+  height: 20px;
+}
+.spy-row .join > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.spy-row.waiting {
+  align-items: center;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow: 0 2px 0 var(--ink), 0 0 10px var(--ink);
+}
+.spy-row input {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 14px;
+  /* Below 16 px Safari zooms into the page. */
+  font: 800 clamp(16px, 2.2vw, 20px) / 1 var(--body);
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 9px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.spy-row input::placeholder {
+  text-transform: none;
+  font-weight: 600;
+  font-size: 0.86em;
+  color: #7b5a4e;
+}
+.spy-row input:focus {
+  outline: 3px solid var(--yellow);
+  outline-offset: 0;
+}
+.spy-row input.bad {
+  border-color: var(--red);
+}
+.spy-count {
+  flex: none;
+  display: flex;
+  align-items: center;
+  background: var(--ink-2);
+  border-radius: 9px;
+}
+.spy-count button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 100%;
+}
+.spy-count button:hover:not(:disabled) {
+  color: var(--yellow-l);
+}
+.spy-count button:disabled {
+  opacity: 0.35;
+}
+.spy-count output {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  font: 900 25px/1 var(--display);
+}
+/* One line that everything has to say in turn. */
+.spy-say {
+  container-type: inline-size;
+  display: grid;
+  align-items: center;
+  min-height: 34px;
+}
+.spy-say > * {
+  grid-area: 1 / 1;
+  justify-self: center;
+}
+.spy-say p {
+  padding: 3px 12px 4px;
+  text-align: center;
+  text-wrap: balance;
+  font-size: 13.5px;
+  line-height: 1.2;
+  background: rgb(30 12 18 / 0.85);
+  border-radius: 7px;
+}
+.spy-say p:empty {
+  display: none;
+}
+.spy-say p.bad {
+  color: var(--ink);
+  background: var(--yellow);
+}
+.spy-say:has(.toast) p {
+  visibility: hidden;
+}
+
+.tray.free {
+  right: calc(10px + var(--safe-r));
+  top: calc(66px + var(--safe-t));
+  width: min(340px, 100vw - 20px);
+  max-height: min(420px, 100dvh - 80px);
+}
+
+/* ------------------------------------------------------------ effects */
+
+.spy-shock {
+  width: var(--size);
+  height: var(--size);
+  border-color: var(--cl);
+  border-width: clamp(6px, calc(var(--size) * 0.06), 16px);
+}
+.spy-vignette {
+  width: 100vw;
+  height: 100vh;
+  background: radial-gradient(circle, transparent 22%, rgb(0 0 0 / 0.55) 60%, #000 100%);
+}
+.spy-shard {
+  width: var(--size);
+  height: var(--size);
+  background: linear-gradient(135deg, #5b4a62, #120c14 45%);
+  clip-path: polygon(50% 0, 100% 78%, 18% 100%);
+}
+.spy-shard.s1 {
+  background: linear-gradient(135deg, var(--yellow), #8a5a00 60%);
+  clip-path: polygon(0 12%, 88% 0, 62% 100%);
+}
+.spy-shard.s2 {
+  clip-path: polygon(20% 0, 100% 40%, 70% 100%, 0 68%);
+}
+
+/* ------------------------------------------------------------ results */
+
+.score-head .over-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(58px, 12vh, 96px);
+  aspect-ratio: 1;
+  color: #fff;
+  background: var(--c);
+  border: 5px solid var(--paper);
+  border-radius: 14px;
+  animation: score-in 0.5s var(--pop);
+}
+.over-mark .emblem {
+  width: 62%;
+  height: 62%;
+}
+.over-mark.c4 {
+  color: var(--yellow);
+}
+.over-teams {
+  display: grid;
+  gap: 7px;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3) transparent;
+}
+.over-team {
+  display: grid;
+  grid-template-columns: 26px minmax(120px, 210px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 9px 16px 13px 13px;
+  color: #fff;
+  background: linear-gradient(var(--cd) 0 calc(100% - 4px), #000 0);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  animation: row-in 0.3s ease-out backwards;
+  animation-delay: calc(var(--i) * 0.08s + 0.15s);
+}
+.over-team.won {
+  background: linear-gradient(var(--c) 0 calc(100% - 4px), var(--cd) 0);
+}
+.over-team > b {
+  font: 800 16px/1.2 var(--display);
+}
+.over-team ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.over-team li {
+  position: relative;
+}
+.over-team .face {
+  display: block;
+  width: 38px;
+  height: 38px;
+}
+.over-team li .icon {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  color: var(--yellow);
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000);
+}
+.over-team strong {
+  font: 900 21px/1 var(--display);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ free seating in the lobby */
+
+.places {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3) transparent;
+}
+.places > * {
+  flex: none;
+}
+.places-tools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.places-tools .btn {
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 58px;
+  padding-inline: 4px;
+  gap: 3px;
+  font-size: clamp(9.5px, 2.7vw, 11px);
+  line-height: 1.1;
+}
+.team {
+  padding: 8px 9px 10px;
+  background: var(--cd);
+  border-left: 5px solid var(--c);
+  border-radius: 4px 11px 11px 4px;
+}
+.team.lounge {
+  --c: var(--ink-3);
+  --cd: rgb(33 9 14 / 0.75);
+}
+.team h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+  font-size: 15px;
+  line-height: 1.2;
+  color: #fff;
+}
+.team h3 span {
+  flex: 1;
+  min-width: 0;
+}
+.team h3 .emblem {
+  width: 19px;
+  height: 19px;
+  color: var(--cl);
+}
+.team h3 em {
+  font-size: 15px;
+  color: var(--yellow-l);
+}
+.team > p {
+  margin: -2px 0 8px;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--paper-2);
+}
+.crew .team ul {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(56px, auto);
+  gap: 6px;
+  overflow: visible;
+}
+/* The captain's place is the wide one on top. */
+.team .led,
+.team .place.must:first-child {
+  grid-column: 1 / -1;
+}
+.led {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+.crew .team .led ul {
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.led-mark {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 34px;
+  color: var(--yellow);
+}
+.led-mark button {
+  padding: 6px 8px;
+  font: 650 12px/1.1 var(--body);
+  color: #fff;
+  background: rgb(0 0 0 / 0.3);
+  border-radius: 6px;
+}
+.led-mark button:hover {
+  background: rgb(0 0 0 / 0.5);
+}
+.crew .seat.free.place {
+  color: #fff;
+  background: rgb(255 255 255 / 0.12);
+}
+.crew .seat.free.place.must {
+  box-shadow: inset 0 0 0 2px var(--cl);
+}
+.seat.free.place > button {
+  min-width: 0;
+  padding: 4px 6px;
+  gap: 6px;
+  font-size: 13.5px;
+  line-height: 1.15;
+  opacity: 1;
+}
+.seat.free.place > button.bot {
+  flex: 0 0 44px;
+  padding: 0;
+  background: rgb(0 0 0 / 0.22);
+}
+.seat.free.place > button.bot:only-child {
+  flex: 1;
+}
+.rivals-teams {
+  grid-column: span 2;
+}
+.rivals-teams b {
+  display: block;
+  font: 750 16px/1.2 var(--display);
+}
+.rivals-teams small {
+  font-size: 13.5px;
+  color: #5e3029;
+}
+
+/* ------------------------------------------------------------ rule cards */
+
+.rule.wide {
+  grid-column: span 2;
+}
+@container board (min-width: 560px) and (max-width: 799px) {
+  .rule.wide:last-child {
+    grid-column: 1 / -1;
+  }
+}
+.board-lang {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 10px 5px 0;
+  padding-top: 9px;
+  border-top: 2px solid var(--paper-3);
+}
+.rule .board-lang p {
+  flex: 1 1 150px;
+  min-height: 0;
+  margin: 0;
+  display: grid;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.board-lang b {
+  font: 750 13px/1.25 var(--display);
+  color: var(--ink);
+}
+.rule .board-lang .pips {
+  flex: 1 1 170px;
+  margin: 0;
+}
+@container board (max-width: 299px) {
+  .rule.wide {
+    grid-column: auto;
+  }
+}
+.own-words {
+  position: relative;
+  flex: none;
+  display: block;
+  width: calc(100% - 10px);
+  min-height: 74px;
+  margin: 0 5px;
+  padding: 8px 10px;
+  resize: none;
+  font: 500 16px/1.3 var(--body);
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--paper-3);
+  border-radius: 9px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.own-words:focus {
+  outline: 3px solid var(--blue);
+  border-color: transparent;
+}
+.rule .pips[role='group'] {
+  flex-wrap: wrap;
+}
+.rule .pips[role='group'] button {
+  flex: 1 1 22%;
+  min-width: max-content;
+}
+
+.sg-size .pop {
+  animation: sg-pop 3.6s calc(var(--i) * 0.03s) infinite;
+}
+@keyframes sg-pop {
+  0%,
+  8%,
+  100% {
+    transform: none;
+  }
+  4% {
+    transform: translateY(-4px);
+  }
+}
+.sg-black .throb {
+  animation: sg-throb 1.8s ease-in-out infinite;
+}
+@keyframes sg-throb {
+  50% {
+    transform: scale(1.08) rotate(3deg);
+  }
+}
+.sg-timer .hand {
+  animation: sg-hand 6s linear infinite;
+}
+@keyframes sg-hand {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.sg-custom .ink-line {
+  stroke-dasharray: 100;
+  animation: sg-ink 3.4s ease-in-out infinite;
+}
+@keyframes sg-ink {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  55%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+[data-calm] :is(.sg-size, .sg-black) * {
+  animation: none;
+}
+
+/* ------------------------------------------------------------ the main menu */
+
+.logo-tile {
+  animation: logo-drop 0.5s calc(var(--i) * 0.05s) var(--pop) backwards;
+}
+@keyframes logo-drop {
+  from {
+    transform: translateY(-60px);
+    opacity: 0;
+  }
+}
+.spy-show {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
+  gap: 14px;
+  padding: 12px clamp(12px, 3vw, 54px) 22px;
+}
+.spy-show .spy-board {
+  grid-area: auto;
+  height: auto;
+  aspect-ratio: 1.75;
+  max-width: min(100%, 118vh, 1100px);
+  max-height: 100%;
+  gap: clamp(5px, 1vmin, 12px);
+}
+.spy-show > p {
+  font: 750 clamp(14px, 1.5vw, 20px) / 1.2 var(--display);
+  text-align: center;
+  text-shadow: 0 2px 0 var(--ink), 0 0 12px var(--ink);
+}
+
+/* ------------------------------------------------------------ smaller screens */
+
+@media (max-width: 1100px) {
+  .spy-row .btn {
+    padding-inline: 14px;
+    font-size: 14px;
+  }
+  .spy-say p {
+    font-size: 12.5px;
+  }
+}
+
+/* Upright: one column. The teams go under the board, and a board of 36 becomes four columns wide. */
+@media (max-width: 980px) and (orientation: portrait), (max-width: 620px) {
+  .spy {
+    grid-template: 48px max-content minmax(0, 1fr) repeat(4, max-content) / minmax(0, 1fr) auto;
+    grid-template-areas: 'tally tally' 'banner banner' 'board board' 'dock dock' 'crews key' 'log key' 'rest rest';
+    gap: 7px 6px;
+    padding-inline: calc(8px + var(--safe-l)) calc(8px + var(--safe-r));
+    padding-bottom: calc(8px + var(--safe-b));
+  }
+  .spy-tally {
+    grid-area: tally;
+    pointer-events: none;
+    justify-self: center;
+    align-self: center;
+    display: flex;
+    gap: 5px;
+  }
+  .spy-tally span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 8px 6px;
+    font: 850 17px/1 var(--display);
+    color: #fff;
+    background: var(--cd);
+    border-radius: 7px;
+  }
+  .spy-tally .on {
+    background: var(--c);
+    box-shadow: 0 0 0 2px var(--paper);
+  }
+  .spy-tally .out {
+    opacity: 0.5;
+    text-decoration: line-through;
+  }
+  .spy-tally .emblem {
+    width: 14px;
+    height: 14px;
+  }
+  .spy-board {
+    max-height: 112vw;
+    gap: 5px;
+  }
+  .spy-banner {
+    min-height: 58px;
+    padding: 5px 12px 9px;
+    gap: 10px;
+  }
+  .spy-banner > .emblem {
+    width: 28px;
+    height: 28px;
+  }
+  .spy-banner small {
+    font-size: 12.5px;
+  }
+  .spy-banner b {
+    font-size: 16px;
+  }
+  .spy-banner .clue {
+    font-size: min(22px, calc((100cqw - 50px) / (var(--len) * 0.86)));
+  }
+  .clue i {
+    height: 27px;
+    min-width: 32px;
+    font-size: 18px;
+  }
+  .spy-row,
+  .spy-row .btn {
+    min-height: 50px;
+  }
+  .spy-crews {
+    flex-direction: row;
+    gap: 6px;
+    padding: 0;
+  }
+  .crew-plate {
+    flex: 1 1 0;
+    min-width: 0;
+    max-height: 116px;
+  }
+  .crew-plate header {
+    display: none;
+  }
+  .crew-plate ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px 9px;
+    padding: 6px 6px 6px 8px;
+  }
+  .crew-plate li {
+    gap: 7px;
+    max-width: 100%;
+  }
+  .crew-plate li .face,
+  .crew-plate li.lead .face {
+    width: 28px;
+    height: 28px;
+  }
+  .crew-plate li > .icon {
+    left: 18px;
+    bottom: -3px;
+  }
+  .crew-plate li b {
+    max-width: 56px;
+    font-size: 12px;
+  }
+  .spy-crews.n3 li b,
+  .crew-plate:has(li:nth-child(7)) li b {
+    display: none;
+  }
+  /* Its parts take places of their own: the key stands next to the teams and the clues. */
+  .spy-aside {
+    display: contents;
+  }
+  .spy-aside > * {
+    pointer-events: auto;
+  }
+  .spy-aside > :is(.perf-offer, .spy-watchers, .fps) {
+    grid-row: auto;
+    grid-column: 1 / -1;
+  }
+  .keycard {
+    grid-area: key;
+    align-self: start;
+    padding: 5px 7px;
+  }
+  .keycard-name {
+    font-size: 10.5px;
+  }
+  .keycard-grid {
+    width: 92px;
+    gap: 2px;
+    margin: 4px auto 0;
+  }
+  .keycard-grid i {
+    height: 9px;
+  }
+  .keycard-grid .emblem {
+    width: 7px;
+    height: 7px;
+  }
+  .spy-log {
+    grid-area: log;
+    min-width: 0;
+    min-height: 34px;
+    flex-direction: row;
+    align-items: center;
+    gap: 9px;
+    padding: 5px 9px;
+  }
+  .spy-log h3 {
+    margin: 0;
+    font-size: 11px;
+  }
+  .spy-log p {
+    font-size: 12px;
+  }
+  /* The newest clue comes first. */
+  .spy-log ol {
+    flex: 1;
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    gap: 12px;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+  .spy-log li {
+    flex: none;
+    flex-wrap: nowrap;
+    font-size: 12.5px;
+  }
+  .spy-watchers {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+  }
+  .spy-watchers small {
+    font-size: 0;
+    gap: 0;
+  }
+  .spy-watchers ul {
+    flex-wrap: nowrap;
+    margin: 0;
+    max-width: 30vw;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+  .spy-watchers .face {
+    width: 24px;
+    height: 24px;
+  }
+  .spy .fps {
+    justify-self: end;
+  }
+}
+@container plate (max-width: 150px) {
+  .crew-plate li b {
+    display: none;
+  }
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  .crew-plate:has(li:nth-child(5)) li b {
+    display: none;
+  }
+  /* Tiles never get lower than a line of type and a row of faces. On a tiny phone the page scrolls instead: teams and clues lie below. */
+  .spy {
+    overflow: hidden auto;
+    scrollbar-width: none;
+    grid-template-rows: 48px max-content minmax(var(--low), 1fr) repeat(4, max-content);
+    --low: 210px;
+  }
+  .spy[data-size='6'] {
+    --low: 318px;
+  }
+  .spy-board.s6 {
+    --cols: 4;
+    max-height: none;
+  }
+  .spy-row.choices .btn {
+    flex: 1 1 26%;
+    min-height: 46px;
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+  .spy-row.choices .join .icon {
+    display: none;
+  }
+  /* Five columns leave a long word little room: its letters stand closer and stay tall. */
+  .s5 .tile.long b {
+    --most: min(12.5px, 40cqh);
+    max-width: none;
+    white-space: nowrap;
+    font-size: min(var(--most), calc((100cqw - 6px) / var(--ems) / 0.78));
+    transform: scaleX(0.78);
+  }
+  .spy-row .send {
+    flex: none;
+    width: 54px;
+    padding-inline: 0;
+  }
+  .spy-row .send > span:last-child {
+    display: none;
+  }
+  .spy-count button {
+    width: 40px;
+  }
+  .keycard.s6 .keycard-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .over-team {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+  }
+  .over-team ul {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .over-team .face {
+    width: 32px;
+    height: 32px;
+  }
+}
+@media (max-width: 400px) {
+  .spy-crews.n3 .crew-plate ul {
+    gap: 3px;
+    padding-inline: 4px;
+  }
+  .spy-crews.n3 .crew-plate li .face,
+  .spy-crews.n3 .crew-plate li.lead .face {
+    width: 24px;
+    height: 24px;
+  }
+  .spy-row input {
+    padding-inline: 9px;
+  }
+  .spy-tally {
+    gap: 4px;
+  }
+  .spy-tally:has(:nth-child(3)) span {
+    gap: 3px;
+    padding: 4px 5px 5px;
+    font-size: 14px;
+  }
+  .spy-tally:has(:nth-child(3)) .emblem {
+    width: 11px;
+    height: 11px;
+  }
+}
+/* A short upright phone keeps the big things: board, clue and buttons. */
+@media (max-width: 560px) and (orientation: portrait) and (max-height: 720px) {
+  .keycard-grid {
+    display: none;
+  }
+  .crew-plate {
+    max-height: 40px;
+  }
+  .crew-plate li b {
+    display: none;
+  }
+  .spy-say {
+    min-height: 30px;
+  }
+}
+
+/* A phone on its side: narrow columns left and right, the board in between at full height. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .spy {
+    --side: clamp(112px, 17.5vw, 158px);
+    gap: 5px 8px;
+    padding: calc(5px + var(--safe-t)) calc(8px + var(--safe-r)) calc(5px + var(--safe-b)) calc(8px + var(--safe-l));
+  }
+  .spy-board {
+    max-height: none;
+    gap: 4px;
+  }
+  .spy-crews,
+  .spy-aside {
+    gap: 6px;
+    padding-top: 54px;
+  }
+  .spy-banner {
+    min-height: 44px;
+    padding: 2px 12px 6px;
+    gap: 9px;
+  }
+  .spy-banner > .emblem {
+    width: 24px;
+    height: 24px;
+  }
+  .spy-banner > div {
+    grid-template-columns: minmax(auto, 130px) minmax(0, 1fr);
+    align-items: center;
+    gap: 0 10px;
+  }
+  .spy-banner small {
+    grid-column: 1;
+    font-size: 11.5px;
+    line-height: 1.15;
+  }
+  .spy-banner .who {
+    display: none;
+  }
+  .spy-banner b {
+    grid-area: 1 / 2 / 3 / 3;
+    justify-self: center;
+    font-size: 14px;
+  }
+  .spy-banner .clue {
+    font-size: min(18px, calc((100cqw - 190px) / (var(--len) * 0.86)));
+  }
+  .clue i {
+    height: 24px;
+    min-width: 28px;
+    font-size: 16px;
+  }
+  .spy-clock {
+    width: 36px;
+    height: 36px;
+  }
+  .spy-clock b {
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+  }
+  .spy-dock {
+    gap: 3px;
+  }
+  .spy-row,
+  .spy-row .btn {
+    min-height: 44px;
+  }
+  .spy-say {
+    min-height: 21px;
+  }
+  .spy-say p {
+    padding: 2px 9px;
+    font-size: 11.5px;
+    line-height: 1.15;
+  }
+  .crew-plate header {
+    padding: 3px 7px;
+    gap: 5px;
+  }
+  .crew-plate header .emblem {
+    width: 15px;
+    height: 15px;
+  }
+  .crew-plate h3 {
+    font-size: clamp(9px, 8.6cqw, 11.5px);
+  }
+  .crew-plate strong {
+    font-size: 17px;
+  }
+  .crew-plate ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 5px 6px;
+  }
+  .crew-plate li .face,
+  .crew-plate li.lead .face {
+    width: 25px;
+    height: 25px;
+  }
+  .crew-plate li > .icon {
+    left: 15px;
+    bottom: -3px;
+  }
+  .crew-plate li b {
+    display: none;
+  }
+  .keycard {
+    padding: 5px 7px 6px;
+  }
+  .keycard-name {
+    font-size: 10.5px;
+  }
+  .keycard-grid {
+    gap: 2px;
+    margin-top: 4px;
+  }
+  .keycard-grid i {
+    height: 11px;
+  }
+  .keycard-grid .emblem {
+    width: 8px;
+    height: 8px;
+  }
+  .spy-log {
+    min-height: 44px;
+    padding: 5px 7px;
+  }
+  .spy-log h3 {
+    margin-bottom: 3px;
+    font-size: 11px;
+  }
+  .spy-log :is(li, p) {
+    font-size: 11.5px;
+  }
+  .spy-watchers {
+    padding: 4px 7px 5px;
+  }
+  .spy-watchers small {
+    font-size: 10.5px;
+  }
+  .spy-watchers ul {
+    flex-wrap: nowrap;
+    margin-top: 3px;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+  .spy-watchers .face {
+    width: 22px;
+    height: 22px;
+  }
+  .score-head .over-mark {
+    width: 46px;
+    border-width: 3px;
+    border-radius: 9px;
+  }
+  .over-team {
+    padding-block: 5px 9px;
+  }
+  .over-team .face {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* The keyboard is up: the board and the clue share what is left. */
+[data-typing] .spy {
+  bottom: var(--keyboard);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+[data-typing] .spy > :is(.spy-crews, .spy-aside) {
+  display: none;
+}
+@media (max-width: 980px) and (orientation: portrait), (max-width: 620px) {
+  [data-typing] .spy {
+    grid-template: 48px auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    grid-template-areas: 'tally' 'banner' 'board' 'dock';
+    row-gap: 6px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  [data-typing] .spy {
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    grid-template-areas: 'banner' 'board' 'dock';
+    padding-inline: calc(110px + var(--safe-l)) calc(110px + var(--safe-r));
+  }
+  [data-typing] .spy-banner {
+    display: none;
+  }
+}

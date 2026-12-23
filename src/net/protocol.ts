@@ -8,7 +8,7 @@ import { BACKS, type BackId } from '../scene/palette';
 import type { StickerRef } from '../stickers/custom';
 
 /** Raise it whenever messages change or a game is added, so that nobody plays with an old version. */
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 /** The room itself. A game may seat fewer. */
 export const ROOM_SEATS = 12;
 export const MAX_NAME = 14;
@@ -55,6 +55,8 @@ export interface LobbySeat extends Flair {
   online: boolean;
   /** Id of the game this guest would like to play next. */
   vote: string | null;
+  /** Place on a team, in games with free seating. null waits in the lounge. */
+  role?: string | null;
 }
 
 export interface LobbyState {
@@ -76,6 +78,8 @@ export type ToHost =
   | { t: 'profile'; profile: Profile }
   | { t: 'act'; action: unknown }
   | { t: 'vote'; game: string | null }
+  /** Takes a place on a team, or leaves it with null. Lobby only. */
+  | { t: 'role'; role: string | null }
   /** Picture of a custom sticker, sent once per connection before its first use. */
   | { t: 'art'; id: string; data: string }
   | { t: 'sticker'; s: StickerRef }

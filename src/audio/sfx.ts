@@ -296,6 +296,55 @@ class Sfx {
     [0, -2, -4, -7].forEach((s, i) => this.tone({ f: 330 * 2 ** (s / 12), dur: 0.34, type: 'triangle', gain: 0.15, at: i * 0.16 }));
   }
 
+  /* ------------------------------------------------------------ word grid */
+
+  /** A tile turns over. */
+  flip(): void {
+    if (!this.ready) return;
+    this.noise({ dur: 0.16, f: 700, to: 3400, q: 1.1, gain: 0.22, attack: 0.05 });
+    this.noise({ dur: 0.05, f: 1500, to: 500, q: 0.8, gain: 0.4, at: 0.2 });
+    this.tone({ f: 190, to: 95, dur: 0.1, gain: 0.32, at: 0.2 });
+  }
+
+  /** The right word. Every further one in a row rings higher. */
+  hit(n: number): void {
+    if (!this.ready) return;
+    const f = 392 * step(Math.min(n - 1, 8));
+    [1, 1.25, 1.5].forEach((k, i) => this.tone({ f: f * k, dur: 0.3, type: 'triangle', gain: 0.12, at: 0.24 + i * 0.06 }));
+    this.tone({ f: 110, to: 46, dur: 0.36, gain: 0.4, at: 0.22 });
+  }
+
+  /** Nobody's word: wood on wood, and that was that. */
+  thud(): void {
+    if (!this.ready) return;
+    this.tone({ f: 128, to: 58, dur: 0.24, gain: 0.55, at: 0.22 });
+    this.noise({ dur: 0.12, f: 320, to: 130, q: 0.7, gain: 0.5, at: 0.22 });
+  }
+
+  /** A rival's word: two short stings. */
+  alarm(): void {
+    if (!this.ready) return;
+    for (const at of [0.22, 0.4]) {
+      this.tone({ f: 622, to: 466, dur: 0.15, type: 'sawtooth', gain: 0.1, at });
+      this.tone({ f: 311, to: 233, dur: 0.15, type: 'square', gain: 0.06, at });
+    }
+  }
+
+  /** The Black Signal: glass, then the floor goes. */
+  blackout(): void {
+    if (!this.ready) return;
+    this.noise({ dur: 0.5, f: 7200, to: 1800, q: 0.6, gain: 0.32, at: 0.2, attack: 0.002 });
+    [2093, 1661, 2637, 1318].forEach((f, i) => this.tone({ f, to: f * 0.8, dur: 0.22, type: 'triangle', gain: 0.07, at: 0.22 + i * 0.045 }));
+    this.tone({ f: 98, to: 27, dur: 1.5, type: 'sawtooth', gain: 0.2, at: 0.3 });
+    this.tone({ f: 62, to: 30, dur: 1.6, gain: 0.6, at: 0.3 });
+  }
+
+  /** A clue goes out over the wire. */
+  transmit(): void {
+    if (!this.ready) return;
+    [880, 1175, 880, 1568].forEach((f, i) => this.tone({ f, dur: 0.055, type: 'square', gain: 0.06, at: i * 0.075 }));
+  }
+
   /* ------------------------------------------------------------ interface */
 
   /** The set goes dark: a switch, the picture falling in, a crackle of static. */

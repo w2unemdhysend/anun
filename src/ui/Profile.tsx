@@ -185,6 +185,7 @@ const Ledger = () => {
     [tr.wild4, s.wild4],
     [tr.stack, s.stack ? `+${s.stack}` : 0],
     [tr.catches, s.catches],
+    [tr.grid, s.gridWins],
   ];
   return (
     <dl class="ledger">

@@ -4,6 +4,7 @@ import './styles.css';
 import './profile.css';
 import './performance.css';
 import './console.css';
+import './games/spygrid/spygrid.css';
 import { effect } from '@preact/signals';
 import { render } from 'preact';
 import { live, showSticker } from './app/live';
@@ -104,6 +105,8 @@ function start(): void {
     if (arena.menu) arena.dress(back);
     document.documentElement.dataset.theme = theme;
   });
+  // A game without cards keeps the table clear, except while the studio shows what the cards look like.
+  effect(() => live.demo!.hide(gameOf(settings.value.game).ownScreen === true && !studio.value));
   // The shelf of cartridges is quiet: a tune belongs to the game that has been put in.
   effect(() => music.play(screen.value === 'hub' ? null : (trial.value?.music ?? profile.outfit.value.music)));
   effect(() => {

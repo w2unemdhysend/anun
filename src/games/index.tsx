@@ -2,11 +2,12 @@ import type { ComponentChildren } from 'preact';
 import type { Dict } from '../i18n/uk';
 import { anun } from './anun';
 import { isGameId, PLANNED, type GameId, type PlannedId } from './cores';
-import { MemesArt, SpiesArt, WordsArt } from './planned';
+import { MemesArt, WordsArt } from './planned';
+import { spygrid } from './spygrid';
 import type { CartTone, GameModule } from './types';
 
 /** Every playable game with everything it shows. The build fails if a game from ./cores is missing here. */
-export const GAMES: Record<GameId, GameModule> = { anun };
+export const GAMES: Record<GameId, GameModule> = { anun, spygrid };
 
 export const gameOf = (id: string): GameModule => GAMES[isGameId(id) ? id : 'anun'];
 
@@ -23,7 +24,6 @@ export interface Cartridge {
 
 const COVERS: Record<PlannedId, { tone: CartTone; Art(): ComponentChildren }> = {
   words: { tone: 'blue', Art: WordsArt },
-  spies: { tone: 'green', Art: SpiesArt },
   memes: { tone: 'yellow', Art: MemesArt },
 };
 

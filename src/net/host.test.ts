@@ -8,7 +8,7 @@ import { stickerId } from '../stickers/custom';
 import { backOf, callOf, OLD_BACKS, PROTOCOL, wireBack, type LobbyState, type Profile, type ToGuest } from './protocol';
 import { BACKS } from '../scene/palette';
 
-/* A tiny hidden-role game. Two spymasters share a key card, everybody else has to do without. */
+/* A tiny hidden-role game. Two captains share a key card, everybody else has to do without. */
 interface Spy {
   key: string[];
   masters: number[];

@@ -1,8 +1,9 @@
 import { go } from '../app/nav';
-import { t } from '../app/settings';
+import { patch, settings, t } from '../app/settings';
 import { modal } from '../app/state';
 import { sfx } from '../audio/sfx';
 import { CARTRIDGES, type Cartridge } from '../games';
+import { isGameId } from '../games/cores';
 import { Logo } from './art';
 import { Btn, KeyHints, LangSwitch, SoundButton } from './bits';
 import { useCode } from './code';
@@ -51,9 +52,10 @@ const BigCart = ({ cart }: { cart: Cartridge }) => {
         <button
           type="button"
           class="quiet"
-          data-first
+          data-first={cart.id === settings.value.game || undefined}
           onClick={() => {
             sfx.insert();
+            if (isGameId(cart.id)) patch({ game: cart.id });
             go('menu');
           }}
         >

@@ -63,6 +63,7 @@ const problemOf = (e: unknown): S.Problem => (e instanceof NetError ? e.code : '
 function startHost(code: string, port: ConstructorParameters<typeof HostGame>[1], restore: ReturnType<typeof savedHost>): void {
   courier.reset();
   host = new HostGame(code, port, { game: settings.value.game, rules: settings.value.gameRules }, restore);
+  host.lang = () => settings.peek().lang;
   send = host.attachLocal(playerToken(), profile(), receive);
 }
 
@@ -95,14 +96,22 @@ export async function createRoom(): Promise<void> {
 export function playSolo(): void {
   leave(true);
   startHost('', null, null);
-  const { bots, botLevel } = settings.value;
-  for (let i = 0; i < bots; i++) host!.addBot(botLevel);
+  const { bots, botLevel, game } = settings.value;
+  if (CORES[game].seating) {
+    // Guessing is the heart of it, so that is where a player starts. Every place can be swapped in the lobby.
+    takePlace('a0');
+    host!.fillRoles(botLevel);
+  } else for (let i = 0; i < bots; i++) host!.addBot(botLevel);
 }
 
 /** The number of bots and how well they play, for the whole table at once. */
 export function setBots(n: number, level: BotLevel): void {
   if (!host || !S.lobby.value) return;
   const bots = S.lobby.value.seats.filter((s) => s.bot);
+  if (CORES[settings.value.game].seating) {
+    for (const b of bots) host.setBot(b.id, level);
+    return patch({ botLevel: level });
+  }
   const { minPlayers, maxPlayers } = CORES[settings.value.game];
   const want = Math.max(minPlayers - 1, Math.min(maxPlayers - 1, n));
   for (const b of bots.slice(want)) host.kick(b.id);
@@ -180,6 +189,8 @@ function receive(m: ToGuest): void {
       break;
     case 'lobby':
       S.lobby.value = m.lobby;
+      // The room's cartridge is the one that is in: leaving the room leads to that game's own menu.
+      if (isGameId(m.lobby.game) && m.lobby.game !== settings.peek().game) patch({ game: m.lobby.game });
       if (!m.lobby.playing) {
         if (S.screen.value === 'game') table.onLeave();
         go('lobby');
@@ -287,18 +298,20 @@ export function sendSticker(s: StickerRef): void {
 }
 /** Suggests a game to the host, or takes the suggestion back. */
 export const vote = (game: string | null): void => send?.({ t: 'vote', game });
+/** Picks a place on a team in the lobby, or gives it up with null. */
+export const takePlace = (role: string | null): void => send?.({ t: 'role', role });
 export const mySeat = (): number => S.lobby.value?.seats.findIndex((s) => s.id === S.myId.value) ?? -1;
 
 export function selectGame(id: string): void {
   host?.selectGame(id);
-  const game = S.lobby.value?.game;
-  if (host && isGameId(game)) patch({ game });
 }
 
 /** Changes the rules of the game on the table and remembers them for next time. */
 export function setRules(p: object): void {
   if (!host || !S.lobby.value) return;
   const rules = host.setRules(p);
+  // On this device every place nobody took belongs to a bot.
+  if (!S.lobby.value.open) host.fillRoles(settings.value.botLevel);
   patch({ gameRules: { ...settings.value.gameRules, [S.lobby.value.game]: rules } });
 }
 

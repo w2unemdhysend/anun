@@ -2,6 +2,21 @@ import type { JSX } from 'preact';
 
 /** One chunky icon family on a 24 unit grid. Everything in the interface uses these, never font glyphs. */
 const P: Record<string, JSX.Element> = {
+  shuffle: <path d="M3 7h3.500c5 0 6 10 11 10H21M3 17h3.500c1.700 0 2.900-1.200 3.900-2.700M13.600 9.700c1-1.500 2.200-2.700 3.900-2.700H21M18 3.800L21.200 7 18 10.200M18 13.800l3.200 3.200-3.200 3.200" />,
+  scales: (
+    <>
+      <path d="M12 3.500v17M7 20.500h10M4 7.500h16" />
+      <path fill="currentColor" d="M4 8l-2.700 6.500h5.400zM20 8l-2.700 6.500h5.400z" />
+    </>
+  ),
+  endless: <path d="M12 12c-2-2.700-3.500-4-5.500-4a4 4 0 0 0 0 8c2 0 3.500-1.300 5.500-4s3.500-4 5.500-4a4 4 0 0 1 0 8c-2 0-3.500-1.300-5.500-4z" />,
+  keycard: (
+    <>
+      <path fill="currentColor" stroke="none" d="M3 3h7.700v7.700H3zM13.300 13.300H21V21h-7.700z" />
+      <path d="M14.300 4.200h5.700v5.700h-5.700zM4 14.300h5.700V20H4z" />
+    </>
+  ),
+  send: <path fill="currentColor" d="M3 4.500L21 12 3 19.500l2.700-6.300L14 12 5.700 10.800z" />,
   link: <path d="M9.5 14.5l5-5M8 11l-2.6 2.600a3.7 3.7 0 0 0 5.2 5.200L13 16.400M11 7.600l2.4-2.400a3.7 3.7 0 0 1 5.2 5.200L16 13" />,
   gear: (
     <>

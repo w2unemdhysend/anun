@@ -20,8 +20,16 @@ export class Demo {
   private color: Color = 0;
   private dir: 1 | -1 = 1;
   private mood = 0;
+  private bare = false;
 
   constructor(private readonly arena: Arena) {}
+
+  /** Clears the table for a game that has no cards, and deals again afterwards. */
+  hide(bare: boolean): void {
+    if (bare === this.bare) return;
+    this.bare = bare;
+    if (this.arena.menu) this.open();
+  }
 
   open(): void {
     const a = this.arena;
@@ -30,12 +38,13 @@ export class Demo {
     this.busy = false;
     a.reset(4, [back, back, back, back]);
     a.menu = true;
+    a.ring.visible(!this.bare);
+    a.spotlight(null);
+    a.recolor(-1, 0);
+    if (this.bare) return;
     a.sync([HAND.length, 5, 7, 6], HAND, 34, [cardId(3, 9), cardId(1, 4), cardId(0, 5)]);
     a.relayout(true);
     a.ring.setDir((this.dir = 1), false);
-    a.ring.visible(true);
-    a.spotlight(null);
-    a.recolor(-1, 0);
   }
 
   /** Throws a card from the hand and draws another one. */

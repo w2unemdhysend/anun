@@ -1,10 +1,11 @@
-import type { ComponentChildren } from 'preact';
+import type { ComponentChildren, FunctionComponent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { back, go } from '../app/nav';
 import { rank } from '../app/profile';
 import { createRoom, leave, playSolo } from '../app/session';
 import { patch, settings, t } from '../app/settings';
 import { invitedTo, modal, openProfile, studio } from '../app/state';
+import { gameOf } from '../games';
 import { CODE_LENGTH } from '../net/adapter';
 import { MAX_NAME } from '../net/protocol';
 import { Logo } from './art';
@@ -62,24 +63,27 @@ const DesignArt = () => (
 
 /* ------------------------------------------------------------ frame shared by both screens */
 
-/** Choices on one side, the player's own table alive on the other. */
-const Deck = ({ cls, children }: { cls: string; children: ComponentChildren }) => (
-  <main class={`deck ${cls}`}>
-    <header class="deck-top">
-      <Logo small />
-      <ProfileCard compact />
-      <LangSwitch />
-      <SoundButton />
-    </header>
-    <section class="deck-side">{children}</section>
-    <TableWindow />
-  </main>
-);
+/** Choices on one side, the player's own table alive on the other. A game without cards shows itself there instead. */
+const Deck = ({ cls, children }: { cls: string; children: ComponentChildren }) => {
+  const Show = gameOf(settings.value.game).menu?.Show as FunctionComponent | undefined;
+  return (
+    <main class={`deck ${cls}`}>
+      <header class="deck-top">
+        <Logo small />
+        <ProfileCard compact />
+        <LangSwitch />
+        <SoundButton />
+      </header>
+      <section class="deck-side">{children}</section>
+      {Show ? <Show /> : <TableWindow />}
+    </main>
+  );
+};
 
 /** The plate the player went through last: coming back, the keyboard stands on it again. */
 let last = 'solo';
 
-const Plate = ({ id, tone, title, text, Art, onClick }: { id: string; tone: Tone; title: string; text: string; Art: () => preact.JSX.Element; onClick: () => void }) => (
+const Plate = ({ id, tone, title, text, Art, onClick }: { id: string; tone: Tone; title: string; text: string; Art: () => ComponentChildren; onClick: () => void }) => (
   <button
     type="button"
     class={`plate ${tone}`}
@@ -98,18 +102,22 @@ const Plate = ({ id, tone, title, text, Art, onClick }: { id: string; tone: Tone
   </button>
 );
 
-/** ANUN's own main menu, reached by putting its cartridge in. */
+/** The main menu of the game whose cartridge has been put in. */
 export const Menu = () => {
   const tr = t.value.menu;
   const nav = useRef<HTMLElement>(null);
+  const game = gameOf(settings.value.game);
+  const { title, menu } = game.text(t.value);
+  const words = menu ?? tr;
+  const art = game.menu;
   useEffect(() => nav.current?.querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true }), []);
   return (
     <Deck cls="main-menu">
-      <Logo />
-      <p class="tagline">{tr.tagline}</p>
-      <nav ref={nav} aria-label="ANUN">
-        <Plate id="solo" tone="red" title={tr.solo} text={tr.soloHint} Art={SoloArt} onClick={playSolo} />
-        <Plate id="friends" tone="blue" title={tr.friends} text={tr.friendsHint} Art={FriendsArt} onClick={() => go('online')} />
+      {art ? <art.Logo /> : <Logo />}
+      <p class="tagline">{words.tagline}</p>
+      <nav ref={nav} aria-label={title}>
+        <Plate id="solo" tone="red" title={words.solo} text={words.soloHint} Art={art?.Solo ?? SoloArt} onClick={playSolo} />
+        <Plate id="friends" tone="blue" title={tr.friends} text={words.friendsHint} Art={art?.Friends ?? FriendsArt} onClick={() => go('online')} />
         <Plate id="design" tone="yellow" title={tr.design} text={tr.designHint} Art={DesignArt} onClick={() => (studio.value = 'packs')} />
         <div class="plate-row">
           <Btn tone="green" icon="medal" onClick={() => openProfile()}>
@@ -151,7 +159,7 @@ export const Online = () => {
           <input value={settings.value.name} maxLength={MAX_NAME} placeholder={tr.menu.defaultName} spellcheck={false} autocomplete="off" onInput={(e) => patch({ name: e.currentTarget.value })} />
         </label>
       )}
-      <Plate id="create" tone="blue" title={tr.menu.create} text={tr.menu.createHint} Art={FriendsArt} onClick={() => void createRoom()} />
+      <Plate id="create" tone="blue" title={tr.menu.create} text={tr.menu.createHint} Art={gameOf(settings.value.game).menu?.Friends ?? FriendsArt} onClick={() => void createRoom()} />
       <form class="plate green join" onSubmit={join}>
         <b>{invitedTo.value ? tr.menu.invited : tr.menu.joinTitle}</b>
         <div class="code-in">

@@ -18,6 +18,8 @@ export const COUNTS = [
   'catches',
   'bluffs',
   'stickers',
+  'gridWins',
+  'gridWords',
 ] as const;
 /** Personal bests. */
 export const PEAKS = ['stack', 'bestRound', 'table', 'combo', 'ownStickers'] as const;
