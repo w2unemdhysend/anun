@@ -3,25 +3,24 @@ import '@fontsource-variable/unbounded';
 import './styles.css';
 import { effect } from '@preact/signals';
 import { render } from 'preact';
-import { Director } from './app/director';
-import { live } from './app/play';
+import { live } from './app/live';
 import * as session from './app/session';
 import { calm, glow, settings, t } from './app/settings';
 import * as state from './app/state';
 import { sfx } from './audio/sfx';
+import { gameOf } from './games';
 import { Arena } from './scene/arena';
 import { loadCustomStickers } from './stickers/pack';
 import { StickerSpam } from './stickers/spam';
 import { mountFx } from './ui/fx';
-import { Hud } from './ui/Hud';
 import { mountInput } from './ui/input';
 import { Lobby } from './ui/Lobby';
 import { Menu } from './ui/Menu';
 import { Modals } from './ui/Modals';
-import { Score } from './ui/Score';
+import { Table } from './ui/Table';
 
 const { boot, table } = session;
-const { clock, hud, layout, modal, pileAt, prompt, scoreboard, screen, trayOpen } = state;
+const { layout, modal, screen, trayOpen } = state;
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
@@ -29,8 +28,7 @@ const App = () => (
   <>
     {screen.value === 'menu' && <Menu />}
     {screen.value === 'lobby' && <Lobby />}
-    {screen.value === 'game' && <Hud />}
-    {screen.value === 'game' && <Score />}
+    {screen.value === 'game' && <Table />}
     <Modals />
   </>
 );
@@ -42,25 +40,21 @@ function start(): void {
   live.arena = arena;
   live.spam = spam;
 
-  arena.onLayout = (l) => {
-    layout.value = l;
-    pileAt.value = arena.toScreen(l.drawPos);
-  };
+  arena.onLayout = (l) => void (layout.value = l);
 
-  table.onGame = (m) => {
-    live.director ??= new Director(arena);
-    live.director.push(m);
+  let running = '';
+  table.onGame = (game, m) => {
+    if (live.stage && running !== game) table.onLeave();
+    running = game;
+    live.stage ??= gameOf(game).mount(arena);
+    live.stage.push(m);
   };
   table.onSticker = (seat, slot) => {
-    if (settings.value.spam && live.director) spam.throw(slot, live.director.seatPx(seat), seat);
+    if (settings.value.spam && live.stage) spam.throw(slot, live.stage.seatPx(seat), seat);
   };
   table.onLeave = () => {
-    live.director?.dispose();
-    live.director = null;
-    hud.value = null;
-    clock.value = null;
-    prompt.value = null;
-    scoreboard.value = false;
+    live.stage?.dispose();
+    live.stage = null;
     trayOpen.value = false;
     modal.value = null;
     arena.attract();
@@ -84,15 +78,6 @@ function start(): void {
     if (q === quality) return;
     quality = q;
     arena.setQuality(q);
-  });
-  // The last five seconds of my own turn are audible.
-  effect(() => {
-    const c = clock.value;
-    const v = hud.peek()?.view;
-    if (!c || !v || v.turn !== v.me || v.phase === 'roundEnd' || v.phase === 'matchEnd') return;
-    const left = c.end - performance.now();
-    const ids = [5, 4, 3, 2, 1].filter((s) => left > s * 1000).map((s) => setTimeout(() => sfx.tick(s <= 2), left - s * 1000));
-    return () => ids.forEach(clearTimeout);
   });
 
   let pending = 0;
@@ -119,7 +104,7 @@ document.addEventListener('click', (e) => {
   const button = (e.target as HTMLElement).closest('button, a.btn');
   if (!button) return;
   if (!button.matches('.quiet, .switch, [role=radio]')) sfx.click();
-  // Otherwise Space would press the last clicked button again instead of calling ANUN!
+  // Otherwise Space would press the last clicked button again instead of reaching the game.
   if (e.detail > 0 && screen.value === 'game') (document.activeElement as HTMLElement | null)?.blur();
 });
 // A file dropped next to a drop zone must not replace the game.

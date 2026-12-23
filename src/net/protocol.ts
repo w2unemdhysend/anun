@@ -1,7 +1,10 @@
-import type { Action, BotLevel, EngineError, GameEvent, PlayerView, Rules } from '../engine';
+import type { BotLevel, GameMessage } from '../games/types';
 import type { BackId } from '../scene/palette';
 
-export const PROTOCOL = 1;
+/** Raise it whenever messages change or a game is added, so that nobody plays with an old version. */
+export const PROTOCOL = 2;
+/** The room itself. A game may seat fewer. */
+export const ROOM_SEATS = 12;
 export const MAX_NAME = 14;
 /** Avatars are cropped to 128px WebP/JPEG before sending; anything larger is refused. */
 export const MAX_AVATAR = 40_000;
@@ -22,12 +25,17 @@ export interface LobbySeat {
   bot: BotLevel | null;
   host: boolean;
   online: boolean;
+  /** Id of the game this guest would like to play next. */
+  vote: string | null;
 }
 
 export interface LobbyState {
   code: string;
   seats: LobbySeat[];
-  rules: Rules;
+  /** The game on the table or about to be. */
+  game: string;
+  /** Rules of that game. */
+  rules: unknown;
   playing: boolean;
   /** false when the room only exists on this device. */
   open: boolean;
@@ -38,7 +46,8 @@ export type RefuseReason = 'full' | 'version' | 'playing' | 'kicked';
 export type ToHost =
   | { t: 'hello'; v: number; token: string; profile: Profile }
   | { t: 'profile'; profile: Profile }
-  | { t: 'act'; action: Action }
+  | { t: 'act'; action: unknown }
+  | { t: 'vote'; game: string | null }
   | { t: 'sticker'; slot: number }
   | { t: 'ping' }
   | { t: 'bye' };
@@ -47,9 +56,10 @@ export type ToGuest =
   | { t: 'welcome'; id: string }
   | { t: 'lobby'; lobby: LobbyState }
   | { t: 'avatar'; id: string; data: string }
-  | { t: 'game'; seq: number; view: PlayerView; events: GameEvent[]; left: number | null; resync: boolean }
+  /** view and events are already cut down to what this one player may know. */
+  | ({ t: 'game'; game: string } & Omit<GameMessage, 'at'>)
   | { t: 'sticker'; seat: number; slot: number }
-  | { t: 'reject'; error: EngineError }
+  | { t: 'reject'; error: string }
   | { t: 'refused'; reason: RefuseReason }
   | { t: 'pong' }
   | { t: 'bye' };

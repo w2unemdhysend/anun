@@ -1,0 +1,46 @@
+import type { GameCore } from '../types';
+import { AnunDriver } from './driver';
+import { applyAction, createMatch, DEFAULT_RULES, eventsFor, MAX_PLAYERS, MIN_PLAYERS, viewFor, type Action, type GameEvent, type GameState, type PlayerView, type Rules } from './engine';
+import { eventsSeconds } from './timing';
+
+const STACKING: readonly Rules['stacking'][] = ['off', 'same', 'progressive'];
+const FORMATS: readonly Rules['format'][] = ['quick', 'classic'];
+const TIMERS: readonly Rules['timer'][] = [0, 10, 15, 20, 30];
+
+function cleanRules(raw: unknown): Rules {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Rules>;
+  const d = DEFAULT_RULES;
+  const flag = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
+  const oneOf = <T>(v: T | undefined, list: readonly T[], fallback: T): T => (list.includes(v as T) ? (v as T) : fallback);
+  return {
+    stacking: oneOf(r.stacking, STACKING, d.stacking),
+    sevenZero: flag(r.sevenZero, d.sevenZero),
+    jumpIn: flag(r.jumpIn, d.jumpIn),
+    drawToMatch: flag(r.drawToMatch, d.drawToMatch),
+    forcePlay: flag(r.forcePlay, d.forcePlay),
+    bluffing: flag(r.bluffing, d.bluffing),
+    format: oneOf(r.format, FORMATS, d.format),
+    timer: oneOf(r.timer, TIMERS, d.timer),
+  };
+}
+
+/** ANUN as the host runs it. The rules themselves live in ./engine. */
+export const anun: GameCore<GameState, Action, GameEvent, PlayerView, Rules> = {
+  id: 'anun',
+  minPlayers: MIN_PLAYERS,
+  maxPlayers: MAX_PLAYERS,
+  defaultRules: DEFAULT_RULES,
+  cleanRules,
+  create: createMatch,
+  reduce: applyAction,
+  claim: (raw, seat, host) => {
+    const action = raw as Action;
+    if (action.type === 'nextRound') return host ? { type: 'nextRound' } : null;
+    // The sender never gets to say which seat it is.
+    return { ...action, seat };
+  },
+  viewFor,
+  eventsFor,
+  seconds: eventsSeconds,
+  driver: (table) => new AnunDriver(table),
+};

@@ -1,14 +1,15 @@
 import { useState } from 'preact/hooks';
-import { copyInvite, host, leave } from '../app/session';
+import { copyInvite, host, leave, setRules } from '../app/session';
 import { t } from '../app/settings';
 import { lobby, modal, myId, pictures } from '../app/state';
-import { DECK_SIZE, decksFor, MAX_PLAYERS, MIN_PLAYERS, type BotLevel } from '../engine';
-import type { LobbySeat } from '../net/protocol';
+import { gameOf } from '../games';
+import type { BotLevel } from '../games/types';
+import { ROOM_SEATS, type LobbySeat } from '../net/protocol';
 import { Avatar, CardThumb, Logo } from './art';
 import { Btn, LangSwitch, SoundButton } from './bits';
 import { Icon } from './icons';
 import { LookPanel } from './Look';
-import { RuleCards } from './RuleCards';
+import { Shelf } from './Shelf';
 
 const LEVELS: BotLevel[] = ['chill', 'smart', 'ruthless'];
 
@@ -63,7 +64,12 @@ export const Lobby = () => {
   if (!room) return null;
   const tr = t.value;
   const hosting = !!host;
+  const game = gameOf(room.game);
   const n = room.seats.length;
+  const chairs = Math.min(ROOM_SEATS, game.maxPlayers);
+  const free = Math.max(0, chairs - n);
+  const note = game.note?.(tr, n);
+  const blocked = n < game.minPlayers ? tr.lobby.needPlayers(game.minPlayers) : n > game.maxPlayers ? tr.lobby.tooMany(game.maxPlayers) : null;
   const copy = async (): Promise<void> => {
     if (!(await copyInvite())) return;
     setCopied(true);
@@ -94,6 +100,8 @@ export const Lobby = () => {
         </div>
       </header>
 
+      <Shelf />
+
       <nav class="tabs" role="tablist">
         {(['players', 'rules', 'look'] as const).map((id) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} class={`${tab === id ? 'on' : ''} tab-${id}`} onClick={() => setTab(id)}>
@@ -108,14 +116,14 @@ export const Lobby = () => {
         <h2>
           {tr.lobby.players}
           <em>
-            {n}/{MAX_PLAYERS}
+            {n}/{chairs}
           </em>
         </h2>
         <ul>
           {room.seats.map((s) => (
             <SeatTile key={s.id} seat={s} hosting={hosting} />
           ))}
-          {Array.from({ length: MAX_PLAYERS - n }, (_, i) => (
+          {Array.from({ length: free }, (_, i) => (
             <li key={`free${i}`} class="seat free">
               {hosting ? (
                 <button type="button" onClick={() => host?.addBot('smart')}>
@@ -128,28 +136,28 @@ export const Lobby = () => {
             </li>
           ))}
         </ul>
-        {hosting && n < MAX_PLAYERS && (
-          <Btn tone="ink" icon="robot" cls="fill" onClick={() => LEVELS.length && Array.from({ length: MAX_PLAYERS - n }, (_, i) => host?.addBot(LEVELS[i % 3]!))}>
+        {hosting && free > 0 && (
+          <Btn tone="ink" icon="robot" cls="fill" onClick={() => Array.from({ length: free }, (_, i) => host?.addBot(LEVELS[i % 3]!))}>
             {tr.lobby.fill}
           </Btn>
         )}
       </section>
 
       <section class="board">
-        {tab === 'look' ? <LookPanel /> : <RuleCards rules={room.rules} locked={!hosting} />}
+        {tab === 'look' ? <LookPanel /> : <game.RuleCards rules={room.rules} locked={!hosting} set={setRules} />}
       </section>
 
       <footer class="lobby-foot">
         <p>
           <Icon name="cards" size={20} />
           <span>
-            <b>{tr.lobby.deck(decksFor(n) * DECK_SIZE)}</b>
-            <small>{hosting ? tr.lobby.doubleDeck : tr.lobby.hostOnly}</small>
+            <b>{note?.title ?? game.text(tr).title}</b>
+            <small>{hosting ? note?.text : tr.lobby.hostOnly}</small>
           </span>
         </p>
         {hosting ? (
-          <Btn tone="red" cls="start" icon="play" disabled={n < MIN_PLAYERS} onClick={() => host?.start()}>
-            {n < MIN_PLAYERS ? tr.lobby.needPlayers : tr.lobby.start}
+          <Btn tone="red" cls="start" icon="play" disabled={blocked !== null} onClick={() => host?.start()}>
+            {blocked ?? tr.lobby.start}
           </Btn>
         ) : (
           <div class="waiting">

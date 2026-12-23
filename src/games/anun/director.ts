@@ -1,4 +1,13 @@
-import { sfx } from '../audio/sfx';
+import { live } from '../../app/live';
+import { calm, settings, t } from '../../app/settings';
+import { layout, lobby } from '../../app/state';
+import { sfx } from '../../audio/sfx';
+import type { Arena } from '../../scene/arena';
+import { SUITS } from '../../scene/palette';
+import type { Mood } from '../../scene/reaction';
+import { stickers } from '../../stickers/pack';
+import * as fx from '../../ui/fx';
+import type { GameMessage } from '../types';
 import {
   canJumpIn,
   canPlay,
@@ -11,16 +20,8 @@ import {
   sortHand,
   type GameEvent,
   type PlayerView,
-} from '../engine';
-import type { ToGuest } from '../net/protocol';
-import type { Arena } from '../scene/arena';
-import type { Mood } from '../scene/reaction';
-import { SUITS } from '../scene/palette';
-import { stickers } from '../stickers/pack';
-import * as fx from '../ui/fx';
-import { live } from './play';
-import { calm, settings, t } from './settings';
-import { clock, hud, layout, lobby, patchHud, prompt, scoreboard } from './state';
+} from './engine';
+import { clock, hud, patchHud, prompt, scoreboard, tx } from './state';
 import { T } from './timing';
 
 /** The only moments worth an emoji of their own, and the faces that fit them. */
@@ -33,14 +34,14 @@ const MOMENTS = {
 const BURIED = 6;
 const QUIET = 14000;
 
-export type GameMessage = Extract<ToGuest, { t: 'game' }> & { at: number };
+type Message = GameMessage<PlayerView, GameEvent>;
 
 /**
  * Turns engine events into choreography. Messages queue up and play in order; the queue speeds up
  * when it falls behind and is skipped entirely while the tab is hidden.
  */
 export class Director {
-  private queue: GameMessage[] = [];
+  private queue: Message[] = [];
   private running = false;
   private dead = false;
   private me = 0;
@@ -62,7 +63,7 @@ export class Director {
     fx.clearFx();
   }
 
-  push(m: GameMessage): void {
+  push(m: Message): void {
     if (m.resync) this.queue = [];
     this.queue.push(m);
     if (!this.running) void this.run();
@@ -136,7 +137,7 @@ export class Director {
 
   /* ------------------------------------------------------------ settle on the truth */
 
-  private commit(m: GameMessage, hard: boolean): void {
+  private commit(m: Message, hard: boolean): void {
     const v = m.view;
     const a = this.arena;
     const fresh = this.me !== v.me || this.n !== v.counts.length || !hud.value;
@@ -178,7 +179,7 @@ export class Director {
 
   /* ------------------------------------------------------------ choreography */
 
-  private async perform(m: GameMessage): Promise<void> {
+  private async perform(m: Message): Promise<void> {
     this.me = m.view.me;
     this.n = m.view.counts.length;
     if (hud.value) patchHud({ settled: false });
@@ -189,9 +190,9 @@ export class Director {
     }
   }
 
-  private async step(e: GameEvent, m: GameMessage): Promise<void> {
+  private async step(e: GameEvent, m: Message): Promise<void> {
     const a = this.arena;
-    const tr = t.value;
+    const tr = tx.value;
     switch (e.t) {
       case 'deal':
         return this.deal(e.dealer, e.each, m);
@@ -318,7 +319,7 @@ export class Director {
       }
 
       case 'anun': {
-        if (calm.value) fx.banner(tr.hud.anun, 'yellow', 1300);
+        if (calm.value) fx.banner(tr.table.anun, 'yellow', 1300);
         else a.callout.play();
         sfx.anun();
         a.impact(0.7);
@@ -391,7 +392,7 @@ export class Director {
     patchHud({ pile: Math.max(0, (hud.value?.pile ?? 0) + d) });
   }
 
-  private async deal(dealer: number, each: number, m: GameMessage): Promise<void> {
+  private async deal(dealer: number, each: number, m: Message): Promise<void> {
     const a = this.arena;
     const v = m.view;
     scoreboard.value = false;

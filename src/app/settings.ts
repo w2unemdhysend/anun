@@ -1,6 +1,6 @@
 import { computed, effect, signal } from '@preact/signals';
 import { sfx } from '../audio/sfx';
-import { DEFAULT_RULES, type Rules } from '../engine';
+import { cleanAllRules, isGameId, type GameId } from '../games/cores';
 import { en } from '../i18n/en';
 import { uk, type Dict } from '../i18n/uk';
 import { BACKS, SKINS, THEMES, type BackId, type SkinId, type ThemeId } from '../scene/palette';
@@ -24,7 +24,9 @@ export interface Settings {
   /** Eye-Comfort: softer light, no flashes, calm motion. */
   comfort: boolean;
   quality: 'auto' | 'high' | 'low';
-  rules: Rules;
+  /** The game this player last put on the table as a host, and the rules they like, by game. */
+  game: GameId;
+  gameRules: Record<string, unknown>;
 }
 
 const KEY = 'anun.settings';
@@ -44,12 +46,9 @@ const DEFAULTS: Settings = {
   glow: 1,
   comfort: false,
   quality: 'auto',
-  rules: DEFAULT_RULES,
+  game: 'anun',
+  gameRules: cleanAllRules(null),
 };
-
-const STACKING: readonly Rules['stacking'][] = ['off', 'same', 'progressive'];
-const FORMATS: readonly Rules['format'][] = ['quick', 'classic'];
-const TIMERS: readonly Rules['timer'][] = [0, 10, 15, 20, 30];
 
 const share = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : fallback);
 const oneOf = <T>(v: unknown, list: readonly T[], fallback: T): T => (list.includes(v as T) ? (v as T) : fallback);
@@ -60,8 +59,8 @@ const wantsCalm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').
 /** Saved values can come from an older version, so anything unknown falls back instead of breaking the table. */
 function load(): Settings {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
-    const r = { ...DEFAULT_RULES, ...raw.rules };
+    // Before there were several games, ANUN's rules were saved on their own.
+    const { rules, ...raw } = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings> & { rules?: unknown };
     return {
       ...DEFAULTS,
       ...raw,
@@ -73,12 +72,8 @@ function load(): Settings {
       volume: share(raw.volume, DEFAULTS.volume),
       glow: share(raw.glow, DEFAULTS.glow),
       comfort: typeof raw.comfort === 'boolean' ? raw.comfort : wantsCalm(),
-      rules: {
-        ...r,
-        stacking: oneOf(r.stacking, STACKING, DEFAULT_RULES.stacking),
-        format: oneOf(r.format, FORMATS, DEFAULT_RULES.format),
-        timer: oneOf(r.timer, TIMERS, DEFAULT_RULES.timer),
-      },
+      game: isGameId(raw.game) ? raw.game : DEFAULTS.game,
+      gameRules: cleanAllRules(raw.gameRules ?? { anun: rules }),
     };
   } catch {
     return { ...DEFAULTS, comfort: wantsCalm() };

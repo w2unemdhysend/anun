@@ -2,8 +2,10 @@ import { useState } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
 import { host, leave } from '../app/session';
 import { patch, settings, t } from '../app/settings';
-import { connecting, modal, problem, screen } from '../app/state';
+import { connecting, lobby, modal, problem, screen } from '../app/state';
+import { gameOf } from '../games';
 import { importFiles, resetAll, resetSticker, setSticker, stickers, type Sticker } from '../stickers/pack';
+import { SwitchGame } from './AfterMatch';
 import { avatarFromFile } from './avatarImage';
 import { Avatar, EMBLEM_COUNT } from './art';
 import { Btn, Drop, LangSwitch, Panel, Switch } from './bits';
@@ -166,10 +168,11 @@ const StickerPanel = () => {
 
 const HelpPanel = () => {
   const tr = t.value.help;
+  const { items, keyList } = gameOf(lobby.value?.game ?? settings.value.game).text(t.value).help;
   return (
     <Panel title={tr.title}>
       <dl class="help">
-        {tr.items.map(([term, text], i) => (
+        {items.map(([term, text], i) => (
           <div key={term} class={`h${i % 4}`}>
             <dt>{term}</dt>
             <dd>{text}</dd>
@@ -178,7 +181,7 @@ const HelpPanel = () => {
       </dl>
       <h3>{tr.keys}</h3>
       <dl class="keys">
-        {tr.keyList.map(([key, text]) => (
+        {keyList.map(([key, text]) => (
           <div key={key}>
             <dt>{key}</dt>
             <dd>{text}</dd>
@@ -207,18 +210,7 @@ const LeavePanel = () => {
             {tr.menu.fullscreen}
           </Btn>
         )}
-        {hosting && (
-          <Btn
-            tone="blue"
-            icon="people"
-            onClick={() => {
-              modal.value = null;
-              host?.backToLobby();
-            }}
-          >
-            {tr.hud.toLobby}
-          </Btn>
-        )}
+        {hosting && <SwitchGame />}
         <p>{hosting ? tr.hud.leaveAskHost : tr.hud.leaveAsk}</p>
         <Btn tone="red" icon="exit" onClick={() => leave()}>
           {tr.hud.leave}

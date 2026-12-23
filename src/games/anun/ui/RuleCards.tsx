@@ -1,10 +1,10 @@
 import type { VNode } from 'preact';
-import { sfx } from '../audio/sfx';
-import { setRules } from '../app/session';
-import { t } from '../app/settings';
+import { t } from '../../../app/settings';
+import { sfx } from '../../../audio/sfx';
+import type { Tone } from '../../../ui/bits';
 import type { Rules } from '../engine';
-import type { Tone } from './bits';
-import { BluffingDiagram, DrawMatchDiagram, ForcePlayDiagram, FormatDiagram, JumpInDiagram, SevenZeroDiagram, StackingDiagram, TimerDiagram } from './diagrams';
+import { tx } from '../state';
+import { BluffingDiagram, DrawMatchDiagram, ForcePlayDiagram, FormatDiagram, JumpInDiagram, SevenZeroDiagram, StackingDiagram, TimerDiagram } from './ruleArt';
 
 interface Option {
   label: string;
@@ -12,12 +12,12 @@ interface Option {
   picked: boolean;
 }
 
-const RuleCard = (p: { name: string; text: string; on: boolean; tone: Tone; art: VNode; options: Option[]; locked: boolean }) => {
+const RuleCard = (p: { name: string; text: string; on: boolean; tone: Tone; art: VNode; options: Option[]; locked: boolean; set(patch: Partial<Rules>): void }) => {
   const at = p.options.findIndex((o) => o.picked);
   const pick = (o: Option): void => {
     if (p.locked || o.picked) return;
     sfx.toggle(p.options.indexOf(o) > 0);
-    setRules(o.patch);
+    p.set(o.patch);
   };
   return (
     <article class={`rule ${p.tone} ${p.on ? 'on' : 'off'} ${p.locked ? 'locked' : ''}`}>
@@ -39,8 +39,8 @@ const RuleCard = (p: { name: string; text: string; on: boolean; tone: Tone; art:
   );
 };
 
-export const RuleCards = ({ rules, locked }: { rules: Rules; locked: boolean }) => {
-  const tr = t.value.rules;
+export const RuleCards = ({ rules, locked, set }: { rules: Rules; locked: boolean; set(patch: Partial<Rules>): void }) => {
+  const tr = tx.value.rules;
   const c = t.value.common;
   const flag = (key: 'sevenZero' | 'jumpIn' | 'drawToMatch' | 'forcePlay' | 'bluffing'): Option[] => [
     { label: c.off, patch: { [key]: false }, picked: !rules[key] },
@@ -54,20 +54,22 @@ export const RuleCards = ({ rules, locked }: { rules: Rules; locked: boolean }) 
         on={rules.stacking !== 'off'}
         tone="red"
         locked={locked}
+        set={set}
         art={<StackingDiagram v={rules.stacking} />}
         options={(['off', 'same', 'progressive'] as const).map((v) => ({ label: tr.stacking.options[v], patch: { stacking: v }, picked: rules.stacking === v }))}
       />
-      <RuleCard name={tr.sevenZero.name} text={tr.sevenZero[rules.sevenZero ? 'on' : 'off']} on={rules.sevenZero} tone="green" locked={locked} art={<SevenZeroDiagram v={rules.sevenZero} />} options={flag('sevenZero')} />
-      <RuleCard name={tr.jumpIn.name} text={tr.jumpIn[rules.jumpIn ? 'on' : 'off']} on={rules.jumpIn} tone="blue" locked={locked} art={<JumpInDiagram v={rules.jumpIn} />} options={flag('jumpIn')} />
-      <RuleCard name={tr.drawToMatch.name} text={tr.drawToMatch[rules.drawToMatch ? 'on' : 'off']} on={rules.drawToMatch} tone="yellow" locked={locked} art={<DrawMatchDiagram v={rules.drawToMatch} />} options={flag('drawToMatch')} />
-      <RuleCard name={tr.forcePlay.name} text={tr.forcePlay[rules.forcePlay ? 'on' : 'off']} on={rules.forcePlay} tone="blue" locked={locked} art={<ForcePlayDiagram v={rules.forcePlay} />} options={flag('forcePlay')} />
-      <RuleCard name={tr.bluffing.name} text={tr.bluffing[rules.bluffing ? 'on' : 'off']} on={rules.bluffing} tone="green" locked={locked} art={<BluffingDiagram v={rules.bluffing} />} options={flag('bluffing')} />
+      <RuleCard name={tr.sevenZero.name} text={tr.sevenZero[rules.sevenZero ? 'on' : 'off']} on={rules.sevenZero} tone="green" locked={locked} set={set} art={<SevenZeroDiagram v={rules.sevenZero} />} options={flag('sevenZero')} />
+      <RuleCard name={tr.jumpIn.name} text={tr.jumpIn[rules.jumpIn ? 'on' : 'off']} on={rules.jumpIn} tone="blue" locked={locked} set={set} art={<JumpInDiagram v={rules.jumpIn} />} options={flag('jumpIn')} />
+      <RuleCard name={tr.drawToMatch.name} text={tr.drawToMatch[rules.drawToMatch ? 'on' : 'off']} on={rules.drawToMatch} tone="yellow" locked={locked} set={set} art={<DrawMatchDiagram v={rules.drawToMatch} />} options={flag('drawToMatch')} />
+      <RuleCard name={tr.forcePlay.name} text={tr.forcePlay[rules.forcePlay ? 'on' : 'off']} on={rules.forcePlay} tone="blue" locked={locked} set={set} art={<ForcePlayDiagram v={rules.forcePlay} />} options={flag('forcePlay')} />
+      <RuleCard name={tr.bluffing.name} text={tr.bluffing[rules.bluffing ? 'on' : 'off']} on={rules.bluffing} tone="green" locked={locked} set={set} art={<BluffingDiagram v={rules.bluffing} />} options={flag('bluffing')} />
       <RuleCard
         name={tr.format.name}
         text={tr.format[rules.format]}
         on
         tone="red"
         locked={locked}
+        set={set}
         art={<FormatDiagram v={rules.format} />}
         options={(['quick', 'classic'] as const).map((v) => ({ label: tr.format.options[v], patch: { format: v }, picked: rules.format === v }))}
       />
@@ -77,6 +79,7 @@ export const RuleCards = ({ rules, locked }: { rules: Rules; locked: boolean }) 
         on={rules.timer > 0}
         tone="yellow"
         locked={locked}
+        set={set}
         art={<TimerDiagram v={rules.timer} />}
         options={([0, 10, 15, 20, 30] as const).map((v) => ({ label: tr.timer.options(v), patch: { timer: v }, picked: rules.timer === v }))}
       />

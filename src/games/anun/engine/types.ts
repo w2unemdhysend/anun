@@ -1,9 +1,10 @@
+import type { BotLevel } from '../../types';
 import type { Color } from './cards';
 
 export type Stacking = 'off' | 'same' | 'progressive';
 export type MatchFormat = 'quick' | 'classic';
 export type TurnTimer = 0 | 10 | 15 | 20 | 30;
-export type BotLevel = 'chill' | 'smart' | 'ruthless';
+export type { BotLevel };
 
 export interface Rules {
   stacking: Stacking;

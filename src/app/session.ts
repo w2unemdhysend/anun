@@ -1,16 +1,15 @@
 import { effect } from '@preact/signals';
+import { isGameId } from '../games/cores';
+import type { GameMessage } from '../games/types';
 import { inviteUrl, NetError, newRoomCode, type Link, type NetworkAdapter } from '../net/adapter';
 import { forgetHost, HostGame, savedHost } from '../net/host';
 import { PROTOCOL, type Profile, type ToGuest, type ToHost } from '../net/protocol';
-import type { Action, Rules } from '../engine';
 import { patch, playerToken, settings, t } from './settings';
 import * as S from './state';
 
-type GameMessage = Extract<ToGuest, { t: 'game' }>;
-
 /** Set by the table once it exists. */
 export const table = {
-  onGame: (_: GameMessage & { at: number }): void => {},
+  onGame: (_game: string, _: GameMessage): void => {},
   onSticker: (_seat: number, _slot: number): void => {},
   onLeave: (): void => {},
 };
@@ -53,7 +52,7 @@ const problemOf = (e: unknown): S.Problem => (e instanceof NetError ? e.code : '
 /* ------------------------------------------------------------ entering */
 
 function startHost(code: string, port: ConstructorParameters<typeof HostGame>[1], restore: ReturnType<typeof savedHost>): void {
-  host = new HostGame(code, port, settings.value.rules, restore);
+  host = new HostGame(code, port, { game: settings.value.game, rules: settings.value.gameRules }, restore);
   send = host.attachLocal(playerToken(), profile(), receive);
 }
 
@@ -166,7 +165,7 @@ function receive(m: ToGuest): void {
       break;
     case 'game':
       S.screen.value = 'game';
-      table.onGame({ ...m, at: performance.now() });
+      table.onGame(m.game, { ...m, at: performance.now() });
       break;
     case 'sticker':
       table.onSticker(m.seat, m.slot);
@@ -249,14 +248,23 @@ window.addEventListener('pagehide', () => host?.suspend());
 
 /* ------------------------------------------------------------ commands */
 
-export const act = (action: Action): void => send?.({ t: 'act', action });
+export const act = (action: unknown): void => send?.({ t: 'act', action });
 export const sendSticker = (slot: number): void => send?.({ t: 'sticker', slot });
+/** Suggests a game to the host, or takes the suggestion back. */
+export const vote = (game: string | null): void => send?.({ t: 'vote', game });
 export const mySeat = (): number => S.lobby.value?.seats.findIndex((s) => s.id === S.myId.value) ?? -1;
 
-export function setRules(p: Partial<Rules>): void {
-  if (!host) return;
-  host.setRules(p);
-  patch({ rules: { ...settings.value.rules, ...p } });
+export function selectGame(id: string): void {
+  host?.selectGame(id);
+  const game = S.lobby.value?.game;
+  if (host && isGameId(game)) patch({ game });
+}
+
+/** Changes the rules of the game on the table and remembers them for next time. */
+export function setRules(p: object): void {
+  if (!host || !S.lobby.value) return;
+  const rules = host.setRules(p);
+  patch({ gameRules: { ...settings.value.gameRules, [S.lobby.value.game]: rules } });
 }
 
 export async function copyInvite(): Promise<boolean> {

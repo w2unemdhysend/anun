@@ -1,6 +1,8 @@
 # ANUN.io
 
-A 3D multiplayer card game for 2 to 12 friends that runs entirely in the browser. No server, no accounts: one player opens a table, sends the link, and everyone plays peer to peer.
+A party room for 2 to 12 friends that runs entirely in the browser. No server, no accounts: one player opens a room, sends the link, and everyone plays peer to peer. The room stays together while the host changes the game in it.
+
+One game is playable today: **ANUN**, a 3D card game. Two more cartridges stand on the shelf marked "Planned". Guests can vote for them, but they have no rules yet and cannot be started.
 
 The interface is in Ukrainian by default, with an instant `UA / EN` switch.
 
@@ -11,7 +13,7 @@ Needs Node 22.12 or newer.
 ```bash
 npm install
 npm run dev      # development server
-npm test         # rules engine tests
+npm test         # rules, room and network tests
 npm run build    # type check + static site in dist/
 npm run preview  # serve the built site locally
 ```
@@ -27,10 +29,13 @@ The workflow in `.github/workflows/deploy.yml` tests, builds and publishes. All 
 ## How a game with friends works
 
 - **Create a room** gives you a 6-character code and an invite link, `?room=CODE`.
-- The host's browser runs the game and deals the cards. Each guest receives only their own hand.
+- The host picks a cartridge on the shelf in the lobby. Everyone else sees the choice and its rules, and can vote for another game.
+- After a match the host chooses **Play again** or **Switch game**, which takes everybody back to the lobby. Friends, bots and votes stay. **Switch game** is also in the in-game menu.
+- The host's browser runs the game. Each guest receives only what that seat may see: in ANUN, their own hand.
 - **Keep the host's tab open.** If the host reloads, the room comes back and guests reconnect on their own. If the host closes the tab for good, the game ends.
 - A player who drops out keeps the seat, and a bot-like autopilot moves for them until they return. A guest who joins a running game takes over a bot's seat.
 - Empty seats can be filled with bots: Chill, Smart or Ruthless.
+- Everyone in a room needs the same version of the site. After an update, friends with an old tab open have to refresh it.
 
 Connections use the free public PeerJS broker for the introduction and then go directly between browsers. When a direct connection does not open within four seconds (a VPN, some mobile operators, strict routers), the game switches by itself to a backup path: free public MQTT relays, `broker.emqx.io` and `broker.hivemq.com`. Messages are encrypted end to end, so the relays only see random-looking data.
 
@@ -62,7 +67,7 @@ All 108 emoji from [bluemoji.io](https://bluemoji.io/) are included in `public/b
 
 **Licence.** The artwork belongs to bluemoji.io. Its [licence](https://bluemoji.io/license) (version of 7 June 2023) allows free use in personal, entertainment and non-profit projects, and commercial use only as part of a larger work. It asks for a visible credit, so keep the "bluemoji.io" link in the emoji tray. Check the current terms before you publish.
 
-## Controls
+## Controls in ANUN
 
 | | Mouse and keyboard | Touch |
 | --- | --- | --- |
@@ -76,9 +81,9 @@ All 108 emoji from [bluemoji.io](https://bluemoji.io/) are included in `public/b
 | Throw an emoji | `1` to `9`, or the emoji button | Emoji button |
 | Mute, close | `M`, `Esc` | Buttons |
 
-## Rules where tables disagree
+## ANUN: rules where tables disagree
 
-The usual rules apply. These are the calls this game makes where house rules differ:
+The usual rules apply. These are the calls ANUN makes where house rules differ:
 
 - **Decks.** 108 cards for up to 6 players, 216 from 7 players.
 - **Two players.** Reverse works as Skip.
@@ -96,14 +101,24 @@ The usual rules apply. These are the calls this game makes where house rules dif
 
 | Folder | What is in it |
 | --- | --- |
-| `src/engine` | Rules, scoring and bots. Pure and deterministic, no browser code |
-| `src/net` | `HostGame` (the authority), message format, and transports |
-| `src/app` | Session, settings, and the director that turns game events into animation |
+| `src/games` | The game registry. `types.ts` is the contract, `cores.ts` the host's list, `index.tsx` the visible list |
+| `src/games/anun` | Everything that is only ANUN: `engine/` (pure, deterministic rules and bots), host driver, animation director, HUD, rule cards |
+| `src/net` | `HostGame` (the authority, knows no game's rules), message format, and transports |
+| `src/app` | Session, settings, and what is on the screen now |
 | `src/scene` | Three.js arena, card artwork, table layout for 2 to 12 players |
-| `src/ui` | Preact menus and HUD, icons, input |
+| `src/ui` | Shared menus: lobby, shelf, table frame, after-match buttons, icons, input |
 | `src/stickers`, `src/audio` | Emoji pack and throwing, synthesized sound |
 | `src/i18n` | `uk.ts` defines the shape; `en.ts` must match it or the build fails |
 
-**Changing the network.** The game only knows the `NetworkAdapter` interface in `src/net/adapter.ts` (`host(code)` and `join(code)`). To move to Trystero, WebSockets or something else, write one adapter and return it from `adapter()` in `src/app/session.ts`. `src/net/fallback.ts` combines two of them (direct first, `src/net/relay.ts` as the backup). `src/net/broadcast.ts` is a complete small example: add `?net=local` to the address to play between tabs of one browser with no network at all.
+**Adding a game.** A game is a `GameModule` (see `src/games/types.ts`), in two halves:
 
-**Trust.** The host's browser knows every hand, so a determined host could cheat. That is fine among friends, but it is not built for games with strangers or stakes.
+1. **Core**, which runs only in the host's browser: rules with their defaults, `minPlayers`, `maxPlayers`, and a driver that applies actions. Add it to `CORES` in `src/games/cores.ts`.
+2. **Face**, which everybody sees: cartridge art, rule cards, arena and result screen. Add it to `GAMES` in `src/games/index.tsx`.
+3. Texts go to `games.<id>` in both `uk.ts` and `en.ts`. If the game was on the planned list, remove it from `PLANNED`.
+4. Raise `PROTOCOL` in `src/net/protocol.ts`, so that old and new versions do not meet in one room.
+
+The profile, room, stickers, sound, language, Glow and Eye-Comfort come from the shared frame. The driver sends each seat its own message, so secrets have to be left out **there**: anything that reaches a guest's browser can be read in it, even if the screen does not show it. `src/net/host.test.ts` has a small hidden-role game that shows and tests this.
+
+**Changing the network.** The room only knows the `NetworkAdapter` interface in `src/net/adapter.ts` (`host(code)` and `join(code)`). To move to Trystero, WebSockets or something else, write one adapter and return it from `adapter()` in `src/app/session.ts`. `src/net/fallback.ts` combines two of them (direct first, `src/net/relay.ts` as the backup). `src/net/broadcast.ts` is a complete small example: add `?net=local` to the address to play between tabs of one browser with no network at all.
+
+**Trust.** The host's browser knows every hand and every secret, so a determined host could cheat. That is fine among friends, but it is not built for games with strangers or stakes.

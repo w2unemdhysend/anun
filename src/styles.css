@@ -196,6 +196,13 @@ em {
   padding-inline: 0;
 }
 
+.btn.tall small {
+  display: block;
+  margin-top: 3px;
+  font: 600 12px/1.1 var(--body);
+  opacity: 0.85;
+}
+
 .lang {
   --c: 9px;
   display: flex;
@@ -672,8 +679,8 @@ form.big .btn {
   inset: 0;
   z-index: 10;
   display: grid;
-  grid-template: auto minmax(0, 1fr) auto / minmax(330px, 26vw) minmax(0, 1fr);
-  grid-template-areas: 'top top' 'crew board' 'foot foot';
+  grid-template: auto auto minmax(0, 1fr) auto / minmax(330px, 26vw) minmax(0, 1fr);
+  grid-template-areas: 'top top' 'crew shelf' 'crew board' 'foot foot';
   gap: 12px 16px;
   padding: calc(12px + var(--safe-t)) 18px calc(12px + var(--safe-b));
   background: linear-gradient(rgb(33 9 14 / 0.72), rgb(33 9 14 / 0.82));
@@ -1068,6 +1075,244 @@ form.big .btn {
   height: 18px;
   background: conic-gradient(var(--red) 25%, var(--blue) 0 50%, var(--green) 0 75%, var(--yellow) 0);
   animation: dg-spin 1.6s steps(4) infinite;
+}
+
+/* ------------------------------------------------------------ game shelf */
+
+/* Plastic cartridges standing in a console deck. The one in play is pushed down into the slot:
+   its gold contacts disappear behind the rail and its lamp comes on. */
+.shelf {
+  grid-area: shelf;
+  position: relative;
+  min-width: 0;
+  background: linear-gradient(#3a1420, #1c070d 70%);
+  clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px);
+}
+.shelf::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 15px;
+  pointer-events: none;
+  background: linear-gradient(#0b0205 0 3px, #7d3546 0 5px, #451823 0, #280d15);
+}
+.shelf ul {
+  display: flex;
+  gap: 14px;
+  padding: 12px 16px 6px;
+  overflow: auto hidden;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 16px;
+  scrollbar-width: none;
+}
+.shelf ul::-webkit-scrollbar {
+  display: none;
+}
+.cart {
+  --face: var(--red);
+  --edge: var(--red-d);
+  --lite: var(--red-l);
+  position: relative;
+  flex: 1 0 264px;
+  max-width: 420px;
+  height: 142px;
+  padding-bottom: 20px;
+  scroll-snap-align: start;
+  transition: transform 0.26s var(--pop), filter 0.26s;
+}
+.cart.blue {
+  --face: var(--blue);
+  --edge: var(--blue-d);
+  --lite: var(--blue-l);
+}
+.cart.green {
+  --face: var(--green);
+  --edge: var(--green-d);
+  --lite: var(--green-l);
+}
+.cart.yellow {
+  --face: var(--yellow);
+  --edge: var(--yellow-d);
+  --lite: var(--yellow-l);
+}
+/* Contacts */
+.cart::after {
+  content: '';
+  position: absolute;
+  inset: auto 34px 9px 40px;
+  height: 12px;
+  background: repeating-linear-gradient(90deg, #ffd75e 0 7px, #8f6310 7px 9px, transparent 9px 13px);
+}
+.cart.on {
+  transform: translateY(11px);
+  filter: drop-shadow(0 0 calc(11px * var(--glow)) var(--lite)) drop-shadow(0 0 calc(3px * var(--glow)) var(--lite));
+}
+.cart-shell {
+  position: relative;
+  height: 100%;
+  padding: 8px 8px 10px 26px;
+  background:
+    repeating-linear-gradient(rgb(0 0 0 / 0.42) 0 3px, rgb(255 255 255 / 0.16) 3px 4px, transparent 4px 9px) 7px 34px / 11px calc(100% - 50px) no-repeat,
+    linear-gradient(90deg, rgb(255 255 255 / 0.18) 0 3px, transparent 0),
+    linear-gradient(#4b4049 0 calc(100% - 6px), #1d161c 0);
+  clip-path: polygon(12px 0, calc(100% - 26px) 0, calc(100% - 20px) 5px, 100% 5px, 100% 100%, 0 100%, 0 12px);
+}
+.cart.on .cart-shell {
+  background:
+    repeating-linear-gradient(rgb(0 0 0 / 0.42) 0 3px, rgb(255 255 255 / 0.2) 3px 4px, transparent 4px 9px) 7px 34px / 11px calc(100% - 50px) no-repeat,
+    linear-gradient(90deg, rgb(255 255 255 / 0.3) 0 3px, transparent 0),
+    linear-gradient(var(--face) 0 calc(100% - 6px), var(--edge) 0);
+}
+.cart-led {
+  position: absolute;
+  left: 8px;
+  top: 17px;
+  width: 9px;
+  height: 9px;
+  background: #160a10;
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.35);
+}
+.cart.on .cart-led {
+  background: #c9ff9e;
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.35), 0 0 calc(12px * var(--glow)) 2px #74dc6c;
+}
+.cart-label {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 7px;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cart.planned .cover {
+  filter: saturate(0.6) brightness(0.78);
+}
+.cart-plate {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  max-width: 66%;
+  padding: 6px 13px 6px 9px;
+  color: var(--ink);
+  background: var(--paper);
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+}
+.cart-plate h3 {
+  font-size: 15px;
+  line-height: 1.1;
+}
+.cart-plate p {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.22;
+  color: #5e3029;
+  text-wrap: balance;
+}
+.cart-seats {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px 5px 12px;
+  color: var(--ink);
+  background: var(--yellow);
+  font: 800 12.5px/1 var(--display);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+}
+.cart-hit {
+  position: absolute;
+  inset: 0 0 14px;
+}
+.cart-hit:focus-visible {
+  outline-offset: -4px;
+}
+.cart:not(.on):has(.cart-hit:hover) {
+  transform: translateY(-4px);
+}
+.cart-top {
+  position: absolute;
+  top: 14px;
+  left: 32px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.cart-tag {
+  padding: 4px 8px 5px;
+  color: var(--paper);
+  background: var(--ink);
+  font: 750 11.5px/1 var(--display);
+}
+.cart.on .cart-tag {
+  color: var(--ink);
+  background: var(--paper);
+}
+.cart-votes {
+  display: flex;
+  align-items: center;
+  padding: 2px 8px 2px 2px;
+  color: var(--ink);
+  background: var(--yellow-l);
+  animation: vote-in 0.34s var(--pop);
+}
+@keyframes vote-in {
+  from {
+    transform: scale(0.6);
+  }
+}
+.cart-votes .avatar {
+  width: 22px;
+  height: 22px;
+}
+.cart-votes .avatar + .avatar {
+  margin-left: -7px;
+}
+.cart-votes b {
+  margin-left: 6px;
+  font: 850 13px/1 var(--display);
+}
+/* A key on the side of the shell, clear of the picture */
+.cart.ask-for .cart-shell {
+  padding-right: 58px;
+}
+.cart-vote {
+  --face: var(--paper);
+  --edge: var(--paper-3);
+  --d: 6px;
+  position: absolute;
+  inset: 13px 7px 31px auto;
+  width: 45px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 5px;
+  padding-bottom: var(--d);
+  color: var(--ink);
+  background: linear-gradient(var(--face) 0 calc(100% - var(--d)), var(--edge) 0);
+  font: 750 12px/1 var(--display);
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+}
+.cart-vote.on {
+  --face: var(--yellow);
+  --edge: var(--yellow-d);
+  --d: 2px;
+}
+.cart-vote:hover {
+  filter: brightness(1.06);
+}
+.cart-vote:active {
+  --d: 1px;
+}
+.cart-vote:focus-visible {
+  outline-offset: -4px;
+  outline-color: var(--ink);
 }
 
 /* ------------------------------------------------------------ style picker */
@@ -2716,6 +2961,11 @@ input[type='range']::-moz-range-thumb {
     display: none;
   }
 }
+@media (max-height: 900px) {
+  .rule-art {
+    min-height: 84px;
+  }
+}
 @media (max-width: 1240px) and (max-height: 1100px), (max-height: 760px) {
   .crew ul {
     grid-auto-rows: 62px;
@@ -2723,8 +2973,8 @@ input[type='range']::-moz-range-thumb {
 }
 @media (max-width: 980px) {
   .lobby {
-    grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
-    grid-template-areas: 'top' 'tabs' 'board' 'foot';
+    grid-template: auto auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    grid-template-areas: 'top' 'shelf' 'tabs' 'board' 'foot';
     gap: 9px;
     padding-inline: 10px;
   }
@@ -3050,8 +3300,34 @@ input[type='range']::-moz-range-thumb {
   .lobby-foot .start {
     min-height: 50px;
   }
+  /* No height to spare: the shelf turns into a column next to the rules. */
+  .lobby {
+    grid-template: auto auto minmax(0, 1fr) auto / 244px minmax(0, 1fr);
+    grid-template-areas: 'top top' 'shelf tabs' 'shelf board' 'foot foot';
+    gap: 6px 10px;
+  }
+  .shelf ul {
+    flex-direction: column;
+    height: 100%;
+    gap: 6px;
+    padding: 8px 8px 16px;
+    overflow: hidden auto;
+    scroll-snap-type: none;
+  }
+  .cart {
+    flex: none;
+    width: 100%;
+    height: 118px;
+  }
+  .cart.on {
+    transform: none;
+  }
+  .cart-plate p,
+  .cart:has(.cart-votes) .cart-tag {
+    display: none;
+  }
   .rules {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .score-champ {
     margin-top: 18px;
@@ -3069,7 +3345,7 @@ input[type='range']::-moz-range-thumb {
 
 /* Starts on when the system asks for reduced motion; after that the player's switch decides.
    Nothing repeats, shakes or flashes: each alert keeps a solid ring or plate. The turn timer is information, so it still runs. */
-[data-calm] :is(.diagram *, .rule-art, .btn, .start, .shout, .danger, .badge :not(.fuse), .logo-tile, .suit-chip, .own-turn, .score-champ .icon) {
+[data-calm] :is(.cart-votes, .diagram *, .rule-art, .btn, .start, .shout, .danger, .badge :not(.fuse), .logo-tile, .suit-chip, .own-turn, .score-champ .icon) {
   animation: none !important;
 }
 [data-calm] .toast {

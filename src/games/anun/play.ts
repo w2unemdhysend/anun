@@ -1,14 +1,11 @@
-import { sfx } from '../audio/sfx';
-import { canJumpIn, canPlay, isWild, needsTarget, type Color, type EngineError, type PlayerView } from '../engine';
-import type { Arena } from '../scene/arena';
-import type { StickerSpam } from '../stickers/spam';
-import type { Director } from './director';
-import { act, sendSticker } from './session';
-import { settings } from './settings';
-import { hud, prompt, toast } from './state';
+import { live } from '../../app/live';
+import * as session from '../../app/session';
+import { toast } from '../../app/state';
+import { sfx } from '../../audio/sfx';
+import { canJumpIn, canPlay, isWild, needsTarget, type Action, type Color, type EngineError, type PlayerView } from './engine';
+import { hud, prompt } from './state';
 
-/** The objects behind the table, filled in by main.tsx. */
-export const live: { arena: Arena | null; spam: StickerSpam | null; director: Director | null } = { arena: null, spam: null, director: null };
+export const act = (action: Action): void => session.act(action);
 
 const view = (): PlayerView | null => hud.value?.view ?? null;
 
@@ -97,12 +94,4 @@ export function catchThem(seat?: number): void {
   const target = seat ?? catchable(v);
   if (target < 0) return deny('cannotCatch');
   act({ type: 'catch', seat: v.me, target });
-}
-
-/** Own stickers fly at once; the host relays them to everybody else. */
-export function throwSticker(slot: number): void {
-  const v = view();
-  if (!v || !live.director || !live.spam || !settings.value.spam) return;
-  live.spam.throw(slot, live.director.seatPx(v.me), v.me);
-  sendSticker(slot);
 }

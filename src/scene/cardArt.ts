@@ -1,4 +1,4 @@
-import { DRAW2, FACE_COUNT, FACE_WILD, REVERSE, SKIP } from '../engine';
+import { DRAW2, FACE_COUNT, FACE_WILD, REVERSE, SKIP } from '../games/anun/engine';
 import { BACKS, SUITS, type BackId, type SkinId, type SuitTone } from './palette';
 
 /**

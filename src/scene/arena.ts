@@ -23,7 +23,7 @@ import {
   OneFactor,
   OneMinusSrcColorFactor,
 } from 'three';
-import { faceIndex } from '../engine';
+import { faceIndex } from '../games/anun/engine';
 import { backCell, drawAtlas, fontsReady } from './cardArt';
 import { atlasTexture, Card3D, CardLayer, cardMaterial, cardUniforms, THICK, type Flight } from './cardMesh';
 import { Callout, Particles, Shards, TurnRing } from './effects';

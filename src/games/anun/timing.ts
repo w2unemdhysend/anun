@@ -1,4 +1,4 @@
-import type { GameEvent } from '../engine';
+import type { GameEvent } from './engine';
 
 /** Animation lengths in seconds. The host uses the same numbers to pace bots and turn timers. */
 export const T = {

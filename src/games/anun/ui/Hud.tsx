@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
-import { callAnun, canCall, catchable, catchThem, challenge, chooseColor, chooseTarget, draw, isMyTurn, keep, playable, throwSticker, tryPlay } from '../app/play';
-import { settings, t } from '../app/settings';
-import { clock, hud, layout, lobby, modal, pictures, pileAt, prompt, toast, trayOpen } from '../app/state';
+import { t } from '../../../app/settings';
+import { layout, lobby, pictures } from '../../../app/state';
+import { SUITS } from '../../../scene/palette';
+import { Avatar } from '../../../ui/art';
+import { Btn } from '../../../ui/bits';
+import { Icon } from '../../../ui/icons';
 import { canStack, colorOf, mustPlayDrawn, type Color } from '../engine';
-import { SUITS } from '../scene/palette';
-import { stickers } from '../stickers/pack';
-import { Avatar } from './art';
-import { Btn, LangSwitch, SoundButton } from './bits';
-import { Icon } from './icons';
+import { callAnun, canCall, catchable, catchThem, challenge, chooseColor, chooseTarget, draw, isMyTurn, keep, playable, tryPlay } from '../play';
+import { clock, hud, pileAt, prompt, tx } from '../state';
 
 const px = (n: number): string => `${n.toFixed(1)}px`;
 
@@ -43,7 +43,7 @@ const Badge = ({ seat, self }: { seat: number; self?: boolean }) => {
   const l = layout.value!;
   const s = lobby.value!.seats[seat];
   if (!s) return null;
-  const tr = t.value;
+  const tr = tx.value.table;
   const { view } = h;
   const over = view.phase === 'roundEnd' || view.phase === 'matchEnd';
   const active = h.turn === seat && !over;
@@ -58,7 +58,7 @@ const Badge = ({ seat, self }: { seat: number; self?: boolean }) => {
       type={Tag === 'button' ? 'button' : undefined}
       class={`badge ${self ? 'self' : ''} ${active ? 'active' : ''} ${aiming ? 'aim' : ''} ${exposed ? 'exposed' : ''} ${s.online ? '' : 'away'}`}
       style={spot ? { left: px(spot.badge.x), top: px(spot.badge.y), '--a': px(l.avatar) } : undefined}
-      aria-label={`${s.name}, ${tr.common.cards(n)}${s.online ? '' : `, ${tr.hud.waiting}`}`}
+      aria-label={`${s.name}, ${t.value.common.cards(n)}${s.online ? '' : `, ${tr.waiting}`}`}
       onClick={aiming ? () => chooseTarget(seat) : exposed ? () => catchThem(seat) : undefined}
     >
       <span class="badge-name">{s.name}</span>
@@ -83,7 +83,7 @@ const Badge = ({ seat, self }: { seat: number; self?: boolean }) => {
 
 /** Four-sector radial colour picker. */
 const Wheel = ({ onPick, onCancel, title }: { onPick: (c: Color) => void; onCancel?: () => void; title: string }) => {
-  const names = t.value.colors;
+  const names = tx.value.colors;
   const cx = [26, 74, 74, 26];
   const cy = [26, 26, 74, 74];
   // Clockwise from top left: red, blue, yellow, green, as on the Wild card itself.
@@ -130,46 +130,11 @@ const Wheel = ({ onPick, onCancel, title }: { onPick: (c: Color) => void; onCanc
   );
 };
 
-const Tray = () => {
-  const tr = t.value.stickers;
-  return (
-    <div class="tray">
-      <div class="tray-grid" role="group" aria-label={t.value.hud.stickers}>
-        {stickers.value.map((s, i) => (
-          <button key={s.id} type="button" class="quiet" aria-label={tr.names[s.id] ?? s.title} title={tr.names[s.id] ?? s.title} onClick={() => throwSticker(i)}>
-            <img src={s.url} alt="" loading="lazy" decoding="async" draggable={false} />
-            {s.hotkey && <i>{s.hotkey}</i>}
-          </button>
-        ))}
-      </div>
-      <a class="credit" href="https://bluemoji.io/" target="_blank" rel="noreferrer noopener">
-        {tr.credit}
-      </a>
-    </div>
-  );
-};
-
-const Toast = () => {
-  const [show, setShow] = useState(false);
-  const v = toast.value;
-  useEffect(() => {
-    if (!v) return;
-    setShow(true);
-    const id = setTimeout(() => setShow(false), 1900);
-    return () => clearTimeout(id);
-  }, [v?.at]);
-  return show && v ? (
-    <div class="toast" role="status" key={v.at}>
-      {t.value.errors[v.key]}
-    </div>
-  ) : null;
-};
-
 /** What the table is asking for right now, above the hand. */
 const Ask = () => {
   const h = hud.value!;
   const v = h.view;
-  const tr = t.value.hud;
+  const tr = tx.value.table;
   const seats = lobby.value!.seats;
   if (prompt.value?.kind === 'target') {
     return (
@@ -235,55 +200,48 @@ const Hint = () => {
     setGone(true);
   }, [played]);
   if (gone || !first) return null;
-  return <div class="hint">{matchMedia('(pointer: coarse)').matches ? t.value.hud.hintTouch : t.value.hud.hintMouse}</div>;
+  return <div class="hint">{matchMedia('(pointer: coarse)').matches ? tx.value.table.hintTouch : tx.value.table.hintMouse}</div>;
 };
 
+/** Round counter of a long match, next to the menu button. */
+export const RoundTag = () => {
+  const v = hud.value?.view;
+  if (v?.rules.format !== 'classic' || !layout.value || layout.value.W < 900) return null;
+  return (
+    <span class="round-tag">
+      <b>{tx.value.table.round(v.round)}</b>
+      <small>{tx.value.table.target}</small>
+    </span>
+  );
+};
+
+/** ANUN's part of the screen: rivals, piles, prompts and the player's own controls. */
 export const Hud = () => {
   const h = hud.value;
   const l = layout.value;
   const room = lobby.value;
   if (!h || !l || !room) return null;
-  const tr = t.value;
+  const tr = tx.value.table;
   const v = h.view;
   const over = v.phase === 'roundEnd' || v.phase === 'matchEnd';
   const mine = isMyTurn();
   const stuck = mine && v.phase === 'play' && v.stack === 0 && !v.hand.some(playable);
   const call = canCall(v) && h.settled;
   const target = h.settled ? catchable(v) : -1;
-  const portrait = l.portrait;
-  const short = !portrait && l.H < 520;
   const p = pileAt.value;
   const suit = SUITS[h.color]!;
   const top = v.discard[v.discard.length - 1];
   const wildTop = top !== undefined && colorOf(top) === null;
   return (
-    <div
-      class={`hud ${portrait ? 'portrait' : short ? 'short' : 'wide'} ${mine ? 'my-turn' : ''}`}
-      style={{ '--side': `${l.hand.x0}px`, '--hand': `${l.hand.budget}px`, '--bottom': `${l.H - l.hand.bottom}px` }}
-    >
-      <div class="corner left">
-        <Btn tone="ink" cls="square" icon="dots" label={tr.hud.menu} onClick={() => (modal.value = 'leave')} />
-        <SoundButton />
-        {v.rules.format === 'classic' && l.W >= 900 && (
-          <span class="round-tag">
-            <b>{tr.hud.round(v.round)}</b>
-            <small>{tr.hud.target}</small>
-          </span>
-        )}
-      </div>
-      <div class="corner right">
-        {settings.value.spam && <Btn tone="ink" cls={`square ${trayOpen.value ? 'on' : ''}`} icon="sticker" label={tr.hud.stickers} onClick={() => (trayOpen.value = !trayOpen.value)} />}
-        <LangSwitch />
-      </div>
-
+    <>
       {v.counts.map((_, i) => i !== v.me && <Badge key={room.seats[i]?.id ?? i} seat={i} />)}
 
       {/* Pile, active colour, danger counter: anchored to the 3D table. */}
-      <button type="button" class={`pile-hit ${stuck ? 'urge' : ''}`} style={{ left: px(p.x), top: px(p.y), width: px(l.ppu * 1.15), height: px(l.ppu * 1.1) }} disabled={!mine || v.phase !== 'play'} onClick={draw} aria-label={`${tr.hud.draw}. ${tr.hud.pile(h.pile)}`}>
+      <button type="button" class={`pile-hit ${stuck ? 'urge' : ''}`} style={{ left: px(p.x), top: px(p.y), width: px(l.ppu * 1.15), height: px(l.ppu * 1.1) }} disabled={!mine || v.phase !== 'play'} onClick={draw} aria-label={`${tr.draw}. ${tr.pile(h.pile)}`}>
         <i>{h.pile}</i>
       </button>
       {!over && h.turn >= 0 && v.phase !== 'openingColor' && (
-        <span key={h.color} class={`suit-chip ${wildTop ? 'loud' : ''}`} style={{ left: px(l.centre.x), top: px(l.centre.y + l.ppu * 0.74), background: suit.base, color: '#fffaf0', '--deep': suit.deep }} aria-label={tr.colors[h.color]}>
+        <span key={h.color} class={`suit-chip ${wildTop ? 'loud' : ''}`} style={{ left: px(l.centre.x), top: px(l.centre.y + l.ppu * 0.74), background: suit.base, color: '#fffaf0', '--deep': suit.deep }} aria-label={tx.value.colors[h.color]}>
           <SuitMark c={h.color} size={wildTop ? 20 : 15} />
         </span>
       )}
@@ -295,24 +253,24 @@ export const Hud = () => {
 
       <div class="own">
         <Badge seat={v.me} self />
-        {mine && !portrait && <span class="own-turn">{tr.hud.yourTurn}</span>}
+        {mine && !l.portrait && <span class="own-turn">{tr.yourTurn}</span>}
       </div>
 
       <div class="acts">
         {target >= 0 && (
-          <Btn tone="yellow" cls="catch" icon="target" label={tr.hud.catchHint(room.seats[target]?.name ?? '')} onClick={() => catchThem()}>
-            {tr.hud.catch}
+          <Btn tone="yellow" cls="catch" icon="target" label={tr.catchHint(room.seats[target]?.name ?? '')} onClick={() => catchThem()}>
+            {tr.catch}
           </Btn>
         )}
         {mine && v.phase === 'play' && v.stack === 0 && (
           <Btn tone={stuck ? 'green' : 'paper'} cls={`take ${stuck ? 'urge' : ''}`} icon="draw" onClick={draw}>
-            {tr.hud.draw}
+            {tr.draw}
           </Btn>
         )}
         {!over && (
           <div class={`shout-box ${call ? 'ready' : ''}`}>
             <button type="button" class={`shout ${call ? 'ready' : ''} ${v.called[v.me] && v.hand.length <= 2 ? 'said' : ''}`} disabled={!call} onClick={callAnun}>
-              <span>{tr.hud.anun}</span>
+              <span>{tr.anun}</span>
             </button>
           </div>
         )}
@@ -320,11 +278,9 @@ export const Hud = () => {
 
       <Ask />
       <Hint />
-      {trayOpen.value && <Tray />}
-      <Toast />
-      {prompt.value?.kind === 'color' && <Wheel title={tr.hud.pickColor} onPick={chooseColor} onCancel={() => (prompt.value = null)} />}
-      {v.phase === 'openingColor' && mine && <Wheel title={tr.hud.pickColorFirst} onPick={chooseColor} />}
-    </div>
+      {prompt.value?.kind === 'color' && <Wheel title={tr.pickColor} onPick={chooseColor} onCancel={() => (prompt.value = null)} />}
+      {v.phase === 'openingColor' && mine && <Wheel title={tr.pickColorFirst} onPick={chooseColor} />}
+    </>
   );
 };
 
