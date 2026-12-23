@@ -3,6 +3,7 @@ import '@fontsource-variable/unbounded';
 import './styles.css';
 import './profile.css';
 import './performance.css';
+import './console.css';
 import { effect } from '@preact/signals';
 import { render } from 'preact';
 import { live, showSticker } from './app/live';
@@ -11,32 +12,41 @@ import * as profile from './app/profile';
 import * as session from './app/session';
 import { calm, glow, settings, t } from './app/settings';
 import * as state from './app/state';
+import { mixer } from './audio/mixer';
+import { music } from './audio/music';
 import { sfx } from './audio/sfx';
 import { gameOf } from './games';
+import { Demo } from './games/anun/demo';
 import { guessTier, readDevice } from './perf/device';
 import { Arena } from './scene/arena';
 import { loadCustomStickers } from './stickers/pack';
 import { StickerSpam } from './stickers/spam';
 import { mountFx } from './ui/fx';
+import { Hub } from './ui/Hub';
 import { mountInput } from './ui/input';
 import { Lobby } from './ui/Lobby';
-import { Menu } from './ui/Menu';
+import { Menu, Online } from './ui/Menu';
 import { Modals } from './ui/Modals';
 import { FrameDefs } from './ui/frames';
 import { NewsPlate } from './ui/News';
 import { FpsMeter } from './ui/Performance';
+import { Studio } from './ui/Studio';
 import { Table } from './ui/Table';
+import { mountTube } from './ui/tube';
 
 const { boot, table } = session;
-const { layout, modal, screen, trayOpen } = state;
+const { layout, modal, screen, studio, trayOpen, trial } = state;
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 
 const App = () => (
   <>
+    {screen.value === 'hub' && <Hub />}
     {screen.value === 'menu' && <Menu />}
+    {screen.value === 'online' && <Online />}
     {screen.value === 'lobby' && <Lobby />}
     {screen.value === 'game' && <Table />}
+    {studio.value && <Studio />}
     <Modals />
     <NewsPlate />
     {screen.value !== 'game' && <FpsMeter />}
@@ -53,6 +63,7 @@ function start(): void {
   mountFx($('fx'));
   live.arena = arena;
   live.spam = spam;
+  live.demo = new Demo(arena);
 
   arena.onLayout = (l) => void (layout.value = l);
   // CSS knows the size of the notch and the home bar, the 3D table has to ask.
@@ -70,6 +81,8 @@ function start(): void {
   table.onGame = (game, m) => {
     if (live.stage && running !== game) table.onLeave();
     running = game;
+    // The studio may still have been open over the lobby.
+    arena.frameIn(null);
     live.stage ??= gameOf(game).mount(arena);
     const deeds = live.stage.deeds?.(m);
     if (deeds) profile.credit(deeds, gameOf(game).seconds(m.events) * 1000);
@@ -82,15 +95,17 @@ function start(): void {
     profile.reward.value = null;
     trayOpen.value = false;
     modal.value = null;
-    arena.attract();
+    live.demo!.open();
   };
 
   effect(() => {
-    const { skin, symbols } = settings.value;
-    const { theme } = profile.outfit.value;
-    arena.setLook({ theme, skin, symbols });
+    const { theme, skin, vfx, back } = profile.shown.value;
+    arena.setLook({ theme, skin, vfx, symbols: settings.value.symbols });
+    if (arena.menu) arena.dress(back);
     document.documentElement.dataset.theme = theme;
   });
+  // The shelf of cartridges is quiet: a tune belongs to the game that has been put in.
+  effect(() => music.play(screen.value === 'hub' ? null : (trial.value?.music ?? profile.outfit.value.music)));
   effect(() => {
     arena.setLight(glow.value, calm.value);
     spam.calm = calm.value;
@@ -121,7 +136,8 @@ function start(): void {
   window.addEventListener('orientationchange', resize);
 
   mountInput(arena);
-  arena.attract();
+  mountTube();
+  live.demo.open();
   arena.start();
   void loadCustomStickers();
   void profile.startProfile();
@@ -131,7 +147,7 @@ function start(): void {
 }
 
 // Browsers only allow sound after a gesture.
-for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, () => sfx.unlock(), { capture: true });
+for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, () => mixer.unlock(), { capture: true });
 document.addEventListener('click', (e) => {
   const button = (e.target as HTMLElement).closest('button, a.btn');
   if (!button) return;

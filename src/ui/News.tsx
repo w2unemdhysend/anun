@@ -3,8 +3,8 @@ import { sfx } from '../audio/sfx';
 import { news, progress, reward, type News } from '../app/profile';
 import { t } from '../app/settings';
 import { layout, screen } from '../app/state';
-import type { BackId, ThemeId } from '../scene/palette';
 import type { FrameId, TitleId } from '../profile/cosmetics';
+import type { Layer } from '../profile/design';
 import { rankOf } from '../profile/level';
 import { MedalArt } from './medals';
 import { Coins, Level, XpBar } from './Profile';
@@ -14,10 +14,13 @@ const SHOWN = 3600;
 /** "frame:neon" as people read it. */
 function nameOf(key: string): string {
   const [kind, id] = key.split(':') as [string, string];
-  const { profile, look } = t.value;
+  const { profile, look, design } = t.value;
   if (kind === 'frame') return profile.frames[id as FrameId];
   if (kind === 'title') return profile.titles[id as TitleId];
-  return kind === 'theme' ? look.themes[id as ThemeId] : look.backs[id as BackId];
+  const names: Partial<Record<string, Record<string, string>>> = { theme: look.themes, skin: look.skins, back: look.backs, vfx: design.vfx, music: design.music, call: design.calls };
+  const name = names[kind]?.[id] ?? id;
+  // An arena, its deck and its music often share a name.
+  return kind === 'theme' ? name : `${design.layers[kind as Layer]}: ${name}`;
 }
 
 const Item = ({ n }: { n: News }) => {

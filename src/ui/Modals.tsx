@@ -6,12 +6,20 @@ import { connecting, lobby, modal, openProfile, problem, screen } from '../app/s
 import { gameOf } from '../games';
 import { importFiles, resetAll, resetSticker, setSticker, stickers, type Sticker } from '../stickers/pack';
 import { SwitchGame } from './AfterMatch';
-import { Btn, Drop, LangSwitch, Panel, Switch } from './bits';
+import { Btn, Drop, LangSwitch, Panel, Switch, Volume } from './bits';
 import { Icon } from './icons';
 import { LightControls } from './LightControls';
 import { LookPanel } from './Look';
 import { PerfControls } from './Performance';
 import { PlayerPanel, ProfilePanel } from './Profile';
+
+/** Music and effects apart: in Settings and in the in-game menu. */
+const SoundControls = () => (
+  <section class="vols" aria-label={t.value.settings.sound}>
+    <Volume of="music" />
+    <Volume of="sfx" />
+  </section>
+);
 
 const SettingsPanel = () => {
   const tr = t.value.settings;
@@ -20,18 +28,11 @@ const SettingsPanel = () => {
     <Panel title={tr.title} cls="wide">
       <PerfControls />
       <LightControls />
+      <SoundControls />
       <div class="set">
         <div class="set-row">
           <b>{tr.language}</b>
           <LangSwitch />
-        </div>
-        <div class="set-row">
-          <b>{tr.volume}</b>
-          <input type="range" min="0" max="1" step="0.05" value={s.volume} style={{ '--v': s.volume }} aria-label={tr.volume} onInput={(e) => patch({ volume: Number(e.currentTarget.value), muted: false })} onChange={() => sfx.slap(0.8)} />
-        </div>
-        <div class="set-row">
-          <b>{tr.mute}</b>
-          <Switch on={s.muted} label={tr.mute} onChange={(muted) => patch({ muted })} />
         </div>
         <div class="set-row">
           <b>{tr.spam}</b>
@@ -157,6 +158,7 @@ const LeavePanel = () => {
     <Panel title={tr.hud.menu} cls="slim">
       <PerfControls />
       <LightControls />
+      <SoundControls />
       <div class="stack">
         <Btn tone="paper" icon="medal" onClick={() => openProfile()}>
           {tr.profile.title}

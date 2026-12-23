@@ -1,3 +1,4 @@
+import type { Demo } from '../games/anun/demo';
 import type { Stage } from '../games/types';
 import type { Arena } from '../scene/arena';
 import type { StickerRef } from '../stickers/custom';
@@ -9,7 +10,7 @@ import { mySeat, sendSticker } from './session';
 import { settings } from './settings';
 
 /** The objects behind the table, filled in by main.tsx. The stage belongs to whichever game is running. */
-export const live: { arena: Arena | null; spam: StickerSpam | null; stage: Stage | null } = { arena: null, spam: null, stage: null };
+export const live: { arena: Arena | null; spam: StickerSpam | null; stage: Stage | null; demo: Demo | null } = { arena: null, spam: null, stage: null, demo: null };
 
 /** Throws closer together than this belong to one burst. */
 const BURST = 900;

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks';
-import { fontsReady, paintCard } from '../scene/cardArt';
+import { paintCard } from '../scene/cardArt';
+import { fontsReady } from '../scene/cardInk';
 import { SUITS, type BackId, type SkinId } from '../scene/palette';
 import { Portrait } from './portraits';
 

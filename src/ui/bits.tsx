@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
-import { patch, settings, t, type Lang } from '../app/settings';
+import { patch, settings, t, toggleSound, type Lang } from '../app/settings';
 import { modal } from '../app/state';
 import { Icon } from './icons';
 
@@ -38,8 +38,53 @@ export const LangSwitch = () => (
 );
 
 export const SoundButton = () => {
-  const { muted } = settings.value;
-  return <Btn tone="ink" cls="square" icon={muted ? 'mute' : 'sound'} label={t.value.hud.sound} onClick={() => patch({ muted: !muted })} />;
+  const { musicOff, sfxOff } = settings.value;
+  return <Btn tone="ink" cls="square" icon={musicOff && sfxOff ? 'mute' : 'sound'} label={t.value.hud.sound} onClick={toggleSound} />;
+};
+
+/** One volume with its own switch. Moving the slider also turns the sound back on. */
+export const Volume = ({ of }: { of: 'music' | 'sfx' }) => {
+  const tr = t.value.settings;
+  const s = settings.value;
+  const [value, off] = of === 'music' ? [s.music, s.musicOff] : [s.sfx, s.sfxOff];
+  const set = (v: number, silent: boolean): void => patch(of === 'music' ? { music: v, musicOff: silent } : { sfx: v, sfxOff: silent });
+  const icon = of === 'music' ? (off ? 'nomusic' : 'music') : off ? 'mute' : 'sound';
+  const pct = Math.round(value * 100);
+  return (
+    <div class={`vol ${off ? 'off' : ''}`}>
+      <button type="button" class="vol-mute" aria-pressed={off} aria-label={(off ? tr.unmute : tr.mute)(tr[of])} title={(off ? tr.unmute : tr.mute)(tr[of])} onClick={() => set(value, !off)}>
+        <Icon name={icon} />
+      </button>
+      <b id={`vol-${of}`}>{tr[of]}</b>
+      <output>{off ? '0%' : `${pct}%`}</output>
+      <input
+        type="range"
+        min="0"
+        max="100"
+        step="5"
+        value={pct}
+        style={{ '--v': value }}
+        aria-labelledby={`vol-${of}`}
+        onInput={(e) => set(Number(e.currentTarget.value) / 100, false)}
+        onChange={() => of === 'sfx' && sfx.slap(0.8)}
+      />
+    </div>
+  );
+};
+
+/** Which keys walk through a menu. Only shown where there is a keyboard to use. From the top screen no way leads back. */
+export const KeyHints = ({ top = false }: { top?: boolean }) => {
+  const { move, moveText, open, openText, back, backText } = t.value.menu.keys;
+  return (
+    <p class="keyhints" aria-hidden="true">
+      {[[move, moveText], [open, openText], ...(top ? [] : [[back, backText]])].map(([key, text]) => (
+        <span key={key}>
+          <kbd>{key}</kbd>
+          {text}
+        </span>
+      ))}
+    </p>
+  );
 };
 
 export const Switch = ({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) => (

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BundleError, packProfile, unpackProfile, type Bundle } from './bundle';
 import { FRAMES, isOpen, TITLES } from './cosmetics';
+import { PACKS, STARTERS } from './design';
 import { MAX_LEVEL, rankOf, xpAt } from './level';
 import { completion, MEDALS, medalOf, TRACKS } from './medals';
 import { cleanProgress, earn, freshProgress, type Room } from './progress';
@@ -113,9 +114,9 @@ describe('unlocks', () => {
 const PIC = 'data:image/webp;base64,UklGRg==';
 const sticker = { id: stickerId(PIC), name: 'cat', data: PIC };
 const bundle = (): Bundle => ({
-  identity: { name: 'Mavka', avatar: 'img', frame: 'neon', title: 'stackSurvivor', medal: 'stack', theme: 'neon', skin: 'noir', back: 'tide', symbols: true, sandbox: false, pins: [sticker.id, 'laugh', null, null, null, null, null, null, null] },
+  identity: { name: 'Mavka', avatar: 'img', frame: 'neon', title: 'stackSurvivor', medal: 'stack', designs: [{ ...PACKS.solar, theme: 'neon', skin: 'noir', back: 'tide' }, PACKS.sakura, PACKS.tavern, { ...PACKS.rain, call: 'drop' }], slot: 2, symbols: true, sandbox: false, pins: [sticker.id, 'laugh', null, null, null, null, null, null, null] },
   progress: earn(freshProgress(), { add: { points: 320 }, peak: { stack: 12 }, match: { won: true, rules: ['jumpIn'] } }, friends).next,
-  owned: [FRAMES.at(-1)!.key],
+  owned: [FRAMES.at(-1)!.key, 'theme:sakura', 'call:horn'],
   picture: PIC,
   stickers: [sticker],
 });
@@ -123,6 +124,17 @@ const bundle = (): Bundle => ({
 describe('backup file', () => {
   it('brings everything back on another device', () => {
     expect(unpackProfile(packProfile(bundle()))).toEqual(bundle());
+  });
+
+  it('reads a file from before there were design slots', () => {
+    const raw = JSON.parse(packProfile(bundle())) as Record<string, any>;
+    delete raw.identity.designs;
+    delete raw.identity.slot;
+    Object.assign(raw.identity, { theme: 'reef', skin: 'bloc', back: 'petals' });
+    const { identity } = unpackProfile(JSON.stringify(raw));
+    expect(identity.slot).toBe(0);
+    expect(identity.designs[0]).toEqual({ ...STARTERS[0], theme: 'reef', skin: 'bloc', back: 'petals' });
+    expect(identity.designs.slice(1)).toEqual(STARTERS.slice(1));
   });
 
   it('refuses files that are not a profile, are damaged, or come from a newer version', () => {

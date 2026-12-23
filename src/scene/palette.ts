@@ -1,12 +1,12 @@
 /** Suit colours and arena themes. Everything visual that needs a colour reads it from here. */
 
-export type SkinId = 'prism' | 'bloc' | 'noir';
-export type BackId = 'ember' | 'orbit' | 'lattice' | 'tide' | 'petals' | 'signal';
-export type ThemeId = 'arena' | 'neon' | 'club' | 'frost' | 'reef' | 'foundry';
-
-export const SKINS: readonly SkinId[] = ['prism', 'bloc', 'noir'];
-export const BACKS: readonly BackId[] = ['ember', 'orbit', 'lattice', 'tide', 'petals', 'signal'];
-export const THEMES: readonly ThemeId[] = ['arena', 'neon', 'club', 'frost', 'reef', 'foundry'];
+/** New names go to the end of a list: a card back's place in it is also its place in the card texture. */
+export const SKINS = ['prism', 'bloc', 'noir', 'manga', 'pixel', 'hud', 'tarot', 'pop'] as const;
+export const BACKS = ['ember', 'orbit', 'lattice', 'tide', 'petals', 'signal', 'manga', 'pixel', 'hud', 'tarot', 'pop'] as const;
+export const THEMES = ['arena', 'neon', 'club', 'frost', 'reef', 'foundry', 'sakura', 'arcade', 'tavern', 'orbital', 'rain'] as const;
+export type SkinId = (typeof SKINS)[number];
+export type BackId = (typeof BACKS)[number];
+export type ThemeId = (typeof THEMES)[number];
 
 export interface SuitTone {
   base: string;
@@ -33,14 +33,16 @@ export interface Mood {
 
 export interface Theme {
   id: ThemeId;
-  /** Shader pattern: 0 facets, 1 neon grid, 2 club inlay, 3 frosted panes. */
-  pattern: 0 | 1 | 2 | 3;
+  /** Shader pattern: 0 facets, 1 neon grid, 2 club inlay, 3 frosted panes, 4 lacquer, 5 synthwave, 6 planks and runes, 7 glass over space, 8 wet desk. */
+  pattern: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
   idle: Mood;
   suits: readonly [Mood, Mood, Mood, Mood];
   /** Key light tint and how strongly cards mirror in the surface. */
   key: string;
   mirror: number;
   shard: number;
+  /** What drifts around the table instead of the usual splinters. */
+  air?: 'petals' | 'voxels' | 'embers' | 'stars' | 'drops';
 }
 
 export const THEME: Record<ThemeId, Theme> = {
@@ -127,5 +129,80 @@ export const THEME: Record<ThemeId, Theme> = {
     key: '#ffe9d2',
     mirror: 0.7,
     shard: 0.7,
+  },
+  sakura: {
+    id: 'sakura',
+    pattern: 4,
+    idle: { edge: '#170a26', mid: '#5a2a72', hot: '#ff9f88', line: '#ffc684' },
+    suits: [
+      { edge: '#21081c', mid: '#86264c', hot: '#ff9478', line: '#ffa79a' },
+      { edge: '#0d0b32', mid: '#3c3da6', hot: '#b1a2ff', line: '#a9c6ff' },
+      { edge: '#0b1a24', mid: '#2c6a5c', hot: '#bfe6a4', line: '#b2f0b4' },
+      { edge: '#25120e', mid: '#935a34', hot: '#ffd684', line: '#ffdc7c' },
+    ],
+    key: '#ffe2d2',
+    mirror: 0.6,
+    shard: 0,
+    air: 'petals',
+  },
+  arcade: {
+    id: 'arcade',
+    pattern: 5,
+    idle: { edge: '#06021a', mid: '#1f0b52', hot: '#7a1fa0', line: '#ff52d9' },
+    suits: [
+      { edge: '#0e0214', mid: '#3a0a34', hot: '#a01a4c', line: '#ff4f74' },
+      { edge: '#03041e', mid: '#0e1a5e', hot: '#1f57b8', line: '#3fd0ff' },
+      { edge: '#020f14', mid: '#083a3c', hot: '#128a5c', line: '#46ffa4' },
+      { edge: '#120812', mid: '#3e2238', hot: '#a8702a', line: '#ffe352' },
+    ],
+    key: '#eadcff',
+    mirror: 0.8,
+    shard: 0,
+    air: 'voxels',
+  },
+  tavern: {
+    id: 'tavern',
+    pattern: 6,
+    idle: { edge: '#0b0503', mid: '#41230f', hot: '#b3621f', line: '#f3b445' },
+    suits: [
+      { edge: '#0d0302', mid: '#541c10', hot: '#c4421e', line: '#ff9452' },
+      { edge: '#05060c', mid: '#232d44', hot: '#4166a8', line: '#93bdff' },
+      { edge: '#050a04', mid: '#24381b', hot: '#54862f', line: '#b0e47a' },
+      { edge: '#0d0803', mid: '#523a11', hot: '#c99426', line: '#ffdc6a' },
+    ],
+    key: '#ffe3bd',
+    mirror: 0.42,
+    shard: 0,
+    air: 'embers',
+  },
+  orbital: {
+    id: 'orbital',
+    pattern: 7,
+    idle: { edge: '#02030c', mid: '#0c1540', hot: '#4348b4', line: '#a2dcff' },
+    suits: [
+      { edge: '#090209', mid: '#38102e', hot: '#a8324e', line: '#ff8088' },
+      { edge: '#02041a', mid: '#0c2462', hot: '#2f7ad8', line: '#74c0ff' },
+      { edge: '#020b0e', mid: '#0a3c40', hot: '#279a74', line: '#7df2b4' },
+      { edge: '#0b0706', mid: '#3c2c1e', hot: '#b08a3a', line: '#ffe07c' },
+    ],
+    key: '#e6f0ff',
+    mirror: 0.85,
+    shard: 0,
+    air: 'stars',
+  },
+  rain: {
+    id: 'rain',
+    pattern: 8,
+    idle: { edge: '#070b10', mid: '#1f2f3c', hot: '#96683a', line: '#f4bd80' },
+    suits: [
+      { edge: '#0c090d', mid: '#3c2830', hot: '#ac6250', line: '#f2a392' },
+      { edge: '#060a12', mid: '#1e324c', hot: '#5484b4', line: '#98c6f2' },
+      { edge: '#060c0b', mid: '#1e3a32', hot: '#649466', line: '#a4dcaa' },
+      { edge: '#0c0b08', mid: '#3c3824', hot: '#ba9450', line: '#f2d486' },
+    ],
+    key: '#ffeedb',
+    mirror: 0.66,
+    shard: 0,
+    air: 'drops',
   },
 };

@@ -1,31 +1,83 @@
 import { live, throwSticker } from '../app/live';
-import { patch, settings } from '../app/settings';
-import { modal, screen, trayOpen } from '../app/state';
-import type { Arena } from '../scene/arena';
+import { back } from '../app/nav';
 import { mine } from '../app/profile';
+import { leave } from '../app/session';
+import { settings, toggleSound } from '../app/settings';
+import { askPack, connecting, lobby, modal, problem, screen, showcase, studio, trayOpen } from '../app/state';
+import type { Arena } from '../scene/arena';
 import { pinned } from '../stickers/gallery';
+import { wearSlot } from './Look';
+import { nextFocus, type Dir } from './spatial';
+import { turnTab } from './Studio';
+
+const ARROWS: Partial<Record<string, Dir>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+const digitOf = (e: KeyboardEvent): number => Number(/^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1] ?? 0);
+
+/** Arrow keys on a screen of buttons. Enter presses the one in focus, as everywhere else in a browser. */
+function walk(dir: Dir): void {
+  const root = document.querySelector('.ask-pack') ?? document.querySelector('.studio') ?? document.querySelector('main');
+  const all = [...(root?.querySelectorAll<HTMLElement>('button:not(:disabled), input') ?? [])].filter((el) => el.getClientRects().length);
+  if (!all.length) return;
+  const at = all.indexOf(document.activeElement as HTMLElement);
+  const boxes = all.map((el) => {
+    const { x, y, width: w, height: h } = el.getBoundingClientRect();
+    return { x, y, w, h };
+  });
+  const to = at < 0 ? Math.max(0, all.findIndex((el) => el.dataset.first !== undefined)) : nextFocus(boxes, at, dir);
+  all[to]?.focus({ preventScroll: true });
+  all[to]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+/** One step back, or whatever Esc means while something is still going on. */
+function escape(): void {
+  if (problem.value) problem.value = null;
+  else if (connecting.value) leave();
+  // An open room is not closed on everybody by a stray key.
+  else if (screen.value === 'lobby' && lobby.value?.open && !modal.value && !studio.value) return;
+  else back(leave);
+}
 
 /** Shortcuts that work the same in every game. The game on the table sees each key first. */
 export function mountInput(arena: Arena): void {
   window.addEventListener('pointermove', (e) => arena.setPointer((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1));
 
   window.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if ((e.target as HTMLElement).closest('input, textarea, select')) return;
-    const escape = e.key === 'Escape';
-    if (escape && modal.value) {
-      modal.value = null;
+    // On the way through the television there is nothing to press.
+    if (e.ctrlKey || e.metaKey || e.altKey || document.documentElement.hasAttribute('data-tube')) return;
+    const esc = e.key === 'Escape';
+    const field = (e.target as HTMLElement).closest<HTMLElement>('input, textarea, select');
+    if (field && !esc) {
+      // Up and down lead out of a field; left and right belong to it.
+      if (screen.value !== 'game' && !modal.value && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && !(field as HTMLInputElement).matches('[type=range]')) {
+        e.preventDefault();
+        walk(ARROWS[e.key]!);
+      }
       return;
     }
-    if (e.code === 'KeyM') return patch({ muted: !settings.value.muted });
-    if (screen.value !== 'game' || modal.value) return;
+    if (e.code === 'KeyM') return toggleSound();
+    if (esc && (modal.value || screen.value !== 'game')) return escape();
+    if (modal.value) return;
+    if (screen.value !== 'game') {
+      const dir = ARROWS[e.key];
+      if (dir) {
+        e.preventDefault();
+        return walk(dir);
+      }
+      if (!studio.value || askPack.value) return;
+      const digit = digitOf(e);
+      if (e.code === 'KeyQ') turnTab(-1);
+      else if (e.code === 'KeyE') turnTab(1);
+      else if (e.code === 'KeyZ') showcase.value = !showcase.value;
+      else if (digit && digit <= settings.value.designs.length) wearSlot(digit - 1);
+      return;
+    }
     if (live.stage?.key(e)) return e.preventDefault();
-    if (escape) {
+    if (esc) {
       if (trayOpen.value) trayOpen.value = false;
       else modal.value = 'leave';
       return;
     }
-    const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
-    if (digit) throwSticker(pinned(settings.value.pins[Number(digit) - 1] ?? null, mine.value)?.ref);
+    const digit = digitOf(e);
+    if (digit) throwSticker(pinned(settings.value.pins[digit - 1] ?? null, mine.value)?.ref);
   });
 }

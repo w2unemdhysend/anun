@@ -27,7 +27,8 @@ import {
 import { faceIndex } from '../games/anun/engine';
 import { FrameGate } from '../perf/pace';
 import { pixelRatio, type Plan } from '../perf/tiers';
-import { backCell, drawAtlas, fontsReady } from './cardArt';
+import { backCell, drawAtlas } from './cardArt';
+import { fontsReady } from './cardInk';
 import { atlasTexture, Card3D, CardLayer, cardMaterial, cardUniforms, THICK, type CardMaterial, type Flight } from './cardMesh';
 import { Callout, ContactShade, Particles, Shards, TurnRing } from './effects';
 import { CARD_H, CARD_W, LEAN, NO_INSET, pickHand, planHand, solveLayout, type HandPlan, type Inset, type TableLayout } from './layout';
@@ -35,11 +36,23 @@ import { light } from './light';
 import { THEME, type BackId, type SkinId, type ThemeId } from './palette';
 import { MOODS, Reaction, type Mood } from './reaction';
 import { MIRROR_LAYER, TableSurface } from './surface';
+import { Vfx, type Moment } from './vfx';
+import { World } from './worlds';
+import type { VfxId } from '../profile/design';
 
 export interface Look {
   theme: ThemeId;
   skin: SkinId;
   symbols: boolean;
+  vfx: VfxId;
+}
+
+/** A part of the window, in CSS pixels. */
+export interface View {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 const E = new Euler();
@@ -88,6 +101,8 @@ export class Arena {
   readonly particles = new Particles();
   readonly shards = new Shards();
   readonly callout = new Callout();
+  private readonly world = new World(this.scene, this.surface.uniforms.uExtent!);
+  private readonly vfx = new Vfx(this.scene, this.particles);
   readonly reaction: Reaction;
   private readonly baseCam = new PerspectiveCamera();
   private readonly key = new DirectionalLight(0xffffff, 1.35);
@@ -121,7 +136,10 @@ export class Arena {
   selected = -1;
   timeScale = 1;
   menu = true;
-  private look: Look = { theme: 'arena', skin: 'prism', symbols: false };
+  private look: Look = { theme: 'arena', skin: 'prism', symbols: false, vfx: 'shockwave' };
+  private view: View | null = null;
+  /** The window in CSS pixels, and layout pixels per one of those: the layout may cover only a part of it. */
+  private screen = { w: 1, h: 1, k: 1 };
   private tweens: Tween[] = [];
   private shake = 0;
   private spotTo = new Vector3();
@@ -134,6 +152,8 @@ export class Arena {
   private seats = 3;
   private plan: Plan | null = null;
   private cover: 'open' | 'dim' | 'covered' = 'open';
+  /** Frames still to be drawn behind an opaque screen. */
+  private unseen = 3;
   private readonly gate = new FrameGate();
   private lost = false;
   private painting = 0;
@@ -288,7 +308,15 @@ export class Arena {
     this.ring.pale = THEME[look.theme].pattern === 3;
     this.key.color.set(THEME[look.theme].key);
     this.shards.tint(this.surface.lineColor, 9, THEME[look.theme].shard);
+    this.furnish();
     if (repaint) void this.paintCards();
+  }
+
+  /** What moves around the table and flies on special cards. Both keep only the chosen kind on the GPU. */
+  private furnish(): void {
+    if (!this.plan) return;
+    this.world.set(THEME[this.look.theme].air, this.plan.shards);
+    this.vfx.set(this.look.vfx, this.plan.detail);
   }
 
   /**
@@ -358,6 +386,7 @@ export class Arena {
     if (changed('shadow')) this.setShadow(plan.shadow);
     if (changed('particles')) this.particles.setRoom(plan.particles);
     if (changed('shards')) this.shards.limit = plan.shards;
+    if (changed('shards', 'detail')) this.furnish();
     if (changed('cell')) void this.paintCards();
     if (changed('mirror', 'detail')) this.surface.setQuality(plan.mirror, plan.detail);
     if (changed('scale', 'mirror')) this.sizeCanvas();
@@ -407,24 +436,33 @@ export class Arena {
   }
 
   private sizeCanvas(): void {
-    const { W, H } = this.layout;
+    const { w, h } = this.screen;
     const dpr = this.pixelRatio;
     this.renderer.setPixelRatio(dpr);
-    this.renderer.setSize(W, H, false);
-    this.surface.resize(W * dpr, H * dpr);
+    this.renderer.setSize(w, h, false);
+    this.surface.resize(w * dpr, h * dpr);
     // Resizing wipes the canvas, so the very next frame has to be drawn whatever the frame limit says.
     this.gate.reset();
   }
 
   resize(): void {
-    const W = Math.max(280, this.canvas.clientWidth || innerWidth);
-    const H = Math.max(240, this.canvas.clientHeight || innerHeight);
-    this.layout = solveLayout(this.baseCam, W, H, Math.max(1, this.seats - 1), this.inset());
+    const w = this.canvas.clientWidth || innerWidth;
+    const h = this.canvas.clientHeight || innerHeight;
+    const v = this.view ?? { x: 0, y: 0, w, h };
+    // The layout needs some room to work with: a smaller window onto the table shows the same picture scaled down.
+    // A window has no badges and buttons to leave room for: measured on a larger screen they hardly count, and the cards grow.
+    const k = this.view ? Math.max(1, 760 / v.w, 560 / v.h) : 1;
+    const [W, H] = this.view ? [v.w * k, v.h * k] : [Math.max(280, w), Math.max(240, h)];
+    this.screen = { w: this.view ? w : W, h: this.view ? h : H, k };
+    this.baseCam.clearViewOffset();
+    this.layout = solveLayout(this.baseCam, W, H, Math.max(1, this.seats - 1), this.view ? NO_INSET : this.inset());
+    // The table is centred in its part of the window and simply carries on behind whatever covers the rest.
+    if (this.view) this.baseCam.setViewOffset(W, H, -v.x * k, -v.y * k, w * k, h * k);
     this.sizeCanvas();
     const l = this.layout;
     this.camera.copy(this.baseCam);
     this.camera.layers.enable(0);
-    this.ring.radius = l.ringR;
+    this.ring.radius = this.surface.uniforms.uRing!.value = l.ringR;
     this.ring.mesh.position.x = 0;
     // The arena ellipse passes just outside the farthest hands.
     const reachX = Math.max(5, ...l.seats.map((s) => Math.abs(s.pos.x))) + 0.6;
@@ -440,6 +478,14 @@ export class Arena {
     cam.updateProjectionMatrix();
     this.relayout(true);
     this.onLayout(l);
+  }
+
+  /** Shows the table in a part of the window; null gives it the whole window back. */
+  frameIn(view: View | null): void {
+    const old = this.view;
+    if (old === view || (old && view && old.x === view.x && old.y === view.y && old.w === view.w && old.h === view.h)) return;
+    this.view = view;
+    this.resize();
   }
 
   setPointer(x: number, y: number): void {
@@ -465,6 +511,12 @@ export class Arena {
 
   setBacks(backs: BackId[]): void {
     this.backs = backs.map(backCell);
+  }
+
+  /** Puts one back on every card there is. */
+  dress(back: BackId): void {
+    this.setBacks(this.hands.map(() => back));
+    for (const c of this.everyCard()) c.back = this.backs[0]!;
   }
 
   /** Clears the table for `n` seats. */
@@ -659,7 +711,9 @@ export class Arena {
     this.arrange(0);
   }
 
-  pick(x: number, y: number): number {
+  pick(px: number, py: number): number {
+    const { k } = this.screen;
+    const [x, y] = [(px - (this.view?.x ?? 0)) * k, (py - (this.view?.y ?? 0)) * k];
     const hand = this.hands[0]!;
     if (!hand.length) return -1;
     const f = this.handPlan.slots[this.focus];
@@ -990,14 +1044,21 @@ export class Arena {
   }
 
   private groundAt(x: number, y: number): Vector3 {
-    const { W, H } = this.layout;
-    const d = new Vector3((x / W) * 2 - 1, 1 - (y / H) * 2, 0.5).unproject(this.baseCam).sub(this.baseCam.position).normalize();
+    const { w, h } = this.screen;
+    const d = new Vector3((x / w) * 2 - 1, 1 - (y / h) * 2, 0.5).unproject(this.baseCam).sub(this.baseCam.position).normalize();
     return this.baseCam.position.clone().addScaledVector(d, -this.baseCam.position.y / d.y);
   }
 
   toScreen(v: Vector3): { x: number; y: number } {
     const p = v.clone().project(this.baseCam);
-    return { x: ((p.x + 1) / 2) * this.layout.W, y: ((1 - p.y) / 2) * this.layout.H };
+    return { x: ((p.x + 1) / 2) * this.screen.w, y: ((1 - p.y) / 2) * this.screen.h };
+  }
+
+  /** The free middle of the table in window pixels, wherever the table is shown. */
+  get free(): View {
+    const { stage: s } = this.layout;
+    const { k } = this.screen;
+    return { x: (this.view?.x ?? 0) + s.x / k, y: (this.view?.y ?? 0) + s.y / k, w: s.w / k, h: s.h / k };
   }
 
   spotlight(seat: number | null): void {
@@ -1006,7 +1067,12 @@ export class Arena {
   }
 
   recolor(suit: number, power: number): void {
-    this.surface.recolor(suit, power, this.layout.discardPos);
+    this.surface.recolor(suit, this.vfx.wave ? power : power * 0.4, this.layout.discardPos);
+  }
+
+  /** The player's own effect for a moment of the game. `count` says how big it is on a full particle budget. */
+  effect(moment: Moment, colors: readonly string[], count: number, at = this.layout.discardPos, dir: 1 | -1 = 1): void {
+    this.vfx.play(moment, at, colors, count, dir, this.layout.ringR);
   }
 
   setDanger(stack: number): void {
@@ -1150,13 +1216,10 @@ export class Arena {
     this.camera.position.copy(this.baseCam.position);
     this.camera.quaternion.copy(this.baseCam.quaternion);
     this.camera.fov = this.baseCam.fov;
-    if (this.menu) {
-      const a = Math.sin(this.time * 0.13) * 0.16 * (1 - 0.7 * light.uCalm.value);
-      this.camera.position.applyAxisAngle(Y, a);
-      this.camera.quaternion.premultiply(new Quaternion().setFromAxisAngle(Y, a));
-    } else {
+    {
       const jolt = this.shake * amp * 1.5;
-      const drift = amp * (1 - light.uCalm.value);
+      // Nobody is aiming at cards in a menu, so the table may sway more there.
+      const drift = amp * (this.menu ? 2.4 : 1) * (1 - light.uCalm.value);
       this.camera.translateX((pt.sx * 0.5 + Math.sin(this.time * 0.4) * 0.12) * drift + Math.sin(this.time * 71) * jolt);
       this.camera.translateY((-pt.sy * 0.35 + Math.cos(this.time * 0.33) * 0.1) * drift + Math.cos(this.time * 83) * jolt);
       this.camera.rotateZ(Math.sin(this.time * 64) * this.shake * 0.006);
@@ -1175,15 +1238,20 @@ export class Arena {
     this.surface.update(dt, this.time);
     this.ring.tint(this.surface.lineColor, dt);
     this.ring.update(dt, this.time);
+    u.uTurn!.value = -this.ring.angle;
     this.shards.tint(this.surface.lineColor, dt, THEME[this.look.theme].shard);
     this.shards.update(this.time);
+    this.world.update(dt, this.surface.lineColor);
+    this.vfx.update(dt);
     this.particles.update(dt);
     this.reaction.update(dt, this.time, this.camera);
     const { W, H, portrait, stage } = this.layout;
     this.callout.update(dt, this.camera, W, H, Math.min(stage.w * 0.94, stage.h * 2.6, W * (portrait ? 0.86 : 0.46), 860), (stage.y + stage.h * 0.44) / H);
 
     // Behind an opaque screen, or without a context, the game's own clock runs on and nothing is drawn.
-    if (this.lost || this.cover === 'covered') return;
+    // The first few frames are drawn all the same: shaders are then ready before the table is first seen.
+    if (this.lost || (this.cover === 'covered' && this.unseen <= 0)) return;
+    this.unseen--;
     if (this.contact.mesh.visible) this.ground();
     this.surface.renderMirror(this.renderer, this.scene, this.camera);
     this.renderer.render(this.scene, this.camera);
@@ -1234,23 +1302,5 @@ export class Arena {
       this.halo.instanceMatrix.needsUpdate = true;
       pow.needsUpdate = true;
     }
-  }
-
-  /* ------------------------------------------------------------ attract mode */
-
-  /** Menu backdrop: a fan of cards standing around the ring. */
-  attract(): void {
-    this.reset(5, ['ember', 'orbit', 'lattice', 'tide', 'ember']);
-    this.menu = true;
-    this.setPile(64);
-    for (let s = 1; s < 5; s++) for (let i = 0; i < 7; i++) this.hands[s]!.push(this.spawnAt(s));
-    [5, 33, 62, 90, 104, 58].forEach((id) => {
-      const c = this.make(id, 54);
-      this.discard.push(c);
-    });
-    this.relayout(true);
-    this.ring.visible(true);
-    this.spotlight(null);
-    this.recolor(-1, 0);
   }
 }

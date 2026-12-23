@@ -3,6 +3,7 @@ import { isPicture } from '../profile/bundle';
 import { isAvatar, isFrame, isTitle, type FrameId, type TitleId } from '../profile/cosmetics';
 import { MAX_LEVEL } from '../profile/level';
 import { isMedal, isTier, type Award } from '../profile/medals';
+import { CALLS, type CallId } from '../profile/design';
 import { BACKS, type BackId } from '../scene/palette';
 import type { StickerRef } from '../stickers/custom';
 
@@ -12,9 +13,25 @@ export const PROTOCOL = 3;
 export const ROOM_SEATS = 12;
 export const MAX_NAME = 14;
 
+/**
+ * The card backs that every version can draw. A tab that is still open on an older version would show a
+ * wrong card for any other name, so `back` only ever carries one of these; the real choice travels in `style`.
+ */
+export const OLD_BACKS = BACKS.slice(0, 6) as readonly BackId[];
+const STAND_IN: Partial<Record<BackId, BackId>> = { manga: 'petals', pixel: 'lattice', hud: 'signal', tarot: 'orbit', pop: 'ember' };
+export const wireBack = (id: BackId): BackId => STAND_IN[id] ?? id;
+
+/** Added after the first release and never required: older tabs neither send nor read it. */
+export interface Style {
+  back?: BackId;
+  call?: CallId;
+}
+
 /** What everybody at the table sees of a player besides their name and picture. */
 export interface Flair {
+  /** One of OLD_BACKS. Read it with backOf(). */
   back: BackId;
+  style?: Style;
   frame: FrameId;
   title: TitleId;
   level: number;
@@ -79,6 +96,23 @@ export type ToGuest =
   | { t: 'bye' };
 
 
+const known = <T>(v: unknown, list: readonly T[]): T | undefined => (list.includes(v as T) ? (v as T) : undefined);
+
+/** The card back a seat really wears, as far as this version knows it. Never a name it could not draw. */
+export const backOf = (s: Pick<Flair, 'back' | 'style'>): BackId => known(s.style?.back, BACKS) ?? known(s.back, BACKS) ?? 'ember';
+/** The sound a seat shouts with. The original fanfare stands in for players who never chose one. */
+export const callOf = (s: Pick<Flair, 'style'>): CallId => known(s.style?.call, CALLS) ?? 'fanfare';
+
+function cleanStyle(raw: unknown): Style | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const { back, call } = raw as Record<string, unknown>;
+  const style: Style = {};
+  const [b, c] = [known(back, BACKS), known(call, CALLS)];
+  if (b) style.back = b;
+  if (c) style.call = c;
+  return style;
+}
+
 /** Guests are untrusted: everything that ends up on other screens passes through here. */
 export function cleanProfile(p: unknown): Profile {
   const raw = (p ?? {}) as Partial<Profile>;
@@ -87,13 +121,15 @@ export function cleanProfile(p: unknown): Profile {
     .trim()
     .slice(0, MAX_NAME);
   const medal = raw.medal;
+  const style = cleanStyle(raw.style);
   return {
     name: name || 'Player',
     avatar: isAvatar(raw.avatar) || isPicture(raw.avatar) ? raw.avatar : 'p0',
-    back: BACKS.includes(raw.back as BackId) ? (raw.back as BackId) : 'ember',
+    back: known(raw.back, OLD_BACKS) ?? 'ember',
     frame: isFrame(raw.frame) ? raw.frame : 'none',
     title: isTitle(raw.title) ? raw.title : 'rookie',
     level: Math.min(MAX_LEVEL, Math.max(1, Math.floor(Number(raw.level)) || 1)),
     medal: medal && isMedal(medal.id) && isTier(medal.tier) ? { id: medal.id, tier: medal.tier } : null,
+    ...(style && { style }),
   };
 }

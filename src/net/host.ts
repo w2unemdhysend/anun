@@ -2,10 +2,11 @@ import emoji from 'virtual:bluemoji';
 import { cleanAllRules, SHELF, type Shelf } from '../games/cores';
 import type { BotLevel, Driver, GameCore } from '../games/types';
 import { FRAMES, PORTRAIT_COUNT } from '../profile/cosmetics';
+import { CALLS } from '../profile/design';
 import { BACKS } from '../scene/palette';
 import { CUSTOM_LIMIT, StickerCache } from '../stickers/custom';
 import type { HostPort, Link } from './adapter';
-import { cleanProfile, PROTOCOL, ROOM_SEATS, type LobbySeat, type LobbyState, type Profile, type ToGuest, type ToHost } from './protocol';
+import { cleanProfile, PROTOCOL, ROOM_SEATS, wireBack, type LobbySeat, type LobbyState, type Profile, type ToGuest, type ToHost } from './protocol';
 
 interface Seat extends LobbySeat {
   token: string;
@@ -164,7 +165,8 @@ export class HostGame {
 
   private applyProfile(seat: Seat, p: Profile): void {
     const { name, avatar: _, ...flair } = p;
-    Object.assign(seat, flair, { name: this.uniqueName(name, seat.id) });
+    // Older tabs send no style: whatever the seat wore before must not stay on it.
+    Object.assign(seat, { style: undefined }, flair, { name: this.uniqueName(name, seat.id) });
     const image = p.avatar.startsWith('data:') ? p.avatar : null;
     seat.avatar = image ? 'img' : p.avatar;
     if (image !== seat.image) {
@@ -232,14 +234,17 @@ export class HostGame {
     const name = free[Math.floor(Math.random() * free.length)] ?? `Bot ${this.seats.length}`;
     const worn = new Set(this.seats.map((s) => s.avatar));
     const faces = Array.from({ length: PORTRAIT_COUNT }, (_, i) => `p${i}`).filter((p) => !worn.has(p));
+    const any = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;
+    const back = any(BACKS);
     this.seats.push({
       id: crypto.randomUUID().slice(0, 8),
       token: '',
       name,
       avatar: faces[Math.floor(Math.random() * faces.length)] ?? 'p0',
       image: null,
-      back: BACKS[Math.floor(Math.random() * BACKS.length)]!,
-      frame: FRAMES[Math.floor(Math.random() * FRAMES.length)]!.id,
+      back: wireBack(back),
+      style: { back, call: any(CALLS) },
+      frame: any(FRAMES).id,
       title: 'rookie',
       level: 1,
       medal: null,

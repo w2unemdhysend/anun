@@ -3,7 +3,7 @@ import { guessTier, readDevice } from '../perf/device';
 import { FrameGuard } from '../perf/pace';
 import { pick, planOf, stepDown, tierOf, tune, type Knobs, type Perf, type Plan, type Preset, type Tier } from '../perf/tiers';
 import { patch, settings } from './settings';
-import { modal, screen } from './state';
+import { modal, screen, studio } from './state';
 
 /** What this device looks like. Sharpened once a WebGL context can name the graphics chip. */
 export const guess = signal<Tier>(guessTier(readDevice()));
@@ -33,10 +33,12 @@ export function setMeter(meter: boolean): void {
 /** How much of the table can be seen: all of it, a dim backdrop behind a screen, or nothing. The CSS reads the same value. */
 export type Cover = 'open' | 'dim' | 'covered';
 export const cover = computed<Cover>(() => {
+  // The shelf of cartridges has a room of its own.
+  if (screen.value === 'hub') return 'covered';
   const m = modal.value;
   // Settings and the in-game menu stay see-through: that is where the look of the table is being changed.
   const over = m !== null && m !== 'settings' && m !== 'leave';
-  if (screen.value !== 'lobby' && !over) return 'open';
+  if (!over && (screen.value !== 'lobby' || studio.value)) return 'open';
   return plan.value.solid ? 'covered' : 'dim';
 });
 

@@ -54,3 +54,49 @@ it('turns the old graphics switch into a preset', async () => {
   expect(settings.value.perf.preset).toBe('low');
   expect(settings.value).not.toHaveProperty('quality');
 });
+
+it('gives music and effects the one volume there was before they were split, and the same silence', async () => {
+  store.set('anun.settings', JSON.stringify({ volume: 0.35, muted: true }));
+  const { settings } = await import('./settings');
+  expect(settings.value).toMatchObject({ music: 0.35, sfx: 0.35, musicOff: true, sfxOff: true });
+  expect(settings.value).not.toHaveProperty('volume');
+  expect(settings.value).not.toHaveProperty('muted');
+});
+
+it('remembers music and effects separately once they are changed', async () => {
+  const first = await import('./settings');
+  first.patch({ music: 0.2, sfxOff: true });
+  vi.resetModules();
+  const { settings } = await import('./settings');
+  expect(settings.value).toMatchObject({ music: 0.2, musicOff: false, sfxOff: true });
+});
+
+it('silences everything with one key and brings back only what was playing', async () => {
+  const { patch, settings, toggleSound } = await import('./settings');
+  patch({ musicOff: true });
+  toggleSound();
+  expect(settings.value).toMatchObject({ musicOff: true, sfxOff: true });
+  toggleSound();
+  expect(settings.value).toMatchObject({ musicOff: true, sfxOff: false });
+});
+
+it('edits only the slot that is on, and finds all four after a restart', async () => {
+  const first = await import('./settings');
+  const before = first.settings.value.designs;
+  first.patch({ slot: 2 });
+  first.setDesign({ theme: 'rain', call: 'horn' });
+  expect(first.design.value).toEqual({ ...before[2], theme: 'rain', call: 'horn' });
+
+  vi.resetModules();
+  const second = await import('./settings');
+  expect(second.settings.value.slot).toBe(2);
+  expect(second.settings.value.designs).toEqual(before.map((d, i) => (i === 2 ? { ...d, theme: 'rain', call: 'horn' } : d)));
+});
+
+it('moves a look saved before there were slots into slot 1', async () => {
+  store.set('anun.settings', JSON.stringify({ theme: 'club', skin: 'noir', back: 'tide', name: 'Bora' }));
+  const { design, settings } = await import('./settings');
+  expect(settings.value.slot).toBe(0);
+  expect(design.value).toMatchObject({ theme: 'club', skin: 'noir', back: 'tide', vfx: 'shockwave', music: 'solar', call: 'fanfare' });
+  expect(settings.value).not.toHaveProperty('theme');
+});

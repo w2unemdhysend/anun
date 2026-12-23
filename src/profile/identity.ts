@@ -1,7 +1,7 @@
 import emoji from 'virtual:bluemoji';
-import { BACKS, SKINS, THEMES, type BackId, type SkinId, type ThemeId } from '../scene/palette';
 import { isCustomId } from '../stickers/custom';
 import { isAvatar, isFrame, isTitle, type FrameId, type TitleId } from './cosmetics';
+import { cleanDesigns, SLOT_COUNT, type Design } from './design';
 import { isMedal, type MedalId } from './medals';
 
 export const PIN_COUNT = 9;
@@ -15,9 +15,10 @@ export interface Identity {
   title: TitleId;
   /** Medal on show, or empty. */
   medal: MedalId | '';
-  theme: ThemeId;
-  skin: SkinId;
-  back: BackId;
+  /** The four saved MyDesign mixes, and which of them is on. */
+  designs: Design[];
+  slot: number;
+  /** Suit signs on the cards, whatever the deck. */
   symbols: boolean;
   /** Opens every cosmetic without playing for it. */
   sandbox: boolean;
@@ -26,8 +27,6 @@ export interface Identity {
 }
 
 export const DEFAULT_PINS: readonly (string | null)[] = Array.from({ length: PIN_COUNT }, (_, i) => emoji.find((s) => s.hotkey === i + 1)?.id ?? null);
-
-const known = <T>(v: unknown, list: readonly T[], fallback: T): T => (list.includes(v as T) ? (v as T) : fallback);
 
 /** Saved or imported values can be old, damaged or hand-made: anything unknown falls back. */
 export function cleanIdentity(raw: unknown): Identity {
@@ -39,9 +38,9 @@ export function cleanIdentity(raw: unknown): Identity {
     frame: isFrame(r.frame) ? r.frame : 'none',
     title: isTitle(r.title) ? r.title : 'rookie',
     medal: isMedal(r.medal) ? r.medal : '',
-    theme: known(r.theme, THEMES, 'arena'),
-    skin: known(r.skin, SKINS, 'prism'),
-    back: known(r.back, BACKS, 'ember'),
+    // Before there were slots, theme, skin and back stood right here.
+    designs: cleanDesigns(r.designs, r),
+    slot: Number.isInteger(r.slot) && r.slot! >= 0 && r.slot! < SLOT_COUNT ? r.slot! : 0,
     symbols: r.symbols === true,
     sandbox: r.sandbox === true,
     pins: Array.isArray(r.pins) ? Array.from({ length: PIN_COUNT }, (_, i) => pin(r.pins![i])) : [...DEFAULT_PINS],

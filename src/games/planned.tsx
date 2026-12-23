@@ -51,3 +51,29 @@ export const SpiesArt = () => (
     </g>
   </Cover>
 );
+
+/** A picture hammered into shape on an anvil. */
+export const MemesArt = () => (
+  <Cover>
+    <path d="M0 0h300v120H0z" fill={YELLOW.dark} />
+    <path d="M300 120V0L96 120z" fill={YELLOW.base} />
+    <g fill={YELLOW.light} opacity=".7">
+      <path d="M232 60L150-6h24zM232 60L300 4v20zM232 60L118 34v16zM232 60L300 96v14z" />
+    </g>
+    <path d="M176 84h116c-4 14-18 18-34 18l6 18h-56l6-18c-22 0-34-6-38-18z" fill={INK} />
+    <path d="M176 78h116l-2 8H178z" fill="#7d6a72" />
+    <g transform="translate(228 48) rotate(-6)">
+      <path d="M-34-30h68v58h-68z" fill={INK} transform="translate(3 4)" />
+      <path d="M-34-30h68v58h-68z" fill={PAPER} />
+      <path d="M-28-24h56v35h-56z" fill={BLUE.base} />
+      <circle cy="-5" r="14" fill={YELLOW.light} />
+      <path d="M-9-10l6 2-6 2zM9-10l-6 2 6 2zM-8 0c4 7 12 7 16 0z" fill={INK} />
+      <path d="M-24 15h48v7h-48z" fill={INK} />
+    </g>
+    <g transform="translate(276 22) rotate(38)">
+      <path d="M-4 0h8v54h-8z" fill="#7c4a20" stroke={INK} stroke-width="3" />
+      <path d="M-22-14h44V8h-44z" fill={RED.base} stroke={INK} stroke-width="4" />
+      <path d="M-20-12h40v6h-40z" fill={RED.light} />
+    </g>
+  </Cover>
+);

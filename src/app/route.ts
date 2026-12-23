@@ -1,0 +1,54 @@
+import { cleanCode, CODE_LENGTH } from '../net/adapter';
+
+/** Which screen leads where. No signals and no DOM in here: src/app/nav.ts connects it to the page. */
+
+/** hub: the shelf of cartridges. menu: ANUN's own main menu. online: open a room or enter a code. */
+export type Screen = 'hub' | 'menu' | 'online' | 'lobby' | 'game';
+
+/** One step back with Esc. Leaving a lobby also leaves its room; a match asks first. */
+export const behind: Record<Screen, Screen | null> = { hub: null, menu: 'hub', online: 'menu', lobby: 'menu', game: null };
+
+/** The hub and a game are different worlds: the picture goes through the television. */
+export const throughTube = (from: Screen, to: Screen): boolean => from !== to && (from === 'hub' || to === 'hub');
+
+export type Landing =
+  | { kind: 'hub' }
+  /** An invite link: straight into the room. */
+  | { kind: 'join'; code: string }
+  /** The page was reloaded: a guest or the host of a room goes back to it. */
+  | { kind: 'back' | 'host'; code: string };
+
+/** `hosted` is a room this tab was hosting, `room` the code of one it was a guest in. */
+export function landing(search: string, last: { hosted: { code: string; state: unknown } | null; room: string | null }): Landing {
+  const code = cleanCode(new URLSearchParams(search).get('room') ?? '');
+  const { hosted } = last;
+  if (hosted && hosted.code === code && (code || hosted.state)) return { kind: 'host', code };
+  if (code.length !== CODE_LENGTH) return { kind: 'hub' };
+  return { kind: last.room === code ? 'back' : 'join', code };
+}
+
+/** Changes screens, through the television where the way leads through it. */
+export class Navigator {
+  /** Where the running transition will end. A room can answer while the old picture is still going out. */
+  private next: Screen | null = null;
+
+  constructor(
+    private readonly at: { get(): Screen; set(s: Screen): void },
+    /** Plays the transition and calls back once, when nothing of the old screen is visible. */
+    private readonly tube: (swap: () => void) => void,
+  ) {}
+
+  go(to: Screen): void {
+    if (this.next) this.next = to;
+    // Every lobby update asks for the lobby again.
+    else if (to === this.at.get()) return;
+    else if (throughTube(this.at.get(), to)) {
+      this.next = to;
+      this.tube(() => {
+        const next = this.next!;
+        this.next = null;
+        this.at.set(next);
+      });
+    } else this.at.set(to);
+  }
+}

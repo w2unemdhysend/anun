@@ -48,6 +48,8 @@ export interface Burst {
   /** 0 = normal alpha, 1 = additive light. */
   light?: number;
   radius?: number;
+  /** Start on the edge of the radius instead of anywhere inside it. */
+  rim?: boolean;
 }
 
 const MAX = FULL_PARTICLES;
@@ -141,13 +143,13 @@ export class Particles {
     if (!this.room || (this.calm && b.count > 24)) return;
     const count = Math.ceil(b.count * (this.calm ? 0.3 : 1) * Math.sqrt(this.room / MAX));
     const pace = this.calm ? 0.55 : 1;
-    const { at, colors, sprite = 'dot', speed = 4, spread = 1, up = 0.5, gravity = 6, size = 0.12, life = 0.8, drag = 1.6, light = 1, radius = 0 } = b;
+    const { at, colors, sprite = 'dot', speed = 4, spread = 1, up = 0.5, gravity = 6, size = 0.12, life = 0.8, drag = 1.6, light = 1, radius = 0, rim = false } = b;
     const kind = SPRITES.indexOf(sprite);
     for (let k = 0; k < count; k++) {
       const i = this.head;
       this.head = (this.head + 1) % this.room;
       const a = Math.random() * Math.PI * 2;
-      const rad = Math.sqrt(Math.random());
+      const rad = rim ? 1 : Math.sqrt(Math.random());
       const sp = speed * pace * (0.35 + Math.random() * 0.85);
       this.pos[i * 3] = at.x + Math.cos(a) * rad * radius;
       this.pos[i * 3 + 1] = at.y + Math.random() * 0.05;
@@ -303,6 +305,10 @@ export class TurnRing {
   visible(on: boolean): void {
     this.target = on ? 1 : 0;
   }
+  /** Where the arrows are right now, for tables with a ring of their own. */
+  get angle(): number {
+    return this.phase;
+  }
   setDir(dir: 1 | -1, whip: boolean): void {
     if (dir === this.dir) return;
     this.dir = dir;
@@ -363,7 +369,7 @@ export class Shards {
     m.color.lerp(c, 1 - Math.exp(-dt * 4));
     m.emissive.copy(m.color).multiplyScalar(0.4 * light.uGlowK.value);
     m.opacity = 0.85 * amount;
-    this.mesh.count = Math.round(this.limit * Math.min(1, 0.3 + amount * 0.7));
+    this.mesh.count = amount ? Math.round(this.limit * Math.min(1, 0.3 + amount * 0.7)) : 0;
     this.mesh.visible = this.mesh.count > 0;
   }
 

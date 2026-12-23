@@ -1,0 +1,287 @@
+import { Color, CustomBlending, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ConeGeometry, PlaneGeometry, ShaderMaterial, Vector3, type Scene } from 'three';
+import type { VfxId } from '../profile/design';
+import type { Burst, Particles } from './effects';
+import { light } from './light';
+import { MIRROR_LAYER } from './surface';
+
+/** What happened at the table. Every style has its own answer to each of them. */
+export type Moment = 'play' | 'color' | 'stack' | 'skip' | 'reverse' | 'call';
+
+/** How long the picture on the table lasts and how far it reaches, by moment. */
+const SPAN: Record<Moment, { dur: number; reach: number; power: number } | null> = {
+  play: null,
+  color: { dur: 1.25, reach: 5.6, power: 1 },
+  stack: { dur: 0.85, reach: 3.6, power: 0.75 },
+  skip: { dur: 0.7, reach: 1.9, power: 0.85 },
+  reverse: { dur: 1, reach: 4.4, power: 0.85 },
+  call: { dur: 1.4, reach: 5, power: 0.95 },
+};
+
+/**
+ * Pictures painted flat on the table around the pile. `q` runs from -1 to 1 across the quad, `r` and `a` are the same in
+ * polar form, `t` is progress. Each returns light in `c` and paint cover in `k`; paint is what stays at 0% glow.
+ */
+const PICTURES: Partial<Record<VfxId, string>> = {
+  spotlight: `
+    // Four pools of light sweep in from the sides and meet on the pile. Where they meet the brightest one wins, they do not add up.
+    vec3 lamp = vec3(0.0);
+    for (int i = 0; i < 4; i++) {
+      float f = float(i);
+      float w = f * 1.5708 + 0.78 + (1.0 - ease) * 2.2 * uSpin;
+      vec2 o = vec2(cos(w), sin(w)) * (1.0 - ease) * 0.7;
+      float d = length(q - o);
+      float pool = smoothstep(0.34, 0.26, d);
+      vec3 tone = mod(f, 2.0) < 0.5 ? uA : uB;
+      lamp = max(lamp, tone * pool * (0.2 + 0.24 * smoothstep(0.3, 0.0, d)));
+      k += ring(d, 0.3, 0.012);
+      p += tone * ring(d, 0.3, 0.012);
+    }
+    float hit = smoothstep(0.55, 0.75, t);
+    c += lamp + mix(uA, vec3(1.0), 0.3) * hit * exp(-r * 7.0) * 0.3;`,
+  fireworks: `
+    // Shells burst one after another, each a wheel of falling sparks.
+    for (int i = 0; i < SHELLS; i++) {
+      float f = float(i);
+      float w = f * 2.4 + uSeed;
+      vec2 o = i == 0 ? vec2(0.0) : vec2(cos(w), sin(w)) * (0.34 + 0.12 * fract(f * 0.7));
+      float u = clamp((t - f * 0.1) / 0.62, 0.0, 1.0);
+      vec2 e = q - o;
+      float d = length(e), b = atan(e.y, e.x) + f;
+      float far = (i == 0 ? 0.62 : 0.4) * (1.0 - pow(1.0 - u, 3.0));
+      float n = i == 0 ? 18.0 : 12.0;
+      float spoke = abs(fract(b / 6.2832 * n) - 0.5) / n * 6.2832 * d;
+      float fall = (1.0 - u) * step(0.001, u);
+      float trail = smoothstep(far * 0.35, far, d) * (1.0 - smoothstep(far, far + 0.015, d)) * (1.0 - smoothstep(0.006, 0.016, spoke));
+      float head = 1.0 - smoothstep(0.012, 0.03, length(vec2(spoke, d - far)));
+      vec3 tone = mod(f, 2.0) < 0.5 ? uA : uB;
+      float s = (trail * 0.7 + head * 1.3) * fall;
+      c += tone * s + tone * exp(-abs(d - far) * 26.0) * fall * 0.24;
+      k += min(1.0, trail + head) * fall * 0.7;
+      p += tone * min(1.0, trail + head) * fall * 0.7;
+    }`,
+  sparks: `
+    // A spell circle: two rings, a star of six and marks around it, turning into place.
+    float grow = ease * 0.86;
+    float d = r / max(grow, 0.01);
+    float w = a + (1.0 - ease) * 3.0 * uSpin;
+    float line = ring(d, 0.96, 0.012) + ring(d, 0.8, 0.007) + ring(d, 0.34, 0.008);
+    vec2 e = vec2(cos(w), sin(w)) * d;
+    for (int i = 0; i < 2; i++) {
+      float s = i == 0 ? 1.0 : -1.0;
+      float tri = max(max(dot(e, vec2(0.0, s)), dot(e, vec2(0.866, -0.5 * s))), dot(e, vec2(-0.866, -0.5 * s)));
+      line += ring(tri, 0.4, 0.008);
+    }
+    float cell = w / 6.2832 * 24.0;
+    float mark = step(0.3, fract(sin(floor(cell) * 12.9 + uSeed) * 437.5)) * smoothstep(0.36, 0.3, abs(fract(cell) - 0.5)) * step(abs(d - 0.88), 0.035 * (0.4 + fract(floor(cell) * 0.37)));
+    line = min(line + mark, 1.0) * out1;
+    vec3 gold = mix(uA, vec3(1.0, 0.82, 0.4), 0.45);
+    c += gold * line * 1.1 + gold * exp(-abs(d - 0.96) * 16.0) * 0.34 * out1;
+    k += line * 0.8; p += gold * line * 0.8;`,
+  ribbons: `
+    // Bands of the four colours unroll from the pile in a spiral.
+    for (int i = 0; i < 4; i++) {
+      float f = float(i);
+      float w = a * uSpin - f * 1.5708 - r * 3.4 + t * 2.6;
+      float dist = abs(mod(w + 3.14159, 6.2832) - 3.14159) * r;
+      float wide = 0.075 * sin(clamp(r / max(ease, 0.01), 0.0, 1.0) * 3.14159) + 0.004;
+      float band = smoothstep(wide, wide * 0.72, dist) * step(r, ease) * smoothstep(0.02, 0.1, r);
+      float fold = 0.72 + 0.28 * sin(r * 26.0 - t * 9.0 + f);
+      vec3 tone = i == 0 ? vec3(0.9, 0.14, 0.17) : i == 1 ? vec3(0.1, 0.4, 0.94) : i == 2 ? vec3(0.99, 0.8, 0.07) : vec3(0.12, 0.66, 0.24);
+      tone = mix(tone, uA, 0.25) * fold;
+      c += tone * band * out1 * 0.35;
+      k += band * out1 * 0.92; p += tone * band * out1 * 0.92;
+    }`,
+  vortex: `
+    // Blocks of light on a turning polar grid, pulled inwards and thrown out again.
+    float w = a + (1.0 - r) * 2.6 * uSpin + t * 3.4 * uSpin;
+    vec2 g = vec2(w / 6.2832 * 28.0, r * 13.0 - t * 5.0);
+    vec2 id = floor(g);
+    float h = fract(sin(dot(vec2(mod(id.x, 28.0), id.y), vec2(127.1, 311.7)) + uSeed) * 43758.5);
+    vec2 e = abs(fract(g) - 0.5);
+    float block = step(max(e.x, e.y), 0.4) * step(0.66, h);
+    float front = exp(-abs(r - ease * 0.94) * 7.0) + 0.35 * exp(-r * 3.0);
+    vec3 tone = h > 0.88 ? vec3(0.2, 0.95, 1.0) : h > 0.77 ? vec3(1.0, 0.25, 0.75) : uA;
+    float s = block * front * out1;
+    c += tone * s * 1.15;
+    float rim = ring(r, ease * 0.94, 0.008) * out1;
+    c += uB * rim + uA * exp(-abs(r - ease * 0.94) * 24.0) * 0.4 * out1;
+    k += min(1.0, s * 0.8 + rim * 0.8); p += tone * s * 0.8 + uB * rim * 0.8;`,
+};
+
+type Recipe = Omit<Burst, 'at' | 'count' | 'colors'>;
+
+/** The classic answers with splinters alone: the wave that repaints the table is its picture. */
+const CLASSIC: Record<Moment, readonly Recipe[]> = {
+  play: [{ sprite: 'shard', speed: 4, up: 0.7, size: 0.11, life: 0.7 }],
+  color: [{ sprite: 'streak', speed: 13, up: 0.12, gravity: 2, size: 0.26, life: 0.75, drag: 2.2 }, { sprite: 'shard', speed: 7, up: 0.9, size: 0.17, life: 1.1, light: 0.4 }],
+  stack: [{ sprite: 'streak', speed: 7, up: 0.8, size: 0.2, life: 0.6 }],
+  skip: [{ sprite: 'shard', speed: 4.5, size: 0.13, life: 0.7 }],
+  reverse: [{ sprite: 'streak', speed: 3.5, up: 0.4, size: 0.2, life: 0.55, rim: true }],
+  call: [{ sprite: 'star', speed: 8, up: 0.8, size: 0.2, life: 1 }],
+};
+
+/** Loose pieces of every other style: a main burst and what follows it. */
+const PIECES: Record<Exclude<VfxId, 'shockwave'>, readonly [Recipe, Recipe]> = {
+  spotlight: [{ sprite: 'dot', speed: 2.2, up: 0.9, gravity: -0.6, size: 0.2, life: 1.3, drag: 1.2, radius: 1.6 }, { sprite: 'star', speed: 3, up: 1.2, gravity: 1, size: 0.12, life: 1.1, radius: 0.8 }],
+  fireworks: [{ sprite: 'streak', speed: 9, up: 0.9, gravity: 6.5, size: 0.24, life: 1, drag: 1.1 }, { sprite: 'dot', speed: 6, up: 1.5, gravity: 5, size: 0.13, life: 1.4, drag: 0.9 }],
+  sparks: [{ sprite: 'star', speed: 2.6, up: 1, gravity: -1.6, size: 0.15, life: 1.4, drag: 1, radius: 1.9 }, { sprite: 'dot', speed: 1.6, up: 1.6, gravity: -2.2, size: 0.1, life: 1.6, drag: 0.8, radius: 1.4 }],
+  ribbons: [{ sprite: 'paper', speed: 7, up: 1.2, gravity: 4.4, size: 0.15, life: 1.5, drag: 1.3, light: 0 }, { sprite: 'paper', speed: 4, up: 1.7, gravity: 3.6, size: 0.11, life: 1.7, drag: 1.2, light: 0 }],
+  vortex: [{ sprite: 'shard', speed: 10, up: 0.25, gravity: 1, size: 0.16, life: 0.85, drag: 2.4 }, { sprite: 'ring', speed: 5, up: 0.8, gravity: 1.5, size: 0.2, life: 0.9, drag: 1.6 }],
+};
+
+/** The player's own special effects. Only the chosen style lives on the GPU. */
+export class Vfx {
+  private readonly group = new Group();
+  private style: VfxId = 'shockwave';
+  private detail = 2;
+  private t = 9;
+  private dur = 1;
+  private power = 0;
+
+  constructor(
+    scene: Scene,
+    private readonly particles: Particles,
+  ) {
+    this.group.visible = false;
+    scene.add(this.group);
+  }
+
+  set(style: VfxId, detail: number): void {
+    if (style === this.style && detail === this.detail) return;
+    this.dispose();
+    this.style = style;
+    this.detail = detail;
+  }
+
+  /** True when the coloured wave across the table is this style's own effect rather than an echo of another one. */
+  get wave(): boolean {
+    return this.style === 'shockwave';
+  }
+
+  play(moment: Moment, at: Vector3, colors: readonly string[], count: number, dir: 1 | -1, ring: number): void {
+    const from = at.clone().setY(moment === 'call' ? 0.9 : 0.15);
+    const small = moment === 'play' || moment === 'skip';
+    if (this.style === 'shockwave') {
+      CLASSIC[moment].forEach((b, i) => this.particles.emit({ at: from, count: i ? Math.round(count * 0.45) : count, colors, ...b, ...(b.rim && { radius: ring }) }));
+      return;
+    }
+    const [main, rest] = PIECES[this.style];
+    this.particles.emit({ at: from, count, colors, ...main, speed: (main.speed ?? 4) * (small ? 0.5 : 1), size: (main.size ?? 0.12) * (small ? 0.75 : 1), radius: (main.radius ?? 0) * (small ? 0.35 : 1) });
+    if (!small) this.particles.emit({ at: from, count: Math.round(count * 0.45), colors, ...rest });
+    const span = SPAN[moment];
+    if (!span) return;
+    if (!this.group.children.length) this.build();
+    const [quad, cones] = this.group.children as Mesh<PlaneGeometry, ShaderMaterial>[];
+    const u = quad!.material.uniforms;
+    this.t = 0;
+    this.dur = span.dur;
+    this.power = span.power;
+    (u.uA!.value as Color).set(colors[0]!);
+    (u.uB!.value as Color).set(colors[1] ?? colors[0]!);
+    u.uSeed!.value = Math.random() * 50;
+    u.uSpin!.value = dir;
+    this.group.position.set(at.x, 0, at.z);
+    const reach = span.reach * (this.detail ? 1 : 0.72);
+    quad!.scale.set(reach, 1, reach);
+    if (cones) {
+      cones.scale.setScalar(reach / 5.6);
+      cones.visible = !small;
+    }
+    this.group.visible = true;
+  }
+
+  private build(): void {
+    const uniforms = { uA: { value: new Color() }, uB: { value: new Color() }, uT: { value: 0 }, uPower: { value: 0 }, uSeed: { value: 0 }, uSpin: { value: 1 }, ...light };
+    const look = { uniforms, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } as const;
+    const flat = new PlaneGeometry(2, 2);
+    flat.rotateX(-Math.PI / 2);
+    const quad = new Mesh(
+      flat,
+      new ShaderMaterial({
+        ...look,
+        defines: { SHELLS: this.detail ? 5 : 3 },
+        vertexShader: 'varying vec2 q; void main(){ q = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `varying vec2 q; uniform vec3 uA, uB; uniform float uT, uPower, uSeed, uSpin, uGlowK, uCalm;
+          float ring(float d, float at, float w) { return 1.0 - smoothstep(w, w * 2.2, abs(d - at)); }
+          void main() {
+            float r = length(q);
+            if (r > 1.0) discard;
+            float a = atan(q.y, q.x), t = uT;
+            float ease = 1.0 - pow(1.0 - t, 3.0);
+            float out1 = 1.0 - smoothstep(0.62, 1.0, t);
+            vec3 c = vec3(0.0), p = vec3(0.0); float k = 0.0;
+            ${PICTURES[this.style]}
+            // Eye-Comfort: the picture fades in and out at a third of its strength.
+            float show = uPower * mix(smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.8, 1.0, t)), 0.4 * sin(t * 3.14159), uCalm) * (1.0 - smoothstep(0.86, 1.0, r));
+            float paint = clamp(k, 0.0, 1.0) * (1.0 - 0.72 * uGlowK) * 0.85;
+            vec3 solid = p / max(k, 0.001);
+            gl_FragColor = vec4((c * uGlowK + solid * paint) * show, paint * show);
+            #include <colorspace_fragment>
+          }`,
+      }),
+    );
+    quad.position.y = 0.012;
+    quad.renderOrder = 3;
+    this.group.add(quad);
+    // Beams stand over the table only where there is power to spare for them.
+    if (this.style === 'spotlight' && this.detail > 0) {
+      const cone = new ConeGeometry(1.35, 7, 20, 1, true);
+      cone.translate(0, 3.5, 0);
+      const g = new InstancedBufferGeometry();
+      g.index = cone.index;
+      g.setAttribute('position', cone.getAttribute('position'));
+      g.setAttribute('iTurn', new InstancedBufferAttribute(new Float32Array([0, 1, 2, 3]), 1));
+      g.instanceCount = 4;
+      const beams = new Mesh(
+        g,
+        new ShaderMaterial({
+          ...look,
+          side: DoubleSide,
+          vertexShader: `attribute float iTurn; uniform float uT, uSpin; varying float vY; varying float vI;
+            void main() {
+              vY = position.y / 7.0; vI = iTurn;
+              float ease = 1.0 - pow(1.0 - uT, 3.0);
+              float w = iTurn * 1.5708 + 0.78 + (1.0 - ease) * 2.2 * uSpin;
+              vec3 foot = vec3(cos(w), 0.0, sin(w)) * (1.0 - ease) * 3.9;
+              vec3 top = vec3(cos(iTurn * 1.5708 + 0.78) * 5.0, 7.0, sin(iTurn * 1.5708 + 0.78) * 3.0 - 2.0);
+              vec3 p = vec3(position.x, 0.0, position.z) + mix(foot, top, vY);
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+            }`,
+          fragmentShader: `varying float vY; varying float vI; uniform vec3 uA, uB; uniform float uT, uPower, uGlowK, uCalm;
+            void main() {
+              vec3 tone = mod(vI, 2.0) < 0.5 ? uA : uB;
+              float show = smoothstep(0.0, 0.12, uT) * (1.0 - smoothstep(0.7, 1.0, uT)) * uPower;
+              gl_FragColor = vec4(tone * (0.02 + 0.11 * vY * vY) * show * uGlowK * (1.0 - 0.6 * uCalm), 0.0);
+              #include <colorspace_fragment>
+            }`,
+        }),
+      );
+      beams.renderOrder = 6;
+      this.group.add(beams);
+    }
+    for (const m of this.group.children) {
+      m.frustumCulled = false;
+      m.layers.enable(MIRROR_LAYER);
+    }
+    // A picture on the table must not be mirrored in the table.
+    quad.layers.disable(MIRROR_LAYER);
+  }
+
+  update(dt: number): void {
+    if (!this.group.visible) return;
+    this.t += dt * (1 - 0.3 * light.uCalm.value);
+    const u = (this.group.children[0] as Mesh<PlaneGeometry, ShaderMaterial>).material.uniforms;
+    u.uT!.value = Math.min(1, this.t / this.dur);
+    u.uPower!.value = this.power;
+    if (this.t >= this.dur) this.group.visible = false;
+  }
+
+  dispose(): void {
+    for (const m of [...this.group.children] as Mesh[]) {
+      this.group.remove(m);
+      m.geometry.dispose();
+      (m.material as ShaderMaterial).dispose();
+    }
+    this.group.visible = false;
+  }
+}

@@ -270,7 +270,7 @@
   clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
 }
 /* It keeps a line of its own under the page. */
-:is(.menu, .lobby, .veil):has(~ .fps) {
+:is(.hub, .deck, .studio, .lobby, .veil):has(~ .fps) {
   padding-bottom: calc(24px + var(--safe-b));
 }
 /* At the table it is part of the small print under the corner buttons. */

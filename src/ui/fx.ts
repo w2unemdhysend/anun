@@ -53,10 +53,9 @@ const steady = (pose = ''): Keyframe[] => [
 ];
 
 /** Big word across the middle. tone picks the colour pair. */
-export function banner(text: string, tone: 'red' | 'blue' | 'green' | 'yellow' | 'ink' = 'red', ms = 1050): void {
+export function banner(text: string, tone: 'red' | 'blue' | 'green' | 'yellow' | 'ink' = 'red', ms = 1050, s = stage()): void {
   // Steady banners hold their place, so a new one takes over instead of printing over the old.
   if (calm.value) root?.querySelectorAll('.fx-banner').forEach((b) => b.remove());
-  const s = stage();
   const type = fit(text, s.w * 0.86, Math.min(66, s.h * 0.2));
   spawn(
     `fx-banner tone-${tone}`,

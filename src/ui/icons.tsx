@@ -115,6 +115,41 @@ const P: Record<string, JSX.Element> = {
     </>
   ),
   rules: <path d="M4 5.500h2M10 5.500h10M4 12h2M10 12h10M4 18.500h2M10 18.500h10" />,
+  music: (
+    <>
+      <path d="M9 17.500V5l11-2v12.500" />
+      <path fill="currentColor" d="M9 17.500a3 2.500 0 1 1-6 0 3 2.500 0 0 1 6 0zM20 15.500a3 2.500 0 1 1-6 0 3 2.500 0 0 1 6 0z" />
+    </>
+  ),
+  nomusic: (
+    <>
+      <path d="M9 17.500V5l5-.900" />
+      <path fill="currentColor" d="M9 17.500a3 2.500 0 1 1-6 0 3 2.500 0 0 1 6 0z" />
+      <path d="M15.500 11.500l6 6M21.500 11.500l-6 6" />
+    </>
+  ),
+  shout: (
+    <>
+      <path fill="currentColor" d="M3 9.500h4.500L17 4v15l-9.500-5H3z" />
+      <path d="M7 14l1.500 6h3l-1-4.500M20 8.500a4.500 4.500 0 0 1 0 6" />
+    </>
+  ),
+  spark: <path fill="currentColor" d="M13.500 2L5 13.500h5.500L9 22l9.500-12.500H13z" />,
+  arena: (
+    <>
+      <path fill="currentColor" stroke="none" d="M12 5L22 10.500 12 16 2 10.500z" />
+      <path d="M2.500 14.500L12 19.700l9.500-5.200" />
+    </>
+  ),
+  pack: (
+    <>
+      <path fill="currentColor" d="M4 9h16v11.500H4z" />
+      <path d="M2.500 9h19M12 9v11.500M12 9C8 8.500 6 3.500 9 3s3 6 3 6 0-6.500 3-6 1 5.500-3 6z" />
+      <path stroke="var(--icon-cut, #21090e)" d="M12 11v8" />
+    </>
+  ),
+  eject: <path fill="currentColor" d="M12 4l8.500 9.500h-17zM4 17h16v3.500H4z" />,
+  minus: <path d="M4.500 12h15" />,
   brush: (
     <>
       <path d="M20.5 3.500L11 13" />

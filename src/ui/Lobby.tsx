@@ -1,15 +1,15 @@
 import { useState } from 'preact/hooks';
-import { copyInvite, host, leave, setRules } from '../app/session';
+import { copyInvite, host, leave, setBots, setRules } from '../app/session';
 import { t } from '../app/settings';
-import { inspected, lobby, modal, myId, openProfile, pictures } from '../app/state';
+import { inspected, lobby, modal, myId, openProfile, pictures, studio } from '../app/state';
 import { gameOf } from '../games';
 import type { BotLevel } from '../games/types';
-import { ROOM_SEATS, type LobbySeat } from '../net/protocol';
+import { backOf, ROOM_SEATS, type LobbySeat } from '../net/protocol';
 import { CardThumb, Logo } from './art';
 import { Btn, LangSwitch, SoundButton } from './bits';
 import { Framed } from './frames';
 import { Icon } from './icons';
-import { LookPanel } from './Look';
+import { LookPanel, SlotBar } from './Look';
 import { MedalArt } from './medals';
 import { Level, ProfileCard } from './Profile';
 import { Shelf } from './Shelf';
@@ -59,7 +59,7 @@ const SeatTile = ({ seat, hosting }: { seat: LobbySeat; hosting: boolean }) => {
         )}
       </div>
       <span class="seat-back">
-        <CardThumb width={26} back={seat.back} />
+        <CardThumb width={26} back={backOf(seat)} />
         {seat.medal && (
           <i role="img" aria-label={tr.profile.medals.names[seat.medal.id]} title={tr.profile.medals.names[seat.medal.id]}>
             <MedalArt {...seat.medal} size={30} />
@@ -72,6 +72,39 @@ const SeatTile = ({ seat, hosting }: { seat: LobbySeat; hosting: boolean }) => {
         </button>
       )}
     </li>
+  );
+};
+
+/** How many opponents a game on this device has and how well they all play. */
+const Rivals = ({ seats, max }: { seats: readonly LobbySeat[]; max: number }) => {
+  const tr = t.value;
+  const bots = seats.filter((s) => s.bot);
+  const n = bots.length;
+  const level = LEVELS.find((l) => bots.every((b) => b.bot === l));
+  const set = (to: number): void => setBots(to, level ?? 'smart');
+  return (
+    <section class="rivals" aria-label={tr.bots.title}>
+      <div class="rivals-count">
+        <h2>{tr.bots.title}</h2>
+        <Btn tone="paper" cls="square" icon="minus" label={tr.bots.fewer} disabled={n <= 1} onClick={() => set(n - 1)} />
+        <output aria-live="polite">{n}</output>
+        <Btn tone="paper" cls="square" icon="plus" label={tr.bots.more} disabled={n >= max} onClick={() => set(n + 1)} />
+      </div>
+      <div class="rivals-row" aria-hidden="true">
+        {Array.from({ length: max }, (_, i) => (
+          <i key={i} class={i < n ? 'on' : ''} onClick={() => set(i + 1)}>
+            <Icon name="robot" size={24} />
+          </i>
+        ))}
+      </div>
+      <div class="pips" role="radiogroup" aria-label={tr.bots.level}>
+        {LEVELS.map((l) => (
+          <button key={l} type="button" role="radio" aria-checked={l === level} class={l === level ? 'on' : ''} title={tr.lobby.levelHint[l]} onClick={() => setBots(n, l)}>
+            {tr.lobby.level[l]}
+          </button>
+        ))}
+      </div>
+    </section>
   );
 };
 
@@ -119,7 +152,7 @@ export const Lobby = () => {
         </div>
       </header>
 
-      <Shelf />
+      {room.open ? <Shelf /> : <Rivals seats={room.seats} max={chairs - 1} />}
 
       <nav class="tabs" role="tablist">
         {(['players', 'rules', 'look'] as const).map((id) => (
@@ -174,6 +207,10 @@ export const Lobby = () => {
             <small>{hosting ? note?.text : tr.lobby.hostOnly}</small>
           </span>
         </p>
+        <div class="foot-design">
+          <SlotBar />
+          <Btn tone="ink" cls="square" icon="brush" label={tr.design.open} onClick={() => (studio.value = 'packs')} />
+        </div>
         {hosting ? (
           <Btn tone="red" cls="start" icon="play" disabled={blocked !== null} onClick={() => host?.start()}>
             {blocked ?? tr.lobby.start}

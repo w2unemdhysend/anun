@@ -1,17 +1,19 @@
 import { signal } from '@preact/signals';
 import type { LobbyState } from '../net/protocol';
+import type { Design, PackId } from '../profile/design';
 import type { TableLayout } from '../scene/layout';
+import type { Screen } from './route';
 
-export type Screen = 'menu' | 'lobby' | 'game';
 export type Problem = 'notFound' | 'network' | 'unsupported' | 'taken' | 'full' | 'version' | 'playing' | 'kicked' | 'hostLeft' | 'lost';
 
-export const screen = signal<Screen>('menu');
+export const screen = signal<Screen>('hub');
 export const lobby = signal<LobbyState | null>(null);
 export const myId = signal('');
 /** Uploaded avatars by seat id, delivered separately from the lobby state. */
 export const pictures = signal<Record<string, string>>({});
 export const connecting = signal<{ kind: 'creating' | 'joining' | 'reconnecting'; code: string } | null>(null);
 export const problem = signal<Problem | null>(null);
+/** The code from an invite link. The code field starts with it when the room could not be reached. */
 export const invitedTo = signal('');
 /** Where everything sits on the 3D table right now. */
 export const layout = signal<TableLayout | null>(null);
@@ -35,3 +37,13 @@ export function openProfile(tab: ProfileTab = 'overview', part: ProfilePart = 'a
   modal.value = 'profile';
 }
 export const trayOpen = signal(false);
+
+/** The MyDesign studio opens on top of the menu or a lobby. */
+export type StudioTab = 'packs' | 'boards' | 'cards' | 'vfx' | 'music' | 'calls';
+export const studio = signal<StudioTab | null>(null);
+/** The studio's full-screen look at the table. */
+export const showcase = signal(false);
+/** A choice tried on in the studio without wearing it: locked things can be looked at too. */
+export const trial = signal<Partial<Design> | null>(null);
+/** The pack whose list of changes is waiting for a yes. */
+export const askPack = signal<PackId | null>(null);

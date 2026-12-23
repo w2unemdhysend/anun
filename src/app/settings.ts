@@ -1,11 +1,14 @@
 import { computed, effect, signal } from '@preact/signals';
-import { sfx } from '../audio/sfx';
+import { mixer } from '../audio/mixer';
 import { cleanAllRules, isGameId, type GameId } from '../games/cores';
+import type { BotLevel } from '../games/types';
 import { en } from '../i18n/en';
 import { uk, type Dict } from '../i18n/uk';
+import { ROOM_SEATS } from '../net/protocol';
 import { cleanPerf, FRESH, type Perf } from '../perf/tiers';
 import { PORTRAIT_COUNT } from '../profile/cosmetics';
 import { isPicture } from '../profile/bundle';
+import type { Design } from '../profile/design';
 import { cleanIdentity, type Identity } from '../profile/identity';
 import { storage } from './storage';
 
@@ -13,8 +16,11 @@ export type Lang = 'uk' | 'en';
 
 export interface Settings extends Identity {
   lang: Lang;
-  volume: number;
-  muted: boolean;
+  /** Two volumes, 0..1, each with its own switch. */
+  music: number;
+  musicOff: boolean;
+  sfx: number;
+  sfxOff: boolean;
   spam: boolean;
   /** Stickers that other players uploaded are replaced by a neutral Bluemoji. */
   hideCustom: boolean;
@@ -28,14 +34,19 @@ export interface Settings extends Identity {
   /** The game this player last put on the table as a host, and the rules they like, by game. */
   game: GameId;
   gameRules: Record<string, unknown>;
+  /** Opponents in a game on this device. */
+  bots: number;
+  botLevel: BotLevel;
 }
 
 const DEFAULTS: Settings = {
   ...cleanIdentity({ avatar: `p${Math.floor(Math.random() * PORTRAIT_COUNT)}` }),
   // A first visit is in English. The switch is on every screen and the choice is remembered.
   lang: 'en',
-  volume: 0.7,
-  muted: false,
+  music: 0.5,
+  musicOff: false,
+  sfx: 0.7,
+  sfxOff: false,
   spam: true,
   hideCustom: false,
   auto: true,
@@ -44,6 +55,8 @@ const DEFAULTS: Settings = {
   perf: FRESH,
   game: 'anun',
   gameRules: cleanAllRules(null),
+  bots: 3,
+  botLevel: 'smart',
 };
 
 const share = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : fallback);
@@ -58,23 +71,30 @@ const wantsCalm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').
 /** Saved values can come from an older version, so anything unknown falls back instead of breaking the table. */
 function load(): Settings {
   try {
-    // Before there were several games, ANUN's rules were saved on their own; before there were presets, graphics were one switch.
-    const { rules, quality, ...raw } = (storage.cached('settings') ?? {}) as Partial<Settings> & { rules?: unknown; quality?: unknown };
+    const saved = (storage.cached('settings') ?? {}) as Partial<Settings> & Record<string, unknown>;
+    // Names from older versions. Before there were several games, ANUN's rules were saved on their own; graphics were one
+    // switch, sound was one volume, and the look was one arena, one deck and one card back.
+    const { rules, quality, volume, muted, theme: _theme, skin: _skin, back: _back, ...raw } = saved;
     if (isPicture(raw.avatar)) {
       oldPicture = raw.avatar;
-      raw.avatar = 'img';
+      saved.avatar = 'img';
     }
     return {
       ...DEFAULTS,
       ...raw,
-      ...cleanIdentity({ avatar: DEFAULTS.avatar, ...raw }),
+      ...cleanIdentity({ avatar: DEFAULTS.avatar, ...saved }),
       lang: oneOf(raw.lang, ['uk', 'en'], DEFAULTS.lang),
       perf: cleanPerf(raw.perf, quality),
-      volume: share(raw.volume, DEFAULTS.volume),
+      music: share(raw.music ?? volume, DEFAULTS.music),
+      musicOff: (raw.musicOff ?? muted) === true,
+      sfx: share(raw.sfx ?? volume, DEFAULTS.sfx),
+      sfxOff: (raw.sfxOff ?? muted) === true,
       glow: share(raw.glow, DEFAULTS.glow),
       comfort: typeof raw.comfort === 'boolean' ? raw.comfort : wantsCalm(),
       game: isGameId(raw.game) ? raw.game : DEFAULTS.game,
       gameRules: cleanAllRules(raw.gameRules ?? { anun: rules }),
+      bots: Number.isInteger(raw.bots) ? Math.min(ROOM_SEATS - 1, Math.max(1, raw.bots!)) : DEFAULTS.bots,
+      botLevel: oneOf(raw.botLevel, ['chill', 'smart', 'ruthless'], DEFAULTS.botLevel),
     };
   } catch {
     return { ...DEFAULTS, comfort: wantsCalm() };
@@ -85,6 +105,22 @@ export const settings = signal<Settings>(load());
 export const patch = (p: Partial<Settings>): void => {
   settings.value = { ...settings.value, ...p };
 };
+
+/** The MyDesign mix that is on. Whether all of it is unlocked is decided in app/profile. */
+export const design = computed<Design>(() => settings.value.designs[settings.value.slot]!);
+export const setDesign = (p: Partial<Design>): void => {
+  const { designs, slot } = settings.value;
+  patch({ designs: designs.map((d, i) => (i === slot ? { ...d, ...p } : d)) });
+};
+
+/** What was playing when everything was silenced with one press. */
+let playing = { musicOff: false, sfxOff: false };
+export function toggleSound(): void {
+  const { musicOff, sfxOff } = settings.value;
+  if (musicOff && sfxOff) return patch(playing);
+  playing = { musicOff, sfxOff };
+  patch({ musicOff: true, sfxOff: true });
+}
 
 /** Eye-Comfort turns the whole slider down rather than cutting off its top half, so every step still does something. */
 export const COMFORT_GLOW = 0.45;
@@ -99,7 +135,7 @@ export const t = computed<Dict>(() => DICTS[lang.value]);
 
 effect(() => {
   const s = settings.value;
-  sfx.set(s.volume, s.muted);
+  mixer.set(s.musicOff ? 0 : s.music, s.sfxOff ? 0 : s.sfx);
   document.documentElement.lang = s.lang;
   // Private mode or full storage: settings simply last for this session.
   storage.save('settings', s).catch(() => undefined);

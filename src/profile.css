@@ -1274,38 +1274,6 @@
   }
 }
 @media (max-width: 760px) {
-  .menu .pcard {
-    min-width: 0;
-    max-width: calc(100vw - 180px);
-    height: 48px;
-    gap: 14px;
-    padding: 0 12px 5px 9px;
-    clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
-  }
-  .menu .pcard-face {
-    width: 32px;
-    height: 32px;
-  }
-  .menu .pcard :is(small, .medal-art, .pcard-line em, .pcard-face .lvl) {
-    display: none;
-  }
-  .menu .pcard-text {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 1px 9px;
-  }
-  .menu .pcard b {
-    font-size: 13px;
-  }
-  .menu .pcard-line {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .menu .pcard .xpbar {
-    grid-column: 1 / -1;
-    margin: 0;
-    height: 8px;
-  }
   .lobby .pcard-text {
     display: none;
   }
@@ -1399,24 +1367,7 @@
     display: none;
   }
 }
-@media (max-width: 350px) {
-  .menu .pcard {
-    max-width: calc(100vw - 134px);
-  }
-}
 @media (max-height: 520px) and (orientation: landscape) {
-  .menu .corner.left .pcard {
-    min-width: 0;
-    height: 44px;
-    padding-block: 0 5px;
-  }
-  .menu .pcard-face {
-    width: 28px;
-    height: 28px;
-  }
-  .menu .pcard :is(small, .medal-art, .pcard-line, .pcard-face .lvl) {
-    display: none;
-  }
   .rewards {
     padding-block: 4px 7px;
   }

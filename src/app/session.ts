@@ -1,13 +1,15 @@
 import { effect } from '@preact/signals';
-import { isGameId } from '../games/cores';
-import type { GameMessage } from '../games/types';
+import { CORES, isGameId } from '../games/cores';
+import type { BotLevel, GameMessage } from '../games/types';
 import { inviteUrl, NetError, newRoomCode, type Link, type NetworkAdapter } from '../net/adapter';
 import { forgetHost, HostGame, savedHost } from '../net/host';
-import { PROTOCOL, type Profile, type ToGuest, type ToHost } from '../net/protocol';
+import { PROTOCOL, wireBack, type Profile, type ToGuest, type ToHost } from '../net/protocol';
 import { Courier, type StickerRef } from '../stickers/custom';
 import { received } from '../stickers/gallery';
+import { go, tube } from './nav';
 import { mine as myStickers, outfit, picture, rank } from './profile';
-import { patch, playerToken, settings, t } from './settings';
+import { landing } from './route';
+import { calm, patch, playerToken, settings, t } from './settings';
 import * as S from './state';
 
 /** Set by the table once it exists. */
@@ -42,9 +44,9 @@ async function adapter(): Promise<NetworkAdapter> {
 
 const profile = (): Profile => {
   const s = settings.value;
-  const { frame, title, medal, back } = outfit.value;
+  const { frame, title, medal, back, call } = outfit.value;
   const avatar = s.avatar === 'img' ? (picture.value ?? 'p0') : s.avatar;
-  return { name: s.name.trim() || t.value.menu.defaultName, avatar, back, frame, title, medal, level: rank.value.level };
+  return { name: s.name.trim() || t.value.menu.defaultName, avatar, back: wireBack(back), style: { back, call }, frame, title, medal, level: rank.value.level };
 };
 
 function setUrl(code: string | null): void {
@@ -89,10 +91,24 @@ export async function createRoom(): Promise<void> {
   }
 }
 
+/** A table on this device only. The same opponents come back next time. */
 export function playSolo(): void {
   leave(true);
   startHost('', null, null);
-  for (let i = 0; i < 3; i++) host!.addBot('smart');
+  const { bots, botLevel } = settings.value;
+  for (let i = 0; i < bots; i++) host!.addBot(botLevel);
+}
+
+/** The number of bots and how well they play, for the whole table at once. */
+export function setBots(n: number, level: BotLevel): void {
+  if (!host || !S.lobby.value) return;
+  const bots = S.lobby.value.seats.filter((s) => s.bot);
+  const { minPlayers, maxPlayers } = CORES[settings.value.game];
+  const want = Math.max(minPlayers - 1, Math.min(maxPlayers - 1, n));
+  for (const b of bots.slice(want)) host.kick(b.id);
+  for (const b of bots.slice(0, want)) if (b.bot !== level) host.setBot(b.id, level);
+  for (let i = bots.length; i < want; i++) host.addBot(level);
+  patch({ bots: want, botLevel: level });
 }
 
 export async function joinRoom(code: string): Promise<void> {
@@ -166,14 +182,14 @@ function receive(m: ToGuest): void {
       S.lobby.value = m.lobby;
       if (!m.lobby.playing) {
         if (S.screen.value === 'game') table.onLeave();
-        S.screen.value = 'lobby';
+        go('lobby');
       }
       break;
     case 'avatar':
       S.pictures.value = { ...S.pictures.value, [m.id]: m.data };
       break;
     case 'game':
-      S.screen.value = 'game';
+      go('game');
       table.onGame(m.game, { ...m, at: performance.now() });
       break;
     case 'art':
@@ -221,40 +237,44 @@ export function leave(silent = false): void {
   received.clear();
   S.connecting.value = null;
   S.modal.value = null;
-  S.screen.value = 'menu';
-  S.invitedTo.value = '';
+  if (S.screen.value === 'lobby' || S.screen.value === 'game') go('menu');
   if (!silent) setUrl(null);
 }
 
-/** Picks up where a reload left off, or prepares an invite. */
+/** Picks up where a reload left off, follows an invite, or stays on the shelf. */
 export async function boot(): Promise<void> {
-  const code = (new URLSearchParams(location.search).get('room') ?? '').toUpperCase();
   const saved = savedHost();
-  if (saved && saved.code === code && (code || saved.state)) {
-    if (!code) return startHost('', null, saved);
-    const mine = epoch;
-    S.connecting.value = { kind: 'reconnecting', code };
-    for (let i = 0; i < 8; i++) {
-      try {
-        const port = await (await adapter()).host(code);
-        if (mine !== epoch) return port.close();
-        startHost(code, port, saved);
-        return;
-      } catch {
-        // The broker frees the old id a few seconds after a reload.
-        await new Promise((r) => setTimeout(r, 1500));
-        if (mine !== epoch) return;
-      }
-    }
-    S.connecting.value = null;
-    S.problem.value = 'network';
-    return;
+  const to = landing(location.search, { hosted: saved, room: sessionStorage.getItem(ROOM_KEY) });
+  if (to.kind !== 'host') forgetHost();
+  if (to.kind === 'hub') return;
+  const { code } = to;
+  // Whoever comes for a room does not have to find it on the shelf first.
+  S.screen.value = 'menu';
+  if (to.kind === 'back') return reconnect(code);
+  if (to.kind === 'join') {
+    S.invitedTo.value = code;
+    // If the room does not answer, the code is ready for another try.
+    S.screen.value = 'online';
+    tube.on(calm.peek());
+    return joinRoom(code);
   }
-  forgetHost();
-  if (!code) return;
-  // Back after a reload: keep trying, the host may be reloading too.
-  if (sessionStorage.getItem(ROOM_KEY) === code) await reconnect(code);
-  else S.invitedTo.value = code;
+  if (!code) return startHost('', null, saved);
+  const mine = epoch;
+  S.connecting.value = { kind: 'reconnecting', code };
+  for (let i = 0; i < 8; i++) {
+    try {
+      const port = await (await adapter()).host(code);
+      if (mine !== epoch) return port.close();
+      startHost(code, port, saved);
+      return;
+    } catch {
+      // The broker frees the old id a few seconds after a reload.
+      await new Promise((r) => setTimeout(r, 1500));
+      if (mine !== epoch) return;
+    }
+  }
+  S.connecting.value = null;
+  S.problem.value = 'network';
 }
 
 window.addEventListener('pagehide', () => host?.suspend());

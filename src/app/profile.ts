@@ -1,6 +1,7 @@
 import { computed, signal } from '@preact/signals';
 import { packProfile, unpackProfile, type Bundle } from '../profile/bundle';
-import { BACK_GATES, FRAMES, isOpen, THEME_GATES, TITLES, type Gate, type Wallet } from '../profile/cosmetics';
+import { ALL_GATES, FRAMES, isOpen, TITLES, type Gate, type Wallet } from '../profile/cosmetics';
+import { missing, wearable, type Design } from '../profile/design';
 import { cleanIdentity } from '../profile/identity';
 import { rankOf } from '../profile/level';
 import { due, type Award } from '../profile/medals';
@@ -9,8 +10,8 @@ import type { Deeds } from '../profile/stats';
 import { RECORDS } from '../profile/storage';
 import { CUSTOM_LIMIT, isCustomId, type CustomSticker } from '../stickers/custom';
 import { shrinkSticker } from '../stickers/shrink';
-import { oldPicture, patch, settings } from './settings';
-import { lobby, myId } from './state';
+import { design, oldPicture, patch, settings } from './settings';
+import { lobby, myId, trial } from './state';
 import { storage } from './storage';
 
 /** The player's own profile while the game is open. Everything here saves itself through ProfileStorage. */
@@ -33,11 +34,13 @@ export const outfit = computed(() => {
   return {
     frame: worn(FRAMES.find((f) => f.id === s.frame), s.frame, 'none'),
     title: worn(TITLES.find((x) => x.id === s.title), s.title, 'rookie'),
-    theme: worn(THEME_GATES[s.theme], s.theme, 'arena'),
-    back: worn(BACK_GATES[s.back], s.back, 'ember'),
+    ...(ready.value ? wearable(design.value, wallet.value) : design.value),
     medal: s.medal && tier ? { id: s.medal, tier } : null,
   };
 });
+
+/** What this screen shows: the outfit, with anything that is only being tried on in the studio put over it. */
+export const shown = computed(() => ({ ...outfit.value, ...trial.value }));
 
 /* ------------------------------------------------------------ saving */
 
@@ -87,7 +90,6 @@ export const news = signal<readonly News[]>([]);
 export const reward = signal<(Haul & { from: number }) | null>(null);
 
 let stamp = 0;
-const everyGate = (): Gate[] => [...FRAMES, ...TITLES, ...Object.values(THEME_GATES), ...Object.values(BACK_GATES)];
 
 /**
  * Counts what the player has just done. `hold` keeps the announcement back until the table has shown
@@ -108,7 +110,7 @@ export function credit(deeds: Deeds, hold = 0): void {
   const fresh: News[] = haul.medals.map((award) => ({ kind: 'medal', award, at: ++stamp }));
   const [was, now] = [rankOf(before.xp).level, rankOf(next.xp).level];
   if (now > was) {
-    const opened = settings.peek().sandbox ? [] : everyGate().filter((g) => !g.medal && g.level > was && g.level <= now && !owned.peek().includes(g.key));
+    const opened = settings.peek().sandbox ? [] : ALL_GATES.filter((g) => !g.medal && g.level > was && g.level <= now && !owned.peek().includes(g.key));
     fresh.push({ kind: 'level', level: now, opened: opened.map((g) => g.key), at: ++stamp });
   }
   if (fresh.length) setTimeout(() => (news.value = [...news.value, ...fresh]), hold);
@@ -116,15 +118,23 @@ export function credit(deeds: Deeds, hold = 0): void {
 
 /* ------------------------------------------------------------ choosing and buying */
 
-export function buy(gate: Gate): boolean {
+export const buy = (gate: Gate): boolean => buyAll([gate]);
+
+/** Everything in the list or nothing. What is already open costs nothing. */
+export function buyAll(gates: readonly Gate[]): boolean {
   const p = progress.peek();
-  if (!gate.price || p.coins < gate.price || isOpen(gate, wallet.peek())) return false;
-  setProgress({ ...p, coins: p.coins - gate.price });
+  const locked = gates.filter((g) => !isOpen(g, wallet.peek()));
+  const price = locked.reduce((sum, g) => sum + g.price, 0);
+  if (!locked.length || locked.some((g) => !g.price) || p.coins < price) return false;
+  setProgress({ ...p, coins: p.coins - price });
   flush();
-  owned.value = [...owned.value, gate.key];
+  owned.value = [...owned.value, ...locked.map((g) => g.key)];
   void storage.putOwned(owned.value);
   return true;
 }
+
+/** What a whole mix would still cost this player. */
+export const locksOf = (d: Design): Gate[] => missing(d, wallet.value);
 
 export function setPicture(data: string): void {
   picture.value = data;

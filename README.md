@@ -2,9 +2,9 @@
 
 A party room for 2 to 12 friends that runs entirely in the browser. No server, no accounts: one player opens a room, sends the link, and everyone plays peer to peer. The room stays together while the host changes the game in it.
 
-One game is playable today: **ANUN**, a 3D card game. Two more cartridges stand on the shelf marked "Planned". Guests can vote for them, but they have no rules yet and cannot be started.
+One game is playable today: **ANUN**, a 3D card game. Three more cartridges, VoxRush, CipherGrid and MemeForge, stand on the shelf marked "Coming soon". Guests can vote for them, but they have no rules yet and cannot be started.
 
-The interface is in Ukrainian by default, with an instant `UA / EN` switch.
+The interface starts in English, with an instant `EN / UA` switch.
 
 ## Run it
 
@@ -25,6 +25,12 @@ npm run preview  # serve the built site locally
 3. Push again, or start **Deploy to GitHub Pages** from the **Actions** tab.
 
 The workflow in `.github/workflows/deploy.yml` tests, builds and publishes. All paths are relative (`base: './'`), so the site works at `username.github.io/repo/`, on a custom domain, or on any other static host: just upload `dist/`.
+
+## Finding your way around
+
+The site opens on the shelf of cartridges. Putting one in switches an old television off and on again, and the game's own main menu appears. An invite link (`?room=CODE`) skips all of this and leads straight into the room.
+
+ANUN's menu has six ways to go: **Play with bots** (1 to 11 rivals, three levels), **Play with friends**, **MyDesign**, **Profile and medals**, **How to play** and **Settings**, and **Eject cartridge** back to the shelf. Arrow keys choose, `Enter` opens, `Esc` goes back.
 
 ## How a game with friends works
 
@@ -50,12 +56,31 @@ A TURN server of your own makes the backup path rarely needed. On GitHub, put th
 
 These values end up in the public site, so use only TURN credentials that are safe to expose.
 
+## MyDesign
+
+The studio saves four designs. Each one is a mix of six layers, and the lobby switches between them with one press.
+
+| Layer | What there is |
+| --- | --- |
+| **Packs** | Solar Classic, Sakura Twilight, Cyber Arcade, Arcane Tavern, Orbital Deck, Lo-Fi Rain. A pack sets all the other layers after showing what will change |
+| **Arenas** | Eleven tables, five of them with something moving around them: petals, voxels, embers, stars, rain |
+| **Cards** | Eight decks and eleven backs, with optional symbols for colour-blind players |
+| **Effects** | Six styles for special cards. Everybody sees their own choice |
+| **Music** | Six tunes, played by the browser from notes. There are no audio files |
+| **Calls** | Six sounds for `ANUN!`. The whole table hears the caller's choice |
+
+`Q` and `E` switch layers, `Z` opens the full-screen preview, `1` to `4` pick a saved design. The table in the preview is real: click a card to throw it. Locked things can be tried on before they are bought.
+
+A tab that was opened before an update still understands the room: it sees a similar older card back and hears the usual call.
+
+**Music** and **sound effects** have separate volumes and mute buttons in **Settings** and in the in-game menu.
+
 ## Glow and Eye-Comfort
 
 Both controls are in **Settings** and in the in-game menu. They apply at once and are saved in the browser.
 
 - **Glow intensity (0-100%)** scales all light on the table and in the interface. At 0% there is none: playable cards keep a drawn outline and stay raised, and the turn arrows stay solid.
-- **Eye-Comfort Mode** dims the table and roughly halves the glow. It turns off shaking, flashes and fireworks, makes alerts steady, and shows emoji as one small picture near the sender. It starts switched on if the system asks for reduced motion and the player has not chosen yet.
+- **Eye-Comfort Mode** dims the table and roughly halves the glow. It turns off shaking and flashes, softens the effects, replaces the television with a plain cross-fade, makes alerts steady, and shows emoji as one small picture near the sender. It starts switched on if the system asks for reduced motion and the player has not chosen yet.
 
 ## Performance
 
@@ -79,7 +104,7 @@ The card in the corner of the home screen and the lobby opens the profile. There
 
 - **Overview.** Name, title, level, coins, showcase medal, medal completion and career statistics.
 - **Look and stickers.** Your own photo or a built-in avatar, a frame, up to 16 stickers of your own, and what the keys `1` to `9` throw.
-- **Medals.** 22 medals with three tiers each. Rounds, matches and medals pay XP and coins. Frames, two arenas and two card backs open at a level, or earlier for coins. Titles come with medals. **Unlock All Cosmetics (Sandbox)** opens everything at once.
+- **Medals.** 22 medals with three tiers each. Rounds, matches and medals pay XP and coins. Frames and most of the newer designs open at a level, or earlier for coins. Titles come with medals. **Unlock All Cosmetics (Sandbox)** opens everything at once.
 - **Backup.** **Export profile** saves one `.anun` file, and **Import profile** restores it in another browser. Clearing the site's data in the browser deletes the profile, so keep a copy.
 
 Friends in the room see your avatar, frame, title, level and medal. An uploaded sticker is reduced to 128 pixels and sent to each player once. After that every throw sends only its short ID. **Settings → Hide peer-uploaded custom stickers** shows a neutral emoji instead.
@@ -136,11 +161,11 @@ The usual rules apply. These are the calls ANUN makes where house rules differ:
 | `src/games/anun` | Everything that is only ANUN: `engine/` (pure, deterministic rules and bots), host driver, animation director, HUD, rule cards |
 | `src/net` | `HostGame` (the authority, knows no game's rules), message format, and transports |
 | `src/app` | Session, settings, and what is on the screen now |
-| `src/profile` | Levels, medals, statistics, unlocks, the `.anun` file, and `ProfileStorage`: the one interface a cloud save would have to implement |
+| `src/profile` | Levels, medals, statistics, unlocks, designs and packs, the `.anun` file, and `ProfileStorage`: the one interface a cloud save would have to implement |
 | `src/perf` | Performance levels, device guess, frame limiter and slowdown watch. Pure and tested; `src/app/perf.ts` connects them to the settings |
 | `src/scene` | Three.js arena, card artwork, table layout for 2 to 12 players: `layout.ts` shares the window between corners, rivals, piles, prompts and hand, so nothing overlaps |
-| `src/ui` | Shared menus: lobby, shelf, table frame, after-match buttons, icons, input |
-| `src/stickers`, `src/audio` | Emoji pack and throwing, synthesized sound |
+| `src/ui` | Shared menus: shelf, main menu, MyDesign studio, lobby, table frame, after-match buttons, icons, input |
+| `src/stickers`, `src/audio` | Emoji pack and throwing, synthesized sound and music |
 | `src/i18n` | `uk.ts` defines the shape; `en.ts` must match it or the build fails |
 
 **Adding a game.** A game is a `GameModule` (see `src/games/types.ts`), in two halves:

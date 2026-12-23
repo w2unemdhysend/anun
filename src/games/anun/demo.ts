@@ -1,0 +1,96 @@
+import { shown } from '../../app/profile';
+import { calm } from '../../app/settings';
+import { sfx } from '../../audio/sfx';
+import type { Arena } from '../../scene/arena';
+import { cardId, COLORS, colorOf, DRAW2, rankOf, REVERSE, SKIP, WILD, WILD4, type Color } from './engine';
+import { landed, repainted, reversed, shouted, skipped, stacked } from './moments';
+
+/** One of everything, so a deck shows all it can do. */
+const HAND = [cardId(0, 7), cardId(1, SKIP), cardId(2, 3), cardId(null, WILD), cardId(3, REVERSE), cardId(0, DRAW2), cardId(null, WILD4)];
+const NEXT = [cardId(2, DRAW2), cardId(3, 5), cardId(1, REVERSE), cardId(0, 1), cardId(null, WILD, 1), cardId(3, SKIP), cardId(1, 8), cardId(2, 0), cardId(null, WILD4, 1), ...HAND];
+const TESTS = ['color', 'stack', 'reverse', 'skip'] as const;
+
+/** The table with no match on it: the main menu and the studio show the player's own design here. */
+export class Demo {
+  /** Bumped when the table is dealt anew, so that steps still under way stop touching it. */
+  private deal = 0;
+  private busy = false;
+  private drawn = 0;
+  private test = 0;
+  private color: Color = 0;
+  private dir: 1 | -1 = 1;
+  private mood = 0;
+
+  constructor(private readonly arena: Arena) {}
+
+  open(): void {
+    const a = this.arena;
+    const { back } = shown.peek();
+    this.deal++;
+    this.busy = false;
+    a.reset(4, [back, back, back, back]);
+    a.menu = true;
+    a.sync([HAND.length, 5, 7, 6], HAND, 34, [cardId(3, 9), cardId(1, 4), cardId(0, 5)]);
+    a.relayout(true);
+    a.ring.setDir((this.dir = 1), false);
+    a.ring.visible(true);
+    a.spotlight(null);
+    a.recolor(-1, 0);
+  }
+
+  /** Throws a card from the hand and draws another one. */
+  async play(i: number): Promise<void> {
+    const a = this.arena;
+    const id = a.hands[0]?.[i]?.id;
+    if (id === undefined || this.busy) return;
+    const { deal } = this;
+    this.busy = true;
+    sfx.whoosh();
+    await a.throwCard(0, id);
+    if (deal !== this.deal) return;
+    this.busy = false;
+    landed(a, id);
+    const rank = rankOf(id);
+    const color = colorOf(id);
+    if (color === null) this.show('color');
+    else {
+      a.recolor(color, 0.5);
+      if (rank === DRAW2) this.show('stack');
+      else if (rank === SKIP) this.show('skip');
+      else if (rank === REVERSE) this.show('reverse');
+      this.settle();
+    }
+    const held = new Set([...a.hands[0]!, ...a.discard].map((c) => c.id));
+    for (let k = 0; k < NEXT.length && held.has(NEXT[this.drawn % NEXT.length]!); k++) this.drawn++;
+    void a.drawTo(0, NEXT[this.drawn++ % NEXT.length]!);
+  }
+
+  /** Every press shows the chosen effect at another special moment. */
+  testEffect(): void {
+    this.show(TESTS[this.test++ % TESTS.length]!);
+  }
+
+  testCall(): void {
+    shouted(this.arena, shown.peek().call, calm.peek());
+  }
+
+  private show(moment: (typeof TESTS)[number]): void {
+    const a = this.arena;
+    if (moment === 'color') repainted(a, (this.color = COLORS[(this.color + 1) % 4]!));
+    else if (moment === 'stack') stacked(a, 6);
+    else if (moment === 'skip') skipped(a, 2);
+    else reversed(a, (this.dir = this.dir === 1 ? -1 : 1));
+    this.settle();
+  }
+
+  /** The table goes back to its own colour once things have been quiet for a while. */
+  private settle(): void {
+    const mine = ++this.mood;
+    const { deal } = this;
+    void this.arena.wait(2.6).then(() => {
+      if (mine !== this.mood || deal !== this.deal) return;
+      this.arena.setDanger(0);
+      this.arena.recolor(-1, 0.3);
+    });
+  }
+}

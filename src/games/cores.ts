@@ -9,6 +9,7 @@ export type GameId = keyof typeof CORES;
 export const PLANNED = [
   { id: 'words', minPlayers: 4, maxPlayers: 12 },
   { id: 'spies', minPlayers: 4, maxPlayers: 12 },
+  { id: 'memes', minPlayers: 3, maxPlayers: 12 },
 ] as const;
 export type PlannedId = (typeof PLANNED)[number]['id'];
 

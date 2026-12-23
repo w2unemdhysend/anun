@@ -5,7 +5,8 @@ import type { GameCore } from '../games/types';
 import type { HostPort, Link } from './adapter';
 import { HostGame, savedHost } from './host';
 import { stickerId } from '../stickers/custom';
-import { PROTOCOL, type LobbyState, type Profile, type ToGuest } from './protocol';
+import { backOf, callOf, OLD_BACKS, PROTOCOL, wireBack, type LobbyState, type Profile, type ToGuest } from './protocol';
+import { BACKS } from '../scene/palette';
 
 /* A tiny hidden-role game. Two spymasters share a key card, everybody else has to do without. */
 interface Spy {
@@ -329,5 +330,59 @@ describe('custom stickers and identity', () => {
     expect(me.lobby().seats[1]).toMatchObject({ avatar: 'p3', frame: 'neon', title: 'stackSurvivor', level: 12, medal: { id: 'stack', tier: 2 } });
     ann.say({ t: 'profile', profile: { ...base, avatar: 'p99', frame: '<b>', title: 'king', level: 1e9, medal: { id: 'stack', tier: 7 } } });
     expect(me.lobby().seats[1]).toMatchObject({ avatar: 'p0', frame: 'none', title: 'rookie', level: 99, medal: null });
+  });
+});
+
+describe('designs across versions', () => {
+  it('shows a new card back and call to everybody who knows them, and an old back to everybody else', () => {
+    const { me, join } = room();
+    const ann = join('Ann');
+    ann.say({ t: 'profile', profile: { ...profile('Ann'), back: wireBack('tarot'), style: { back: 'tarot', call: 'horn' } } });
+    const seat = me.lobby().seats[1]!;
+    expect(OLD_BACKS).toContain(seat.back);
+    expect(backOf(seat)).toBe('tarot');
+    expect(callOf(seat)).toBe('horn');
+  });
+
+  it('seats a guest whose tab is older than calls and new backs', () => {
+    const { me, join } = room();
+    join('Ann');
+    const seat = me.lobby().seats[1]!;
+    expect(seat.style).toBeUndefined();
+    expect(backOf(seat)).toBe('ember');
+    expect(callOf(seat)).toBe('fanfare');
+  });
+
+  it('leaves nothing of a bot’s design behind when such a guest takes over its seat', () => {
+    const { host, me, join } = room();
+    host.addBot('smart');
+    host.start();
+    join('Ann');
+    const seat = me.lobby().seats.find((s) => s.name === 'Ann')!;
+    expect(backOf(seat)).toBe('ember');
+    expect(callOf(seat)).toBe('fanfare');
+  });
+
+  it('drops a back or a call it has never heard of', () => {
+    const { me, join } = room();
+    const ann = join('Ann');
+    ann.say({ t: 'profile', profile: { ...profile('Ann'), back: 'tide', style: { back: 'hologram', call: 'airhorn', extra: 'x'.repeat(9000) } } });
+    const seat = me.lobby().seats[1]!;
+    expect(backOf(seat)).toBe('tide');
+    expect(callOf(seat)).toBe('fanfare');
+    expect(JSON.stringify(seat)).not.toContain('xxx');
+    // A lobby from a newer host is read just as carefully.
+    expect(backOf({ ...seat, back: 'hologram' as never })).toBe('ember');
+  });
+
+  it('gives every new back a stand-in that every version can draw, bots included', () => {
+    expect(OLD_BACKS).toEqual(BACKS.slice(0, 6));
+    for (const id of BACKS) expect(OLD_BACKS).toContain(wireBack(id));
+    const { host, me } = room();
+    for (let i = 0; i < 11; i++) host.addBot('smart');
+    for (const seat of me.lobby().seats) {
+      expect(OLD_BACKS).toContain(seat.back);
+      expect(BACKS).toContain(backOf(seat));
+    }
   });
 });

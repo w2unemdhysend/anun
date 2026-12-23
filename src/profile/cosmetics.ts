@@ -1,4 +1,4 @@
-import type { BackId, ThemeId } from '../scene/palette';
+import type { Design, Layer } from './design';
 import type { MedalId, Shelf, Tier } from './medals';
 
 /** Built-in pictures: illustrated characters "p0".. and geometric emblems "e0"... */
@@ -62,20 +62,30 @@ export const TITLES: readonly (Gate & { id: TitleId })[] = [
   { id: 'legend', key: 'title:legend', level: 25, price: 0 },
 ];
 
-/** The arenas and card backs that came first stay free for everybody. */
-export const THEME_GATES: Partial<Record<ThemeId, Gate>> = {
-  reef: { key: 'theme:reef', level: 8, price: 200 },
-  foundry: { key: 'theme:foundry', level: 16, price: 350 },
+/**
+ * Level and price of every locked layer of a design. Whatever is not listed is free, which includes
+ * everything that was free before a layer existed. The parts of one pack open at the same level.
+ */
+const DESIGN_GATES: { readonly [L in Layer]: Partial<Record<Design[L], readonly [level: number, price: number]>> } = {
+  theme: { reef: [8, 200], foundry: [16, 350], rain: [3, 90], sakura: [5, 160], arcade: [9, 220], tavern: [13, 300], orbital: [18, 380] },
+  skin: { pop: [4, 110], manga: [5, 140], pixel: [9, 190], tarot: [13, 250], hud: [18, 320] },
+  back: { petals: [6, 150], signal: [12, 250], pop: [4, 50], manga: [5, 60], pixel: [9, 80], tarot: [13, 110], hud: [18, 140] },
+  vfx: { ribbons: [3, 60], fireworks: [5, 90], vortex: [9, 130], sparks: [13, 170], spotlight: [18, 210] },
+  music: { rain: [3, 40], sakura: [5, 50], arcade: [9, 70], tavern: [13, 90], orbital: [18, 110] },
+  call: { chime: [3, 30], hype: [5, 40], chip: [9, 60], horn: [13, 80], drop: [18, 100] },
 };
-export const BACK_GATES: Partial<Record<BackId, Gate>> = {
-  petals: { key: 'back:petals', level: 6, price: 150 },
-  signal: { key: 'back:signal', level: 12, price: 250 },
-};
+const DESIGN_GATE_LIST: readonly Gate[] = Object.entries(DESIGN_GATES).flatMap(([layer, gates]) => Object.entries(gates).map(([id, [level, price]]) => ({ key: `${layer}:${id}`, level, price })));
+const byKey = new Map(DESIGN_GATE_LIST.map((g) => [g.key, g]));
+/** What keeps a choice closed, or undefined when it is free for everybody. */
+export const gateOf = <L extends Layer>(layer: L, id: Design[L]): Gate | undefined => byKey.get(`${layer}:${id}`);
+
+/** Everything that can be earned. */
+export const ALL_GATES: readonly Gate[] = [...FRAMES, ...TITLES, ...DESIGN_GATE_LIST];
 
 export const isFrame = (id: unknown): id is FrameId => FRAMES.some((f) => f.id === id);
 export const isTitle = (id: unknown): id is TitleId => TITLES.some((x) => x.id === id);
 
-const FOR_SALE = new Set([...FRAMES, ...Object.values(THEME_GATES), ...Object.values(BACK_GATES)].filter((g) => g.price > 0).map((g) => g.key));
+const FOR_SALE = new Set(ALL_GATES.filter((g) => g.price > 0).map((g) => g.key));
 export const cleanOwned = (raw: unknown): string[] => [...new Set(Array.isArray(raw) ? raw.filter((k): k is string => FOR_SALE.has(k as string)) : [])];
 
 export interface Wallet {

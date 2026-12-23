@@ -1,0 +1,242 @@
+import {
+  BoxGeometry,
+  BufferGeometry,
+  Color,
+  CustomBlending,
+  CylinderGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
+  Group,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  Mesh,
+  OctahedronGeometry,
+  OneFactor,
+  PlaneGeometry,
+  ShaderMaterial,
+  type Scene,
+} from 'three';
+import { light } from './light';
+import type { Theme } from './palette';
+import { MIRROR_LAYER } from './surface';
+
+/**
+ * What moves in the air of a table: petals, voxels, embers, stones among stars, rain. Everything is one instanced draw
+ * call whose motion lives in the vertex shader, so it costs the processor nothing. A world exists only while its table is
+ * shown and the preset has room for it.
+ */
+type Air = NonNullable<Theme['air']>;
+
+/** A petal with a fold along its middle. */
+function petal(): BufferGeometry {
+  const rim = [[0, -0.5, 0], [0.3, -0.12, 0.1], [0.34, 0.24, 0.13], [0.12, 0.5, 0.06], [0, 0.4, 0], [-0.12, 0.5, 0.06], [-0.34, 0.24, 0.13], [-0.3, -0.12, 0.1]];
+  const pos: number[] = [];
+  rim.forEach((p, i) => pos.push(0, 0.05, -0.02, ...p, ...rim[(i + 1) % rim.length]!));
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Where a piece is at a moment. `s` holds four random numbers, `t` the slow clock of the world; sets `at`, `turn` and `size`. */
+interface Kind {
+  shape: () => BufferGeometry;
+  /** Pieces per splinter the preset allows. */
+  many: number;
+  move: string;
+  /** Colour from `n` (normal), `vT` (0..1 along its life), `vS` (seed) and `q` (place on the piece). */
+  paint: string;
+  colors: [string, string];
+  blend?: 'light';
+}
+
+const AROUND = 'float a = s.x * 6.2832; float r = 6.0 + s.y * 7.5; vec3 home = vec3(cos(a) * r * 1.2, 0.0, sin(a) * r * 0.75 - 2.0);';
+
+const KINDS: Record<Air, Kind> = {
+  petals: {
+    shape: petal,
+    many: 2,
+    move: `
+      float life = fract(t * (0.035 + s.w * 0.03) + s.z);
+      vec3 at = vec3((s.x - 0.5) * 26.0 + life * 5.0 + sin(t * 0.7 + s.w * 40.0) * 0.7, 7.0 * (1.0 - life) - 0.1, (s.y - 0.62) * 17.0 + cos(t * 0.5 + s.z * 30.0) * 0.5);
+      // They fall around the cards, not on them.
+      at.xz += normalize(at.xz + 0.001) * smoothstep(5.0, 0.0, length(at.xz)) * 4.5;
+      vec3 turn = vec3(t * (0.6 + s.w) + s.x * 9.0, t * 0.5 + s.y * 9.0, sin(t * 0.9 + s.z * 20.0));
+      float size = (0.17 + s.w * 0.17) * smoothstep(0.0, 0.08, life) * smoothstep(1.0, 0.94, life);`,
+    paint: 'vec3 c = mix(uA, uB, clamp(q.y + 0.5, 0.0, 1.0)); c *= 0.58 + 0.34 * abs(n.y) + 0.2 * uGlowK; float alpha = 1.0;',
+    colors: ['#ff8fb0', '#ffd9e2'],
+  },
+  voxels: {
+    shape: () => new BoxGeometry(1, 1, 1),
+    many: 0.8,
+    move: `${AROUND}
+      vec3 at = home + vec3(0.0, 0.5 + s.z * 4.6 + sin(t * 0.5 + s.w * 20.0) * 0.4, 0.0);
+      vec3 turn = vec3(t * 0.24 * (s.w - 0.3), t * 0.3 * (s.z - 0.4), 0.0) + s.x * 6.0;
+      float size = 0.14 + s.w * s.w * 0.62;`,
+    paint: `
+      vec3 e = abs(q) * 2.0;
+      float wire = smoothstep(0.84, 0.9, min(min(max(e.x, e.y), max(e.y, e.z)), max(e.x, e.z)));
+      vec3 neon = mix(uTint, uA, step(0.5, fract(vS.w * 7.0)));
+      vec3 c = mix(uB * (0.5 + 0.7 * max(n.y, 0.0) + 0.3 * abs(n.x)), neon * (0.7 + 0.5 * uGlowK), wire); float alpha = 1.0;`,
+    colors: ['#ff4fb4', '#241a52'],
+  },
+  embers: {
+    shape: () => new PlaneGeometry(1, 1),
+    many: 2.4,
+    blend: 'light',
+    move: `${AROUND}
+      float life = fract(t * (0.05 + s.w * 0.06) + s.z);
+      vec3 at = home * (0.72 + 0.3 * s.w) + vec3(sin(t * 1.1 + s.w * 40.0) * 0.5 * life, life * 5.5, cos(t * 0.9 + s.x * 40.0) * 0.4 * life);
+      vec3 turn = vec3(0.0);
+      float size = (0.05 + s.w * 0.09) * smoothstep(0.0, 0.1, life) * (1.0 - life);`,
+    paint: 'float d = length(q.xy) * 2.0; vec3 c = mix(uA, uB, smoothstep(0.5, 0.0, d)); float alpha = pow(max(1.0 - d, 0.0), 1.6) * (0.7 + 0.3 * sin(uT * 7.0 * (1.0 - uCalm) + vS.x * 60.0));',
+    colors: ['#ff7a24', '#ffe2a0'],
+  },
+  stars: {
+    shape: () => new OctahedronGeometry(0.6),
+    many: 0.8,
+    move: `${AROUND}
+      vec3 at = home * 1.05 + vec3(sin(t * 0.1 + s.w * 9.0) * 0.8, 0.3 + s.z * 5.0 + sin(t * 0.3 + s.x * 20.0) * 0.3, 0.0);
+      vec3 turn = vec3(t * 0.2 * s.w, t * 0.26, s.z * 6.0);
+      float size = 0.1 + s.w * s.w * 0.46;`,
+    paint: 'float rim = pow(1.0 - abs(n.z), 1.6); vec3 c = mix(uB, uTint, 0.25) * (0.35 + 0.7 * max(n.y, 0.0)) + mix(uA, uTint, 0.5) * rim * (0.3 + 0.6 * uGlowK); float alpha = 1.0;',
+    colors: ['#a7e8ff', '#5b5f8a'],
+  },
+  drops: {
+    shape: () => new PlaneGeometry(0.05, 1),
+    many: 1.6,
+    blend: 'light',
+    move: `${AROUND}
+      float life = fract(t * (0.34 + s.w * 0.2) + s.z);
+      vec3 at = home * 1.05 + vec3(0.0, 7.5 * (1.0 - life), 0.0);
+      vec3 turn = vec3(0.0);
+      float size = 0.5 + s.w * 0.5;`,
+    paint: 'vec3 c = mix(uA, uB, 0.4); float alpha = 0.22 * smoothstep(0.5, 0.0, abs(q.y)) * (0.5 + 0.5 * uGlowK);',
+    colors: ['#8fb4d8', '#ffd9a8'],
+  },
+};
+
+/** Paper lanterns floating behind the far rivals of the sakura table. */
+const LANTERNS = [[-7.4, 1.5, -6.2], [-4.2, 2.7, -8.2], [4.6, 2.5, -8], [7.8, 1.3, -5.8], [-9.6, 2.6, -2], [9.8, 2.8, -1.6]] as const;
+
+function instanced(shape: BufferGeometry, seeds: Float32Array): InstancedBufferGeometry {
+  const g = new InstancedBufferGeometry();
+  g.index = shape.index;
+  g.setAttribute('position', shape.getAttribute('position'));
+  g.setAttribute('normal', shape.getAttribute('normal'));
+  g.setAttribute('iSeed', new InstancedBufferAttribute(seeds, 4));
+  g.instanceCount = seeds.length / 4;
+  return g;
+}
+
+const SPIN = `
+  mat3 spin(vec3 r) {
+    vec3 s = sin(r), c = cos(r);
+    return mat3(c.y * c.z, c.y * s.z, -s.y, s.x * s.y * c.z - c.x * s.z, s.x * s.y * s.z + c.x * c.z, s.x * c.y, c.x * s.y * c.z + s.x * s.z, c.x * s.y * s.z - s.x * c.z, c.x * c.y);
+  }`;
+
+export class World {
+  readonly group = new Group();
+  private air: Air | undefined;
+  private room = 0;
+  private readonly tint = new Color('#ffffff');
+  private readonly clock = { value: 0 };
+
+  /** `extent` is the shared uniform with the size of the playing field. */
+  constructor(
+    scene: Scene,
+    private readonly extent: { value: unknown },
+  ) {
+    scene.add(this.group);
+  }
+
+  /** Builds the air of a table, or clears it. `room` is how many splinters the preset would allow: 0 means none at all. */
+  set(air: Air | undefined, room: number): void {
+    if (air === this.air && room === this.room) return;
+    this.dispose();
+    this.air = air;
+    this.room = room;
+    if (!air || !room) return;
+    const kind = KINDS[air];
+    const n = Math.round(room * kind.many);
+    this.group.add(this.pieces(kind, Float32Array.from({ length: n * 4 }, () => Math.random())));
+    if (air === 'petals') this.group.add(this.lanterns());
+    for (const m of this.group.children) {
+      m.frustumCulled = false;
+      m.layers.enable(MIRROR_LAYER);
+    }
+  }
+
+  private pieces(kind: Kind, seeds: Float32Array): Mesh {
+    const flat = kind.blend === 'light';
+    return new Mesh(
+      instanced(kind.shape(), seeds),
+      new ShaderMaterial({
+        side: DoubleSide,
+        transparent: flat,
+        depthWrite: !flat,
+        // Light only: colour goes in already multiplied, and nothing behind it is covered.
+        ...(flat && { blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor }),
+        uniforms: { uT: this.clock, uExtent: this.extent, uTint: { value: this.tint }, uA: { value: new Color(kind.colors[0]) }, uB: { value: new Color(kind.colors[1]) }, ...light },
+        vertexShader: `attribute vec4 iSeed; uniform float uT; uniform vec2 uExtent; varying vec3 n; varying vec3 q; varying vec4 vS; ${SPIN}
+          void main() {
+            vec4 s = iSeed; float t = uT; vS = s; q = position;
+            ${kind.move}
+            // Solid pieces make room for the cards: anything that would be seen in front of the field or a rival's hand shrinks away.
+            ${flat ? '' : 'vec2 seen = cameraPosition.xz + (at.xz - cameraPosition.xz) * cameraPosition.y / (abs(cameraPosition.y - at.y) < 0.5 ? 0.5 : cameraPosition.y - at.y); size *= smoothstep(1.32, 1.6, length(seen / uExtent));'}
+            ${flat ? 'vec4 mv = viewMatrix * vec4(at, 1.0); mv.xy += position.xy * size; n = vec3(0.0, 0.0, 1.0);' : 'mat3 m = spin(turn); n = normalize(m * normal); vec4 mv = viewMatrix * vec4(at + m * position * size, 1.0);'}
+            gl_Position = projectionMatrix * mv;
+          }`,
+        fragmentShader: `varying vec3 n; varying vec3 q; varying vec4 vS; uniform vec3 uA, uB, uTint; uniform float uT, uGlowK, uCalm;
+          void main() {
+            ${kind.paint}
+            c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), 0.2 * uCalm) * (1.0 - 0.22 * uCalm);
+            gl_FragColor = vec4(c${flat ? ' * alpha * (0.35 + 0.65 * uGlowK)' : ''}, alpha);
+            #include <colorspace_fragment>
+          }`,
+      }),
+    );
+  }
+
+  private lanterns(): Mesh {
+    const seeds = new Float32Array(LANTERNS.flatMap(([x, y, z], i) => [x, y, z, i * 1.7]));
+    return new Mesh(
+      instanced(new CylinderGeometry(0.42, 0.34, 0.95, 8, 4), seeds),
+      new ShaderMaterial({
+        uniforms: { uT: this.clock, ...light },
+        vertexShader: `attribute vec4 iSeed; uniform float uT; varying vec3 q; varying vec3 n;
+          void main() {
+            q = position; n = normalMatrix * normal;
+            vec3 p = position; p.xz *= 1.0 + 0.34 * (1.0 - p.y * p.y * 4.0);
+            float a = sin(uT * 0.7 + iSeed.w) * 0.1;
+            p.x += p.y * a;
+            gl_Position = projectionMatrix * viewMatrix * vec4(p + iSeed.xyz + vec3(0.0, sin(uT * 0.5 + iSeed.w) * 0.12, 0.0), 1.0);
+          }`,
+        fragmentShader: `varying vec3 q; varying vec3 n; uniform float uGlowK, uCalm;
+          void main() {
+            float cap = step(0.41, abs(q.y));
+            float ribs = 0.86 + 0.14 * smoothstep(0.1, 0.35, abs(fract(q.y * 9.0) - 0.5));
+            vec3 paper = mix(vec3(0.62, 0.16, 0.1), vec3(1.0, 0.66, 0.3), (0.35 + 0.65 * abs(normalize(n).z)) * (0.45 + 0.55 * uGlowK)) * ribs;
+            gl_FragColor = vec4(mix(paper, vec3(0.1, 0.04, 0.06), cap) * (1.0 - 0.2 * uCalm), 1.0);
+            #include <colorspace_fragment>
+          }`,
+      }),
+    );
+  }
+
+  update(dt: number, tint: Color): void {
+    if (!this.group.children.length) return;
+    this.clock.value += dt * (1 - 0.72 * light.uCalm.value);
+    this.tint.lerp(tint, 1 - Math.exp(-dt * 4));
+  }
+
+  dispose(): void {
+    for (const m of [...this.group.children] as Mesh[]) {
+      this.group.remove(m);
+      m.geometry.dispose();
+      (m.material as ShaderMaterial).dispose();
+    }
+    this.air = undefined;
+    this.room = 0;
+  }
+}
