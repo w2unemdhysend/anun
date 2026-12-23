@@ -22,9 +22,10 @@ import {
   Shape,
   Vector3,
   type PerspectiveCamera,
+  type Texture,
 } from 'three';
 import { FULL_PARTICLES, FULL_SHARDS } from '../perf/tiers';
-import { light } from './light';
+import { COVER, light } from './light';
 import { MIRROR_LAYER } from './surface';
 import { SUITS } from './palette';
 
@@ -94,7 +95,7 @@ export class Particles {
         blending: CustomBlending,
         blendSrc: OneFactor,
         blendDst: OneMinusSrcAlphaFactor,
-        uniforms: { uGlowK: light.uGlowK },
+        uniforms: { uSpark: { value: null }, ...light },
         vertexShader: `
           attribute vec3 iPos; attribute vec4 iCol; attribute vec4 iInf;
           varying vec2 vQ; varying vec4 vC; varying float vK; varying float vL;
@@ -109,10 +110,17 @@ export class Particles {
             gl_Position = projectionMatrix * mv;
           }`,
         fragmentShader: `
-          varying vec2 vQ; varying vec4 vC; varying float vK; varying float vL; uniform float uGlowK;
+          varying vec2 vQ; varying vec4 vC; varying float vK; varying float vL; uniform float uGlowK, uHdr;
+          #ifdef SPARK
+          uniform sampler2D uSpark;
+          #endif
           void main() {
             float r = length(vQ); float a;
+            #ifdef SPARK
+            if (vK < 0.5) a = texture2D(uSpark, vQ * 0.5 + 0.5).r;
+            #else
             if (vK < 0.5) a = pow(max(0.0, 1.0 - r), 1.7);
+            #endif
             else if (vK < 1.5) a = step(abs(vQ.x) * 1.2 + vQ.y * 0.75, 0.62) * step(-0.72, vQ.y);
             else if (vK < 2.5) a = (1.0 - abs(vQ.x)) * (1.0 - vQ.y * vQ.y);
             else if (vK < 3.5) a = smoothstep(0.66, 0.8, r) * (1.0 - smoothstep(0.86, 1.0, r));
@@ -120,7 +128,9 @@ export class Particles {
             else a = step(abs(vQ.x), 0.92) * step(abs(vQ.y), 0.55);
             a *= vC.a;
             if (a < 0.004) discard;
-            gl_FragColor = vec4(vC.rgb * a * mix(1.0, 1.7 * uGlowK, vL), a * (1.0 - vL));
+            // Light is brighter than white in film, and white-hot while it is young.
+            vec3 c = mix(vC.rgb, vec3(1.0), 0.25 * vL * a * vC.a);
+            gl_FragColor = vec4(c * a * mix(1.0, (1.7 + 0.2 * (uHdr - 1.0)) * uGlowK, vL), a * (1.0 - vL));
             #include <colorspace_fragment>
           }`,
       }),
@@ -128,6 +138,15 @@ export class Particles {
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     this.mesh.renderOrder = 20;
+  }
+
+  /** The picture of a spark; without one it is drawn. */
+  setSpark(map: Texture | null): void {
+    const m = this.mesh.material;
+    if (m.uniforms.uSpark!.value === map) return;
+    m.uniforms.uSpark!.value = map;
+    m.defines = map ? { SPARK: '' } : {};
+    m.needsUpdate = true;
   }
 
   setRoom(n: number): void {
@@ -163,8 +182,12 @@ export class Particles {
       this.grav[i] = gravity;
       this.drag[i] = drag;
       this.c.set(colors[Math.floor(Math.random() * colors.length)]!);
-      this.col.set([this.c.r, this.c.g, this.c.b, 1], i * 4);
-      this.inf.set([this.size[i]!, sprite === 'streak' ? a + Math.PI / 2 : Math.random() * 6, kind, light], i * 4);
+      this.c.toArray(this.col, i * 4);
+      this.col[i * 4 + 3] = 1;
+      this.inf[i * 4] = this.size[i]!;
+      this.inf[i * 4 + 1] = sprite === 'streak' ? a + Math.PI / 2 : Math.random() * 6;
+      this.inf[i * 4 + 2] = kind;
+      this.inf[i * 4 + 3] = light;
     }
     this.alive = this.mesh.visible = true;
   }
@@ -243,7 +266,7 @@ export class TurnRing {
         },
         vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
         fragmentShader: `
-          varying vec2 vP; uniform float uR, uPhase, uMix, uBurst, uShow, uTime, uGlowK, uCalm, uPale; uniform vec3 uColor;
+          varying vec2 vP; uniform float uR, uPhase, uMix, uBurst, uShow, uTime, uGlowK, uCalm, uPale, uHdr; uniform vec3 uColor;
           const float PI = 3.14159265;
           // Signed distance to the arrowhead. p.x runs back from the tip, p.y sideways from the ring line.
           float head(vec2 p, vec2 e) {
@@ -279,7 +302,8 @@ export class TurnRing {
             vec3 paint = mix(uColor, white, 0.62 - 0.22 * uCalm) * (0.95 - 0.2 * uCalm);
             float aura = f.y * 0.5 * uGlowK + track;
             float flash = uBurst * exp(-abs(r - uR - (1.0 - uBurst) * 1.5) * 4.0) * 1.5 * uGlowK;
-            vec3 c = paint * body + uColor * aura + mix(uColor, white, 0.5) * flash;
+            float hdr = 1.0 + 0.3 * (uHdr - 1.0) * uGlowK;
+            vec3 c = paint * body * hdr + uColor * aura * hdr + mix(uColor, white, 0.5) * flash * hdr;
             c *= uShow * (1.0 + uBurst * uGlowK);
             // With less light to lift them, the arrows cover what is underneath.
             vec4 lit = vec4(c, body * uShow * 0.85 * (1.0 - uGlowK));
@@ -339,6 +363,11 @@ export class TurnRing {
 
 /* =============================================================== drifting shards */
 
+const M = new Matrix4();
+const Q = new Quaternion();
+const P = new Vector3();
+const S = new Vector3();
+
 export class Shards {
   readonly mesh: InstancedMesh;
   private readonly seeds: { p: Vector3; axis: Vector3; s: number; v: number }[] = [];
@@ -350,7 +379,7 @@ export class Shards {
     const g = new BufferGeometry();
     g.setAttribute('position', new Float32BufferAttribute([-0.5, -0.4, 0, 0.6, -0.25, 0.06, 0.1, 0.6, -0.05, 0.6, -0.25, 0.06, 0.9, 0.5, 0.0, 0.1, 0.6, -0.05], 3));
     g.computeVertexNormals();
-    this.mesh = new InstancedMesh(g, new MeshStandardMaterial({ roughness: 0.45, metalness: 0, envMapIntensity: 0.15, side: DoubleSide, transparent: true, opacity: 0.85 }), count);
+    this.mesh = new InstancedMesh(g, new MeshStandardMaterial({ roughness: 0.45, metalness: 0, envMapIntensity: 0.15, side: DoubleSide, transparent: true, opacity: 0.85, fog: false }), count);
     this.mesh.frustumCulled = false;
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -375,24 +404,20 @@ export class Shards {
 
   update(time: number): void {
     if (!this.mesh.visible) return;
-    const m = new Matrix4();
-    const q = new Quaternion();
-    const p = new Vector3();
-    const s = new Vector3();
-    this.seeds.slice(0, this.mesh.count).forEach((d, i) => {
-      p.copy(d.p);
-      p.y += Math.sin(time * 0.25 * d.v + i) * 0.45;
-      p.x += Math.sin(time * 0.11 * d.v + i * 2.1) * 0.6;
-      m.compose(p, q.setFromAxisAngle(d.axis, time * 0.35 * d.v + i), s.setScalar(d.s));
-      this.mesh.setMatrixAt(i, m);
-    });
+    for (let i = 0; i < this.mesh.count; i++) {
+      const d = this.seeds[i]!;
+      P.copy(d.p);
+      P.y += Math.sin(time * 0.25 * d.v + i) * 0.45;
+      P.x += Math.sin(time * 0.11 * d.v + i * 2.1) * 0.6;
+      this.mesh.setMatrixAt(i, M.compose(P, Q.setFromAxisAngle(d.axis, time * 0.35 * d.v + i), S.setScalar(d.s)));
+    }
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
 
 /* =============================================================== contact shade */
 
-/** Soft dark spots under piles and hands. They ground the cards where real shadows are switched off. */
+/** Soft dark spots under piles and hands: the light that never gets in between a card and the table. */
 export class ContactShade {
   readonly mesh: InstancedMesh;
   private n = 0;
@@ -410,7 +435,9 @@ export class ContactShade {
         transparent: true,
         depthWrite: false,
         vertexShader: 'varying vec2 vQ; void main(){ vQ = uv * 2.0 - 1.0; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0); }',
-        fragmentShader: 'varying vec2 vQ; void main(){ vec2 k = 1.0 - smoothstep(0.35, 1.0, abs(vQ)); gl_FragColor = vec4(0.0, 0.0, 0.0, k.x * k.y * 0.5); }',
+        uniforms: { uPower: { value: 0.5 }, ...light },
+        fragmentShader: `varying vec2 vQ; uniform float uPower, uFilm; ${COVER}
+          void main(){ vec2 k = 1.0 - smoothstep(0.3, 1.0, abs(vQ)); gl_FragColor = vec4(0.0, 0.0, 0.0, cover(k.x * k.y * uPower)); }`,
       }),
       capacity,
     );
@@ -419,6 +446,10 @@ export class ContactShade {
     this.mesh.count = 0;
   }
 
+  /** Lighter where a lamp throws real shadows as well. */
+  set power(k: number) {
+    (this.mesh.material as ShaderMaterial).uniforms.uPower!.value = k;
+  }
   begin(): void {
     this.n = 0;
   }
@@ -530,6 +561,7 @@ export class Callout {
     this.group.traverse((o) => {
       o.layers.enable(MIRROR_LAYER);
       for (const m of [(o as Mesh).material ?? []].flat() as MeshStandardMaterial[]) if (!this.lit.some((x) => x.m === m)) this.lit.push({ m, power: m.emissiveIntensity });
+      for (const { m } of this.lit) m.fog = false;
     });
   }
 

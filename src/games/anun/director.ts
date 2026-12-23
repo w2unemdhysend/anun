@@ -426,7 +426,10 @@ export class Director {
         a.drawTo(rel, e.cards?.[i] ?? -1, {
           delay,
           dur: penalty ? 0.34 : T.draw,
-          arc: penalty ? 0.5 : undefined,
+          arc: penalty ? 0.9 : undefined,
+          // Penalty cards fan out on their way and come down on the hand from both sides.
+          bow: penalty ? ((i % 3) - 1) * 0.8 : undefined,
+          trail: penalty ? '#ff6a3c' : undefined,
           onLand: () => {
             this.count(e.seat, 1);
             if (penalty) {

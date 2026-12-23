@@ -1,41 +1,47 @@
 import {
-  AmbientLight,
   CanvasTexture,
   Color,
-  DirectionalLight,
+  CustomBlending,
+  ACESFilmicToneMapping,
   Euler,
+  Fog,
   InstancedBufferAttribute,
   InstancedMesh,
-  Mesh,
-  MeshBasicMaterial,
   NoToneMapping,
+  OneFactor,
+  OneMinusSrcColorFactor,
   PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
-  PMREMGenerator,
   Quaternion,
   Scene,
   ShaderMaterial,
   SRGBColorSpace,
   Vector3,
   WebGLRenderer,
-  CustomBlending,
-  OneFactor,
-  OneMinusSrcColorFactor,
   type Texture,
 } from 'three';
 import { faceIndex } from '../games/anun/engine';
 import { FrameGate } from '../perf/pace';
 import { pixelRatio, type Plan } from '../perf/tiers';
+import { BOARD, picturesOf, setsOf, SHARED, type Finish } from './boards';
 import { backCell, drawAtlas } from './cardArt';
 import { fontsReady } from './cardInk';
 import { atlasTexture, Card3D, CardLayer, cardMaterial, cardUniforms, THICK, type CardMaterial, type Flight } from './cardMesh';
+import { Diorama } from './diorama';
 import { Callout, ContactShade, Particles, Shards, TurnRing } from './effects';
+import { Film } from './film';
 import { CARD_H, CARD_W, LEAN, NO_INSET, pickHand, planHand, solveLayout, type HandPlan, type Inset, type TableLayout } from './layout';
-import { light } from './light';
-import { THEME, type BackId, type SkinId, type ThemeId } from './palette';
+import { COVER, EXPOSURE, HDR, light } from './light';
+import { SUITS, THEME, type BackId, type SkinId, type ThemeId } from './palette';
 import { MOODS, Reaction, type Mood } from './reaction';
+import { Rig } from './rig';
+import { showOf, type Show } from './show';
+import { Signature } from './signature';
+import { buildRoom, cardRoom, skyNow, skyOf } from './studio';
 import { MIRROR_LAYER, TableSurface } from './surface';
+import { Shelf } from './textures';
+import { Trails } from './trails';
 import { Vfx, type Moment } from './vfx';
 import { World } from './worlds';
 import type { VfxId } from '../profile/design';
@@ -61,6 +67,10 @@ const FACE_DOWN = new Quaternion().setFromEuler(new Euler(Math.PI / 2, 0, Math.P
 const TURN = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI);
 const Y = new Vector3(0, 1, 0);
 const Z = new Vector3(0, 0, 1);
+const TILT = new Quaternion();
+const AXIS = new Vector3();
+const EYE = new Vector3();
+const CENTRE = new Vector3();
 
 export const ease = {
   linear: (u: number) => u,
@@ -82,13 +92,20 @@ export interface FlightOptions {
   dur?: number;
   delay?: number;
   arc?: number;
+  /** How far a dealt card swings out sideways. */
+  bow?: number;
   spin?: number;
   side?: Vector3;
   ease?: (u: number) => number;
+  /** Colour of the ribbon behind it; false flies without one. */
+  trail?: string | false;
   onLand?: () => void;
 }
 
-const DISCARD_LIMIT = 16;
+/** Cards that lie open on the table as real cards, however long the game is. */
+const DISCARD_LIMIT = 20;
+/** Seconds a new size has to hold before the table is rebuilt to fit it. */
+const REST = 0.15;
 /** Depth between two resting neighbours of the big hand, as a share of its nearness scale. */
 const NEAR_STEP = 0.0011;
 
@@ -105,14 +122,22 @@ export class Arena {
   private readonly vfx = new Vfx(this.scene, this.particles);
   readonly reaction: Reaction;
   private readonly baseCam = new PerspectiveCamera();
-  private readonly key = new DirectionalLight(0xffffff, 1.35);
+  private readonly rig = new Rig(this.scene);
+  private readonly diorama = new Diorama(this.scene);
+  private readonly shelf = new Shelf();
+  private readonly trails = new Trails();
+  private readonly signature = new Signature(this.scene);
+  private film: Film | null = null;
   private readonly tableCards: CardLayer;
   private readonly handCards: CardLayer;
   private readonly halo: InstancedMesh;
   private readonly handShade: InstancedMesh;
   private readonly contact = new ContactShade();
   private cards: CardMaterial = cardMaterial(true);
+  /** The neutral room cards reflect, and the room of this table. */
   private studio: Texture | null = null;
+  private room: { key: string; map: Texture } | null = null;
+  private readonly dark = new Color();
 
   layout!: TableLayout;
   handPlan: HandPlan = { slots: [], cardW: 0, cardH: 0, rows: 0, top: 0 };
@@ -161,6 +186,13 @@ export class Arena {
   private glowTo = 1;
   private calm = false;
   private lightSet = false;
+  private show: Show = showOf({ bloom: 'off' }, 1, 0);
+  private share = 1;
+  /** Size of the table that was built, and time left until a new size is taken over. */
+  private built = { x: 6, z: 4 };
+  private restless = 0;
+  private want = { x: 6, z: 4 };
+  private mist: Fog | null = null;
 
   constructor(
     readonly canvas: HTMLCanvasElement,
@@ -180,21 +212,12 @@ export class Arena {
     this.halo = this.makeHalo();
     this.handShade = this.makeHandShade();
 
-    this.key.position.set(-4.5, 11, 3.5);
-    this.key.castShadow = true;
-    this.key.shadow.radius = 3;
-    this.key.shadow.bias = -0.0006;
-    this.key.shadow.normalBias = 0.012;
-    const fill = new AmbientLight(0xffffff, 0.5);
-    const front = new DirectionalLight(0xffffff, 0.6);
-    front.position.set(1.5, 5, 9);
-    for (const l of [this.key, fill, front]) l.layers.enable(MIRROR_LAYER);
     this.shards.mesh.layers.enable(MIRROR_LAYER);
     this.particles.mesh.layers.enable(MIRROR_LAYER);
-    this.scene.add(this.surface.mesh, this.surface.shadow, this.ring.mesh, this.shards.mesh, this.tableCards.mesh, this.handCards.mesh, this.halo, this.handShade);
-    this.scene.add(this.contact.mesh, this.particles.mesh, this.callout.group, this.key, this.key.target, fill, front);
+    this.trails.mesh.layers.enable(MIRROR_LAYER);
+    this.scene.add(this.surface.mesh, this.ring.mesh, this.shards.mesh, this.tableCards.mesh, this.handCards.mesh, this.halo, this.handShade);
+    this.scene.add(this.contact.mesh, this.particles.mesh, this.trails.mesh, this.callout.group);
     this.reaction = new Reaction(this.scene, this.renderer);
-    this.surface.setTheme(THEME.arena);
     // three.js rebuilds its own state after a lost context, and it listens first. What was only ever on the GPU is up to us.
     canvas.addEventListener('webglcontextlost', () => {
       this.lost = true;
@@ -203,6 +226,8 @@ export class Arena {
     canvas.addEventListener('webglcontextrestored', () => {
       this.lost = false;
       this.setStudio(this.studio !== null, true);
+      this.room = null;
+      this.furnish();
       void this.paintCards();
       this.gate.reset();
     });
@@ -212,37 +237,32 @@ export class Arena {
 
   /* ------------------------------------------------------------ setup */
 
-  /** The lights mirrored in the lacquer. Only the physical material needs them, so cheaper presets do not keep them. */
+  /** The lights mirrored in the cards. Only the physical material needs them, so cheaper presets do not keep them. */
   private setStudio(on: boolean, again = false): void {
     if (on === (this.studio !== null) && !again) return;
     this.studio?.dispose();
-    this.scene.environment = this.studio = on ? this.makeEnvironment() : null;
+    this.scene.environment = this.studio = on ? cardRoom(this.renderer) : null;
   }
 
-  private makeEnvironment(): Texture {
-    const env = new Scene();
-    const add = (color: string, power: number, w: number, h: number, pos: [number, number, number]) => {
-      const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(color).multiplyScalar(power), side: 2 }));
-      m.position.set(...pos);
-      m.lookAt(0, 0, 0);
-      env.add(m);
-    };
-    env.background = new Color('#5a4038');
-    add('#fff4e0', 9, 7, 3, [-5, 8, 3]);
-    add('#ffd9b0', 5, 3, 8, [9, 4, 1]);
-    add('#bcd4ff', 3, 9, 2, [0, 5, -9]);
-    add('#ffffff', 5, 6, 1.4, [2, 6, 9]);
-    const gen = new PMREMGenerator(this.renderer);
-    const target = gen.fromScene(env, 0.03);
-    gen.dispose();
-    env.traverse((o) => {
-      if (!(o instanceof Mesh)) return;
-      o.geometry.dispose();
-      (o.material as MeshBasicMaterial).dispose();
-    });
-    // Whoever drops the texture drops the target it was drawn into.
-    target.texture.addEventListener('dispose', () => target.dispose());
-    return target.texture;
+  /** Compiles everything that may appear later, hidden things included. Otherwise the first wild card would cost a frame or two. */
+  private warm(): void {
+    const { renderer } = this;
+    renderer.setRenderTarget(this.film?.target ?? null);
+    renderer.compile(this.scene, this.camera);
+    renderer.setRenderTarget(null);
+  }
+
+  /** The room the furniture of a table reflects. Its panorama may still be on its way; the room is hung again when it arrives. */
+  private roomOf(theme: ThemeId): Texture {
+    const { room, sky: air } = BOARD[theme];
+    const sky = skyNow(room.sky);
+    const key = `${theme}${sky ? '+' : ''}`;
+    if (this.room?.key === key) return this.room.map;
+    if (sky === undefined) void skyOf(room.sky).then((s) => s && this.furnish());
+    this.room?.map.dispose();
+    const map = buildRoom(this.renderer, sky ? { color: room.tint, power: room.power, sky } : { color: air[1], power: 1.5, sky: null }, room.panels);
+    this.room = { key, map };
+    return map;
   }
 
   /**
@@ -255,9 +275,10 @@ export class Arena {
     const m = new ShaderMaterial({
       transparent: true,
       depthWrite: false,
+      uniforms: { ...light },
       vertexShader:
         'attribute float iPow; varying vec2 vP; varying float vA; void main(){ vP = position.xy; vA = iPow; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position,1.0); }',
-      fragmentShader: `varying vec2 vP; varying float vA;
+      fragmentShader: `varying vec2 vP; varying float vA; uniform float uFilm; ${COVER}
         void main(){ vec2 d = abs(vP) - vec2(${(CARD_W / 2 - 0.095).toFixed(3)}, ${(CARD_H / 2 - 0.095).toFixed(3)});
         float edge = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - 0.095;
         // Only around the outline: a card bent in flight would otherwise dip through its own flat shadow.
@@ -265,7 +286,7 @@ export class Arena {
         float gap = max(edge, 0.0);
         // A tight contact line and a soft falloff, faded out before the edge of the quad.
         float a = (0.4 * exp(-gap * 9.0) + 0.34 * exp(-gap * 48.0)) * (1.0 - smoothstep(0.24, 0.4, gap));
-        gl_FragColor = vec4(0.0, 0.0, 0.0, (1.0 - pow(1.0 - a, 0.4545)) * vA); }`,
+        gl_FragColor = vec4(0.0, 0.0, 0.0, cover((1.0 - pow(1.0 - a, 0.4545)) * vA)); }`,
     });
     const mesh = new InstancedMesh(g, m, 120);
     mesh.frustumCulled = false;
@@ -290,7 +311,7 @@ export class Arena {
         'attribute float iPow; varying vec2 vP; varying float vA; void main(){ vP = position.xy; vA = iPow; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position,1.0); }',
       fragmentShader: `varying vec2 vP; varying float vA; uniform vec3 uGlow; uniform float uTime, uGlowK, uCalm;
         void main(){ vec2 d = abs(vP) - vec2(0.42, 0.67); float s = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
-        float g = exp(-max(s, 0.0) * 9.5) * step(-0.12, s) * 0.55; gl_FragColor = vec4(uGlow * g * vA * (0.75 + 0.2 * sin(uTime * 5.0) * (1.0 - uCalm)) * uGlowK, 1.0);
+        float g = exp(-max(s, 0.0) * 9.5) * step(-0.12, s) * 0.55; gl_FragColor = vec4(uGlow * g * vA * (0.75 + 0.2 * sin(uTime * 5.0) * (1.0 - uCalm)) * uGlowK, 0.0);
         #include <colorspace_fragment>
         }`,
     });
@@ -304,19 +325,43 @@ export class Arena {
   setLook(look: Look): void {
     const repaint = look.skin !== this.look.skin || look.symbols !== this.look.symbols || !cardUniforms.uAtlas.value;
     this.look = { ...look };
-    this.surface.setTheme(THEME[look.theme]);
-    this.ring.pale = THEME[look.theme].pattern === 3;
-    this.key.color.set(THEME[look.theme].key);
-    this.shards.tint(this.surface.lineColor, 9, THEME[look.theme].shard);
     this.furnish();
+    this.shards.tint(this.surface.lineColor, 9, THEME[look.theme].shard);
     if (repaint) void this.paintCards();
   }
 
-  /** What moves around the table and flies on special cards. Both keep only the chosen kind on the GPU. */
+  /**
+   * Builds the table that is wanted at the quality that is wanted: surface, rail, floor, what stands and flies around it, the
+   * room it reflects and its lamps. Every part keeps what still fits, and what is replaced leaves the GPU at once.
+   */
   private furnish(): void {
-    if (!this.plan) return;
-    this.world.set(THEME[this.look.theme].air, this.plan.shards);
-    this.vfx.set(this.look.vfx, this.plan.detail);
+    const { plan, look } = this;
+    if (!plan || !this.layout || this.lost) return;
+    const board = BOARD[look.theme];
+    const theme = THEME[look.theme];
+    const { shelf } = this;
+    shelf.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    const pictures = plan.tex ? [...SHARED, ...picturesOf(board), ...(plan.coat ? (['linen', 'foil'] as const) : [])] : [];
+    const has = (id: (typeof pictures)[number]): Texture | null => (pictures.includes(id) ? shelf.art(id) : null);
+    const room = plan.detail > 1 ? this.roomOf(look.theme) : null;
+    const set = (f: Finish) => shelf.set(f.set, plan.tex);
+    const inlay = has(board.art === 'desk' ? 'ripple' : board.art === 'rune' ? 'rune' : 'circuit');
+    this.surface.setTheme(theme, plan.detail, plan.tex ? { board, set: set(board.top), mat: board.mat ? set(board.mat) : null, inlay, room } : null, plan.coat);
+    this.diorama.build(board, look.theme, this.built, { plan, shelf, room, uniforms: this.surface.uniforms });
+    this.rig.setBoard(board, theme.key, this.diorama.lamps);
+    this.ring.pale = theme.pattern === 3;
+    this.dark.set(board.fog);
+    this.scene.fog = plan.tex ? (this.mist ??= new Fog(0)) : null;
+    this.mist?.color.copy(this.dark);
+    this.haze();
+    this.world.set(theme.air, plan.shards, has(theme.air === 'petals' ? 'petal' : 'spark'));
+    this.vfx.set(look.vfx, plan.detail);
+    this.signature.set(plan.detail > 0, has('shock'));
+    this.particles.setSpark(has('spark'));
+    cardUniforms.uLinen.value = has('linen');
+    cardUniforms.uFoil.value = has('foil');
+    shelf.keep(plan.tex ? setsOf(board) : [], plan.tex, pictures);
+    this.warm();
   }
 
   /**
@@ -358,7 +403,7 @@ export class Arena {
       u.value += (to - u.value) * k;
       if (Math.abs(to - u.value) < 0.002) u.value = to;
     }
-    this.key.intensity = 1.35 - 0.27 * light.uCalm.value;
+    if (this.plan) this.show = showOf(this.plan, light.uGlowK.value, light.uCalm.value);
   }
 
   /**
@@ -370,39 +415,46 @@ export class Arena {
     this.plan = plan;
     const changed = (...keys: (keyof Plan)[]): boolean => !old || keys.some((k) => old[k] !== plan[k]);
     this.pace();
-    if (changed('detail')) {
-      const { detail } = plan;
+    if (changed('detail', 'coat')) {
+      const { detail, coat } = plan;
       const lacquer = detail > 1;
-      if (!old || lacquer !== old.detail > 1) {
-        const before = this.cards;
-        this.cards = this.tableCards.mesh.material = this.handCards.mesh.material = cardMaterial(lacquer);
-        before.dispose();
-        this.setStudio(lacquer);
-      }
+      const before = this.cards;
+      this.cards = this.tableCards.mesh.material = this.handCards.mesh.material = cardMaterial(lacquer, coat);
+      before.dispose();
+      this.setStudio(lacquer);
       if (!old || detail > 0 !== old.detail > 0) for (const layer of [this.tableCards, this.handCards]) layer.setShape(detail > 0);
       this.reaction.setQuality(lacquer ? Infinity : 256, lacquer);
       cardUniforms.uSharp.value = lacquer ? 0 : -0.6;
+      this.renderer.toneMapping = lacquer ? ACESFilmicToneMapping : NoToneMapping;
+      this.renderer.toneMappingExposure = EXPOSURE;
     }
-    if (changed('shadow')) this.setShadow(plan.shadow);
+    if (changed('bloom')) {
+      this.film?.dispose();
+      this.film = plan.bloom === 'off' ? null : new Film(this.renderer, this.scene, this.camera, plan.bloom === 'half', this.dark);
+      light.uFilm.value = this.film ? 1 : 0;
+      light.uHdr.value = this.film ? HDR : 1;
+    }
+    if (changed('shadow')) {
+      this.rig.setShadow(plan.shadow);
+      this.contact.power = plan.shadow ? 0.34 : 0.5;
+    }
+    if (changed('lamps')) this.rig.setLamps(plan.lamps);
+    if (changed('trails')) this.trails.setRoom(plan.trails);
     if (changed('particles')) this.particles.setRoom(plan.particles);
     if (changed('shards')) this.shards.limit = plan.shards;
-    if (changed('shards', 'detail')) this.furnish();
     if (changed('cell')) void this.paintCards();
-    if (changed('mirror', 'detail')) this.surface.setQuality(plan.mirror, plan.detail);
-    if (changed('scale', 'mirror')) this.sizeCanvas();
+    if (changed('mirror')) this.surface.setMirror(plan.mirror);
+    if (changed('shards', 'detail', 'tex', 'coat', 'props', 'shadow', 'mirror')) this.furnish();
+    if (changed('scale', 'mirror', 'bloom')) this.sizeCanvas();
     if (changed('fan')) this.hands.forEach((_, i) => this.arrange(i));
     this.gate.reset();
   }
 
-  private setShadow(size: number): void {
-    const { shadow } = this.key;
-    // Without a caster the shaders are rebuilt with no shadow code in them.
-    this.key.castShadow = this.surface.shadow.visible = size > 0;
-    this.contact.mesh.visible = size === 0;
-    shadow.map?.depthTexture?.dispose();
-    shadow.map?.dispose();
-    shadow.map = null;
-    if (size) shadow.mapSize.set(size, size);
+  /** Share of the plan's resolution that is really drawn: the auto-scaler turns this first. */
+  setShare(k: number): void {
+    if (k === this.share) return;
+    this.share = k;
+    this.sizeCanvas();
   }
 
   /** Tells the arena how much of it is in view: a dim backdrop needs fewer frames, a covered one is not drawn at all. */
@@ -432,7 +484,7 @@ export class Arena {
 
   /** Canvas pixels per CSS pixel under the current plan. */
   get pixelRatio(): number {
-    return pixelRatio(this.plan?.scale ?? 1);
+    return pixelRatio(this.plan?.scale ?? 1) * this.share;
   }
 
   private sizeCanvas(): void {
@@ -441,6 +493,7 @@ export class Arena {
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
     this.surface.resize(w * dpr, h * dpr);
+    this.film?.setSize(this.canvas.width, this.canvas.height);
     // Resizing wipes the canvas, so the very next frame has to be drawn whatever the frame limit says.
     this.gate.reset();
   }
@@ -464,20 +517,35 @@ export class Arena {
     this.camera.layers.enable(0);
     this.ring.radius = this.surface.uniforms.uRing!.value = l.ringR;
     this.ring.mesh.position.x = 0;
-    // The arena ellipse passes just outside the farthest hands.
-    const reachX = Math.max(5, ...l.seats.map((s) => Math.abs(s.pos.x))) + 0.6;
-    const reachZ = Math.max(3.4, ...l.seats.map((s) => Math.abs(Math.min(0, s.pos.z)))) + 0.9;
-    this.surface.setExtent(reachX, reachZ);
-    const cam = this.key.shadow.camera;
-    cam.left = -reachX - 1.5;
-    cam.right = reachX + 1.5;
-    cam.top = reachZ + 3;
-    cam.bottom = -reachZ - 2;
-    cam.near = 1;
-    cam.far = 30;
-    cam.updateProjectionMatrix();
+    // The rail runs just outside the farthest hands, also where they sit towards the corners.
+    let x = Math.max(5, ...l.seats.map((s) => Math.abs(s.pos.x))) + 0.6;
+    let z = Math.max(3.4, ...l.seats.map((s) => Math.abs(Math.min(0, s.pos.z)))) + 0.9;
+    const wide = Math.max(1, ...l.seats.map((s) => Math.hypot(s.pos.x / x, s.pos.z / z) / 0.9));
+    x *= wide;
+    z *= wide;
+    this.surface.setExtent(x, z);
+    this.rig.setReach(x, z);
+    this.haze();
+    this.fit(x, z);
     this.relayout(true);
     this.onLayout(l);
+  }
+
+  /** The surface takes any size at once. The rail and what stands around it are stretched while the window is being dragged, and rebuilt when it rests. */
+  private fit(x: number, z: number): void {
+    const { built } = this;
+    this.want = { x, z };
+    if (this.diorama.empty) this.built = this.want;
+    else this.diorama.stretch(x / built.x, z / built.z);
+    this.restless = Math.abs(this.built.x - x) + Math.abs(this.built.z - z) < 0.01 ? 0 : REST;
+  }
+
+  /** The air thickens behind the table, from wherever the camera stands. */
+  private haze(): void {
+    if (!this.mist) return;
+    const far = this.baseCam.position.length();
+    this.mist.near = far * 1.12;
+    this.mist.far = far * 2.3;
   }
 
   /** Shows the table in a part of the window; null gives it the whole window back. */
@@ -628,7 +696,7 @@ export class Arena {
       c.thin = 1;
       c.back = this.backs[seat] ?? 54;
       // Shadow on the part next to the overlapping neighbour (mirrored: we look at the back).
-      const last = front === n - 1;
+      const last = front === n - 1 || !!hand[spot.side < 0 ? i - 1 : i + 1]?.flight;
       const gap = step * pitch;
       c.tOcc = last ? 0 : spot.side < 0 ? -Math.max(0.02, 1 - gap) : Math.min(0.99, gap);
       c.tGlow = 0;
@@ -757,7 +825,13 @@ export class Arena {
       };
       c.flight = flight;
     });
+    if (!this.calm && o.trail !== false && (o.arc ?? 1.2) >= 0.5) this.trails.follow(c, o.trail ?? '#ffdca0');
     return Promise.race([landed, timeout]);
+  }
+
+  /** A sideways bow for a flight, always to the right of its way. */
+  private sweep(from: Vector3, to: Vector3, wide: number): Vector3 {
+    return new Vector3().subVectors(to, from).setY(0).cross(Y).normalize().multiplyScalar(wide);
   }
 
   tween(dur: number, fn: (u: number) => void): Promise<void> {
@@ -849,8 +923,9 @@ export class Arena {
     else hand.splice(this.layout.seats[seat - 1]!.side < 0 ? 0 : hand.length, 0, c);
     c.back = this.backs[seat] ?? 54;
     this.arrange(seat);
-    return this.fly(c, {
+    const landing = this.fly(c, {
       dur: 0.42,
+      side: this.sweep(c.p, c.tp, o.bow ?? 0.35),
       arc: seat === 0 ? 0.6 : 1.3,
       spin: seat === 0 ? 0 : 0.5,
       ...o,
@@ -859,6 +934,12 @@ export class Arena {
         o.onLand?.();
       },
     });
+    if (seat) {
+      // The card below stays lit until this one really lies on it.
+      this.arrange(seat);
+      void landing.then(() => this.arrange(seat));
+    }
+    return landing;
   }
 
   private spawnPile(): Card3D {
@@ -877,7 +958,7 @@ export class Arena {
     const c = hand.splice(at, 1)[0] ?? this.spawnAt(seat);
     if (seat === 0) this.focus = this.selected = -1;
     this.arrange(seat);
-    return this.land(c, id, { spin: seat === 0 ? 0 : 1, ...o });
+    return this.land(c, id, { spin: seat === 0 ? 0 : 1, side: this.sweep(c.p, this.layout.discardPos, 0.55), ...o });
   }
 
   /** Any loose card onto the discard pile. */
@@ -895,10 +976,16 @@ export class Arena {
       dur: 0.42,
       arc: 1.5,
       ease: ease.slam,
+      trail: c.face < 52 ? SUITS[Math.floor(c.face / 13)]!.light : '#ffffff',
       ...o,
       onLand: () => {
         while (this.discard.length > DISCARD_LIMIT) this.recycled.push(this.discard.shift()!);
         c.flash = 0.35;
+        // It comes down on one edge and the weight pulls it flat.
+        if (!this.calm) {
+          c.q.premultiply(TILT.setFromAxisAngle(AXIS.set(Math.sin(id * 2.4), 0, Math.cos(id * 2.4)), 0.075));
+          c.p.y += 0.055;
+        }
         o.onLand?.();
       },
     });
@@ -1073,6 +1160,24 @@ export class Arena {
   /** The player's own effect for a moment of the game. `count` says how big it is on a full particle budget. */
   effect(moment: Moment, colors: readonly string[], count: number, at = this.layout.discardPos, dir: 1 | -1 = 1): void {
     this.vfx.play(moment, at, colors, count, dir, this.layout.ringR);
+    // A style of the player's own keeps the stage; the shapes that say what happened step back a little.
+    const power = this.vfx.wave ? 1 : 0.55;
+    const tone = colors[0]!;
+    if (moment === 'color') this.signature.recolour(at, tone, power);
+    else if (moment === 'reverse') this.signature.reverse(CENTRE, tone, dir, this.layout.ringR, 0.6 + 0.4 * power);
+    else if (moment === 'stack') this.signature.stack();
+    else if (moment === 'play') this.signature.thud(at, tone, count > 20 ? 0.8 : 0.35);
+    else if (moment === 'skip') {
+      const spot = this.layout.seats.reduce<{ d: number; s: number }>((best, s) => {
+        const d = Math.hypot(s.pos.x - at.x, s.pos.z - at.z);
+        return d < best.d ? { d, s: s.scale } : best;
+      }, { d: 1, s: 0 });
+      // Over a rival's fan, and a little nearer than it. The viewer's own sign stands on the table in front of the hand.
+      const [size, high] = spot.s ? [spot.s * 1.05, 0.72 * spot.s] : [0.8, 0.8];
+      EYE.copy(this.baseCam.position).sub(at).normalize().multiplyScalar(0.55 * size);
+      this.signature.skip(EYE.add(at).setY(EYE.y + high - 0.5), tone, size);
+    }
+    this.rig.strike(moment === 'play' ? (count > 20 ? 0.55 : 0.3) : moment === 'color' || moment === 'call' ? 1 : 0.7);
   }
 
   setDanger(stack: number): void {
@@ -1156,7 +1261,9 @@ export class Arena {
       c.p.y += f.arc * hump;
       if (f.side) c.p.addScaledVector(f.side, hump);
       c.q.slerpQuaternions(f.q0, c.tq, Math.min(1, raw * 1.12));
-      if (f.spin) c.q.premultiply(new Quaternion().setFromAxisAngle(Y, (1 - raw) ** 1.5 * f.spin * Math.PI * raw * 1.6));
+      if (f.spin) c.q.premultiply(TILT.setFromAxisAngle(Y, (1 - raw) ** 1.5 * f.spin * Math.PI * raw * 1.6));
+      // It banks into the bow like anything that flies.
+      if (f.side && !this.calm) c.q.premultiply(TILT.setFromAxisAngle(AXIS.subVectors(c.tp, f.p0).setY(0).normalize(), Math.sin(raw * Math.PI) * Math.min(0.5, f.side.length() * 0.6)));
       c.s = f.s0 + (c.ts - f.s0) * u;
       c.bend = Math.sin(raw * Math.PI) * 0.55;
       if (raw >= 1) {
@@ -1173,7 +1280,8 @@ export class Arena {
     const b = 1 - Math.exp(-dt * 11);
     c.glow += (c.tGlow - c.glow) * b;
     c.dim += (c.tDim - c.dim) * b;
-    c.occ = Math.abs(c.tOcc) < 0.001 ? 0 : c.occ === 0 || Math.sign(c.occ) !== Math.sign(c.tOcc) ? c.tOcc : c.occ + (c.tOcc - c.occ) * b;
+    // Nothing lies over a card in the air: its neighbour's shadow comes with the landing.
+    c.occ = c.flight || Math.abs(c.tOcc) < 0.001 ? 0 : c.occ === 0 || Math.sign(c.occ) !== Math.sign(c.tOcc) ? c.tOcc : c.occ + (c.tOcc - c.occ) * b;
     c.flash *= Math.exp(-dt * 9);
   }
 
@@ -1188,6 +1296,10 @@ export class Arena {
     this.time += dt;
     cardUniforms.uTime.value = this.time;
 
+    if (this.restless > 0 && (this.restless -= real) <= 0) {
+      this.built = this.want;
+      this.furnish();
+    }
     for (const tw of [...this.tweens]) {
       tw.t += dt;
       tw.fn(Math.min(1, tw.t / tw.dur));
@@ -1242,7 +1354,11 @@ export class Arena {
     this.shards.tint(this.surface.lineColor, dt, THEME[this.look.theme].shard);
     this.shards.update(this.time);
     this.world.update(dt, this.surface.lineColor);
+    this.diorama.update(dt, this.show);
+    this.rig.update(dt, this.time, this.show, light.uCalm.value, this.surface.lineColor, { x: spot.x, y: spot.y, w: spot.w });
     this.vfx.update(dt);
+    this.signature.update(dt, this.camera, this.danger, this.layout.ringR, light.uCalm.value);
+    this.trails.update(dt);
     this.particles.update(dt);
     this.reaction.update(dt, this.time, this.camera);
     const { W, H, portrait, stage } = this.layout;
@@ -1252,16 +1368,20 @@ export class Arena {
     // The first few frames are drawn all the same: shaders are then ready before the table is first seen.
     if (this.lost || (this.cover === 'covered' && this.unseen <= 0)) return;
     this.unseen--;
-    if (this.contact.mesh.visible) this.ground();
+    this.ground();
     this.surface.renderMirror(this.renderer, this.scene, this.camera);
-    this.renderer.render(this.scene, this.camera);
+    if (this.film) this.film.render(this.show.bloom, 0.62);
+    else {
+      this.renderer.setClearColor(this.dark, 1);
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 
   private ground(): void {
     const { contact, layout: l } = this;
     contact.begin();
     if (this.pile.length) contact.add(l.drawPos.x + 0.05, l.drawPos.z + 0.08, 1.75, 2.2, l.seats.length > 7 || l.portrait ? 0.12 : 0.62);
-    if (this.discard.length) contact.add(l.discardPos.x + 0.05, l.discardPos.z + 0.08, 1.9, 2.3, 0);
+    if (this.discard.some((c) => !c.flight)) contact.add(l.discardPos.x + 0.05, l.discardPos.z + 0.08, 1.9, 2.3, 0);
     l.seats.forEach((spot, i) => {
       const n = this.hands[i + 1]?.length ?? 0;
       if (n) contact.add(spot.pos.x, spot.pos.z, (Math.min(spot.row - 1, (n - 1) * 0.34) + 1.7) * spot.scale, 0.95 * spot.scale, spot.yaw);

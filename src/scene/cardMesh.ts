@@ -11,12 +11,14 @@ import {
   MeshLambertMaterial,
   MeshStandardMaterial,
   Quaternion,
+  ShaderChunk,
   SRGBColorSpace,
   Vector3,
+  type Texture,
 } from 'three';
 import { ATLAS_COLS, ATLAS_ROWS } from './cardArt';
 import { CARD_H, CARD_W } from './layout';
-import { light } from './light';
+import { light, UNFILM } from './light';
 
 export const THICK = 0.022;
 
@@ -88,6 +90,9 @@ export const cardUniforms = {
   uGlow: { value: new Color('#ffd34d') },
   /** Below 0 the print is read from a sharper mip level: small canvases blur it once already. */
   uSharp: { value: 0 },
+  /** Weave of the card stock and the pattern of its foil, on presets that have them. */
+  uLinen: { value: null as Texture | null },
+  uFoil: { value: null as Texture | null },
   ...light,
 };
 
@@ -102,9 +107,15 @@ export function atlasTexture(canvas: HTMLCanvasElement, anisotropy: number): Can
 
 export type CardMaterial = MeshStandardMaterial | MeshLambertMaterial;
 
-/** Lacquered cards with a studio reflected in them, or the same print under plain lamps at a fraction of the cost. */
-export function cardMaterial(lacquer: boolean): CardMaterial {
-  const m = lacquer ? new MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0, envMapIntensity: 0.2 }) : new MeshLambertMaterial({ color: 0xffffff });
+/**
+ * Lacquered cards with a studio reflected in them, or the same print under plain lamps at a fraction of the cost. `coat` adds
+ * linen, a polished bevel and foil on the special cards. Cards are print: neither the exposure of the scene nor its lamps
+ * may change what a colour looks like, so they are kept out of both.
+ */
+export function cardMaterial(lacquer: boolean, coat = false): CardMaterial {
+  const plain = { color: 0xffffff, toneMapped: false, fog: false };
+  const m = lacquer ? new MeshStandardMaterial({ ...plain, roughness: 0.42, metalness: 0 }) : new MeshLambertMaterial(plain);
+  if (coat) m.defines = { ...m.defines, COAT: '' };
   // The studio also brightens the print a little. Without it the print lights itself by as much.
   const own = lacquer ? '0.26' : '0.33';
   m.onBeforeCompile = (s) => {
@@ -114,29 +125,41 @@ export function cardMaterial(lacquer: boolean): CardMaterial {
         '#include <common>',
         `#include <common>
         attribute vec3 aCard; attribute vec4 iFx; attribute vec3 iArt;
-        varying vec3 vCard; varying vec4 vFx; varying float vArt; varying float vWy; varying float vEdge;`,
+        varying vec3 vCard; varying vec4 vFx; varying float vArt; varying float vWy; varying float vEdge;
+        #ifdef COAT
+        varying vec3 vRight; varying vec3 vUp;
+        #endif`,
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         transformed.z += iArt.z * (position.y * position.y - 0.2) * 0.42;
         vCard = aCard; vFx = iFx; vArt = aCard.z > 1.5 ? iArt.y : iArt.x; vEdge = position.z / ${THICK.toFixed(4)};
+        #ifdef COAT
+        vRight = normalMatrix * mat3(instanceMatrix) * vec3(1.0, 0.0, 0.0); vUp = normalMatrix * mat3(instanceMatrix) * vec3(0.0, 1.0, 0.0);
+        #endif
         vWy = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).y;`,
       );
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
-        uniform sampler2D uAtlas; uniform float uSharp; uniform float uMirror; uniform float uTime; uniform vec3 uGlow; uniform float uGlowK; uniform float uCalm;
-        varying vec3 vCard; varying vec4 vFx; varying float vArt; varying float vWy; varying float vEdge;`,
+        uniform sampler2D uAtlas; uniform float uSharp; uniform float uMirror; uniform float uTime; uniform vec3 uGlow; uniform float uGlowK; uniform float uCalm; uniform float uFilm;
+        varying vec3 vCard; varying vec4 vFx; varying float vArt; varying float vWy; varying float vEdge;
+        #ifdef COAT
+        uniform sampler2D uLinen; uniform sampler2D uFoil; varying vec3 vRight; varying vec3 vUp;
+        #endif
+        ${UNFILM}`,
       )
       .replace(
         '#include <map_fragment>',
         `
         vec3 art;
-        float rim = 0.0;
+        float rim = 0.0, bevel = 0.0;
         if (vCard.z < 0.5) {
-          art = mix(vec3(0.93, 0.9, 0.84), vec3(0.42, 0.36, 0.31), smoothstep(0.24, 0.5, abs(vEdge)));
+          // The dark line between two cards. Where a card is thinner than a pixel the lines melt into the shade of a cut stack.
+          float line = mix(smoothstep(0.24, 0.5, abs(vEdge)), 0.36, smoothstep(0.3, 0.9, fwidth(vEdge)));
+          art = mix(vec3(0.93, 0.9, 0.84), vec3(0.42, 0.36, 0.31), line) * (0.95 + 0.05 * sin(vWy * 61.0 + sin(vWy * 23.0) * 2.0));
         } else {
           float cell = floor(vArt + 0.5);
           vec2 at = (vec2(mod(cell, ${ATLAS_COLS}.0), floor(cell / ${ATLAS_COLS}.0)) + vec2(vCard.x, 1.0 - vCard.y)) / vec2(${ATLAS_COLS}.0, ${ATLAS_ROWS}.0);
@@ -145,6 +168,7 @@ export function cardMaterial(lacquer: boolean): CardMaterial {
           vec2 b = abs(vCard.xy - 0.5) * vec2(1.0, 1.5) - vec2(0.405, 0.655);
           float inset = 0.095 - length(max(b, 0.0)) - min(max(b.x, b.y), 0.0);
           rim = 1.0 - smoothstep(0.015, 0.075, inset);
+          bevel = 1.0 - smoothstep(0.004, 0.016, inset);
           // Shadow dropped by the neighbour that overlaps this card: a tight contact line and a soft falloff.
           float gap = max(vFx.z >= 0.0 ? vFx.z - vCard.x : vCard.x + vFx.z, 0.0);
           art *= 1.0 - (0.4 * exp(-gap * 9.0) + 0.34 * exp(-gap * 48.0)) * step(0.001, abs(vFx.z));
@@ -159,6 +183,27 @@ export function cardMaterial(lacquer: boolean): CardMaterial {
         `,
       )
       .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        #ifdef COAT
+        if (vCard.z > 0.5) {
+          vec2 weave = (texture2D(uLinen, vCard.xy * vec2(3.0, 4.5)).xy * 2.0 - 1.0) * 0.16;
+          // The edge is rounded off, so it catches the lamps while the face lies still.
+          vec2 out2 = normalize(max(abs(vCard.xy - 0.5) * vec2(1.0, 1.5) - vec2(0.405, 0.655), 0.0001)) * sign(vCard.xy - 0.5);
+          weave += out2 * bevel * 0.9;
+          if (vCard.z > 1.5) weave.x = -weave.x;
+          normal = normalize(normal + normalize(vRight) * weave.x + normalize(vUp) * weave.y);
+        }
+        #endif`,
+      )
+      // The lamps of the scene play over the edges of a card and barely over its print.
+      .replace(
+        '#include <lights_fragment_begin>',
+        ShaderChunk.lights_fragment_begin
+          .replace('getPointLightInfo( pointLight, geometryPosition, directLight );', '$& directLight.color *= vCard.z < 0.5 ? 0.3 : 0.07 + 0.5 * bevel;')
+          .replace('irradiance += getHemisphereLightIrradiance', 'irradiance += 0.0 * getHemisphereLightIrradiance'),
+      )
+      .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
         // Reflections lie over the print as a milky film, so they stay thin and leave dimmed cards alone.
@@ -171,7 +216,20 @@ export function cardMaterial(lacquer: boolean): CardMaterial {
         `#include <emissivemap_fragment>
         totalEmissiveRadiance += art * ${own};
         totalEmissiveRadiance += uGlow * rim * vFx.x * (0.85 + 0.35 * sin(uTime * 5.0) * (1.0 - uCalm)) * uGlowK;
-        totalEmissiveRadiance += vec3(1.0) * vFx.w * uGlowK * (1.0 - uCalm);`,
+        totalEmissiveRadiance += vec3(1.0) * vFx.w * uGlowK * (1.0 - uCalm);
+        #ifdef COAT
+        // Special cards are pressed with foil. Its colours slide as the card or the eye moves, and it spares white and black print.
+        float number = floor(vArt + 0.5);
+        if (vCard.z > 0.5 && vCard.z < 1.5 && number < 53.5 && (number > 51.5 || mod(number, 13.0) > 9.5)) {
+          float cut = texture2D(uFoil, vCard.xy * vec2(1.6, 2.4)).r;
+          vec3 look = normalize(vViewPosition);
+          float slide = dot(look, normalize(vRight)) * 2.6 + dot(look, normalize(vUp)) * 2.2 + cut * 0.55 + (vCard.x + vCard.y) * 0.35;
+          vec3 prism = 0.5 + 0.5 * cos(6.2832 * (slide + vec3(0.0, 0.33, 0.67)));
+          float band = pow(0.5 + 0.5 * sin(slide * 6.2832 + uTime * 0.5 * (1.0 - uCalm)), 3.0);
+          float room = smoothstep(0.02, 0.2, grey) * (1.0 - smoothstep(0.62, 0.95, grey));
+          totalEmissiveRadiance += prism * cut * (0.05 + 0.3 * band) * room * (1.0 - vFx.y) * (0.35 + 0.65 * uGlowK) * (1.0 - 0.6 * uCalm);
+        }
+        #endif`,
       )
       .replace(
         '#include <dithering_fragment>',
@@ -179,6 +237,9 @@ export function cardMaterial(lacquer: boolean): CardMaterial {
         if (uMirror > 0.5) {
           float f = pow(clamp(1.0 - vWy / 1.75, 0.0, 1.0), 1.35);
           gl_FragColor = vec4(gl_FragColor.rgb * f, f);
+        } else if (uFilm > 0.5) {
+          // Low alpha tells the film that this is print (see film.ts).
+          gl_FragColor = vec4(unfilm(gl_FragColor.rgb), 0.3);
         }`,
       );
   };

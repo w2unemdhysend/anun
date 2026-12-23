@@ -1,0 +1,298 @@
+import {
+  BufferGeometry,
+  CircleGeometry,
+  Color,
+  CylinderGeometry,
+  Float32BufferAttribute,
+  Group,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  MeshLambertMaterial,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+  ShaderMaterial,
+  SphereGeometry,
+  Vector2,
+  type Material,
+  type Texture,
+} from 'three';
+import type { Plan } from '../perf/tiers';
+import type { Board, Finish } from './boards';
+import { light } from './light';
+import { toneOf } from './synth';
+import type { Shelf } from './textures';
+
+/** The table itself: rail, trims, brackets, studs, the strip of light, the body underneath and the floor it stands on. */
+
+export interface Oval {
+  x: number;
+  z: number;
+}
+
+/** A cross-section: how far outside the edge of the table, how high. */
+type Profile = readonly (readonly [off: number, high: number])[];
+
+/** Runs a cross-section around the oval, or along a few short arcs of it. Neighbouring faces that nearly line up are smoothed. */
+function sweep(profile: Profile, oval: Oval, parts: number, tile: number, arcs?: readonly (readonly [number, number])[]): BufferGeometry {
+  const at = (a: number): [number, number, number, number] => {
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const l = Math.hypot(c * oval.z, s * oval.x);
+    return [c * oval.x, s * oval.z, (c * oval.z) / l, (s * oval.x) / l];
+  };
+  const faces = profile.slice(1).map(([o, h], i) => {
+    const [p, q] = profile[i]!;
+    const l = Math.hypot(o - p, h - q) || 1;
+    return { n: [-(h - q) / l, (o - p) / l] as const, l };
+  });
+  const blend = (i: number, j: number): readonly [number, number] => {
+    const [a, b] = [faces[i]!.n, faces[j]?.n];
+    if (!b || a[0] * b[0] + a[1] * b[1] < 0.72) return a;
+    const l = Math.hypot(a[0] + b[0], a[1] + b[1]);
+    return [(a[0] + b[0]) / l, (a[1] + b[1]) / l];
+  };
+  // Every face has its own two edges, so hard corners stay hard.
+  const rows: { off: number; high: number; n: readonly [number, number]; v: number }[] = [];
+  let v = 0;
+  faces.forEach((f, i) => {
+    const [p, q] = [profile[i]!, profile[i + 1]!];
+    rows.push({ off: p[0], high: p[1], n: blend(i, i - 1), v }, { off: q[0], high: q[1], n: blend(i, i + 1), v: v + f.l });
+    v += f.l;
+  });
+  const [pos, nor, uv, idx]: number[][] = [[], [], [], []];
+  for (const [from, to] of arcs ?? [[0, Math.PI * 2]]) {
+    const n = arcs ? 3 : parts;
+    let run = 0;
+    const steps = Array.from({ length: n + 1 }, (_, i) => at(from + ((to - from) * i) / n));
+    const dist = steps.map((s, i) => (run += i ? Math.hypot(s[0] - steps[i - 1]![0], s[1] - steps[i - 1]![1]) : 0));
+    // A whole number of pictures around the table, so the last one meets the first.
+    const k = arcs ? 1 / tile : Math.max(1, Math.round(run / tile)) / run;
+    const base = pos!.length / 3;
+    steps.forEach(([x, z, nx, nz], i) => {
+      for (const r of rows) {
+        pos!.push(x + nx * r.off, r.high, z + nz * r.off);
+        nor!.push(nx * r.n[0], r.n[1], nz * r.n[0]);
+        uv!.push(dist[i]! * k, r.v / tile);
+      }
+    });
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < rows.length; j += 2) {
+        const a = base + i * rows.length + j;
+        const b = a + rows.length;
+        idx!.push(a, b + 1, a + 1, a, b, b + 1);
+      }
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos!, 3));
+  g.setAttribute('normal', new Float32BufferAttribute(nor!, 3));
+  g.setAttribute('uv', new Float32BufferAttribute(uv!, 2));
+  g.setIndex(idx!);
+  return g;
+}
+
+const arch = (from: number, wide: number, base: number, high: number, n: number): Profile => Array.from({ length: n + 1 }, (_, i) => [from + (wide * (1 - Math.cos((i / n) * Math.PI))) / 2, base + high * Math.sin((i / n) * Math.PI) ** 0.85] as const);
+
+function railProfile({ shape, wide: w, high: h }: Board['rail'], fine: boolean): Profile {
+  if (shape === 'bolster') return [...arch(-0.03, w + 0.03, -0.01, h, fine ? 14 : 5), [w - 0.03, -0.3]];
+  if (shape === 'slab') return [[-0.02, -0.02], [-0.02, h * 0.72], [0.012, h * 0.92], [0.05, h], [w - 0.06, h], [w - 0.015, h * 0.9], [w, h * 0.66], [w, -0.26]];
+  return [[-0.02, -0.02], [-0.02, h * 0.34], [0.09, h * 0.9], [0.13, h], [w - 0.17, h], [w - 0.12, h * 0.95], [w, h * 0.4], [w, -0.34]];
+}
+
+/** The same outline, a little fatter: what clasps it. */
+function around(profile: Profile, by: number): Profile {
+  return profile.map(([o, h], i) => {
+    const [a, b] = [profile[Math.max(0, i - 1)]!, profile[Math.min(profile.length - 1, i + 1)]!];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [o - ((b[1] - a[1]) / l) * by, h + ((b[0] - a[0]) / l) * by] as const;
+  });
+}
+
+/** Where a point of the rail's top is, for things that sit on it. */
+export function onRail(oval: Oval, a: number, off: number): [number, number] {
+  const [c, s] = [Math.cos(a), Math.sin(a)];
+  const l = Math.hypot(c * oval.z, s * oval.x);
+  return [c * oval.x + ((c * oval.z) / l) * off, s * oval.z + ((s * oval.x) / l) * off];
+}
+
+export interface Kit {
+  plan: Plan;
+  shelf: Shelf;
+  room: Texture | null;
+  /** Shared with the table top: size of the oval, clocks, colours. */
+  uniforms: Record<string, { value: any }>;
+}
+
+/** A board's finish as a material: all of it on the richer presets, its colour alone on the plain ones. */
+export function finish(f: Finish, kit: Kit): Material {
+  const { plan, shelf, room } = kit;
+  const color = new Color(f.tint).multiplyScalar(f.gain ?? 1);
+  if (!plan.tex) {
+    const [r, g, b] = toneOf(f.set);
+    const flat = new Color().setRGB(r / 255, g / 255, b / 255, 'srgb').multiply(color);
+    return new MeshLambertMaterial({ color: flat, fog: false });
+  }
+  const s = shelf.set(f.set, plan.tex);
+  const bump = (f.bump ?? 1) * 0.9;
+  const maps = { map: s.albedo, normalMap: s.normal, normalScale: new Vector2(bump, bump), roughnessMap: s.arm, metalnessMap: s.arm, aoMap: s.arm, color, roughness: 1, metalness: 1, envMap: room, envMapIntensity: f.env ?? 1 };
+  const m = plan.coat && f.coat ? new MeshPhysicalMaterial({ ...maps, clearcoat: f.coat, clearcoatRoughness: 0.18 }) : new MeshStandardMaterial(maps);
+  const rough = f.rough ?? 0;
+  if (rough) {
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uRough = { value: rough };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uRough;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + uRough, 0.05, 1.0);');
+    };
+    m.customProgramCacheKey = () => 'finish-rough';
+  }
+  return m;
+}
+
+/** Bare metal for trims. */
+export function metal(color: string, rough: number, kit: Kit, env = 1.2): Material {
+  return kit.plan.tex ? new MeshStandardMaterial({ color, roughness: rough, metalness: 1, envMap: kit.room, envMapIntensity: env }) : new MeshLambertMaterial({ color: new Color(color).multiplyScalar(0.8), fog: false });
+}
+
+/** A lamp or a strip of light: brighter than white in film, and only a dull colour without glow. */
+export function lit(color: { value: Color }, power: number, dull = 0.22): ShaderMaterial {
+  return new ShaderMaterial({
+    uniforms: { uTone: color, uPow: { value: power }, uDull: { value: dull }, ...light },
+    vertexShader: `varying vec3 vN; varying vec3 vV;
+      void main() {
+        #ifdef USE_INSTANCING
+        vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        vN = normalMatrix * mat3(instanceMatrix) * normal;
+        #else
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalMatrix * normal;
+        #endif
+        vV = -mv.xyz; gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `varying vec3 vN; varying vec3 vV; uniform vec3 uTone; uniform float uPow, uDull, uGlowK, uCalm, uHdr;
+      void main() {
+        float face = clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0);
+        vec3 core = mix(uTone, vec3(1.0), 0.35 * face * face);
+        gl_FragColor = vec4(core * mix(uDull, uPow * uHdr * (0.55 + 0.45 * face), uGlowK) * (1.0 - 0.3 * uCalm), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+/** The ground: material of the board, dark towards the edges of the picture and under the table. */
+function ground(board: Board, kit: Kit): Mesh | null {
+  const f = board.floor;
+  if (!f) return null;
+  const g = new CircleGeometry(34, 48);
+  g.rotateX(-Math.PI / 2);
+  const p = g.getAttribute('position');
+  const uv = g.getAttribute('uv');
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / f.tile, p.getZ(i) / f.tile);
+  const m = finish(f, kit) as MeshStandardMaterial | MeshLambertMaterial;
+  const before = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => {
+    before.call(m, s, r);
+    Object.assign(s.uniforms, { uExtent: kit.uniforms.uExtent, uFlow: kit.uniforms.uFlow, bLine: kit.uniforms.bLine }, { uGlowK: light.uGlowK, uHdr: light.uHdr });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position.xz;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vAt; uniform vec2 uExtent; uniform vec3 bLine; uniform float uFlow, uGlowK, uHdr;')
+      .replace(
+        '#include <opaque_fragment>',
+        `float away = length(vAt / (uExtent + vec2(0.7)));
+        float pool = exp(-pow(max(away - 1.0, 0.0) * 1.05, 1.5)) * (0.12 + 0.88 * smoothstep(0.72, 1.3, away));
+        outgoingLight *= pool;
+        ${
+          f.art === 'grid'
+            ? `vec2 g = vec2(vAt.x, vAt.y - uFlow * 0.9) * 0.62;
+        vec2 w = fwidth(g) * 1.2, d = abs(fract(g + 0.5) - 0.5);
+        vec2 wire = 1.0 - smoothstep(vec2(0.014), vec2(0.014) + w, d);
+        float beam = max(wire.x, wire.y), soft = exp(-min(d.x, d.y) * 13.0);
+        vec3 neon = mix(vec3(1.0, 0.22, 0.72), bLine, 0.5 + 0.5 * sin(vAt.x * 0.22));
+        outgoingLight += neon * (beam * 0.5 + soft * 0.1) * (0.12 + 0.88 * uGlowK) * uHdr * 0.5 * exp(-max(away - 1.05, 0.0) * 1.15) * smoothstep(0.7, 1.15, away);`
+            : ''
+        }
+        #include <opaque_fragment>`,
+      );
+  };
+  m.customProgramCacheKey = () => `floor-${f.art ?? ''}-${f.rough ? 1 : 0}`;
+  const mesh = new Mesh(g, m);
+  mesh.position.y = -f.drop;
+  mesh.receiveShadow = true;
+  mesh.renderOrder = 2;
+  return mesh;
+}
+
+/** Builds everything for one size of table. The caller disposes of the group with `clear`. */
+export function furniture(board: Board, oval: Oval, kit: Kit): Group {
+  const { plan, uniforms } = kit;
+  const group = new Group();
+  const fine = plan.detail > 0;
+  const round = plan.detail > 1 ? 144 : fine ? 72 : 40;
+  const { rail, trim } = board;
+  const [w, h] = [rail.wide, rail.high];
+  const shadows = plan.shadow > 0;
+  const add = (g: BufferGeometry, m: Material, casts = false): Mesh => {
+    const mesh = new Mesh(g, m);
+    mesh.castShadow = casts && shadows;
+    mesh.receiveShadow = shadows;
+    group.add(mesh);
+    return mesh;
+  };
+  const outline = railProfile(rail, plan.detail > 1);
+  add(sweep(outline, oval, round, rail.tile), finish(rail, kit), true);
+  const gold = trim.set && plan.tex ? finish({ set: trim.set, tile: 1, tint: trim.color, gain: 1.2, rough: trim.rough - 0.3, env: 1.3 }, kit) : metal(trim.color, trim.rough, kit);
+  // Two rings of metal: a bead where the cloth meets the rail, and a band under its outer edge.
+  add(sweep(arch(-0.085, 0.085, -0.004, 0.05, fine ? 6 : 3), oval, round, 1), gold);
+  if (fine) {
+    const out = board.rail.shape === 'bolster' ? w - 0.05 : w - 0.005;
+    add(sweep([[out - 0.02, 0.02], [out + 0.05, 0.005], [out + 0.05, -0.07], [out - 0.02, -0.09]], oval, round, 1), gold);
+    const body = finish({ ...rail, tint: '#5a5656', gain: 0.8, coat: 0 }, kit);
+    add(sweep([[w - 0.02, -0.1], [w - 0.08, -0.42], [w * 0.2, -0.86], [-1.1, -1.12], [-Math.min(oval.x, oval.z) + 0.9, -1.2]], oval, Math.round(round / 2), 1.4), body);
+    if (board.floor) {
+      const drop = board.floor.drop;
+      const post = new CylinderGeometry(1.1, 1.7, Math.max(0.3, drop - 1.1), 20);
+      add(post, body).position.y = -1.1 - (drop - 1.1) / 2;
+    }
+  }
+  if (board.brackets && plan.detail > 1) {
+    const len = 0.13;
+    const arcs = Array.from({ length: board.brackets }, (_, i) => {
+      const a = ((i + 0.5) / board.brackets) * Math.PI * 2;
+      const half = len / Math.hypot(Math.sin(a) * oval.x, Math.cos(a) * oval.z);
+      return [a - half, a + half] as const;
+    });
+    add(sweep(around(outline, 0.016), oval, 0, 1, arcs), gold);
+  }
+  if (board.studs && plan.detail > 1) {
+    const girth = Math.PI * (3 * (oval.x + oval.z) - Math.sqrt((3 * oval.x + oval.z) * (oval.x + 3 * oval.z)));
+    const n = Math.round(girth / 0.34 / Math.max(1, board.brackets)) * Math.max(1, board.brackets);
+    const nails = new InstancedMesh(new SphereGeometry(0.03, 10, 6), gold, n);
+    const m = new Matrix4();
+    const outer = rail.shape === 'bolster' ? w * 0.16 : w * 0.11;
+    const up = rail.shape === 'bolster' ? h * 0.72 : h * 0.93;
+    for (let i = 0; i < n; i++) {
+      const [x, z] = onRail(oval, (i / n) * Math.PI * 2, outer);
+      nails.setMatrixAt(i, m.makeTranslation(x, up, z));
+    }
+    nails.frustumCulled = false;
+    group.add(nails);
+  }
+  if (board.neon) {
+    const mid = w * 0.46;
+    if (fine) add(sweep([[mid - 0.055, h + 0.001], [mid - 0.05, h + 0.012], [mid + 0.05, h + 0.012], [mid + 0.055, h + 0.001]], oval, round, 1), new MeshLambertMaterial({ color: '#050508', fog: false }));
+    add(sweep(arch(mid - 0.026, 0.052, h + 0.006, 0.02, 4), oval, round, 1), lit(uniforms.bLine as { value: Color }, board.neon));
+  }
+  const floor = ground(board, kit);
+  if (floor) group.add(floor);
+  return group;
+}
+
+/** Takes a group apart and gives everything it owns back. Textures belong to the shelf. */
+export function clear(group: Group): void {
+  group.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    o.geometry.dispose();
+    for (const m of [o.material].flat() as Material[]) m.dispose();
+    if (o instanceof InstancedMesh) o.dispose();
+  });
+  group.removeFromParent();
+  group.clear();
+}

@@ -1,0 +1,206 @@
+import type { ThemeId } from './palette';
+import type { ArtId, SetId } from './synth';
+
+/** What every table is built from. Colours that follow the game stay in palette.ts; this is wood, metal, stone and light. */
+
+/** A surface: which material, how many table units one picture covers, and how it is finished. */
+export interface Finish {
+  set: SetId;
+  tile: number;
+  /** Multiplies the picture. Above white it lightens a dark one. */
+  tint: string;
+  gain?: number;
+  bump?: number;
+  /** Added to the roughness of the picture: below 0 is polished, above 0 is matte. */
+  rough?: number;
+  /** Clear lacquer on top, where the preset has it. */
+  coat?: number;
+  /** Strength of the room reflected in it. Players look down at the table, so on the top a strong one lies like milk. */
+  env?: number;
+}
+
+/** A light panel in the studio around the table: colour, power, size and direction. */
+export type Panel = readonly [color: string, power: number, wide: number, high: number, at: readonly [number, number, number]];
+
+/** What is drawn into the playing surface. Each has its own block in tabletop.ts. */
+export type TopArt = 'sun' | 'grid' | 'diamond' | 'ice' | 'facet' | 'forge' | 'blossom' | 'circuit' | 'rune' | 'glass' | 'desk';
+export type PropKind = 'torches' | 'pylons' | 'crystals' | 'lanterns' | 'candles' | 'prisms' | 'planet' | 'lamp';
+
+export interface Board {
+  art: TopArt;
+  top: Finish & {
+    /** How much of the colour in play soaks into the surface. */
+    dye: number;
+    /** Sharpness of what is reflected: 0 is cloth, 1 is glass. */
+    gloss: number;
+  };
+  /** A second surface laid into the middle. */
+  mat?: Finish;
+  rail: Finish & { shape: 'bolster' | 'bevel' | 'slab'; wide: number; high: number };
+  trim: { color: string; rough: number; set?: SetId };
+  /** A strip of light set into the rail. */
+  neon?: number;
+  brackets: number;
+  studs?: boolean;
+  floor: (Finish & { drop: number; art?: 'grid' }) | null;
+  /** The air far away. */
+  fog: string;
+  room: { sky: 'studio' | 'sunset'; tint: string; power: number; panels: readonly Panel[] };
+  /** Colour from above and from below. */
+  sky: readonly [string, string, number];
+  props: PropKind;
+}
+
+const KEY: Panel = ['#fff1dc', 9, 7, 3, [-5, 8, 3]];
+
+export const BOARD: Record<ThemeId, Board> = {
+  arena: {
+    art: 'sun',
+    top: { set: 'baize', tile: 2.6, tint: '#ffffff', gain: 1.75, bump: 1.4, rough: 0.05, dye: 1, gloss: 0.1, env: 0.35 },
+    rail: { shape: 'bolster', wide: 0.62, high: 0.24, set: 'leather', tile: 1.7, tint: '#6d3230', gain: 3, bump: 1.3, rough: -0.12, coat: 0.35, env: 1 },
+    trim: { color: '#ffcf7a', rough: 0.2 },
+    brackets: 12,
+    studs: true,
+    floor: { set: 'timber', tile: 5, tint: '#8a4a3c', gain: 1.4, drop: 2.6, rough: -0.2, env: 0.5 },
+    fog: '#0c0304',
+    room: { sky: 'studio', tint: '#ffe9d2', power: 1, panels: [KEY, ['#ffb27a', 6, 3, 9, [9, 3, -2]], ['#ff6a4a', 3, 9, 2, [0, 4, -9]]] },
+    sky: ['#ffe9d8', '#3a1410', 0.5],
+    props: 'torches',
+  },
+  neon: {
+    art: 'grid',
+    top: { set: 'carbon', tile: 1.6, tint: '#aebbdc', gain: 1.5, bump: 1, rough: -0.05, coat: 0.7, dye: 0.5, gloss: 0.8, env: 0.45 },
+    rail: { shape: 'bevel', wide: 0.56, high: 0.24, set: 'titanium', tile: 1.8, tint: '#7884a4', bump: 1, env: 1.2 },
+    trim: { color: '#9fb4d8', rough: 0.22 },
+    neon: 1,
+    brackets: 16,
+    floor: { set: 'hull', tile: 4, tint: '#4a587e', drop: 2.6, rough: 0.1, env: 0.4 },
+    fog: '#02030a',
+    room: { sky: 'studio', tint: '#a8c4ff', power: 0.7, panels: [['#dfe9ff', 8, 8, 2, [-4, 8, 2]], ['#38e1ff', 6, 1.4, 10, [9, 3, 0]], ['#6a4cff', 5, 1.4, 10, [-9, 3, -2]]] },
+    sky: ['#9db8ff', '#06081a', 0.4],
+    props: 'pylons',
+  },
+  club: {
+    art: 'diamond',
+    top: { set: 'baize', tile: 2.4, tint: '#ffffff', gain: 1.75, bump: 1.5, rough: 0.05, dye: 1, gloss: 0.06, env: 0.3 },
+    rail: { shape: 'bolster', wide: 0.6, high: 0.22, set: 'leather', tile: 1.6, tint: '#7a4a2a', gain: 2.8, bump: 1.4, rough: -0.1, coat: 0.3, env: 1 },
+    trim: { color: '#f2cf86', rough: 0.24, set: 'brass' },
+    brackets: 8,
+    studs: true,
+    floor: { set: 'walnut', tile: 5.5, tint: '#8a6a52', drop: 2.6, rough: -0.15, env: 0.5 },
+    fog: '#040806',
+    room: { sky: 'studio', tint: '#ffe6bf', power: 0.95, panels: [KEY, ['#ffd48a', 6, 3, 8, [9, 4, 0]], ['#7fe0a8', 2, 9, 2, [0, 4, -9]]] },
+    sky: ['#fff0d4', '#1a2a1c', 0.5],
+    props: 'torches',
+  },
+  frost: {
+    art: 'ice',
+    top: { set: 'baize', tile: 5, tint: '#ffffff', gain: 1.7, bump: 0.25, rough: -0.72, coat: 0.8, dye: 1, gloss: 0.7, env: 0.5 },
+    rail: { shape: 'bevel', wide: 0.56, high: 0.24, set: 'titanium', tile: 2, tint: '#e6f0fb', gain: 1.5, bump: 0.8, rough: -0.06, env: 1.3 },
+    trim: { color: '#f4f9ff', rough: 0.1 },
+    brackets: 12,
+    floor: { set: 'flagstone', tile: 5, tint: '#a9c6e4', gain: 1.6, drop: 2.6, rough: -0.2, env: 0.6 },
+    fog: '#0e1a2a',
+    room: { sky: 'studio', tint: '#d8ebff', power: 1.2, panels: [['#ffffff', 9, 8, 3, [-5, 8, 3]], ['#bfe0ff', 6, 3, 8, [9, 3, 0]], ['#ffffff', 5, 9, 2, [0, 4, -9]]] },
+    sky: ['#ffffff', '#5a7898', 0.7],
+    props: 'crystals',
+  },
+  reef: {
+    art: 'facet',
+    top: { set: 'baize', tile: 5, tint: '#ffffff', gain: 1.6, bump: 0.3, rough: -0.66, coat: 1, dye: 1, gloss: 0.8, env: 0.5 },
+    rail: { shape: 'bevel', wide: 0.58, high: 0.24, set: 'brass', tile: 1.6, tint: '#f6d9a0', bump: 0.8, rough: 0.02, env: 1.2 },
+    trim: { color: '#ffdf9c', rough: 0.18 },
+    brackets: 10,
+    floor: { set: 'flagstone', tile: 4.5, tint: '#4f8f92', gain: 1.4, drop: 2.6, rough: -0.3, env: 0.7 },
+    fog: '#01090c',
+    room: { sky: 'studio', tint: '#c4fff0', power: 0.9, panels: [['#e6fff8', 9, 7, 3, [-5, 8, 3]], ['#3fe0d0', 6, 2, 9, [9, 3, 0]], ['#ffd79a', 4, 9, 2, [0, 4, -9]]] },
+    sky: ['#d8fff6', '#04282c', 0.5],
+    props: 'crystals',
+  },
+  foundry: {
+    art: 'forge',
+    top: { set: 'hull', tile: 3.4, tint: '#a08c80', gain: 0.9, bump: 1.1, rough: 0.12, dye: 0.45, gloss: 0.45, env: 0.5 },
+    rail: { shape: 'bevel', wide: 0.62, high: 0.28, set: 'titanium', tile: 1.8, tint: '#77665c', bump: 1.4, rough: 0.05, env: 1 },
+    trim: { color: '#e08a4c', rough: 0.3 },
+    neon: 0.7,
+    brackets: 20,
+    studs: true,
+    floor: { set: 'hull', tile: 4, tint: '#4c3c34', drop: 2.6, rough: 0.1, env: 0.4 },
+    fog: '#080302',
+    room: { sky: 'sunset', tint: '#ffb98a', power: 0.7, panels: [['#ffe9d2', 7, 6, 3, [-5, 8, 3]], ['#ff7a2c', 8, 2, 8, [9, 2, -1]], ['#ff5a1c', 6, 9, 2, [0, 2, -9]]] },
+    sky: ['#ffd2ac', '#2a0e06', 0.4],
+    props: 'pylons',
+  },
+  sakura: {
+    art: 'blossom',
+    top: { set: 'cedar', tile: 5.2, tint: '#f2b07c', gain: 0.8, bump: 0.7, rough: -0.24, coat: 1, dye: 0.16, gloss: 0.55, env: 0.34 },
+    rail: { shape: 'slab', wide: 0.52, high: 0.2, set: 'cedar', tile: 2.4, tint: '#7c3420', gain: 1, bump: 0.8, rough: -0.25, coat: 1, env: 1 },
+    trim: { color: '#ffd28a', rough: 0.2 },
+    brackets: 8,
+    floor: { set: 'timber', tile: 6, tint: '#a8788a', gain: 1.5, drop: 1.7, rough: -0.12, env: 0.5 },
+    fog: '#140a1e',
+    room: { sky: 'sunset', tint: '#ffd0c8', power: 0.9, panels: [['#ffe2d2', 8, 7, 3, [-5, 8, 3]], ['#ff9a86', 6, 3, 8, [9, 3, -3]], ['#ffc0a8', 4, 9, 2.4, [0, 4, -9]]] },
+    sky: ['#ffdccc', '#2a1428', 0.5],
+    props: 'lanterns',
+  },
+  arcade: {
+    art: 'circuit',
+    top: { set: 'carbon', tile: 1.5, tint: '#b8a8e8', gain: 1.4, bump: 1, rough: 0, coat: 0.5, dye: 0.5, gloss: 0.7, env: 0.45 },
+    rail: { shape: 'bevel', wide: 0.6, high: 0.26, set: 'titanium', tile: 1.8, tint: '#8a80b0', bump: 1, env: 1.3 },
+    trim: { color: '#c0a8ff', rough: 0.2 },
+    neon: 1.2,
+    brackets: 16,
+    floor: { set: 'carbon', tile: 3, tint: '#2a2050', drop: 2.8, rough: -0.1, env: 0.3, art: 'grid' },
+    fog: '#0a0220',
+    room: { sky: 'studio', tint: '#b49cff', power: 0.6, panels: [['#eadcff', 7, 7, 2.4, [-4, 8, 3]], ['#ff3fc4', 8, 1.6, 10, [9, 3, -1]], ['#2fd0ff', 7, 1.6, 10, [-9, 3, -2]]] },
+    sky: ['#c8a8ff', '#0e0430', 0.4],
+    props: 'prisms',
+  },
+  tavern: {
+    art: 'rune',
+    top: { set: 'walnut', tile: 5.6, tint: '#ffe2c4', gain: 1.05, bump: 1, rough: -0.14, coat: 0.65, dye: 0.4, gloss: 0.35, env: 0.42 },
+    rail: { shape: 'bevel', wide: 0.6, high: 0.26, set: 'brass', tile: 2.2, tint: '#cdb892', bump: 0.35, rough: 0.02, env: 1.1 },
+    trim: { color: '#ffd489', rough: 0.24 },
+    brackets: 8,
+    studs: true,
+    floor: { set: 'flagstone', tile: 4.4, tint: '#c8a890', gain: 1.1, bump: 1.4, drop: 2.6, rough: 0.05, env: 0.4 },
+    fog: '#070302',
+    room: { sky: 'sunset', tint: '#ffdcb8', power: 0.6, panels: [['#ffe3bd', 7, 6, 3, [-5, 8, 3]], ['#ff9a3c', 7, 2, 5, [9, 2, -2]], ['#ff8a30', 5, 6, 2, [-2, 3, -9]]] },
+    sky: ['#ffdcae', '#2c1206', 0.42],
+    props: 'candles',
+  },
+  orbital: {
+    art: 'glass',
+    top: { set: 'hull', tile: 3, tint: '#c4d0e6', bump: 1, rough: -0.06, dye: 0.25, gloss: 0.9, env: 0.8 },
+    rail: { shape: 'bevel', wide: 0.6, high: 0.24, set: 'titanium', tile: 2, tint: '#d4e0f2', gain: 1.15, bump: 0.9, rough: -0.06, env: 1.3 },
+    trim: { color: '#d8ecff', rough: 0.14 },
+    neon: 0.8,
+    brackets: 12,
+    floor: null,
+    fog: '#01020a',
+    room: { sky: 'studio', tint: '#b4ccff', power: 0.8, panels: [['#ffffff', 9, 6, 2.6, [-5, 8, 3]], ['#5ab4ff', 6, 2, 9, [9, 1, 0]], ['#3a6cff', 4, 9, 3, [0, -5, -6]]] },
+    sky: ['#dcebff', '#16306a', 0.5],
+    props: 'planet',
+  },
+  rain: {
+    art: 'desk',
+    top: { set: 'walnut', tile: 5.6, tint: '#d8c4b4', gain: 0.95, bump: 0.8, rough: -0.02, coat: 0.3, dye: 0.25, gloss: 0.4, env: 0.45 },
+    mat: { set: 'felt', tile: 2.2, tint: '#ffffff', gain: 2.2, bump: 1.4, rough: 0.05 },
+    rail: { shape: 'slab', wide: 0.6, high: 0.16, set: 'titanium', tile: 3, tint: '#5a6c7c', bump: 0.3, rough: -0.22, coat: 1, env: 1.3 },
+    trim: { color: '#c8b49a', rough: 0.3 },
+    brackets: 0,
+    floor: { set: 'walnut', tile: 7, tint: '#6c625c', drop: 1.5, rough: 0.05, env: 0.35 },
+    fog: '#05080c',
+    room: { sky: 'studio', tint: '#a8c0dc', power: 0.5, panels: [['#ffcf96', 9, 4, 3, [-6, 7, -3]], ['#9cc0e8', 4, 8, 4, [2, 5, -9]]] },
+    sky: ['#cfe0f4', '#141a22', 0.4],
+    props: 'lamp',
+  },
+};
+
+export const setsOf = (b: Board): SetId[] => [...new Set([b.top.set, b.mat?.set, b.rail.set, b.trim.set, b.floor?.set, ...(b.props === 'candles' ? (['brass'] as const) : [])].filter((s): s is SetId => !!s))];
+
+const PICTURES: Partial<Record<TopArt | PropKind, readonly ArtId[]>> = { rune: ['rune'], circuit: ['circuit'], blossom: ['petal'], planet: ['planet', 'nebula'], desk: ['ripple'] };
+/** Pictures only this table needs. */
+export const picturesOf = (b: Board): ArtId[] => [...new Set([...(PICTURES[b.art] ?? []), ...(PICTURES[b.props] ?? [])])];
+/** Pictures every table needs. */
+export const SHARED: readonly ArtId[] = ['spark', 'shock'];

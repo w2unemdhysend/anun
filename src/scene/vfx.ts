@@ -1,7 +1,7 @@
 import { Color, CustomBlending, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ConeGeometry, PlaneGeometry, ShaderMaterial, Vector3, type Scene } from 'three';
 import type { VfxId } from '../profile/design';
 import type { Burst, Particles } from './effects';
-import { light } from './light';
+import { beam, LAMP, light, UNFILM } from './light';
 import { MIRROR_LAYER } from './surface';
 
 /** What happened at the table. Every style has its own answer to each of them. */
@@ -108,6 +108,68 @@ const PICTURES: Partial<Record<VfxId, string>> = {
     k += min(1.0, s * 0.8 + rim * 0.8); p += tone * s * 0.8 + uB * rim * 0.8;`,
 };
 
+/**
+ * The part of a style that stands in the air: strips of light or paper along a path. `path` gives the point at `u` (0 is the
+ * head, 1 the tail) for the piece with the random numbers `s` and the number `i` (0..1), and `side` its half-width. The
+ * second block paints it: `v` runs across, `c` is colour, `a` light, `k` paint that covers.
+ */
+interface Body {
+  many: number;
+  path: string;
+  paint: string;
+}
+const BODIES: Partial<Record<VfxId, Body>> = {
+  fireworks: {
+    many: 84,
+    path: `
+      // Shells burst one after another above the table. Every strip is the trace of one falling spark.
+      float shell = floor(i * 4.0), w = shell * 2.4 + uSeed;
+      vec3 o = shell < 0.5 ? vec3(0.0, 1.9, -0.4) : vec3(cos(w) * 2.5, 1.7 + 0.8 * fract(shell * 0.37 + uSeed), sin(w) * 1.5 - 0.6);
+      float z = s.x * 2.0 - 1.0, b = s.y * 6.2832, live = clamp((uT - shell * 0.11) / 0.62, 0.0, 1.0);
+      vec3 dir = vec3(sqrt(1.0 - z * z) * vec2(cos(b), sin(b)), z).xzy;
+      float x = max(live - u * 0.17, 0.0);
+      p = o + dir * (shell < 0.5 ? 2.3 : 1.6) * (0.75 + 0.25 * s.z) * (1.0 - exp(-3.6 * x)) - vec3(0.0, 1.5 * x * x, 0.0);
+      side = 0.024 * (1.0 - u) + 0.004;
+      vF = step(0.002, live) * (1.0 - live) * (1.0 - u); vG = mod(shell, 2.0);`,
+    paint: 'c = mix(vG < 0.5 ? uA : uB, vec3(1.0), vF * 0.4); a = vF * (1.0 - v * v) * 1.5;',
+  },
+  sparks: {
+    many: 5,
+    path: `
+      // Threads of a spell wind up out of the circle.
+      float b = i * 6.2832 + uSpin * (u * 3.6 - uT * 6.5), h = (1.0 - u) * smoothstep(0.0, 0.7, uT);
+      p = vec3(cos(b) * mix(2.4, 0.7, h), 0.1 + h * 3.1, sin(b) * mix(2.4, 0.7, h));
+      side = 0.045 * sin(3.14159 * u) + 0.003;
+      vF = sin(3.14159 * u) * (1.0 - smoothstep(0.6, 1.0, uT)); vG = i;`,
+    paint: 'c = mix(uA, vec3(1.0, 0.82, 0.4), 0.5); a = vF * (1.0 - v * v) * (0.6 + 0.4 * sin(vU * 60.0 + uT * 30.0 * (1.0 - uCalm)));',
+  },
+  ribbons: {
+    many: 8,
+    path: `
+      // Silk of the four suits leaps out of the pile and curls.
+      float b = i * 6.2832 + uSeed + u * 0.9 * uSpin, far = (1.0 - u) * (1.0 - pow(1.0 - uT, 2.2));
+      p = vec3(cos(b) * far * 4.2, 0.15 + sin(far * 3.14159) * (1.2 + 0.5 * s.x) * (1.0 - 0.5 * uT), sin(b) * far * 3.4);
+      turn = u * 9.0 + uT * 7.0 + s.y * 6.0;
+      side = 0.17 * sin(3.14159 * clamp(u, 0.02, 0.98)) * smoothstep(0.0, 0.12, far);
+      vF = 1.0 - smoothstep(0.66, 1.0, uT); vG = floor(mod(i * 8.0 + 0.5, 4.0));`,
+    paint: `c = vG < 0.5 ? vec3(0.9, 0.14, 0.17) : vG < 1.5 ? vec3(0.1, 0.4, 0.94) : vG < 2.5 ? vec3(0.12, 0.66, 0.24) : vec3(0.99, 0.8, 0.07);
+      c *= 0.62 + 0.5 * abs(sin(vW)); c += 0.25 * pow(abs(sin(vW)), 8.0); k = vF * step(abs(v), 0.98);`,
+  },
+  vortex: {
+    many: 14,
+    path: `
+      // A funnel of broken bands over the grid.
+      float h = i, b = u * 4.4 + i * 9.0 + uSpin * uT * (15.0 - 6.0 * h), rise = smoothstep(0.0, 0.5, uT);
+      float far = (0.5 + h * h * 2.4) * (0.35 + 0.65 * rise) * (1.0 + smoothstep(0.7, 1.0, uT) * 0.6);
+      p = vec3(cos(b) * far, 0.12 + h * 3.0 * rise, sin(b) * far * 0.9);
+      flat1 = 1.0; side = 0.05 + 0.05 * h;
+      vF = sin(3.14159 * u) * (1.0 - smoothstep(0.62, 1.0, uT)); vG = s.z;`,
+    paint: `float cell = floor(vU * 26.0 + vG * 9.0), h1 = fract(sin(cell * 12.9 + vG * 78.0) * 43758.5);
+      c = h1 > 0.8 ? vec3(0.2, 0.95, 1.0) : h1 > 0.6 ? vec3(1.0, 0.25, 0.75) : uA;
+      a = vF * step(0.36, h1) * step(abs(fract(vU * 26.0 + vG * 9.0) - 0.5), 0.42) * 0.8;`,
+  },
+};
+
 type Recipe = Omit<Burst, 'at' | 'count' | 'colors'>;
 
 /** The classic answers with splinters alone: the wave that repaints the table is its picture. */
@@ -151,6 +213,8 @@ export class Vfx {
     this.dispose();
     this.style = style;
     this.detail = detail;
+    // Built now, so that its shaders are ready before the first card lands.
+    if (style !== 'shockwave') this.build();
   }
 
   /** True when the coloured wave across the table is this style's own effect rather than an echo of another one. */
@@ -171,7 +235,7 @@ export class Vfx {
     const span = SPAN[moment];
     if (!span) return;
     if (!this.group.children.length) this.build();
-    const [quad, cones] = this.group.children as Mesh<PlaneGeometry, ShaderMaterial>[];
+    const [quad, tall] = this.group.children as Mesh<PlaneGeometry, ShaderMaterial>[];
     const u = quad!.material.uniforms;
     this.t = 0;
     this.dur = span.dur;
@@ -183,9 +247,9 @@ export class Vfx {
     this.group.position.set(at.x, 0, at.z);
     const reach = span.reach * (this.detail ? 1 : 0.72);
     quad!.scale.set(reach, 1, reach);
-    if (cones) {
-      cones.scale.setScalar(reach / 5.6);
-      cones.visible = !small;
+    if (tall) {
+      tall.scale.setScalar(reach / 5.6);
+      tall.visible = !small;
     }
     this.group.visible = true;
   }
@@ -201,7 +265,7 @@ export class Vfx {
         ...look,
         defines: { SHELLS: this.detail ? 5 : 3 },
         vertexShader: 'varying vec2 q; void main(){ q = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: `varying vec2 q; uniform vec3 uA, uB; uniform float uT, uPower, uSeed, uSpin, uGlowK, uCalm;
+        fragmentShader: `varying vec2 q; uniform vec3 uA, uB; uniform float uT, uPower, uSeed, uSpin, uGlowK, uCalm, uHdr;
           float ring(float d, float at, float w) { return 1.0 - smoothstep(w, w * 2.2, abs(d - at)); }
           void main() {
             float r = length(q);
@@ -215,7 +279,7 @@ export class Vfx {
             float show = uPower * mix(smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.8, 1.0, t)), 0.4 * sin(t * 3.14159), uCalm) * (1.0 - smoothstep(0.86, 1.0, r));
             float paint = clamp(k, 0.0, 1.0) * (1.0 - 0.72 * uGlowK) * 0.85;
             vec3 solid = p / max(k, 0.001);
-            gl_FragColor = vec4((c * uGlowK + solid * paint) * show, paint * show);
+            gl_FragColor = vec4((c * uGlowK * (1.0 + 0.1 * (uHdr - 1.0)) + solid * paint) * show, paint * show);
             #include <colorspace_fragment>
           }`,
       }),
@@ -259,12 +323,63 @@ export class Vfx {
       beams.renderOrder = 6;
       this.group.add(beams);
     }
+    const body = BODIES[this.style];
+    if (body && this.detail > 0) this.group.add(this.strips(body, uniforms));
     for (const m of this.group.children) {
       m.frustumCulled = false;
       m.layers.enable(MIRROR_LAYER);
     }
     // A picture on the table must not be mirrored in the table.
     quad.layers.disable(MIRROR_LAYER);
+  }
+
+  private strips(body: Body, uniforms: Record<string, { value: unknown }>): Mesh {
+    const long = 22;
+    const n = this.detail > 1 ? body.many : Math.ceil(body.many / 2);
+    const strip = new PlaneGeometry(1, 2, long, 1);
+    const g = new InstancedBufferGeometry();
+    g.index = strip.index;
+    g.setAttribute('position', strip.getAttribute('position'));
+    g.setAttribute('iSeed', new InstancedBufferAttribute(Float32Array.from({ length: n * 4 }, (_, k) => (k % 4 === 3 ? Math.floor(k / 4) / n : Math.random())), 4));
+    g.instanceCount = n;
+    const mesh = new Mesh(
+      g,
+      new ShaderMaterial({
+        ...beam,
+        uniforms,
+        vertexShader: `attribute vec4 iSeed; uniform float uT, uSeed, uSpin; varying float vF, vG, v, vU, vW;
+          void place(float u, out vec3 p, out float side, out float turn, out float flat1) {
+            vec4 s = iSeed; float i = iSeed.w; turn = 0.0; flat1 = 0.0;
+            ${body.path}
+          }
+          void main() {
+            float u = position.x + 0.5, side, turn, flat1, e; vec3 p, next;
+            place(u + 0.02, next, e, e, e);
+            place(u, p, side, turn, flat1);
+            v = position.y; vU = u; vW = turn;
+            vec4 mv = modelViewMatrix * vec4(p, 1.0), on = modelViewMatrix * vec4(next, 1.0);
+            // Threads face the camera, silk turns around its own length, bands stand upright.
+            vec3 along = normalize(on.xyz - mv.xyz + 0.00001), across = normalize(cross(along, normalize(mv.xyz)));
+            across = turn != 0.0 ? across * cos(turn) + cross(along, across) * sin(turn) : across;
+            across = mix(across, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), flat1);
+            mv.xyz += across * side * position.y;
+            gl_Position = projectionMatrix * mv;
+          }`,
+        fragmentShader: `varying float vF, vG, v, vU, vW; uniform vec3 uA, uB; uniform float uT, uPower, uGlowK, uCalm, uHdr, uFilm; ${LAMP} ${UNFILM}
+          void main() {
+            vec3 c = vec3(0.0); float a = 0.0, k = 0.0;
+            ${body.paint}
+            float soft = uPower * (1.0 - 0.6 * uCalm);
+            k *= soft;
+            if (uFilm > 0.5 && k > 0.0) c = unfilm(clamp(c, 0.0, 1.0));
+            gl_FragColor = lamp(c, a * soft) * (1.0 - k) + vec4(c * k, k);
+            if (gl_FragColor.a + dot(gl_FragColor.rgb, vec3(1.0)) < 0.004) discard;
+            #include <colorspace_fragment>
+          }`,
+      }),
+    );
+    mesh.renderOrder = 17;
+    return mesh;
   }
 
   update(dt: number): void {

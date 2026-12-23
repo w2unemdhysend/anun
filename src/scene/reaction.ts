@@ -15,8 +15,9 @@ import {
   type PerspectiveCamera,
   type Scene,
   type WebGLRenderer,
+  ZeroFactor,
 } from 'three';
-import { light as glow } from './light';
+import { COVER, light as glow, UNFILM } from './light';
 import { MIRROR_LAYER } from './surface';
 
 /** win: hops for joy. pain: sobs. oops: shakes its head. */
@@ -49,9 +50,12 @@ void main(){
   gl_Position.z = foot.z / foot.w * gl_Position.w;
 }`;
 
-const FACE = `varying vec2 vUv; uniform sampler2D uMap; uniform float uAlpha;
+const FACE = `varying vec2 vUv; uniform sampler2D uMap; uniform float uAlpha, uFilm; ${UNFILM}
 void main(){
   gl_FragColor = texture2D(uMap, vUv);
+  #ifndef TWIN
+  if (uFilm > .5) gl_FragColor.rgb = unfilm(gl_FragColor.rgb);
+  #endif
   gl_FragColor.a *= uAlpha;
   if (gl_FragColor.a < .004) discard;
   #include <colorspace_fragment>
@@ -70,13 +74,13 @@ void main(){
 }`;
 
 const POOL_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
-const POOL = `varying vec2 vUv; uniform vec3 uColor; uniform float uPower, uRing, uShade;
+const POOL = `varying vec2 vUv; uniform vec3 uColor; uniform float uPower, uRing, uShade, uFilm; ${COVER}
 void main(){
   float r = length((vUv - .5) * 2.);
   float ring = (1. - smoothstep(0., .07, abs(r - uRing))) * (1. - smoothstep(.25, 1., uRing));
   float light = (exp(-r * r * 7.) * .55 + ring * .8) * uPower * (1. - smoothstep(.85, 1., r));
   float shade = exp(-r * r * 60.) * uShade;
-  gl_FragColor = vec4(uColor * light, shade);
+  gl_FragColor = vec4(uColor * light, cover(shade));
   #include <colorspace_fragment>
 }`;
 
@@ -115,29 +119,33 @@ export class Reaction {
   ) {
     const plane = new PlaneGeometry(1, 1);
     plane.translate(0, 0.5 - FOOT, 0);
-    const material = new ShaderMaterial({
-      vertexShader: VERT,
-      fragmentShader: FACE,
-      uniforms: { uMap: { value: null }, uAlpha: { value: 1 }, uBias: { value: 0.3 } },
-      transparent: true,
-      depthWrite: false,
-      side: DoubleSide,
-      blending: CustomBlending,
-      blendSrc: SrcAlphaFactor,
-      blendDst: OneMinusSrcAlphaFactor,
-      blendSrcAlpha: OneFactor,
-      blendDstAlpha: OneMinusSrcAlphaFactor,
-    });
-    this.face = new Mesh(plane, material);
+    const uniforms = { uMap: { value: null }, uAlpha: { value: 1 }, uBias: { value: 0.3 }, uFilm: glow.uFilm };
+    // On the picture an emoji is print: it leaves no alpha behind, so it never blooms (see film.ts). The mirror needs its alpha.
+    const material = (twin: boolean): ShaderMaterial =>
+      new ShaderMaterial({
+        vertexShader: VERT,
+        fragmentShader: FACE,
+        uniforms,
+        defines: twin ? { TWIN: '' } : {},
+        transparent: true,
+        depthWrite: false,
+        side: DoubleSide,
+        blending: CustomBlending,
+        blendSrc: SrcAlphaFactor,
+        blendDst: OneMinusSrcAlphaFactor,
+        blendSrcAlpha: twin ? OneFactor : ZeroFactor,
+        blendDstAlpha: OneMinusSrcAlphaFactor,
+      });
+    this.face = new Mesh(plane, material(false));
     this.face.renderOrder = 21;
     // The reflection is a second picture that faces the mirrored camera; only the mirror sees it.
-    this.twin = new Mesh(plane, material);
+    this.twin = new Mesh(plane, material(true));
     this.twin.layers.set(MIRROR_LAYER);
     this.rays = new Mesh(new PlaneGeometry(1, 1), new ShaderMaterial({ ...light, vertexShader: VERT, fragmentShader: RAYS, uniforms: { uColor: { value: null }, uPower: { value: 0 }, uTime: { value: 0 }, uBias: { value: 0 } } }));
     this.rays.renderOrder = 20;
     const flat = new PlaneGeometry(1, 1);
     flat.rotateX(-Math.PI / 2);
-    this.pool = new Mesh(flat, new ShaderMaterial({ ...light, vertexShader: POOL_VERT, fragmentShader: POOL, uniforms: { uColor: { value: null }, uPower: { value: 0 }, uRing: { value: 2 }, uShade: { value: 0 } } }));
+    this.pool = new Mesh(flat, new ShaderMaterial({ ...light, vertexShader: POOL_VERT, fragmentShader: POOL, uniforms: { uColor: { value: null }, uPower: { value: 0 }, uRing: { value: 2 }, uShade: { value: 0 }, uFilm: glow.uFilm } }));
     this.pool.renderOrder = -7;
     for (const m of [this.face, this.twin, this.rays, this.pool]) {
       m.frustumCulled = false;

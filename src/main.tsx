@@ -20,7 +20,6 @@ import { music } from './audio/music';
 import { sfx } from './audio/sfx';
 import { gameOf } from './games';
 import { Demo } from './games/anun/demo';
-import { guessTier, readDevice } from './perf/device';
 import { Arena } from './scene/arena';
 import { loadCustomStickers } from './stickers/pack';
 import { StickerSpam } from './stickers/spam';
@@ -60,8 +59,8 @@ const App = () => (
 function start(): void {
   // Laptops with two graphics chips: wake the strong one only for the presets that need it.
   const wants = perf.tier.value;
-  const arena = new Arena($('stage') as HTMLCanvasElement, wants === 'high' ? 'high-performance' : wants === 'lite' ? 'low-power' : 'default');
-  perf.guess.value = guessTier(readDevice(arena.renderer.getContext()));
+  const arena = new Arena($('stage') as HTMLCanvasElement, wants === 'high' || wants === 'ultra' ? 'high-performance' : wants === 'lite' ? 'low-power' : 'default');
+  perf.meet(arena.renderer.getContext());
   const spam = new StickerSpam($('spam'));
   mountFx($('fx'));
   live.arena = arena;
@@ -136,6 +135,7 @@ function start(): void {
     dataset.tier = p.tier;
     dataset.glass = p.glass ? 'on' : 'off';
   });
+  effect(() => arena.setShare(perf.share.value));
   effect(() => {
     arena.setCover(perf.cover.value);
     document.documentElement.dataset.cover = perf.cover.value;

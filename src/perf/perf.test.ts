@@ -1,29 +1,53 @@
 import { describe, expect, it } from 'vitest';
 import { guessTier, type Device } from './device';
-import { FrameGate, FrameGuard } from './pace';
-import { cleanPerf, FRESH, pick, planOf, stepDown, tierOf, TIERS, tune } from './tiers';
+import { FrameGate } from './pace';
+import { cleanPerf, FRESH, pick, planOf, stepDown, stepUp, tierOf, TIERS, tune, type Tier } from './tiers';
 
 describe('presets', () => {
+  const plan = (tier: Tier) => planOf(pick(FRESH, tier), 'high');
+
   it('asks for less at every step down', () => {
-    const plans = TIERS.map((tier) => planOf(pick(FRESH, tier), 'high'));
-    const ratio = plans.map((p) => (p.scale === 'native' ? 2 : p.scale));
-    for (const cost of [ratio, plans.map((p) => p.stickers), plans.map((p) => p.particles), plans.map((p) => p.shadow), plans.map((p) => p.cell)]) {
-      expect(cost).toEqual([...cost].sort((a, b) => a - b));
-    }
+    const plans = TIERS.map(plan);
+    const level = { off: 0, simple: 1, half: 1, full: 2 };
+    const costs = [
+      plans.map((p) => (p.scale === 'native' ? 2 : p.scale)),
+      ...(['stickers', 'particles', 'shards', 'shadow', 'cell', 'detail', 'tex', 'props', 'lamps', 'trails'] as const).map((k) => plans.map((p) => p[k])),
+      plans.map((p) => level[p.bloom]),
+      plans.map((p) => level[p.mirror]),
+      plans.map((p) => Number(p.coat)),
+    ];
+    for (const cost of costs) expect(cost).toEqual([...cost].sort((a, b) => a - b));
+  });
+
+  it('looks different on every one of the five', () => {
+    const drawn = TIERS.map((t) => JSON.stringify({ ...plan(t), tier: '' }));
+    expect(new Set(drawn).size).toBe(5);
+  });
+
+  it('gives Ultra everything there is', () => {
+    expect(plan('ultra')).toMatchObject({
+      scale: 'native', fps: 'max', bloom: 'full', mirror: 'full', detail: 2, tex: 1024, coat: true, shadow: 2048, props: 2, cell: 512, particles: 1100, ambience: 'full', glass: true,
+    });
+    expect(plan('ultra').lamps).toBeGreaterThan(plan('high').lamps);
+  });
+
+  it('keeps bloom, shadows and the whole scenery on High, with three quarters of the particles', () => {
+    expect(plan('high')).toMatchObject({ scale: 1.5, bloom: 'half', detail: 2, coat: true, props: 2, cell: 384, particles: 825 });
+    expect(plan('high').shadow).toBeGreaterThan(0);
+  });
+
+  it('draws Balanced physically but without post-processing or a shadow map', () => {
+    expect(plan('balanced')).toMatchObject({ scale: 1.25, bloom: 'off', mirror: 'off', shadow: 0, detail: 2, tex: 512, props: 1, particles: 550 });
+  });
+
+  it('leaves Low a clean table and nothing around it', () => {
+    expect(plan('low')).toMatchObject({ scale: 1, detail: 1, tex: 0, props: 0, lamps: 0, bloom: 'off', shadow: 0, cell: 256, particles: 275, glass: false });
   });
 
   it('strips Ultra-Lite to the bone and keeps it at a steady 30', () => {
-    expect(planOf(pick(FRESH, 'lite'), 'high')).toMatchObject({ tier: 'lite', scale: 0.75, fps: 30, mirror: 'off', ambience: 'off', glass: false, shadow: 0, particles: 0, shards: 0, stickers: 8 });
-  });
-
-  it('gives High everything', () => {
-    expect(planOf(pick(FRESH, 'high'), 'lite')).toMatchObject({ tier: 'high', scale: 'native', fps: 'max', mirror: 'full', ambience: 'full', glass: true, stickers: 30 });
-  });
-
-  it('cuts card textures to a quarter between High and the two light presets', () => {
-    const area = (tier: 'high' | 'low' | 'lite'): number => planOf(pick(FRESH, tier), 'high').cell ** 2;
-    expect(area('low') / area('high')).toBe(0.25);
-    expect(area('lite') / area('high')).toBe(0.25);
+    expect(plan('lite')).toMatchObject({
+      tier: 'lite', scale: 0.75, fps: 30, mirror: 'off', ambience: 'off', glass: false, shadow: 0, bloom: 'off', detail: 0, tex: 0, props: 0, lamps: 0, trails: 0, particles: 10, shards: 0, stickers: 8,
+    });
   });
 
   it('follows the device only while the preset is Auto', () => {
@@ -42,12 +66,12 @@ describe('advanced tuning', () => {
 
   it('starts from what Auto had picked, and stays there when the device guess changes', () => {
     const custom = tune(FRESH, 'balanced', { mirror: 'off' });
-    expect(planOf(custom, 'lite')).toMatchObject({ tier: 'balanced', mirror: 'off', scale: 1.5 });
+    expect(planOf(custom, 'lite')).toMatchObject({ tier: 'balanced', mirror: 'off', scale: 1.25 });
   });
 
   it('collects several overrides, and a preset clears them all', () => {
     const custom = tune(tune(pick(FRESH, 'low'), 'high', { fps: 30 }), 'high', { ambience: 'full' });
-    expect(planOf(custom, 'high')).toMatchObject({ fps: 30, ambience: 'full', particles: 1100 });
+    expect(planOf(custom, 'high')).toMatchObject({ fps: 30, ambience: 'full', particles: 825 });
     expect(planOf(pick(custom, 'low'), 'high')).toEqual(planOf(pick(FRESH, 'low'), 'high'));
   });
 
@@ -56,8 +80,8 @@ describe('advanced tuning', () => {
     expect(planOf(tune(pick(FRESH, 'low'), 'high', { glass: true }), 'high').solid).toBe(false);
   });
 
-  it('keeps the FPS counter on while presets are compared', () => {
-    expect(pick({ ...FRESH, meter: true }, 'high').meter).toBe(true);
+  it('keeps the FPS counter and the scaling switch while presets are compared', () => {
+    expect(pick({ ...FRESH, meter: true, dynamic: false }, 'high')).toMatchObject({ meter: true, dynamic: false });
   });
 });
 
@@ -73,6 +97,11 @@ describe('what was saved', () => {
     expect(cleanPerf(undefined, 'auto').preset).toBe('auto');
   });
 
+  it('turns dynamic scaling on for everyone who has never seen the switch', () => {
+    expect(cleanPerf({ preset: 'high' }).dynamic).toBe(true);
+    expect(cleanPerf({ preset: 'high', dynamic: false }).dynamic).toBe(false);
+  });
+
   it('drops values it does not know', () => {
     expect(cleanPerf({ preset: 'insane', over: 5 })).toEqual(FRESH);
     expect(cleanPerf({ preset: 'custom', base: 'low', over: { scale: 9, fps: 30, mirror: 'x', junk: 1 } })).toEqual({ ...FRESH, preset: 'custom', base: 'low', over: { fps: 30 } });
@@ -83,7 +112,7 @@ describe('device guess', () => {
   const desktop: Device = { cores: 12, memory: 8, mobile: false, gpu: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11)', maxTexture: 16384 };
   const phone: Device = { cores: 8, memory: 8, mobile: true, gpu: 'Adreno (TM) 650', maxTexture: 16384 };
   it.each([
-    ['gaming desktop', desktop, 'high'],
+    ['gaming desktop', desktop, 'ultra'],
     ['Mac', { ...desktop, cores: 8, memory: undefined, gpu: 'ANGLE (Apple, ANGLE Metal Renderer: Apple M2)' }, 'high'],
     ['office laptop with Intel UHD', { ...desktop, cores: 8, gpu: 'ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11)' }, 'balanced'],
     ['old dual-core laptop', { ...desktop, cores: 2, memory: 4, gpu: 'Intel(R) HD Graphics 3000' }, 'low'],
@@ -136,60 +165,22 @@ describe('frame limit', () => {
   });
 });
 
-describe('frame guard', () => {
-  /** Verdicts while the game runs at this rate for some seconds. */
-  const feed = (guard: FrameGuard, fps: number, seconds: number): string[] => {
-    const out: string[] = [];
-    for (let i = 0; i < fps * seconds; i++) {
-      const v = guard.sample(1000 / fps);
-      if (v !== 'fine') out.push(v);
-    }
-    return out;
-  };
-
-  it('stays quiet at a steady 30', () => {
-    expect(feed(new FrameGuard(), 30, 9)).toEqual([]);
-    expect(feed(new FrameGuard(), 60, 60)).toEqual([]);
-  });
-
-  it('acts once after several bad seconds in a row', () => {
-    const guard = new FrameGuard();
-    expect(feed(guard, 15, 3)).toEqual([]);
-    expect(feed(guard, 15, 2)).toEqual(['stutter']);
-  });
-
-  it('forgives a short dip', () => {
-    const guard = new FrameGuard();
-    for (let i = 0; i < 10; i++) {
-      expect(feed(guard, 15, 2)).toEqual([]);
-      expect(feed(guard, 60, 2)).toEqual([]);
-    }
-  });
-
-  it('gives a new setting time to settle before judging it', () => {
-    const guard = new FrameGuard();
-    expect(feed(guard, 15, 5)).toEqual(['stutter']);
-    expect(feed(guard, 15, 5)).toEqual([]);
-    expect(feed(guard, 15, 4)).toEqual(['stutter']);
-  });
-
-  it('notices a dull, never quite smooth picture after a longer while', () => {
-    expect(feed(new FrameGuard(), 32, 14)).toEqual(['dull']);
-  });
-
-  it('does not count a pause as slowness', () => {
-    const guard = new FrameGuard();
-    for (let i = 0; i < 20; i++) expect(guard.sample(5000)).toBe('fine');
-  });
-});
-
-describe('Auto easing off', () => {
+describe('Auto finding its level', () => {
   it('goes down one notch at a time, remembers it, and stops at the bottom', () => {
-    const first = stepDown(FRESH, 'high');
-    expect(tierOf(first, 'high')).toBe('balanced');
-    expect(tierOf(cleanPerf(JSON.parse(JSON.stringify(first))), 'high')).toBe('balanced');
-    const floor = stepDown(stepDown(stepDown(first, 'high'), 'high'), 'high');
-    expect(tierOf(floor, 'high')).toBe('lite');
+    const first = stepDown(FRESH, 'ultra');
+    expect(tierOf(first, 'ultra')).toBe('high');
+    expect(tierOf(cleanPerf(JSON.parse(JSON.stringify(first))), 'ultra')).toBe('high');
+    let p = first;
+    for (let i = 0; i < 6; i++) p = stepDown(p, 'ultra');
+    expect(tierOf(p, 'ultra')).toBe('lite');
+  });
+
+  it('may prove the first guess too modest, but only by one level', () => {
+    const up = stepUp(FRESH, 'balanced');
+    expect(tierOf(up, 'balanced')).toBe('high');
+    // The same settings on a much weaker graphics chip.
+    expect(tierOf({ ...FRESH, learned: 'ultra' }, 'low')).toBe('balanced');
+    expect(tierOf(stepUp({ ...FRESH, learned: 'ultra' }, 'ultra'), 'ultra')).toBe('ultra');
   });
 
   it('gets a fresh start when Auto is chosen again', () => {

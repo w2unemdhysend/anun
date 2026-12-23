@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
-import { answerOffer, cover, offer, pace, plan, setKnob, setMeter, setPreset } from '../app/perf';
+import { answerOffer, cover, offer, pace, plan, setDynamic, setKnob, setMeter, setPreset, share } from '../app/perf';
 import { settings, t } from '../app/settings';
 import { layout } from '../app/state';
 import { AMBIENCES, MIRRORS, pixelRatio, PRESETS, RATES, SCALES, TIERS, type Preset } from '../perf/tiers';
 import { Btn, Switch } from './bits';
 import { Icon } from './icons';
 
-/** Four rising blocks, as many of them lit as the preset asks of the device. Auto is a dial that finds its own place. */
+/** Five rising blocks, as many of them lit as the preset asks of the device. Auto is a dial that finds its own place. */
 const Power = ({ preset }: { preset: Exclude<Preset, 'custom'> }) => (
   <svg class="power" width="34" height="26" viewBox="0 0 34 26" aria-hidden="true">
     {preset === 'auto' ? (
@@ -16,7 +16,7 @@ const Power = ({ preset }: { preset: Exclude<Preset, 'custom'> }) => (
         <path d="M14.500 20L25 7.500 19.500 23z" fill="currentColor" />
       </>
     ) : (
-      TIERS.map((_, i) => <path key={i} class={i <= TIERS.indexOf(preset) ? 'lit' : ''} d={`M${i * 8.500 + 2} ${17 - i * 5}h5l1.500-1.500V24H${i * 8.500 + 0.500}V${18.500 - i * 5}z`} />)
+      TIERS.map((_, i) => <path key={i} class={i <= TIERS.indexOf(preset) ? 'lit' : ''} d={`M${i * 6.7 + 1.5} ${19 - i * 4}h3l1.200-1.200V24H${i * 6.7 + 0.3}V${20.2 - i * 4}z`} />)
     )}
   </svg>
 );
@@ -43,11 +43,11 @@ function Choice<T extends string | number>(p: { label: string; hint: string; opt
 /** Presets, fine tuning and the FPS counter: in Settings and in the in-game menu. Every change is live. */
 export const PerfControls = () => {
   const tr = t.value.perf;
-  const { preset, meter } = settings.value.perf;
+  const { preset, meter, dynamic } = settings.value.perf;
   const p = plan.value;
   const [open, setOpen] = useState(preset === 'custom');
   const l = layout.value;
-  const k = pixelRatio(p.scale);
+  const k = pixelRatio(p.scale) * share.value;
   const size = l ? `${Math.floor(l.W * k)} × ${Math.floor(l.H * k)}` : '';
   return (
     <section class="perf" aria-label={tr.title}>
@@ -72,7 +72,14 @@ export const PerfControls = () => {
       </button>
       {open && (
         <div class="perf-tune">
-          <Choice label={tr.scale} hint={tr.scaleHint(size)} options={SCALES} names={{ 0.6: tr.times(0.6), 0.75: tr.times(0.75), 1: tr.times(1), 1.5: tr.times(1.5), native: tr.native }} value={p.scale} onPick={(scale) => setKnob({ scale })} />
+          <Choice label={tr.scale} hint={tr.scaleHint(size)} options={SCALES} names={{ 0.6: tr.times(0.6), 0.75: tr.times(0.75), 1: tr.times(1), 1.25: tr.times(1.25), 1.5: tr.times(1.5), native: tr.native }} value={p.scale} onPick={(scale) => setKnob({ scale })} />
+          <div class="set-row">
+            <b>
+              {tr.dynamic}
+              <small>{tr.dynamicHint}</small>
+            </b>
+            <Switch on={dynamic} label={tr.dynamic} onChange={setDynamic} />
+          </div>
           <Choice label={tr.fps} hint={tr.fpsHint} options={RATES} names={{ 30: '30', 60: '60', max: tr.max }} value={p.fps} onPick={(fps) => setKnob({ fps })} />
           <Choice label={tr.mirror} hint={tr.mirrorHint} options={MIRRORS} names={tr.mirrors} value={p.mirror} onPick={(mirror) => setKnob({ mirror })} />
           <Choice label={tr.ambience} hint={tr.ambienceHint} options={AMBIENCES} names={tr.ambiences} value={p.ambience} onPick={(ambience) => setKnob({ ambience })} />
@@ -102,7 +109,10 @@ export const FpsMeter = () => {
   if (!settings.value.perf.meter || !now || cover.value !== 'open') return null;
   return (
     <div class={`fps ${now.fps < 24 ? 'bad' : now.fps < 45 && plan.value.fps !== 30 ? 'fair' : ''}`} aria-hidden="true">
-      <b>{now.fps}</b> FPS <i>{t.value.perf.ms(now.ms)}</i>
+      <b>{now.fps}</b> FPS <i>
+        {t.value.perf.ms(now.ms)}
+        {share.value < 0.995 && ` ${Math.round(share.value * 100)}%`}
+      </i>
     </div>
   );
 };

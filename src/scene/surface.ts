@@ -7,10 +7,9 @@ import {
   Matrix4,
   Mesh,
   PerspectiveCamera,
-  PlaneGeometry,
   Scene,
   ShaderMaterial,
-  ShadowMaterial,
+  Vector2,
   Vector3,
   Vector4,
   WebGLRenderer,
@@ -20,6 +19,7 @@ import { cardUniforms } from './cardMesh';
 import { light } from './light';
 import type { Mood, Theme } from './palette';
 import type { Plan } from '../perf/tiers';
+import { topGeometry, topMaterial, type TopLook, type TopMaterial } from './tabletop';
 
 /** Objects on this layer are mirrored in the table. */
 export const MIRROR_LAYER = 1;
@@ -79,32 +79,27 @@ function facetGeometry(): BufferGeometry {
 
 const VERT = /* glsl */ `
 attribute vec3 aFacet; attribute vec3 aBary;
-uniform mat4 uTex;
-varying vec3 vFacet; varying vec3 vBary; varying vec2 vP; varying vec4 vMir;
+varying vec3 vFacet; varying vec3 vBary; varying vec2 vP;
 void main() {
   vFacet = aFacet; vBary = aBary; vP = position.xz;
-  vMir = uTex * vec4(position, 1.0);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
-/* PATTERN: which table this is, so a device only compiles the one it shows. DETAIL 2: everything. 1: no fine grain, half
-   the orbit lines, and a painted sheen where the mirror was. 0: the shortest version that still shows the theme, the
-   colour in play and whose turn it is. MIRROR: a reflection pass exists. */
+/* The plain surface for the two cheapest presets; tabletop.ts has the real one. PATTERN: which table this is, so a device
+   only compiles the one it shows. DETAIL 1: grain and a sheen painted into the lacquer. 0: the shortest version that still
+   shows the theme, the colour in play and whose turn it is. */
 const FRAG = /* glsl */ `
 #if PATTERN == 0
 #define PLAIN 1.0
 #else
 #define PLAIN 0.0
 #endif
-#ifdef MIRROR
-uniform sampler2D uMir;
-#endif
 uniform float uMirror; uniform float uTime; uniform float uFlow; uniform float uTurn; uniform float uRing;
 uniform vec3 aEdge, aMid, aHot, aLine, bEdge, bMid, bHot, bLine;
 uniform float uWave; uniform float uPower; uniform vec2 uOrigin; uniform vec2 uExtent;
 uniform float uDanger; uniform float uPulse; uniform vec4 uSpot; uniform vec2 uRes;
 uniform float uGlowK; uniform float uCalm;
-varying vec3 vFacet; varying vec3 vBary; varying vec2 vP; varying vec4 vMir;
+varying vec3 vFacet; varying vec3 vBary; varying vec2 vP;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -160,7 +155,14 @@ float ripples(vec2 q, float n) {
 void main() {
   vec2 p = vP;
   float r = length(p / uExtent);
+  // The rail covers the edge; what lies outside it is the floor.
+  if (r > 1.03) discard;
   float ang = atan(p.y, p.x);
+  float inner = r;
+  // These rims were drawn around the field. Now they lie inside the rail.
+  #if PATTERN == 2 || PATTERN == 4 || PATTERN == 6
+  r *= 1.2;
+  #endif
 
   // The new colour rides outwards on a wavefront; everything it has passed is already repainted.
   float wd = length(p - uOrigin) + (vFacet.x - 0.5) * 0.9 * PLAIN;
@@ -192,17 +194,10 @@ void main() {
     vec2 g = p * 0.95;
     float hx = max(line(fract(g.x + 0.5) - 0.5, 0.012), line(fract(g.y + 0.5) - 0.5, 0.012));
     float pulse = 0.5 + 0.5 * sin(uTime * 1.6 - r * 9.0) * (1.0 - uCalm);
-    #if DETAIL > 1
-    col *= 0.9 + 0.2 * noise(p * 1.7 + uTime * 0.05);
-    #endif
     col += lin * hx * mix(0.17, 0.12 + 0.34 * pulse, uGlowK) * exp(-r * 1.35);
     col += hot * 0.6 * exp(-r * r * 5.0) * uGlowK;
     col += lin * smoothstep(0.86, 1.0, hash(floor(g + 0.5))) * 0.12 * pulse * exp(-r * 1.2) * uGlowK;
   #elif PATTERN == 2
-    #if DETAIL > 1
-    float weave = noise(p * vec2(60.0, 9.0)) * 0.5 + noise(p * vec2(9.0, 60.0)) * 0.5;
-    col *= 0.88 + 0.2 * weave;
-    #endif
     float petals = r * (1.0 + 0.045 * cos(ang * 24.0));
     float inlay = max(line(petals - 0.93, 0.004), line(r - 1.0, 0.007));
     float dia = max(line(abs(fract((ang / 6.2832) * 48.0 + r * 9.0) - 0.5) - 0.25, 0.02), line(abs(fract((ang / 6.2832) * 48.0 - r * 9.0) - 0.5) - 0.25, 0.02));
@@ -211,9 +206,6 @@ void main() {
   #elif PATTERN == 3
     col *= 0.93 + lit * 0.14;
     col += seam * 0.16 * (1.0 - smoothstep(0.2, 1.6, r));
-    #if DETAIL > 1
-    col += noise(p * 5.0) * noise(p * 21.0) * 0.07;
-    #endif
   #elif PATTERN == 4
     // Violet lacquer with blossoms inlaid along the rim and waves beyond it. The last sun lies on the far side.
     float px = fwidth(p.x) + fwidth(p.y);
@@ -233,7 +225,7 @@ void main() {
     #endif
     float turns = (ang / 6.2832 + 0.5) * 14.0;
     float id = floor(turns);
-    vec2 at = vec2(cos((id + 0.5) / 14.0 * 6.2832 - 3.14159), sin((id + 0.5) / 14.0 * 6.2832 - 3.14159)) * uExtent * (1.04 + 0.05 * sin(id * 2.3));
+    vec2 at = vec2(cos((id + 0.5) / 14.0 * 6.2832 - 3.14159), sin((id + 0.5) / 14.0 * 6.2832 - 3.14159)) * uExtent * (0.86 + 0.03 * sin(id * 2.3));
     float size = 0.34 + 0.2 * hash(vec2(id, 4.0));
     vec2 bq = turned(p - at, id * 1.7);
     float bl = blossom(bq, size);
@@ -256,20 +248,13 @@ void main() {
     col += neon * (line(rim, 0.004) * 0.9 + exp(-rim * 46.0) * 0.55 * uGlowK);
     // Scan bars of a low sun behind the far rivals.
     col += vec3(1.0, 0.36, 0.42) * smoothstep(1.3, 2.3, -p.y / uExtent.y) * step(0.36, fract(p.y * 1.7)) * 0.26 * uGlowK;
-    #if DETAIL > 1
-    col *= 0.96 + 0.08 * step(0.5, fract(gl_FragCoord.y / 3.0));
-    #endif
   #elif PATTERN == 6
     // Old planks inside a stone rim with gold in the joints, and a ring of runes that turns with the game.
     float px = fwidth(p.x) + fwidth(p.y);
     float plank = floor(p.y * 1.15);
     float joint = fract(p.y * 1.15);
     float tone = hash(vec2(plank, 2.0));
-    #if DETAIL > 1
-    float grain = noise(vec2(p.x * 1.1 + tone * 40.0, p.y * 17.0)) * 0.6 + noise(vec2(p.x * 3.0, p.y * 46.0)) * 0.4;
-    #else
     float grain = noise(vec2(p.x * 1.1 + tone * 40.0, p.y * 14.0));
-    #endif
     vec3 wood = mix(col, vec3(0.42, 0.2, 0.09), 0.34) * (0.72 + 0.32 * tone) * (0.72 + 0.5 * grain);
     wood *= 1.0 - 0.6 * (1.0 - smoothstep(0.0, 0.05, min(joint, 1.0 - joint)));
     float stone = smoothstep(0.985, 0.995, r);
@@ -324,9 +309,6 @@ void main() {
     #if DETAIL > 0
     height += ripples(p * 0.9 + 4.7, 30.0) * 0.7;
     #endif
-    #if DETAIL > 1
-    col *= 0.93 + 0.12 * noise(vec2(p.x * 2.0, p.y * 26.0));
-    #endif
     vec2 lampAt = (p - vec2(-0.72, -0.66) * uExtent) / uExtent;
     float lamp = exp(-dot(lampAt, lampAt) * 1.5);
     vec3 warm = vec3(1.0, 0.66, 0.36);
@@ -335,34 +317,13 @@ void main() {
     col += lin * line(r - 1.0, 0.003) * 0.2;
   #endif
 
-  // Light well under the pile and thin orbit lines around the arena.
+  // Light well under the pile.
   #if PATTERN == 3 || PATTERN == 8
   const float WELL = 0.12;
   #else
   const float WELL = 0.42;
   #endif
-  col += hot * exp(-r * r * 7.0) * WELL * uGlowK;
-  #if PATTERN < 4
-  float orbit = 0.0;
-  #if DETAIL > 1
-  const int LINES = 4;
-  #else
-  const int LINES = 2;
-  #endif
-  for (int i = 0; i < LINES; i++) {
-    float f = float(i);
-    float rr = 1.0 + f * 0.05 + 0.02 * sin(ang * 2.0 + f * 1.7 + uTime * (0.08 + f * 0.03));
-    float fade = 0.35 + 0.65 * smoothstep(-0.3, 1.0, sin(ang * 1.0 + f * 2.1 - uTime * 0.22));
-    float d = abs(r - rr);
-    orbit += (exp(-d * 260.0) * (0.36 + 0.54 * uGlowK) + exp(-d * 34.0) * 0.16 * uGlowK) * fade * (1.0 - f * 0.17);
-  }
-  #if PATTERN > 1
-  col += lin * orbit * 0.35;
-  #else
-  col += lin * orbit * 0.85;
-  #endif
-  #endif
-
+  col += hot * exp(-inner * inner * 7.0) * WELL * uGlowK;
   // Spotlight that glides to whoever is on turn.
   float sp = exp(-dot(p - uSpot.xy, p - uSpot.xy) / max(uSpot.z, 0.01));
   col += (hot * 0.6 + lin * 0.4) * sp * uSpot.w * uGlowK;
@@ -385,15 +346,13 @@ void main() {
   col = mix(col, col * mix(vec3(1.0), vec3(1.0, 0.3, 0.22), 0.5 + 0.5 * WASH) + vec3(0.55, 0.02, 0.0) * WASH * smoothstep(0.3, 1.4, r), alarm * 0.42);
   col *= 1.0 + uPulse * 0.5 * exp(-r * 2.0) * flashy;
 
-  #ifdef MIRROR
-  // Mirror image, premultiplied by its own fade.
-  vec4 m = texture2DProj(uMir, vMir);
-  float fres = uMirror * (0.92 + 0.12 * lit) * uGlowK;
-  col = col * (1.0 - m.a * fres) + m.rgb * fres;
-  #elif DETAIL > 0
+  // The rail stands over the edge.
+  col *= 1.0 - 0.55 * smoothstep(0.93, 1.0, inner);
+
+  #if DETAIL > 0
   // No reflection pass: a lamp painted into the lacquer keeps the table glossy for free.
-  vec2 lamp = (p - vec2(-0.32, -0.5) * uExtent) / (uExtent * vec2(0.62, 0.3));
-  col += (hot * 0.6 + lin * 0.25) * exp(-dot(lamp, lamp) * 1.4) * (0.62 + 0.5 * lit) * 0.42 * uMirror * uGlowK;
+  vec2 gleam = (p - vec2(-0.32, -0.5) * uExtent) / (uExtent * vec2(0.62, 0.3));
+  col += (hot * 0.6 + lin * 0.25) * exp(-dot(gleam, gleam) * 1.4) * (0.62 + 0.5 * lit) * 0.42 * uMirror * uGlowK;
   #endif
 
   vec2 sc = gl_FragCoord.xy / uRes - 0.5;
@@ -411,9 +370,12 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+const POS = new Vector3();
+const DIR = new Vector3();
+const UP = new Vector3();
+
 export class TableSurface {
-  readonly mesh: Mesh<BufferGeometry, ShaderMaterial>;
-  readonly shadow: Mesh<PlaneGeometry, ShadowMaterial>;
+  readonly mesh: Mesh<BufferGeometry, ShaderMaterial | TopMaterial>;
   private readonly rt: WebGLRenderTarget;
   private readonly mirrorCam = new PerspectiveCamera();
   private readonly from = moodVectors();
@@ -421,8 +383,9 @@ export class TableSurface {
   private readonly tex = new Matrix4();
   readonly uniforms: Record<string, { value: any }>;
   private theme: Theme | null = null;
-  private pattern: Theme['pattern'] = 0;
-  private detail: Plan['detail'] = 2;
+  /** The material of the richer presets. Without one the plain shader draws the table. */
+  private look: TopLook | null = null;
+  private key = '';
   private mirror: Plan['mirror'] = 'off';
   private size = { w: 16, h: 16 };
   private odd = false;
@@ -452,59 +415,63 @@ export class TableSurface {
       bLine: { value: b.line },
       uWave: { value: 40 },
       uPower: { value: 0 },
-      uOrigin: { value: new Vector3() },
-      uExtent: { value: { x: 6, y: 4 } },
+      uOrigin: { value: new Vector2() },
+      uExtent: { value: new Vector2(6, 4) },
+      uReach: { value: 4 },
       uDanger: { value: 0 },
       uPulse: { value: 0 },
       uSpot: { value: new Vector4(0, 0, 2, 0) },
-      uRes: { value: { x: 1, y: 1 } },
+      uRes: { value: new Vector2(1, 1) },
       ...light,
     };
-    this.mesh = new Mesh(facetGeometry(), this.material());
+    this.mesh = new Mesh<BufferGeometry, ShaderMaterial | TopMaterial>(new BufferGeometry(), new ShaderMaterial());
     this.mesh.frustumCulled = false;
-    // Drawn after the cards: whatever they hide is never shaded.
-    this.mesh.renderOrder = 1;
-    const plane = new PlaneGeometry(60, 50);
-    plane.rotateX(-Math.PI / 2);
-    this.shadow = new Mesh(plane, new ShadowMaterial({ opacity: 0.34, depthWrite: false }));
-    this.shadow.position.y = 0.003;
-    this.shadow.receiveShadow = true;
-    this.shadow.renderOrder = -9;
+    this.mesh.receiveShadow = true;
   }
 
-  /** Every table and every quality level is a shader of its own; they share one set of uniforms. */
-  private material(): ShaderMaterial {
-    return new ShaderMaterial({
-      vertexShader: VERT,
-      fragmentShader: FRAG,
-      defines: { DETAIL: this.detail, PATTERN: this.pattern, ...(this.mirror !== 'off' && { MIRROR: '' }) },
-      uniforms: this.uniforms,
-    });
-  }
-
-  /** Swaps the shader and lets go of the old one, so trying tables on leaves nothing behind on the GPU. */
-  private rebuild(): void {
+  /**
+   * Dresses the table. Every table and every quality level is a shader of its own; they share one set of uniforms. The old
+   * one leaves the GPU, so trying tables on leaves nothing behind.
+   */
+  setTheme(theme: Theme, detail: Plan['detail'], look: TopLook | null, coat: boolean): void {
+    if (theme !== this.theme) {
+      this.theme = theme;
+      this.uniforms.uMirror!.value = theme.mirror;
+      const mood = this.current < 0 ? theme.idle : theme.suits[this.current]!;
+      setMood(this.from, mood);
+      setMood(this.to, mood);
+      this.uniforms.uWave!.value = 40;
+    }
+    const mirrored = this.mirror !== 'off';
+    const key = [theme.id, detail, look?.set.albedo.uuid, look?.room?.uuid, mirrored, coat].join();
+    if (key === this.key) return;
+    this.key = key;
+    if (!this.look !== !look || !this.mesh.geometry.getAttribute('position')) {
+      this.mesh.geometry.dispose();
+      this.mesh.geometry = look ? topGeometry() : facetGeometry();
+    }
+    this.look = look;
     const old = this.mesh.material;
-    this.mesh.material = this.material();
+    this.mesh.material = look
+      ? topMaterial(look, this.uniforms, mirrored, coat)
+      : new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: { DETAIL: Math.min(detail, 1), PATTERN: theme.pattern }, uniforms: this.uniforms });
+    // Drawn after the cards: whatever they hide is never shaded. Glass has to wait for what is seen through it.
+    this.mesh.renderOrder = this.mesh.material.transparent ? -20 : 1;
     old.dispose();
   }
 
   resize(w: number, h: number): void {
     this.size = { w, h };
-    this.uniforms.uRes!.value = { x: w, y: h };
+    this.uniforms.uRes!.value.set(w, h);
     if (this.mirror === 'off') return;
     const share = this.mirror === 'full' ? 0.75 : 0.4;
     this.rt.setSize(Math.max(8, Math.round(w * share)), Math.max(8, Math.round(h * share)));
   }
 
-  /** Rebuilds the shader only when a level really changes. Switching the mirror off also gives its memory back. */
-  setQuality(mirror: Plan['mirror'], detail: Plan['detail']): void {
-    const was = this.mirror;
-    const stale = detail !== this.detail || (mirror === 'off') !== (was === 'off');
-    this.detail = detail;
+  /** Switching the mirror off also gives its memory back. */
+  setMirror(mirror: Plan['mirror']): void {
+    if (mirror === this.mirror) return;
     this.mirror = mirror;
-    if (stale) this.rebuild();
-    if (mirror === was) return;
     this.odd = false;
     this.rt.dispose();
     this.rt.samples = mirror === 'full' ? 4 : 0;
@@ -512,21 +479,8 @@ export class TableSurface {
   }
 
   setExtent(x: number, z: number): void {
-    this.uniforms.uExtent!.value = { x, y: z };
-  }
-
-  setTheme(theme: Theme): void {
-    this.theme = theme;
-    if (theme.pattern !== this.pattern) {
-      this.pattern = theme.pattern;
-      this.rebuild();
-    }
-    this.uniforms.uMirror!.value = theme.mirror;
-    this.shadow.material.opacity = theme.pattern === 3 ? 0.2 : 0.36;
-    const mood = this.current < 0 ? theme.idle : theme.suits[this.current]!;
-    setMood(this.from, mood);
-    setMood(this.to, mood);
-    this.uniforms.uWave!.value = 40;
+    this.uniforms.uExtent!.value.set(x, z);
+    this.uniforms.uReach!.value = Math.min(x, z);
   }
 
   /** suit -1 returns to the idle mood. power 0..1 scales the visible shockwave. */
@@ -535,7 +489,7 @@ export class TableSurface {
     this.current = suit;
     for (const key of ['edge', 'mid', 'hot', 'line'] as const) this.from[key].copy(this.to[key]);
     setMood(this.to, suit < 0 ? this.theme.idle : this.theme.suits[suit]!);
-    this.uniforms.uOrigin!.value = { x: origin.x, y: origin.z };
+    this.uniforms.uOrigin!.value.set(origin.x, origin.z);
     this.uniforms.uWave!.value = 0;
     this.uniforms.uPower!.value = power;
     this.speed = power > 0.6 ? 11 : 15;
@@ -565,15 +519,15 @@ export class TableSurface {
     if (this.mirror === 'off' || light.uGlowK.value < 0.004) return;
     if (this.mirror === 'simple' && (this.odd = !this.odd) === false) return;
     const cam = this.mirrorCam;
-    const pos = new Vector3().setFromMatrixPosition(camera.matrixWorld);
-    const dir = new Vector3(0, 0, -1).transformDirection(camera.matrixWorld);
-    const up = new Vector3(0, 1, 0).transformDirection(camera.matrixWorld);
+    const pos = POS.setFromMatrixPosition(camera.matrixWorld);
+    const dir = DIR.set(0, 0, -1).transformDirection(camera.matrixWorld);
+    const up = UP.set(0, 1, 0).transformDirection(camera.matrixWorld);
     pos.y *= -1;
     dir.y *= -1;
     up.y *= -1;
     cam.position.copy(pos);
     cam.up.copy(up);
-    cam.lookAt(pos.clone().add(dir));
+    cam.lookAt(dir.add(pos));
     cam.updateMatrixWorld(true);
     cam.projectionMatrix.copy(camera.projectionMatrix);
     cam.projectionMatrixInverse.copy(camera.projectionMatrixInverse);

@@ -18,6 +18,8 @@ const BUDGET_MOBILE = /mali-g(52|57|68)|adreno \(tm\) (5[1-9]\d|6[01]\d)|powervr
 const STRONG_MOBILE = /adreno \(tm\) (7[3-9]\d|8\d\d)|mali-g(71[05]|72\d|9\d\d)|immortalis|xclipse/i;
 /** Graphics built into a processor: fine for the table, short of breath at full resolution. */
 const OLD_BUILT_IN = /intel.*(hd graphics|gma)(?! (5|6)\d\d)|geforce (8|9)\d{3}|radeon hd/i;
+/** Graphics cards with fans of their own, and the largest Apple chips. */
+const GAMING = /\brtx\b|gtx 1(0[678]|6[56])0|radeon(\(tm\))? (rx (5[67]|[67]\d|9\d)\d\d|pro w)|\barc\b.* [ab][57]\d\d|apple m\d+ (pro|max|ultra)/i;
 const BUILT_IN = /intel.*(uhd|hd graphics|iris)|radeon(\(tm\))? (vega|graphics)|vega \d/i;
 
 /** Best tier to start from. Deliberately modest: a phone that turns out faster is one tap away from more. */
@@ -32,7 +34,7 @@ export function guessTier(d: Device): Tier {
   }
   if (d.maxTexture < 8192 || OLD_BUILT_IN.test(d.gpu) || (d.cores ?? 4) <= 2 || (d.memory ?? 4) <= 2) return 'low';
   if (BUILT_IN.test(d.gpu) || (d.cores ?? 4) <= 4) return 'balanced';
-  return 'high';
+  return GAMING.test(d.gpu) ? 'ultra' : 'high';
 }
 
 /** Without a context only the processor, the memory and the kind of device are known. */

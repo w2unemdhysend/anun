@@ -99,15 +99,24 @@ Both controls are in **Settings** and in the in-game menu. They apply at once an
 
 | Preset | For | What is drawn |
 | --- | --- | --- |
-| **Auto** (default) | Everyone | Picks a level from the device's cores, memory and graphics chip. If a match stays below 24 FPS for several seconds it steps down one level. From Low it asks once before going to Ultra-Lite |
-| **Ultra-Lite** | Weak phones, saving battery | 0.75x resolution, 30 FPS, no reflections, shadows, particles or glass, 192-pixel cards, up to 8 flying emoji |
-| **Low** | Budget phones | 1x, 60 FPS, a painted sheen instead of reflections, few particles, up to 15 emoji |
-| **Balanced** | Most phones and laptops | Up to 1.5x, 60 FPS, half-rate soft reflections, shadows, up to 22 emoji |
-| **High** | Computers, flagship phones | Up to 2x, no frame limit, full reflections and particles, glass panels, up to 30 emoji |
+| **Auto** (default) | Everyone | Picks a level from the device's cores, memory and graphics chip, then follows the real frame rate (see below) |
+| **Ultra-Lite** | Weak phones, saving battery | 0.75x resolution, 30 FPS, plain colours and the shortest shaders, no props, reflections, shadows or glass, 10 particles, 192-pixel cards |
+| **Low** | Budget phones | 1x, 60 FPS, the full table in simple light, a painted sheen instead of reflections, a quarter of the particles, 256-pixel cards |
+| **Balanced** | Most phones and laptops | Up to 1.25x, 60 FPS, physical materials with 512-pixel textures, a room reflected in them, a few props, one lamp that follows the colour in play, half of the particles |
+| **High** | Good laptops, flagship phones | Up to 1.5x, no frame limit, 1024-pixel textures, lacquer, linen and foil, all props, shadows, half-size bloom, soft reflections on the table, 75% of the particles |
+| **Ultra (AAA)** | Gaming PCs | Up to 2x, no frame limit, full bloom, crisp reflections, four live lamps, every particle, 512-pixel cards |
+
+**Dynamic scaling** is on by default. When frames stay late it lowers the resolution of the table step by step, down to 0.65x, and raises it again when there is room. In Auto it may also move the whole level: down when a lower resolution does not help, up after a long calm stretch. A step up that causes trouble is taken back and tried again much later, so the picture does not flicker between two levels. From Low, Auto asks once before going to Ultra-Lite.
 
 **Advanced tuning** overrides single options and turns the preset into **Custom**. The FPS counter is there too and does not change the preset. Nothing is drawn while the browser tab is hidden or an opaque screen covers the table. If the browser takes the graphics context away, the table rebuilds itself and the match goes on.
 
-Levels and their exact numbers are in `src/perf/tiers.ts`, the first guess in `src/perf/device.ts`, and the frame limiter and slowdown watch in `src/perf/pace.ts`. Glow and Eye-Comfort work the same on every level.
+Levels and their exact numbers are in `src/perf/tiers.ts`, the first guess in `src/perf/device.ts`, the frame limiter in `src/perf/pace.ts` and dynamic scaling in `src/perf/scaler.ts`. Glow and Eye-Comfort work the same on every level. At 0% glow the bloom pass is skipped, and wood, metal and shadows stay.
+
+## Tables and textures
+
+Every arena is a real 3D table in a room of its own. `src/scene/boards.ts` says what each one is made of, `tabletop.ts` and `surface.ts` draw the playing surface, `furniture.ts` the rail and the floor, `diorama.ts` what stands around it, `rig.ts` the lamps, and `film.ts` the bloom and tone mapping. Cards keep their exact colours: tone mapping and bloom leave them out.
+
+Pictures are in `public/textures/` and are loaded only for the arena and the preset that need them. A picture that does not arrive is replaced by one painted on the spot (`src/scene/synth.ts`), so a table is never black. Where everything comes from is written in [public/textures/CREDITS.md](public/textures/CREDITS.md). `scripts/textures.py` rebuilds the folder from the sources.
 
 ## Player profile
 
@@ -189,8 +198,8 @@ Keys: arrows walk over the board, `Enter` votes, `R` reveals, `K` shows or hides
 | `src/net` | `HostGame` (the authority, knows no game's rules), message format, and transports |
 | `src/app` | Session, settings, and what is on the screen now |
 | `src/profile` | Levels, medals, statistics, unlocks, designs and packs, the `.anun` file, and `ProfileStorage`: the one interface a cloud save would have to implement |
-| `src/perf` | Performance levels, device guess, frame limiter and slowdown watch. Pure and tested; `src/app/perf.ts` connects them to the settings |
-| `src/scene` | Three.js arena, card artwork, table layout for 2 to 12 players: `layout.ts` shares the window between corners, rivals, piles, prompts and hand, so nothing overlaps |
+| `src/perf` | Performance levels, device guess, frame limiter and dynamic scaling. Pure and tested; `src/app/perf.ts` connects them to the settings |
+| `src/scene` | Three.js arena, tables and their rooms, effects, card artwork, table layout for 2 to 12 players: `layout.ts` shares the window between corners, rivals, piles, prompts and hand, so nothing overlaps |
 | `src/ui` | Shared menus: shelf, main menu, MyDesign studio, lobby, table frame, after-match buttons, icons, input |
 | `src/kit` | The `?figma-kit=1` page and everything that writes `figma-export/`. Loaded only when asked for |
 | `src/stickers`, `src/audio` | Emoji pack and throwing, synthesized sound and music |

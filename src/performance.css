@@ -39,7 +39,7 @@
 }
 .perf-presets {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 5px;
   padding: 0 14px;
 }
@@ -94,6 +94,9 @@
 .high .power path.lit.lit {
   fill: var(--accent-bad);
 }
+.ultra .power path.lit.lit {
+  fill: var(--accent-gold);
+}
 .perf-presets .on .power path.lit.lit {
   fill: var(--accent-good);
 }
@@ -102,6 +105,9 @@
 }
 .perf-presets .on.high .power path.lit.lit {
   fill: var(--accent-bad);
+}
+.perf-presets .on.ultra .power path.lit.lit {
+  fill: var(--accent-gold);
 }
 .perf > p {
   min-height: 1.35em;
@@ -170,12 +176,12 @@
   box-shadow: inset 0 0 0 3px var(--focus);
 }
 
-/* The in-game menu is one column wide: Auto on top, the rest two by two, options under their names. */
+/* The in-game menu is one column wide: Auto on top, Ultra below, the rest two by two, options under their names. */
 .slim .perf-presets {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .slim .perf-presets button,
-.slim .perf-presets .auto {
+.slim .perf-presets :is(.auto, .ultra) {
   grid-template-columns: auto 1fr;
   align-items: center;
   justify-items: start;
@@ -185,7 +191,7 @@
   letter-spacing: -0.02em;
   text-align: left;
 }
-.slim .perf-presets .auto {
+.slim .perf-presets :is(.auto, .ultra) {
   grid-column: 1 / -1;
 }
 .slim .perf-tune .set-row:has(.pips) {
@@ -208,7 +214,7 @@
     font-size: 11.5px;
     text-align: left;
   }
-  .perf-presets .auto {
+  .perf-presets :is(.auto, .ultra) {
     grid-column: 1 / -1;
   }
   .perf-tune .set-row:has(.pips) {
@@ -219,7 +225,7 @@
     width: 100%;
   }
 }
-/* Names such as "Збалансований" need the whole key on a phone. */
+/* Longer names need the whole key on a phone. */
 @media (max-width: 420px) {
   .perf-presets button,
   .slim .perf-presets button {
@@ -239,7 +245,7 @@
 @media (max-width: 350px) {
   .perf-presets button,
   .slim .perf-presets button,
-  .slim .perf-presets .auto {
+  .slim .perf-presets :is(.auto, .ultra) {
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     padding-inline: 4px;
@@ -348,7 +354,7 @@
 
 /* ------------------------------------------------------------ glass */
 
-/* High only: plates let the lit table shine through. Every one of these is a blur pass per frame. */
+/* High and Ultra: plates let the lit table shine through. Every one of these is a blur pass per frame. */
 /* Settings and the in-game menu keep a clear view of the table: that is where its look is being judged. */
 [data-glass='on'][data-cover='dim'] .veil {
   -webkit-backdrop-filter: blur(9px);

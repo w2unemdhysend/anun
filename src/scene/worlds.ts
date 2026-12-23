@@ -3,7 +3,6 @@ import {
   BufferGeometry,
   Color,
   CustomBlending,
-  CylinderGeometry,
   DoubleSide,
   Float32BufferAttribute,
   Group,
@@ -15,6 +14,7 @@ import {
   PlaneGeometry,
   ShaderMaterial,
   type Scene,
+  type Texture,
 } from 'three';
 import { light } from './light';
 import type { Theme } from './palette';
@@ -38,6 +38,15 @@ function petal(): BufferGeometry {
   return g;
 }
 
+/** A sheet for the picture of a petal, cupped along and across. */
+function cupped(): BufferGeometry {
+  const g = new PlaneGeometry(1.15, 1.15, 5, 5);
+  const p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) p.setZ(i, p.getX(i) ** 2 * 0.95 + (p.getY(i) - 0.1) ** 2 * 0.5);
+  g.computeVertexNormals();
+  return g;
+}
+
 /** Where a piece is at a moment. `s` holds four random numbers, `t` the slow clock of the world; sets `at`, `turn` and `size`. */
 interface Kind {
   shape: () => BufferGeometry;
@@ -48,6 +57,8 @@ interface Kind {
   paint: string;
   colors: [string, string];
   blend?: 'light';
+  /** The same piece where the preset has pictures. `uMap` is the picture. */
+  rich?: { shape?: () => BufferGeometry; paint: string };
 }
 
 const AROUND = 'float a = s.x * 6.2832; float r = 6.0 + s.y * 7.5; vec3 home = vec3(cos(a) * r * 1.2, 0.0, sin(a) * r * 0.75 - 2.0);';
@@ -65,6 +76,15 @@ const KINDS: Record<Air, Kind> = {
       float size = (0.17 + s.w * 0.17) * smoothstep(0.0, 0.08, life) * smoothstep(1.0, 0.94, life);`,
     paint: 'vec3 c = mix(uA, uB, clamp(q.y + 0.5, 0.0, 1.0)); c *= 0.58 + 0.34 * abs(n.y) + 0.2 * uGlowK; float alpha = 1.0;',
     colors: ['#ff8fb0', '#ffd9e2'],
+    rich: {
+      shape: cupped,
+      paint: `vec4 tx = texture2D(uMap, vUv);
+        // Cut out where the picture says so, softened over exactly one pixel.
+        float alpha = clamp((tx.a - 0.5) / max(fwidth(tx.a), 0.001) + 0.5, 0.0, 1.0);
+        if (alpha < 0.05) discard;
+        // Lit from above, and the lanterns shine through what is turned away.
+        vec3 c = tx.rgb * vec3(1.0, 0.74, 0.84) * (0.4 + 0.5 * max(n.y, 0.0) + 0.3 * max(-n.y, 0.0) * vec3(1.0, 0.7, 0.55) + 0.16 * abs(n.x) + 0.12 * uGlowK);`,
+    },
   },
   voxels: {
     shape: () => new BoxGeometry(1, 1, 1),
@@ -91,6 +111,7 @@ const KINDS: Record<Air, Kind> = {
       float size = (0.05 + s.w * 0.09) * smoothstep(0.0, 0.1, life) * (1.0 - life);`,
     paint: 'float d = length(q.xy) * 2.0; vec3 c = mix(uA, uB, smoothstep(0.5, 0.0, d)); float alpha = pow(max(1.0 - d, 0.0), 1.6) * (0.7 + 0.3 * sin(uT * 7.0 * (1.0 - uCalm) + vS.x * 60.0));',
     colors: ['#ff7a24', '#ffe2a0'],
+    rich: { paint: 'float d = texture2D(uMap, vUv).r; vec3 c = mix(uA, uB, d * d); float alpha = d * (0.7 + 0.3 * sin(uT * 7.0 * (1.0 - uCalm) + vS.x * 60.0)) * (1.0 + 0.7 * (uHdr - 1.0));' },
   },
   stars: {
     shape: () => new OctahedronGeometry(0.6),
@@ -116,14 +137,12 @@ const KINDS: Record<Air, Kind> = {
   },
 };
 
-/** Paper lanterns floating behind the far rivals of the sakura table. */
-const LANTERNS = [[-7.4, 1.5, -6.2], [-4.2, 2.7, -8.2], [4.6, 2.5, -8], [7.8, 1.3, -5.8], [-9.6, 2.6, -2], [9.8, 2.8, -1.6]] as const;
-
 function instanced(shape: BufferGeometry, seeds: Float32Array): InstancedBufferGeometry {
   const g = new InstancedBufferGeometry();
   g.index = shape.index;
   g.setAttribute('position', shape.getAttribute('position'));
   g.setAttribute('normal', shape.getAttribute('normal'));
+  if (shape.hasAttribute('uv')) g.setAttribute('uv', shape.getAttribute('uv'));
   g.setAttribute('iSeed', new InstancedBufferAttribute(seeds, 4));
   g.instanceCount = seeds.length / 4;
   return g;
@@ -139,6 +158,7 @@ export class World {
   readonly group = new Group();
   private air: Air | undefined;
   private room = 0;
+  private map: Texture | null = null;
   private readonly tint = new Color('#ffffff');
   private readonly clock = { value: 0 };
 
@@ -150,17 +170,20 @@ export class World {
     scene.add(this.group);
   }
 
-  /** Builds the air of a table, or clears it. `room` is how many splinters the preset would allow: 0 means none at all. */
-  set(air: Air | undefined, room: number): void {
-    if (air === this.air && room === this.room) return;
+  /**
+   * Builds the air of a table, or clears it. `room` is how many splinters the preset would allow: 0 means none at all.
+   * `map` is the picture of one piece, where there is one and the preset has pictures.
+   */
+  set(air: Air | undefined, room: number, map: Texture | null): void {
+    if (air === this.air && room === this.room && map === this.map) return;
     this.dispose();
     this.air = air;
     this.room = room;
+    this.map = map;
     if (!air || !room) return;
     const kind = KINDS[air];
     const n = Math.round(room * kind.many);
     this.group.add(this.pieces(kind, Float32Array.from({ length: n * 4 }, () => Math.random())));
-    if (air === 'petals') this.group.add(this.lanterns());
     for (const m of this.group.children) {
       m.frustumCulled = false;
       m.layers.enable(MIRROR_LAYER);
@@ -169,55 +192,32 @@ export class World {
 
   private pieces(kind: Kind, seeds: Float32Array): Mesh {
     const flat = kind.blend === 'light';
+    const rich = this.map ? kind.rich : undefined;
     return new Mesh(
-      instanced(kind.shape(), seeds),
+      instanced((rich?.shape ?? kind.shape)(), seeds),
       new ShaderMaterial({
         side: DoubleSide,
         transparent: flat,
         depthWrite: !flat,
+        alphaToCoverage: !!rich && !flat,
         // Light only: colour goes in already multiplied, and nothing behind it is covered.
         ...(flat && { blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor }),
-        uniforms: { uT: this.clock, uExtent: this.extent, uTint: { value: this.tint }, uA: { value: new Color(kind.colors[0]) }, uB: { value: new Color(kind.colors[1]) }, ...light },
-        vertexShader: `attribute vec4 iSeed; uniform float uT; uniform vec2 uExtent; varying vec3 n; varying vec3 q; varying vec4 vS; ${SPIN}
+        uniforms: { uT: this.clock, uExtent: this.extent, uTint: { value: this.tint }, uMap: { value: this.map }, uA: { value: new Color(kind.colors[0]) }, uB: { value: new Color(kind.colors[1]) }, ...light },
+        vertexShader: `attribute vec4 iSeed; uniform float uT; uniform vec2 uExtent; varying vec3 n; varying vec3 q; varying vec4 vS; ${rich ? 'varying vec2 vUv;' : ''} ${SPIN}
           void main() {
-            vec4 s = iSeed; float t = uT; vS = s; q = position;
+            vec4 s = iSeed; float t = uT; vS = s; q = position; ${rich ? 'vUv = uv;' : ''}
             ${kind.move}
             // Solid pieces make room for the cards: anything that would be seen in front of the field or a rival's hand shrinks away.
-            ${flat ? '' : 'vec2 seen = cameraPosition.xz + (at.xz - cameraPosition.xz) * cameraPosition.y / (abs(cameraPosition.y - at.y) < 0.5 ? 0.5 : cameraPosition.y - at.y); size *= smoothstep(1.32, 1.6, length(seen / uExtent));'}
+            ${flat ? '' : 'vec2 seen = cameraPosition.xz + (at.xz - cameraPosition.xz) * cameraPosition.y / (abs(cameraPosition.y - at.y) < 0.5 ? 0.5 : cameraPosition.y - at.y); size *= smoothstep(1.24, 1.5, length(seen / uExtent));'}
             ${flat ? 'vec4 mv = viewMatrix * vec4(at, 1.0); mv.xy += position.xy * size; n = vec3(0.0, 0.0, 1.0);' : 'mat3 m = spin(turn); n = normalize(m * normal); vec4 mv = viewMatrix * vec4(at + m * position * size, 1.0);'}
             gl_Position = projectionMatrix * mv;
           }`,
-        fragmentShader: `varying vec3 n; varying vec3 q; varying vec4 vS; uniform vec3 uA, uB, uTint; uniform float uT, uGlowK, uCalm;
+        fragmentShader: `varying vec3 n; varying vec3 q; varying vec4 vS; uniform vec3 uA, uB, uTint; uniform float uT, uGlowK, uCalm, uHdr;
+          ${rich ? 'varying vec2 vUv; uniform sampler2D uMap;' : ''}
           void main() {
-            ${kind.paint}
+            ${rich?.paint ?? kind.paint}
             c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), 0.2 * uCalm) * (1.0 - 0.22 * uCalm);
-            gl_FragColor = vec4(c${flat ? ' * alpha * (0.35 + 0.65 * uGlowK)' : ''}, alpha);
-            #include <colorspace_fragment>
-          }`,
-      }),
-    );
-  }
-
-  private lanterns(): Mesh {
-    const seeds = new Float32Array(LANTERNS.flatMap(([x, y, z], i) => [x, y, z, i * 1.7]));
-    return new Mesh(
-      instanced(new CylinderGeometry(0.42, 0.34, 0.95, 8, 4), seeds),
-      new ShaderMaterial({
-        uniforms: { uT: this.clock, ...light },
-        vertexShader: `attribute vec4 iSeed; uniform float uT; varying vec3 q; varying vec3 n;
-          void main() {
-            q = position; n = normalMatrix * normal;
-            vec3 p = position; p.xz *= 1.0 + 0.34 * (1.0 - p.y * p.y * 4.0);
-            float a = sin(uT * 0.7 + iSeed.w) * 0.1;
-            p.x += p.y * a;
-            gl_Position = projectionMatrix * viewMatrix * vec4(p + iSeed.xyz + vec3(0.0, sin(uT * 0.5 + iSeed.w) * 0.12, 0.0), 1.0);
-          }`,
-        fragmentShader: `varying vec3 q; varying vec3 n; uniform float uGlowK, uCalm;
-          void main() {
-            float cap = step(0.41, abs(q.y));
-            float ribs = 0.86 + 0.14 * smoothstep(0.1, 0.35, abs(fract(q.y * 9.0) - 0.5));
-            vec3 paper = mix(vec3(0.62, 0.16, 0.1), vec3(1.0, 0.66, 0.3), (0.35 + 0.65 * abs(normalize(n).z)) * (0.45 + 0.55 * uGlowK)) * ribs;
-            gl_FragColor = vec4(mix(paper, vec3(0.1, 0.04, 0.06), cap) * (1.0 - 0.2 * uCalm), 1.0);
+            gl_FragColor = vec4(c${flat ? ' * alpha * (0.35 + 0.65 * uGlowK)' : ''}, ${flat ? '0.0' : 'alpha'});
             #include <colorspace_fragment>
           }`,
       }),
@@ -238,5 +238,6 @@ export class World {
     }
     this.air = undefined;
     this.room = 0;
+    this.map = null;
   }
 }
