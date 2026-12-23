@@ -138,7 +138,7 @@ The usual rules apply. These are the calls ANUN makes where house rules differ:
 | `src/app` | Session, settings, and what is on the screen now |
 | `src/profile` | Levels, medals, statistics, unlocks, the `.anun` file, and `ProfileStorage`: the one interface a cloud save would have to implement |
 | `src/perf` | Performance levels, device guess, frame limiter and slowdown watch. Pure and tested; `src/app/perf.ts` connects them to the settings |
-| `src/scene` | Three.js arena, card artwork, table layout for 2 to 12 players |
+| `src/scene` | Three.js arena, card artwork, table layout for 2 to 12 players: `layout.ts` shares the window between corners, rivals, piles, prompts and hand, so nothing overlaps |
 | `src/ui` | Shared menus: lobby, shelf, table frame, after-match buttons, icons, input |
 | `src/stickers`, `src/audio` | Emoji pack and throwing, synthesized sound |
 | `src/i18n` | `uk.ts` defines the shape; `en.ts` must match it or the build fails |

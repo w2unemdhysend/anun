@@ -8,7 +8,7 @@ import type { StickerRef } from '../stickers/custom';
 import { pinned } from '../stickers/gallery';
 import { stickers } from '../stickers/pack';
 import { Btn, LangSwitch, SoundButton } from './bits';
-import { PerfOffer } from './Performance';
+import { FpsMeter, PerfOffer } from './Performance';
 
 const Tray = () => {
   const tr = t.value.stickers;
@@ -20,8 +20,9 @@ const Tray = () => {
     </button>
   );
   const own = (name: string): string => name || t.value.profile.stickers.own;
+  const box = layout.value!.drawer;
   return (
-    <div class="tray">
+    <div class="tray" style={{ left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, maxHeight: `${box.h}px` }}>
       <div class="tray-grid" role="group" aria-label={t.value.hud.stickers}>
         {pins.map((id, i) => {
           const s = pinned(id, mine.value);
@@ -63,25 +64,56 @@ export const Table = () => {
   if (!l || !room) return null;
   const game = gameOf(room.game);
   const tr = t.value.hud;
+  const { strip, stage, docks, keys } = l;
+  const px = (n: number): string => `${n.toFixed(1)}px`;
+  // One line of prompt and buttons side by side, or prompt above buttons where the strip is tall enough.
+  const pose = strip.h < 72 ? 'in-row' : strip.h < 92 ? 'in-column tight' : 'in-column';
+  const round = game.Corner && <game.Corner />;
   return (
     <>
       <div
-        class={`hud ${l.portrait ? 'portrait' : l.H < 520 ? 'short' : 'wide'}`}
-        style={{ '--side': `${l.hand.x0}px`, '--hand': `${l.hand.budget}px`, '--bottom': `${l.H - l.hand.bottom}px` }}
+        class={`hud ${l.portrait ? 'portrait' : l.short ? 'short' : 'wide'} ${l.compact ? 'compact' : ''}`}
+        style={{
+          '--dock': px(docks[0]!.w),
+          '--dock-h': px(docks[0]!.h),
+          '--dock-y': px(docks[0]!.y),
+          '--btn': px(keys.btn),
+          '--shout': px(keys.shout),
+          '--gap': px(keys.gap),
+          '--stage-x': px(stage.x),
+          '--stage-y': px(stage.y),
+          '--stage-w': px(stage.w),
+          '--stage-h': px(stage.h),
+        }}
       >
         <div class="corner left">
           <Btn tone="ink" cls="square" icon="dots" label={tr.menu} onClick={() => (modal.value = 'leave')} />
           <SoundButton />
-          {game.Corner && <game.Corner />}
+          {!l.short && <span class="print">{round}</span>}
         </div>
         <div class="corner right">
           {settings.value.spam && <Btn tone="ink" cls={`square ${trayOpen.value ? 'on' : ''}`} icon="sticker" label={tr.stickers} onClick={() => (trayOpen.value = !trayOpen.value)} />}
           <LangSwitch />
+          {!l.short && (
+            <span class="print">
+              <FpsMeter />
+            </span>
+          )}
         </div>
+        {/* No height to spare on a phone lying down: the small print moves in above the player's own badge. */}
+        {l.short && (
+          <span class="print low">
+            <FpsMeter />
+            {round}
+          </span>
+        )}
         <game.Arena />
-        <PerfOffer />
+        <div class={`strip ${pose}`} style={{ left: px(strip.x), top: px(strip.y), width: px(strip.w), height: px(strip.h) }}>
+          {game.Prompt && <game.Prompt />}
+          <PerfOffer />
+          <Toast errors={game.text(t.value).errors} />
+        </div>
         {trayOpen.value && <Tray />}
-        <Toast errors={game.text(t.value).errors} />
       </div>
       <game.Result />
     </>

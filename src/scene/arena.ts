@@ -30,7 +30,7 @@ import { pixelRatio, type Plan } from '../perf/tiers';
 import { backCell, drawAtlas, fontsReady } from './cardArt';
 import { atlasTexture, Card3D, CardLayer, cardMaterial, cardUniforms, THICK, type CardMaterial, type Flight } from './cardMesh';
 import { Callout, ContactShade, Particles, Shards, TurnRing } from './effects';
-import { CARD_H, CARD_W, LEAN, pickHand, planHand, solveLayout, type HandPlan, type TableLayout } from './layout';
+import { CARD_H, CARD_W, LEAN, NO_INSET, pickHand, planHand, solveLayout, type HandPlan, type Inset, type TableLayout } from './layout';
 import { light } from './light';
 import { THEME, type BackId, type SkinId, type ThemeId } from './palette';
 import { MOODS, Reaction, type Mood } from './reaction';
@@ -101,6 +101,8 @@ export class Arena {
 
   layout!: TableLayout;
   handPlan: HandPlan = { slots: [], cardW: 0, cardH: 0, rows: 0, top: 0 };
+  /** Parts of the screen the table has to stay clear of: notch, rounded corners, home bar. */
+  inset: () => Inset = () => NO_INSET;
   /** Called after every relayout so the DOM HUD can follow the seats. */
   onLayout: (l: TableLayout) => void = () => {};
   /** Called with the time between two drawn frames. */
@@ -417,7 +419,7 @@ export class Arena {
   resize(): void {
     const W = Math.max(280, this.canvas.clientWidth || innerWidth);
     const H = Math.max(240, this.canvas.clientHeight || innerHeight);
-    this.layout = solveLayout(this.baseCam, W, H, Math.max(1, this.seats - 1));
+    this.layout = solveLayout(this.baseCam, W, H, Math.max(1, this.seats - 1), this.inset());
     this.sizeCanvas();
     const l = this.layout;
     this.camera.copy(this.baseCam);
@@ -566,7 +568,8 @@ export class Arena {
         .copy(spot.pos)
         .addScaledVector(right, u * step * s)
         .addScaledVector(up, lift - u * u * step * tilt * 0.5 * s)
-        .addScaledVector(out, front * 0.026 * s);
+        // A long row stays about as deep as a short one, so it never grows out over the table.
+        .addScaledVector(out, front * Math.min(0.026, 0.3 / n) * s);
       // The back faces the table, the face stays with its owner.
       c.tq.copy(base).multiply(new Quaternion().setFromAxisAngle(Z, -u * tilt)).multiply(TURN);
       c.ts = s;
@@ -610,7 +613,9 @@ export class Arena {
         const d = i - f;
         if (d === 0) {
           grow = Math.max(1.16, Math.min(1.55, (H * (this.layout.portrait ? 0.17 : 0.24)) / plan.cardH));
-          y -= plan.cardH * (0.16 + (grow - 1) * 0.5);
+          // Up and out of the row, but only as far as the space kept free above the hand.
+          y = Math.max(y - plan.cardH * (0.16 + (grow - 1) * 0.5), box.bottom - box.budget - box.lift + (plan.cardH * grow) / 2);
+          y = Math.min(y, box.bottom - (plan.cardH * grow) / 2);
           angle *= 0.3;
           near = 0.42;
           x = Math.max((slot.w * grow) / 2 + 5, Math.min(W - (slot.w * grow) / 2 - 5, x));
@@ -918,12 +923,12 @@ export class Arena {
     const hand = this.hands[seat]!;
     const cards = hand.slice(0, ids.length);
     while (cards.length < ids.length) cards.push(this.spawnAt(seat));
-    const { W, H, portrait } = this.layout;
+    const { W, H, stage } = this.layout;
     const n = ids.length;
     const depth = this.baseCam.near * 3.4;
     const perPx = (2 * depth * Math.tan((this.baseCam.fov * Math.PI) / 360)) / H;
-    const cardW = Math.min(portrait ? 84 : H * 0.17, (W * 0.8) / (1 + (n - 1) * 0.55));
-    const step = Math.min(cardW * 0.82, (W * 0.84 - cardW) / Math.max(1, n - 1));
+    const cardW = Math.min(stage.h * 0.3, W * 0.22, (stage.w * 0.96) / (1 + (n - 1) * 0.42));
+    const step = Math.min(cardW * 0.82, (stage.w * 0.97 - cardW) / Math.max(1, n - 1));
     const state = cards.map((c) => ({ c, id: c.id, face: c.face, local: c.local }));
     await Promise.all(
       cards.map((c, i) => {
@@ -931,7 +936,7 @@ export class Arena {
         c.id = ids[i]!;
         c.face = faceIndex(ids[i]!);
         const u = i - (n - 1) / 2;
-        this.toHandSpace(W / 2 + u * step, H * 0.4 + u * u * 1.2, depth - i * 0.02, c.tp);
+        this.toHandSpace(stage.x + stage.w / 2 + u * step, stage.y + stage.h * 0.36 + Math.min(u * u * 1.2, stage.h * 0.12), depth - i * 0.02, c.tp);
         c.tq.copy(this.baseCam.quaternion).multiply(new Quaternion().setFromAxisAngle(Z, -u * 0.03));
         c.ts = cardW * perPx;
         c.tOcc = i < n - 1 ? Math.min(0.99, step / cardW) : 0;
@@ -1174,8 +1179,8 @@ export class Arena {
     this.shards.update(this.time);
     this.particles.update(dt);
     this.reaction.update(dt, this.time, this.camera);
-    const { W, H, portrait } = this.layout;
-    this.callout.update(dt, this.camera, W, H, Math.min(W * (portrait ? 0.86 : 0.46), 860), portrait ? 0.38 : 0.45);
+    const { W, H, portrait, stage } = this.layout;
+    this.callout.update(dt, this.camera, W, H, Math.min(stage.w * 0.94, stage.h * 2.6, W * (portrait ? 0.86 : 0.46), 860), (stage.y + stage.h * 0.44) / H);
 
     // Behind an opaque screen, or without a context, the game's own clock runs on and nothing is drawn.
     if (this.lost || this.cover === 'covered') return;

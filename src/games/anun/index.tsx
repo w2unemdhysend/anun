@@ -9,7 +9,7 @@ import { DECK_SIZE, decksFor, type Action, type GameEvent, type GameState, type 
 import { mountHand } from './input';
 import { clock, hud, pileAt, prompt, scoreboard } from './state';
 import { AnunArt } from './ui/Cartridge';
-import { Hud, RoundTag } from './ui/Hud';
+import { Hud, Prompt, RoundTag } from './ui/Hud';
 import { RuleCards } from './ui/RuleCards';
 import { Score } from './ui/Score';
 
@@ -22,6 +22,7 @@ export const anun: GameModule<GameState, Action, GameEvent, PlayerView, Rules> =
   note: (d, players) => ({ title: d.games.anun.deck(decksFor(players) * DECK_SIZE), text: d.games.anun.doubleDeck }),
   ruleName: (d, rule) => (d.games.anun.rules as Record<string, { name: string }>)[rule]?.name ?? rule,
   Arena: Hud,
+  Prompt,
   Corner: RoundTag,
   Result: Score,
 

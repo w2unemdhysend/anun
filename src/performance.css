@@ -179,9 +179,10 @@
   grid-template-columns: auto 1fr;
   align-items: center;
   justify-items: start;
-  gap: 9px;
-  padding: 7px 8px calc(5px + var(--d)) 11px;
-  font-size: 11.5px;
+  gap: 6px;
+  padding: 7px 4px calc(5px + var(--d)) 8px;
+  font-size: 11px;
+  letter-spacing: -0.02em;
   text-align: left;
 }
 .slim .perf-presets .auto {
@@ -217,34 +218,6 @@
   .perf-tune .set-row .pips {
     width: 100%;
   }
-  .perf-offer {
-    right: calc(10px + env(safe-area-inset-right, 0px));
-    gap: 9px;
-    padding: 4px 8px 8px 11px;
-  }
-  /* The one free strip on an upright phone: between the last rivals and the player's own plate. */
-  .portrait .perf-offer {
-    top: auto;
-    bottom: calc(var(--bottom) + var(--hand) + 68px);
-  }
-  .perf-offer p {
-    flex: 1;
-    min-width: 0;
-    font-size: 13px;
-  }
-  .perf-offer b {
-    font-size: 12.5px;
-  }
-  .perf-offer .btn {
-    flex: none;
-    min-width: 42px;
-    min-height: 38px;
-    padding-inline: 14px;
-    font-size: 12.5px;
-  }
-  .perf-offer .btn.square {
-    padding-inline: 0;
-  }
 }
 /* Names such as "Збалансований" need the whole key on a phone. */
 @media (max-width: 420px) {
@@ -261,7 +234,18 @@
   .perf-presets .power {
     width: 24px;
   }
-  .perf-offer > .icon {
+}
+/* The narrowest phones: the names alone, whole. */
+@media (max-width: 350px) {
+  .perf-presets button,
+  .slim .perf-presets button,
+  .slim .perf-presets .auto {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    padding-inline: 4px;
+    text-align: center;
+  }
+  .perf-presets .power {
     display: none;
   }
 }
@@ -285,12 +269,19 @@
   background: rgb(20 5 9 / 0.86);
   clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
 }
-/* On a phone lying down the player's plate reaches the very corner. */
-@media (max-height: 519px) {
-  .fps {
-    left: 116px;
-    clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%, 0 7px);
-  }
+/* It keeps a line of its own under the page. */
+:is(.menu, .lobby, .veil):has(~ .fps) {
+  padding-bottom: calc(24px + var(--safe-b));
+}
+/* At the table it is part of the small print under the corner buttons. */
+.print .fps {
+  position: static;
+  padding: 0 7px;
+  line-height: 16px;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+}
+.print.low .fps i {
+  display: none;
 }
 .fps b {
   font: 800 12px/1.2 var(--display);
@@ -302,16 +293,14 @@
 .fps.bad b {
   color: var(--red-l);
 }
+/* Lives in the strip above the hand and never grows past it. */
 .perf-offer {
-  position: fixed;
-  z-index: 35;
-  left: calc(10px + env(safe-area-inset-left, 0px));
-  top: calc(66px + var(--safe-t));
   display: flex;
   align-items: center;
-  gap: 11px;
-  max-width: calc(100vw - 20px);
-  padding: 9px 10px 11px 13px;
+  gap: 5px 11px;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 3px 10px 7px 13px;
   pointer-events: auto;
   color: var(--ink);
   background: linear-gradient(var(--paper) 0 calc(100% - 5px), var(--paper-3) 0);
@@ -323,17 +312,38 @@
 }
 .perf-offer p {
   display: grid;
-  font-size: 14px;
-  line-height: 1.3;
+  min-width: 0;
+  font-size: clamp(12px, 3cqw, 14px);
+  line-height: 1.2;
 }
 .perf-offer b {
-  font: 800 14px/1.2 var(--display);
+  font: 800 clamp(11.5px, 3cqw, 14px) / 1.15 var(--display);
 }
 .perf-offer .btn {
-  min-height: 42px;
+  flex: none;
+  min-height: 0;
+  height: min(42px, 100cqh - 12px);
+  padding-block: 0 var(--d);
 }
 .perf-offer .btn.square {
   width: 42px;
+}
+@container (max-width: 420px) {
+  .perf-offer {
+    gap: 8px;
+  }
+  .perf-offer > .icon {
+    display: none;
+  }
+}
+@container (max-height: 50px) {
+  .perf-offer p span {
+    display: none;
+  }
+  .perf-offer .btn {
+    --d: 3px;
+    padding-inline: 12px;
+  }
 }
 
 /* ------------------------------------------------------------ glass */
@@ -385,7 +395,7 @@
   background: var(--yellow-l);
   clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px);
 }
-:is([data-tier='lite'], [data-tier='low']) :is(.panel, .fx-banner, .news) {
+:is([data-tier='lite'], [data-tier='low']):not([data-peek]) :is(.panel, .fx-banner, .news) {
   box-shadow: 0 0 0 4px var(--ink);
 }
 /* Ultra-Lite: decorations hold their finished pose. What moves is what the game is telling. */

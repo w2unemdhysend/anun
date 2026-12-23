@@ -117,7 +117,9 @@ export interface GameFace<View = unknown, Event = unknown, Rules = unknown> {
   note?(d: Dict, players: number): { title: string; text: string };
   /** The main view, drawn over the 3D table inside the shared frame. */
   Arena(): ComponentChildren;
-  /** An extra label next to the menu button. */
+  /** What the table asks of the player right now. Shown in the strip between the piles and the hand. */
+  Prompt?(): ComponentChildren;
+  /** A line of small print under the menu button. */
   Corner?(): ComponentChildren;
   /** Round and match results. Ends with <AfterMatch /> once the match is over. */
   Result(): ComponentChildren;

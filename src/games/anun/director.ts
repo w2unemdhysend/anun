@@ -97,7 +97,8 @@ export class Director {
     if (!l) return { x: innerWidth / 2, y: innerHeight - 80 };
     const s = l.seats[this.rel(seat) - 1];
     if (s) return { x: s.badge.x + s.badge.w * 0.42, y: s.badge.y + s.badge.h * 0.6 };
-    return l.portrait ? { x: 46, y: l.hand.bottom - l.hand.budget - 34 } : { x: l.hand.x0 * 0.42, y: l.H - 96 };
+    const dock = l.docks[0]!;
+    return l.portrait ? { x: 40, y: dock.y + dock.h / 2 } : { x: dock.x + dock.w * 0.42, y: dock.y + dock.h - 56 };
   }
 
   private handPx(seat: number): { x: number; y: number } {
@@ -272,7 +273,7 @@ export class Director {
 
       case 'skip': {
         const at = this.handPx(e.seat);
-        fx.stamp('skip', at, this.rel(e.seat) === 0 ? 150 : Math.max(64, layout.value!.avatar * 1.5));
+        fx.stamp('skip', at, this.rel(e.seat) === 0 ? Math.min(150, layout.value!.hand.budget * 0.9) : Math.max(44, layout.value!.avatar * 1.4));
         sfx.skip();
         a.impact(0.6);
         a.particles.emit({ at: a.seatPoint(this.rel(e.seat), 0.5), count: 26, colors: ['#ffffff', '#ff6a4d'], sprite: 'shard', speed: 4.5, size: 0.13, life: 0.7 });

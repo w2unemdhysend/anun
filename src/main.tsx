@@ -39,7 +39,7 @@ const App = () => (
     {screen.value === 'game' && <Table />}
     <Modals />
     <NewsPlate />
-    <FpsMeter />
+    {screen.value !== 'game' && <FpsMeter />}
     <FrameDefs />
   </>
 );
@@ -55,6 +55,14 @@ function start(): void {
   live.spam = spam;
 
   arena.onLayout = (l) => void (layout.value = l);
+  // CSS knows the size of the notch and the home bar, the 3D table has to ask.
+  const probe = document.createElement('div');
+  probe.className = 'safe-probe';
+  document.body.append(probe);
+  arena.inset = () => {
+    const c = getComputedStyle(probe);
+    return { t: parseFloat(c.paddingTop) || 0, r: parseFloat(c.paddingRight) || 0, b: parseFloat(c.paddingBottom) || 0, l: parseFloat(c.paddingLeft) || 0 };
+  };
   arena.onFrame = perf.onFrame;
   arena.onContextLost = perf.onContextLost;
 

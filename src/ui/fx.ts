@@ -1,5 +1,6 @@
 import { plan } from '../app/perf';
 import { calm, glow } from '../app/settings';
+import { layout } from '../app/state';
 import { SUITS } from '../scene/palette';
 
 /** Short-lived DOM effects drawn above the 3D table. */
@@ -13,14 +14,27 @@ type Point = { x: number; y: number };
 /** Large see-through flashes repaint most of the screen: they go with Eye-Comfort, with the glow, and with light presets. */
 const noFlash = (): boolean => calm.value || glow.value === 0 || plan.value.detail < 2;
 
-function spawn(cls: string, html: string, at: Point, frames: Keyframe[], ms: number, easing = 'ease-out'): void {
+/** The free middle of the table. Big words and wheels stay inside it, so they never cover a face or a hand. */
+const stage = (): { x: number; y: number; w: number; h: number } => layout.value?.stage ?? { x: innerWidth * 0.1, y: innerHeight * 0.2, w: innerWidth * 0.8, h: innerHeight * 0.5 };
+
+/** The largest type size at which every word fits `room` pixels, on one line if that stays readable. */
+const fit = (text: string, room: number, most: number): number => {
+  const one = room / (text.length * 0.8);
+  const word = room / (Math.max(...text.split(' ').map((w) => w.length)) * 0.8);
+  return Math.max(14, Math.min(most, one >= Math.min(most, 24) ? one : Math.min(word, 24)));
+};
+
+function spawn(cls: string, html: string, at: Point, frames: Keyframe[], ms: number, easing = 'ease-out', vars: Record<string, number> = {}): void {
   if (!root || document.hidden) return;
   const el = document.createElement('div');
   el.className = cls;
   el.innerHTML = html;
-  el.style.left = `${at.x}px`;
-  el.style.top = `${at.y}px`;
+  for (const [name, value] of Object.entries(vars)) el.style.setProperty(name, `${value}px`);
   root.append(el);
+  // Words over a seat at the rim move inwards rather than run off the screen.
+  const half = cls.startsWith('fx-float') ? el.offsetWidth / 2 + 6 : 0;
+  el.style.left = `${half ? Math.max(half, Math.min(innerWidth - half, at.x)) : at.x}px`;
+  el.style.top = `${half ? Math.max(48, at.y) : at.y}px`;
   el.animate(frames, { duration: ms, easing, fill: 'forwards' }).finished.then(
     () => el.remove(),
     () => el.remove(),
@@ -42,10 +56,12 @@ const steady = (pose = ''): Keyframe[] => [
 export function banner(text: string, tone: 'red' | 'blue' | 'green' | 'yellow' | 'ink' = 'red', ms = 1050): void {
   // Steady banners hold their place, so a new one takes over instead of printing over the old.
   if (calm.value) root?.querySelectorAll('.fx-banner').forEach((b) => b.remove());
+  const s = stage();
+  const type = fit(text, s.w * 0.86, Math.min(66, s.h * 0.2));
   spawn(
     `fx-banner tone-${tone}`,
     `<span>${escape(text)}</span>`,
-    { x: innerWidth / 2, y: innerHeight * 0.3 },
+    { x: s.x + s.w / 2, y: s.y + Math.max(type * 1.1 + 12, s.h * 0.26) },
     calm.value ? steady('skewX(-12deg)') : [
       { transform: `${C} scaleX(0) skewX(-12deg)`, opacity: 1 },
       { transform: `${C} scaleX(1.06) skewX(-12deg)`, opacity: 1, offset: 0.16 },
@@ -54,6 +70,8 @@ export function banner(text: string, tone: 'red' | 'blue' | 'green' | 'yellow' |
       { transform: `${C} scaleX(1.2) scaleY(0) skewX(-12deg)`, opacity: 0 },
     ],
     ms,
+    'ease-out',
+    { '--room': s.w, '--type': type },
   );
 }
 
@@ -109,6 +127,9 @@ const sector = (i: number, r: number): string => {
 /** Four-sector wheel spins over the pile and collapses into the chosen colour. */
 export function wheel(color: number, at: Point, ms: number): void {
   const turn = 720 - color * 90 + 45;
+  const s = stage();
+  // As wide as the way from the pile to the nearest edge of the stage.
+  const size = Math.max(96, Math.min(270, innerHeight * 0.27, 1.8 * Math.min(at.x - s.x, s.x + s.w - at.x, at.y - s.y, s.y + s.h - at.y)));
   const parts = [0, 1, 2, 3].map((i) => `<path d="${sector(i, 54)}" fill="${SUITS[i]!.base}" stroke="#fff7e8" stroke-width="4" stroke-linejoin="round"/>`).join('');
   spawn(
     'fx-wheel',
@@ -122,6 +143,7 @@ export function wheel(color: number, at: Point, ms: number): void {
     ],
     ms * 1.2,
     'cubic-bezier(.25,.7,.3,1)',
+    { '--room': size },
   );
   if (noFlash()) return;
   const tone = SUITS[color]!;
@@ -134,10 +156,12 @@ export function wheel(color: number, at: Point, ms: number): void {
 }
 
 export function verdict(text: string, guilty: boolean): void {
+  const s = stage();
+  const type = fit(text, s.w * 0.72, Math.min(74, s.h * 0.24));
   spawn(
     `fx-verdict ${guilty ? 'guilty' : 'honest'}`,
     `<span>${escape(text)}</span>`,
-    { x: innerWidth / 2, y: innerHeight * 0.6 },
+    { x: s.x + s.w / 2, y: s.y + s.h - type * 1.5 },
     calm.value ? steady('rotate(-5deg)') : [
       { transform: `${C} scale(4) rotate(-20deg)`, opacity: 0 },
       { transform: `${C} scale(.92) rotate(-7deg)`, opacity: 1, offset: 0.12 },
@@ -147,6 +171,7 @@ export function verdict(text: string, guilty: boolean): void {
     ],
     1750,
     'cubic-bezier(.2,.8,.3,1)',
+    { '--type': type },
   );
 }
 

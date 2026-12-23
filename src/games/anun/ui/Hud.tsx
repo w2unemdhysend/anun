@@ -57,7 +57,7 @@ const Badge = ({ seat, self }: { seat: number; self?: boolean }) => {
   return (
     <Tag
       type={Tag === 'button' ? 'button' : undefined}
-      class={`badge ${self ? 'self' : ''} ${active ? 'active' : ''} ${aiming ? 'aim' : ''} ${exposed ? 'exposed' : ''} ${s.online ? '' : 'away'}`}
+      class={`badge ${self ? 'self' : l.shape} ${active ? 'active' : ''} ${aiming ? 'aim' : ''} ${exposed ? 'exposed' : ''} ${s.online ? '' : 'away'}`}
       style={spot ? { left: px(spot.badge.x), top: px(spot.badge.y), '--a': px(l.avatar) } : undefined}
       aria-label={`${s.name}, ${t.value.common.cards(n)}${s.online ? '' : `, ${tr.waiting}`}`}
       onClick={aiming ? () => chooseTarget(seat) : exposed ? () => catchThem(seat) : undefined}
@@ -66,7 +66,7 @@ const Badge = ({ seat, self }: { seat: number; self?: boolean }) => {
       <span class={`badge-head f-${s.frame} ${self || active ? '' : 'still'}`}>
         <span class="badge-face">
           <Avatar avatar={s.avatar} picture={pictures.value[s.id]} />
-          {aiming && <Icon name="target" />}
+          {(aiming || exposed) && <Icon name="target" />}
           {!s.online && <Icon name="offline" />}
           {s.bot && !self && (
             <i class="badge-bot">
@@ -77,7 +77,7 @@ const Badge = ({ seat, self }: { seat: number; self?: boolean }) => {
         <Frame id={s.frame} />
         {active && <TurnFrame />}
       </span>
-      <span class={`badge-count ${n === 1 ? 'one' : ''}`}>
+      <span class={`badge-count ${n === 1 ? 'one' : n > 9 ? 'many' : ''}`}>
         <b key={n}>{n}</b>
         {view.rules.format === 'classic' && <small>{view.scores[seat]}</small>}
       </span>
@@ -94,7 +94,7 @@ const Wheel = ({ onPick, onCancel, title }: { onPick: (c: Color) => void; onCanc
   const order: Color[] = [0, 1, 3, 2];
   const paths = ['M50 50H3A47 47 0 0 1 50 3z', 'M50 50V3A47 47 0 0 1 97 50z', 'M50 50H97A47 47 0 0 1 50 97z', 'M50 50V97A47 47 0 0 1 3 50z'];
   return (
-    <div class="wheel-veil" onClick={(e) => e.target === e.currentTarget && onCancel?.()}>
+    <div class="wheel-veil" onClick={(e) => !(e.target as Element).closest('svg, button') && onCancel?.()}>
       <div class="wheel" role="group" aria-label={title}>
         <h2>{title}</h2>
         <svg viewBox="-4 -4 108 108">
@@ -134,7 +134,6 @@ const Wheel = ({ onPick, onCancel, title }: { onPick: (c: Color) => void; onCanc
   );
 };
 
-/** What the table is asking for right now, above the hand. */
 const Ask = () => {
   const h = hud.value!;
   const v = h.view;
@@ -143,8 +142,10 @@ const Ask = () => {
   if (prompt.value?.kind === 'target') {
     return (
       <div class="ask">
-        <h2>{tr.pickTarget}</h2>
-        <div>
+        <div class="ask-say">
+          <h2>{tr.pickTarget}</h2>
+        </div>
+        <div class="ask-keys">
           <Btn tone="ink" onClick={() => (prompt.value = null)}>
             {t.value.common.cancel}
           </Btn>
@@ -158,9 +159,11 @@ const Ask = () => {
     const canAnswer = v.hand.some((id) => canStack(v, id));
     return (
       <div class="ask hot">
-        <h2>{bold ? tr.challengeTitle(seats[v.challengeable]?.name ?? '') : tr.penaltyTitle(v.stack)}</h2>
-        {canAnswer && <p>{tr.stackHint}</p>}
-        <div>
+        <div class="ask-say">
+          <h2>{bold ? tr.challengeTitle(seats[v.challengeable]?.name ?? '') : tr.penaltyTitle(v.stack)}</h2>
+          {canAnswer && <p>{tr.stackHint}</p>}
+        </div>
+        <div class="ask-keys">
           {bold && (
             <Btn tone="blue" icon="eye" onClick={challenge}>
               {tr.challenge}
@@ -177,7 +180,7 @@ const Ask = () => {
     const id = v.drawn;
     return (
       <div class="ask">
-        <div>
+        <div class="ask-keys">
           {!mustPlayDrawn(v, v.hand) && (
             <Btn tone="paper" icon="cards" onClick={keep}>
               {tr.keep}
@@ -207,10 +210,19 @@ const Hint = () => {
   return <div class="hint">{matchMedia('(pointer: coarse)').matches ? tx.value.table.hintTouch : tx.value.table.hintMouse}</div>;
 };
 
-/** Round counter of a long match, next to the menu button. */
+/** What the table is asking for right now, or a first hint, above the hand. */
+export const Prompt = () =>
+  hud.value && lobby.value ? (
+    <>
+      <Ask />
+      <Hint />
+    </>
+  ) : null;
+
+/** Round counter of a long match, under the menu button. */
 export const RoundTag = () => {
   const v = hud.value?.view;
-  if (v?.rules.format !== 'classic' || !layout.value || layout.value.W < 900) return null;
+  if (v?.rules.format !== 'classic') return null;
   return (
     <span class="round-tag">
       <b>{tx.value.table.round(v.round)}</b>
@@ -236,6 +248,12 @@ export const Hud = () => {
   const suit = SUITS[h.color]!;
   const top = v.discard[v.discard.length - 1];
   const wildTop = top !== undefined && colorOf(top) === null;
+  const within = (n: number, least: number, most: number): number => Math.max(least, Math.min(most, n));
+  // Everything on the piles grows and shrinks with the table, so it never reaches the rivals' cards.
+  const chip = wildTop ? within(l.ppu * 0.5, 20, 44) : within(l.ppu * 0.36, 16, 30);
+  const heat = Math.min(1, h.stack / 16);
+  const alarm = within(l.ppu * (0.5 + 0.24 * heat), 20, 62);
+  const alarmHalf = alarm * 0.38 * (1 + String(h.stack).length) + 8;
   return (
     <>
       {v.counts.map((_, i) => i !== v.me && <Badge key={room.seats[i]?.id ?? i} seat={i} />)}
@@ -245,12 +263,12 @@ export const Hud = () => {
         <i>{h.pile}</i>
       </button>
       {!over && h.turn >= 0 && v.phase !== 'openingColor' && (
-        <span key={h.color} class={`suit-chip ${wildTop ? 'loud' : ''}`} style={{ left: px(l.centre.x), top: px(l.centre.y + l.ppu * 0.74), background: suit.base, color: '#fffaf0', '--deep': suit.deep }} aria-label={tx.value.colors[h.color]}>
-          <SuitMark c={h.color} size={wildTop ? 20 : 15} />
+        <span key={h.color} class={`suit-chip ${wildTop ? 'loud' : ''}`} style={{ left: px(l.centre.x), top: px(l.centre.y + l.ppu * 0.72), width: px(chip), height: px(chip), background: suit.base, color: '#fffaf0', '--deep': suit.deep }} aria-label={tx.value.colors[h.color]}>
+          <SuitMark c={h.color} size={chip * 0.54} />
         </span>
       )}
       {h.stack > 0 && (
-        <span key={h.stack} class="danger" style={{ left: px(l.centre.x + l.ppu * 0.78), top: px(l.centre.y - l.ppu * 0.5), '--heat': Math.min(1, h.stack / 16) }}>
+        <span key={h.stack} class="danger" style={{ left: px(Math.min(l.centre.x + l.ppu * 0.72, l.zone.x + l.zone.w - alarmHalf)), top: px(l.centre.y - l.ppu * 0.5), fontSize: px(alarm) }}>
           +{h.stack}
         </span>
       )}
@@ -280,8 +298,6 @@ export const Hud = () => {
         )}
       </div>
 
-      <Ask />
-      <Hint />
       {prompt.value?.kind === 'color' && <Wheel title={tr.pickColor} onPick={chooseColor} onCancel={() => (prompt.value = null)} />}
       {v.phase === 'openingColor' && mine && <Wheel title={tr.pickColorFirst} onPick={chooseColor} />}
     </>

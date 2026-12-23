@@ -2,6 +2,7 @@ import { useEffect } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
 import { news, progress, reward, type News } from '../app/profile';
 import { t } from '../app/settings';
+import { layout, screen } from '../app/state';
 import type { BackId, ThemeId } from '../scene/palette';
 import type { FrameId, TitleId } from '../profile/cosmetics';
 import { rankOf } from '../profile/level';
@@ -45,7 +46,7 @@ const Item = ({ n }: { n: News }) => {
   );
 };
 
-/** New medals and levels, one at a time at the edge of the screen. Never takes a click away from the game. */
+/** New medals and levels, one at a time at the edge of the screen; at the table in the free middle, clear of the rivals. Never takes a click away from the game. */
 export const NewsPlate = () => {
   const n = news.value[0];
   useEffect(() => {
@@ -54,8 +55,9 @@ export const NewsPlate = () => {
     const id = setTimeout(() => (news.value = news.value.slice(1)), SHOWN);
     return () => clearTimeout(id);
   }, [n?.at]);
+  const free = screen.value === 'game' ? layout.value?.stage : null;
   return n ? (
-    <div class={`news ${n.kind}`} role="status" key={n.at}>
+    <div class={`news ${n.kind}`} role="status" key={n.at} style={free ? { '--top': `${free.y}px`, '--mid': `${free.x + free.w / 2}px`, '--room': `${free.w}px` } : undefined}>
       <Item n={n} />
     </div>
   ) : null;

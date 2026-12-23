@@ -30,6 +30,8 @@
   --pop: cubic-bezier(0.2, 1.5, 0.4, 1);
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
   transition: --glow 0.18s linear;
 }
 
@@ -106,6 +108,13 @@ em {
   width: 100%;
   height: 100%;
   touch-action: none;
+}
+/* Lets the 3D table read the same insets. */
+.safe-probe {
+  position: fixed;
+  visibility: hidden;
+  pointer-events: none;
+  padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
 }
 #fx,
 #spam {
@@ -231,10 +240,10 @@ em {
   gap: 6px;
 }
 .corner.left {
-  left: 10px;
+  left: calc(10px + var(--safe-l));
 }
 .corner.right {
-  right: 10px;
+  right: calc(10px + var(--safe-r));
 }
 
 .avatar {
@@ -283,11 +292,12 @@ em {
 
 .pips {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 .pips button {
   flex: 1 1 auto;
-  min-width: 0;
+  min-width: max-content;
   min-height: 34px;
   padding: 4px 6px;
   font: 700 clamp(9.5px, 0.72vw, 12px)/1.1 var(--display);
@@ -315,16 +325,20 @@ em {
 
 /* ------------------------------------------------------------ menu */
 
+/* They scroll away with the page instead of covering it. */
+.menu > .corner {
+  position: absolute;
+}
 .menu {
   position: fixed;
   inset: 0;
   z-index: 10;
   display: grid;
   grid-template-rows: auto auto auto auto;
-  align-content: center;
+  align-content: safe center;
   justify-items: center;
   gap: clamp(12px, 2.6vh, 28px);
-  padding: calc(16px + var(--safe-t)) 18px calc(14px + var(--safe-b));
+  padding: calc(16px + var(--safe-t)) calc(18px + var(--safe-r)) calc(14px + var(--safe-b)) calc(18px + var(--safe-l));
   overflow: auto;
   background: radial-gradient(ellipse at 50% 42%, rgb(33 9 14 / 0.1), rgb(33 9 14 / 0.72) 78%);
 }
@@ -527,10 +541,10 @@ form.big .btn {
   inset: 0;
   z-index: 10;
   display: grid;
-  grid-template: auto auto minmax(0, 1fr) auto / minmax(330px, 26vw) minmax(0, 1fr);
+  grid-template: auto auto minmax(0, 1fr) auto / clamp(330px, 26vw, 560px) minmax(0, 1fr);
   grid-template-areas: 'top top' 'crew shelf' 'crew board' 'foot foot';
   gap: 12px 16px;
-  padding: calc(12px + var(--safe-t)) 18px calc(12px + var(--safe-b));
+  padding: calc(12px + var(--safe-t)) calc(18px + var(--safe-r)) calc(12px + var(--safe-b)) calc(18px + var(--safe-l));
   background: linear-gradient(rgb(33 9 14 / 0.72), rgb(33 9 14 / 0.82));
 }
 .lobby-top {
@@ -540,10 +554,12 @@ form.big .btn {
   gap: 14px;
 }
 .lobby-top .btn.leave {
+  flex: none;
   width: 48px;
   padding-inline: 0;
 }
 .lobby-tools {
+  flex: none;
   display: flex;
   gap: 6px;
   margin-left: auto;
@@ -638,12 +654,13 @@ form.big .btn {
   overflow: auto;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(58px, 1fr);
+  grid-auto-rows: minmax(58px, 92px);
   gap: 7px;
   scrollbar-width: thin;
   scrollbar-color: var(--ink-3) transparent;
 }
 .seat {
+  container: seat / inline-size;
   position: relative;
   display: flex;
   align-items: center;
@@ -678,6 +695,7 @@ form.big .btn {
   flex: 1;
   min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 3px;
   justify-items: start;
 }
@@ -726,8 +744,10 @@ form.big .btn {
   font-weight: 650;
 }
 .level span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
   margin-right: 2px;
 }
 .level.l1 {
@@ -767,6 +787,43 @@ form.big .btn {
   .seat-kick {
     opacity: 1;
   }
+  .seat:has(.seat-kick) .seat-info b {
+    max-width: calc(100% - 20px);
+  }
+}
+/* A narrow tile drops what repeats: the card back first, then the marks around the level's name. */
+@container seat (max-width: 214px) {
+  .seat-back {
+    display: none;
+  }
+}
+@container seat (max-width: 184px) {
+  .level {
+    padding-inline: 5px;
+    font-size: 11px;
+  }
+  .level > :is(.icon, i) {
+    display: none;
+  }
+  .level span {
+    margin: 0;
+  }
+}
+@container seat (max-width: 150px) {
+  .seat-face {
+    width: 36px;
+    height: 36px;
+    margin-inline: 2px 0;
+  }
+  .seat-info b {
+    font-size: 13px;
+  }
+  .seat-info small {
+    font-size: 11.5px;
+  }
+  .level {
+    font-size: 10.5px;
+  }
 }
 .seat.free {
   padding: 0;
@@ -792,6 +849,7 @@ form.big .btn {
 
 .board {
   grid-area: board;
+  container: board / inline-size;
   min-height: 0;
   margin-top: 46px;
   padding: 14px;
@@ -807,6 +865,22 @@ form.big .btn {
   grid-auto-rows: minmax(min-content, 1fr);
   gap: 12px;
   min-height: 100%;
+}
+/* As many columns as the board itself has room for, whatever stands next to it. */
+@container board (max-width: 799px) {
+  .rules {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container board (max-width: 559px) {
+  .rules {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container board (max-width: 299px) {
+  .rules {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .rule {
   --face: var(--red);
@@ -845,6 +919,7 @@ form.big .btn {
 }
 .rule-art {
   pointer-events: none;
+  position: relative;
   flex: 1;
   min-height: 104px;
   display: grid;
@@ -863,9 +938,14 @@ form.big .btn {
     filter: brightness(1.6);
   }
 }
+/* Out of the flow: the picture takes the height that is left, it never demands more. */
 .rule-art .diagram {
+  position: absolute;
+  inset: 0;
+  width: 100%;
   height: 100%;
   max-height: 190px;
+  margin: auto;
 }
 .rule h3 {
   pointer-events: none;
@@ -979,7 +1059,8 @@ form.big .btn {
   --edge: var(--red-d);
   --lite: var(--red-l);
   position: relative;
-  flex: 1 0 264px;
+  container: cart / inline-size;
+  flex: 1 0 min(264px, 78vw);
   max-width: 420px;
   height: 142px;
   padding-bottom: 20px;
@@ -1070,6 +1151,29 @@ form.big .btn {
 .cart-plate h3 {
   font-size: 15px;
   line-height: 1.1;
+}
+@container cart (max-width: 240px) {
+  .cart-plate {
+    max-width: 88%;
+  }
+  .cart-plate h3 {
+    font-size: 13px;
+  }
+}
+@container cart (max-width: 200px) {
+  .cart-tag {
+    display: none;
+  }
+  .cart-plate {
+    padding: 4px 8px 4px 6px;
+  }
+  .cart-plate h3 {
+    font-size: 11px;
+  }
+  .cart-seats {
+    padding: 3px 6px 4px 10px;
+    font-size: 10.5px;
+  }
 }
 .cart-plate p {
   margin-top: 2px;
@@ -1274,16 +1378,50 @@ form.big .btn {
 .wheel-veil {
   pointer-events: auto;
 }
+/* Small print under the corner buttons: round of the match, frame rate. */
+.print {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 1px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.corner.right .print {
+  left: auto;
+  right: 1px;
+}
+.print.low {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  top: calc(var(--dock-y) + 1px);
+  left: calc(7px + var(--safe-l));
+  max-width: calc(var(--dock) - 8px);
+}
 .round-tag {
-  align-self: center;
-  margin-left: 6px;
-  display: grid;
-  font: 750 13px/1.2 var(--display);
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font: 750 12px/1.2 var(--display);
   text-shadow: 0 2px 0 var(--ink), 0 0 10px var(--ink);
 }
 .round-tag small {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--yellow-l);
+}
+.compact .corner .print {
+  top: calc(100% + 1px);
+}
+.compact .round-tag {
+  gap: 4px;
+  font-size: 10.5px;
+  letter-spacing: -0.02em;
+}
+.compact .round-tag small {
+  font-size: 9.5px;
 }
 
 .badge {
@@ -1301,23 +1439,25 @@ form.big .btn {
   left: 0;
   top: 0;
   max-width: 100%;
-  height: calc(var(--a) * 0.36);
+  --name: max(14px, calc(var(--a) * 0.36));
+  height: var(--name);
   padding: 0 calc(var(--a) * 0.14) 0 calc(var(--a) * 0.1);
   font-weight: 700;
-  font-size: max(11.5px, calc(var(--a) * 0.215));
-  line-height: calc(var(--a) * 0.36);
+  font-size: max(11px, calc(var(--a) * 0.215));
+  line-height: var(--name);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   background: var(--ink);
   clip-path: polygon(0 0, 100% 0, calc(100% - var(--a) * 0.1) 100%, 0 100%);
 }
+/* A little smaller than its place, so that an ornate frame still ends inside the badge. */
 .badge-head {
   position: absolute;
-  left: 0;
-  bottom: 0;
-  width: var(--a);
-  height: var(--a);
+  left: calc(var(--a) * 0.05);
+  bottom: calc(var(--a) * 0.04);
+  width: calc(var(--a) * 0.93);
+  height: calc(var(--a) * 0.93);
 }
 .badge-face {
   position: absolute;
@@ -1339,12 +1479,12 @@ form.big .btn {
   position: absolute;
   left: 4%;
   bottom: 4%;
-  padding: 2px;
+  padding: calc(var(--a) * 0.03);
   background: var(--ink);
 }
 .badge-bot .icon {
-  width: max(9px, calc(var(--a) * 0.17));
-  height: max(9px, calc(var(--a) * 0.17));
+  width: max(7px, calc(var(--a) * 0.19));
+  height: max(7px, calc(var(--a) * 0.19));
 }
 .badge-count {
   position: absolute;
@@ -1374,6 +1514,41 @@ form.big .btn {
 }
 .badge-count.one small {
   color: #fff;
+}
+/* Narrow upright screens: the count sits on the corner of the face. */
+.badge.tall {
+  width: calc(var(--a) * 1.4);
+}
+.badge.tall .badge-count {
+  width: calc(var(--a) * 0.54);
+  min-height: calc(var(--a) * 0.62);
+}
+.badge.tall .many b {
+  font-size: calc(var(--a) * 0.28);
+  letter-spacing: -0.04em;
+}
+/* Low wide screens: face on the left, name over count on the right. */
+.badge.flat {
+  width: calc(var(--a) * 2.5);
+  height: calc(var(--a) * 1.04);
+}
+.badge.flat .badge-name {
+  --name: calc(var(--a) * 0.46);
+  left: calc(var(--a) * 1.05);
+  max-width: calc(var(--a) * 1.45);
+  font-size: clamp(9.5px, calc(var(--a) * 0.3), 13px);
+}
+.badge.flat .badge-count {
+  left: calc(var(--a) * 1.1);
+  right: auto;
+  bottom: calc(var(--a) * 0.04);
+  width: auto;
+  min-width: calc(var(--a) * 0.6);
+  min-height: calc(var(--a) * 0.46);
+  padding: 0 calc(var(--a) * 0.1);
+  grid-auto-flow: column;
+  align-items: center;
+  gap: calc(var(--a) * 0.1);
 }
 @keyframes count {
   from {
@@ -1453,21 +1628,32 @@ form.big .btn {
   }
 }
 
+/* The player's own corner: badge at the bottom, whose turn it is right above. */
 .own {
   position: absolute;
-  left: 18px;
-  bottom: calc(var(--bottom) + 8px);
+  left: calc(10px + var(--safe-l));
+  top: var(--dock-y);
+  width: calc(var(--dock) - 12px);
+  height: var(--dock-h);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 7px;
+  padding-bottom: 5px;
 }
 .badge.self {
   position: relative;
-  --a: min(94px, calc((var(--side) - 30px) / 1.72));
+  flex: none;
+  --a: min(118px, calc((var(--dock) - 16px) / 1.72), calc((var(--dock-h) - 40px) / 1.34));
 }
 .own-turn {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + 8px);
+  order: -1;
+  max-width: 100%;
   padding: 5px 14px 6px 10px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--ink);
   background: var(--yellow);
   font: 800 15px/1.1 var(--display);
@@ -1477,16 +1663,24 @@ form.big .btn {
 
 .acts {
   position: absolute;
-  right: 14px;
-  bottom: calc(var(--bottom) + 8px);
-  width: calc(var(--side) - 26px);
-  max-width: 236px;
-  display: grid;
-  justify-items: stretch;
-  gap: 9px;
+  right: calc(10px + var(--safe-r));
+  top: var(--dock-y);
+  width: calc(var(--dock) - 12px);
+  height: var(--dock-h);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--gap);
+  padding-bottom: 5px;
 }
+/* Exactly as tall as the layout has reserved. A long label takes a second line instead of more room. */
 .acts .btn {
-  min-height: 54px;
+  flex: none;
+  height: var(--btn);
+  min-height: 0;
+  padding: 3px 10px calc(3px + var(--d));
+  font-size: clamp(11px, calc(var(--dock) * 0.066), 15px);
+  text-wrap: balance;
   animation: seat-in 0.24s var(--pop);
 }
 .acts .btn.urge {
@@ -1502,19 +1696,21 @@ form.big .btn {
   animation: urge 0.32s ease-in-out infinite alternate;
 }
 .shout-box {
+  flex: none;
   display: grid;
+  height: var(--shout);
 }
 .shout-box.ready {
   filter: drop-shadow(0 0 calc(17px * var(--glow)) rgb(255 176 58 / calc(0.9 * var(--glow))));
 }
 .shout {
   position: relative;
-  min-height: 74px;
-  padding: 6px 10px 14px;
+  min-width: 0;
+  padding: 4px 8px 12px;
   background: linear-gradient(#5b3a38 0 calc(100% - 8px), #33191b 0);
   clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
   color: #b0918a;
-  font: 900 25px/1 var(--display);
+  font: 900 clamp(16px, calc(var(--shout) * 0.35), 27px) / 1 var(--display);
   transition: color 0.15s;
 }
 .shout.said {
@@ -1580,26 +1776,23 @@ form.big .btn {
   translate: -50% -50%;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
   border: 3px solid var(--paper);
   box-shadow: 0 3px 0 var(--deep), 0 0 calc(20px * var(--glow)) calc(3px * var(--glow)) rgb(255 255 255 / calc(0.45 * var(--glow)));
   border-radius: 7px;
   animation: seat-in 0.34s var(--pop);
 }
 .suit-chip.loud {
-  width: 40px;
-  height: 40px;
   border-width: 4px;
   border-radius: 10px;
 }
 .danger {
   position: absolute;
   translate: -50% -50%;
-  padding: 4px 14px 8px;
-  font: 900 calc(34px + 20px * var(--heat)) / 1 var(--display);
+  font-family: var(--display);
+  font-weight: 900;
+  line-height: 1;
   color: #fff;
-  -webkit-text-stroke: 9px var(--red-d);
+  -webkit-text-stroke: 0.18em var(--red-d);
   paint-order: stroke fill;
   filter: drop-shadow(0 4px 0 var(--ink)) drop-shadow(0 0 calc(16px * var(--glow)) rgb(255 59 46 / calc(0.9 * var(--glow))));
   animation: danger-in 0.34s var(--pop), danger 0.14s linear 0.34s 4 alternate;
@@ -1619,18 +1812,21 @@ form.big .btn {
   }
 }
 
-.ask {
+/* The strip between the piles and the hand. One thing at a time: a note stands in for the question, the question for a hint. */
+.strip {
   position: absolute;
-  left: 50%;
-  bottom: calc(var(--bottom) + var(--hand) + 12px);
-  translate: -50% 0;
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  width: max-content;
-  max-width: calc(100vw - 2 * var(--side) + 60px);
-  text-align: center;
-  animation: ask-in 0.26s var(--pop);
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px 12px;
+}
+.strip.in-column {
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.ask {
+  display: contents;
 }
 @keyframes ask-in {
   from {
@@ -1638,63 +1834,125 @@ form.big .btn {
     opacity: 0;
   }
 }
-.ask h2 {
-  padding: 8px 20px 9px;
-  font-size: 18px;
+.ask-say {
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 20px 7px;
+  text-align: center;
   background: var(--ink);
   clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  animation: ask-in 0.26s var(--pop);
 }
-.ask.hot h2 {
+.ask.hot .ask-say {
   background: var(--red-d);
 }
-.ask > div {
-  display: flex;
-  gap: 10px;
+.ask h2 {
+  font-size: clamp(12px, 2.6cqw, 18px);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.ask .btn {
-  min-height: 58px;
-  min-width: 176px;
-  font-size: 16px;
+.in-row .ask h2 {
+  white-space: normal;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
-.ask p,
-.hint {
+.ask p {
+  margin-top: 1px;
   font-weight: 600;
-  font-size: 15px;
+  font-size: clamp(11px, 2.1cqw, 14px);
+  line-height: 1.2;
+}
+.in-row .ask-say {
+  padding: 4px 16px 5px;
+}
+.tight .ask p {
+  display: none;
+}
+.ask-keys {
+  order: 2;
+  flex: none;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+  animation: ask-in 0.3s var(--pop);
+}
+.ask-keys .btn {
+  min-width: min(170px, 34cqw);
+  min-height: 0;
+  height: 46px;
+  padding: 3px 14px calc(3px + var(--d));
+  font-size: clamp(11.5px, 2.6cqw, 15px);
+  text-wrap: balance;
+}
+.in-row .ask-keys .btn {
+  height: min(52px, 100cqh - 4px);
+  min-width: min(150px, 19cqw);
+  padding-inline: 12px;
+}
+.in-row .ask-keys {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+/* A short row: the question on two lines, the buttons without pictures. */
+@container (max-width: 720px) {
+  .in-row .ask p {
+    display: none;
+  }
+  .in-row .ask-say {
+    padding-inline: 12px;
+  }
+}
+@container (max-width: 420px) {
+  .in-row .ask h2 {
+    font-size: 11.5px;
+    line-height: 1.12;
+  }
+  .in-row .ask-keys {
+    gap: 5px;
+  }
+  .in-row .ask-keys .btn {
+    padding-inline: 6px;
+    font-size: 10px;
+    letter-spacing: -0.02em;
+  }
+  .in-row .ask-keys .icon {
+    display: none;
+  }
+}
+.tight .toast,
+.in-row .toast {
+  padding: 4px 13px 6px;
+}
+.hint {
+  max-width: 100%;
+  text-align: center;
+  text-wrap: balance;
+  font-weight: 600;
+  font-size: clamp(12.5px, 2.6cqw, 15px);
   text-shadow: 0 1px 0 var(--ink), 0 0 8px var(--ink), 0 0 14px var(--ink);
 }
-.hint {
-  position: absolute;
-  left: 50%;
-  bottom: calc(var(--bottom) + var(--hand) + 52px);
-  translate: -50% 0;
-  width: max-content;
-  max-width: 92vw;
-  text-align: center;
-}
 .toast {
-  position: absolute;
-  left: 50%;
-  bottom: calc(var(--bottom) + var(--hand) + 74px);
-  translate: -50% 0;
-  z-index: 3;
-  padding: 9px 18px 11px;
-  width: max-content;
-  max-width: 90vw;
+  order: 1;
+  min-width: 0;
+  max-width: 100%;
+  padding: 7px 16px 9px;
   text-align: center;
-  font: 700 14px/1.25 var(--display);
+  text-wrap: balance;
+  font: 700 clamp(12px, 2.6cqw, 14px) / 1.2 var(--display);
   color: var(--ink);
   background: var(--yellow);
   clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
   animation: toast 1.9s both;
 }
-.wide .ask ~ .toast {
-  bottom: calc(var(--bottom) + var(--hand) + 178px);
-}
-.portrait .ask ~ .toast {
-  bottom: calc(var(--bottom) + var(--hand) + 192px);
-}
-.short .ask ~ .toast {
-  bottom: calc(var(--bottom) + var(--hand) + 112px);
+.strip:has(.toast) :is(.ask-say, .hint, .perf-offer),
+.strip:has(.ask) :is(.hint, .perf-offer),
+.strip:has(.perf-offer) .hint {
+  display: none;
 }
 @keyframes toast {
   0% {
@@ -1720,26 +1978,25 @@ form.big .btn {
   }
 }
 
+/* Left, top, width and the most height come from the layout: over the felt, never over a badge or the hand. */
 .tray {
   position: absolute;
   z-index: 4;
-  right: 10px;
-  top: calc(66px + var(--safe-t));
   display: flex;
   flex-direction: column;
-  padding: 9px 5px 0 9px;
+  padding: 8px 4px 0 8px;
   background: var(--paper);
-  border-radius: 16px;
-  box-shadow: 0 6px 0 var(--paper-3), 0 14px 26px rgb(10 0 2 / 0.5);
+  border-radius: 14px;
+  box-shadow: 0 4px 0 var(--paper-3), 0 10px 20px rgb(10 0 2 / 0.5);
   animation: ask-in 0.2s var(--pop);
 }
 .tray-grid {
-  --cell: 46px;
+  flex: 0 1 auto;
+  min-height: 0;
   display: grid;
-  grid-template-columns: repeat(9, var(--cell));
-  gap: 4px;
-  max-height: calc(var(--cell) * 5.5 + 20px);
-  padding-right: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  gap: 3px;
+  padding-right: 4px;
   overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -1748,7 +2005,7 @@ form.big .btn {
 .tray button {
   position: relative;
   width: 100%;
-  height: var(--cell);
+  aspect-ratio: 1;
   padding: 2px;
   border-radius: 10px;
 }
@@ -1759,8 +2016,9 @@ form.big .btn {
 }
 .credit {
   align-self: flex-end;
-  padding: 7px 8px 8px;
-  font-size: 12.5px;
+  flex: none;
+  padding: 4px 8px 5px;
+  font-size: 11.5px;
   color: #6b3a30;
 }
 .tray button:hover {
@@ -1788,18 +2046,25 @@ form.big .btn {
   border-radius: 6px 0 6px 0;
 }
 
+/* The wheel fills the stage: the free middle between the rivals and the hand. */
 .wheel-veil {
   position: fixed;
   inset: 0;
   z-index: 30;
-  display: grid;
-  place-items: center;
   background: radial-gradient(circle, rgb(33 9 14 / 0.35), rgb(33 9 14 / 0.8));
 }
 .wheel {
-  display: grid;
-  justify-items: center;
-  gap: 14px;
+  position: absolute;
+  left: var(--stage-x);
+  top: var(--stage-y);
+  width: var(--stage-w);
+  height: var(--stage-h);
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   animation: wheel-in 0.42s var(--pop);
 }
 @keyframes wheel-in {
@@ -1809,14 +2074,35 @@ form.big .btn {
   }
 }
 .wheel h2 {
-  font-size: clamp(18px, 3.4vh, 28px);
+  font-size: clamp(14px, min(6.4cqw, 6cqh), 26px);
   text-align: center;
-  max-width: 90vw;
+  text-wrap: balance;
+  max-width: 100%;
   text-shadow: 0 3px 0 var(--ink);
 }
 .wheel svg {
-  width: min(52vh, 78vw, 430px);
+  flex: none;
+  width: min(94cqw, 100cqh - 124px, 430px);
   overflow: visible;
+}
+.wheel .btn {
+  min-height: 44px;
+}
+/* A low stage: title, wheel and button stand next to each other. */
+.short .wheel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  justify-items: center;
+  align-content: center;
+}
+.short .wheel svg {
+  width: min(96cqh, 42cqw);
+}
+.short .wheel .btn {
+  max-width: 100%;
+  padding-inline: 8px;
+  font-size: clamp(10px, 3cqw, 14px);
+  letter-spacing: -0.02em;
 }
 .sector {
   cursor: pointer;
@@ -1848,162 +2134,105 @@ form.big .btn {
 /* HUD on phones held upright: one bar between the table and the hand */
 .portrait .own {
   left: 8px;
-  bottom: calc(var(--bottom) + var(--hand) + 5px);
+  width: auto;
+  padding-bottom: 1px;
+  justify-content: center;
 }
 .portrait .badge.self {
   --a: 43px;
 }
 .portrait .acts {
+  left: 90px;
   right: 8px;
-  bottom: calc(var(--bottom) + var(--hand) + 6px);
   width: auto;
-  max-width: none;
-  display: flex;
-  align-items: stretch;
-  gap: 6px;
+  padding: 0;
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
 }
 .portrait .acts .btn {
-  min-height: 48px;
-  padding-inline: 11px;
-  font-size: 12px;
-  gap: 6px;
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-inline: 9px;
+  font-size: clamp(10px, 3vw, 13px);
+  letter-spacing: -0.01em;
+  gap: 5px;
+}
+.portrait .shout-box {
+  flex: 0 0 auto;
 }
 .portrait .shout {
-  min-height: 48px;
-  min-width: 86px;
+  min-width: clamp(72px, 22vw, 120px);
   padding: 4px 8px 10px;
-  font-size: 16px;
   clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
 }
-.portrait .ask {
-  bottom: calc(var(--bottom) + var(--hand) + 62px);
-  max-width: calc(100vw - 16px);
+/* Three buttons next to the badge: words matter more than their pictures. */
+@media (max-width: 460px) {
+  .portrait .acts:has(.catch) .icon {
+    display: none;
+  }
 }
-.portrait .ask h2 {
-  font-size: 15px;
-}
-.portrait .ask .btn {
-  min-width: 0;
-  min-height: 50px;
-  font-size: 13px;
-}
-.portrait .hint {
-  bottom: calc(var(--bottom) + var(--hand) + 72px);
-  font-size: 14px;
-}
-.portrait .toast {
-  bottom: calc(var(--bottom) + var(--hand) + 128px);
-}
-.portrait .corner,
-.short .corner {
+.compact .corner {
   top: calc(5px + var(--safe-t));
   gap: 4px;
 }
-.portrait .corner.left,
-.short .corner.left {
-  left: 5px;
+.short .corner {
+  top: calc(3px + var(--safe-t));
 }
-.portrait .corner.right,
-.short .corner.right {
-  right: 5px;
+.compact .corner.left {
+  left: calc(5px + var(--safe-l));
 }
-.portrait .corner .square,
-.short .corner .square {
+.compact .corner.right {
+  right: calc(5px + var(--safe-r));
+}
+.compact .corner .square {
   width: 42px;
   min-height: 42px;
   --d: 4px;
 }
-.portrait .corner .lang,
-.short .corner .lang {
+.compact .corner .lang {
   height: 42px;
 }
-.portrait .corner .lang button,
-.short .corner .lang button {
-  min-width: 0;
-  width: 40px;
-}
 /* Room for two controls per corner: the switch shows the language it changes to. */
-.portrait .corner .lang button.on,
-.short .corner .lang button.on {
-  display: none;
-}
-.portrait .corner .lang button,
-.short .corner .lang button {
+.compact .corner .lang button {
+  min-width: 0;
+  width: 34px;
   background: none;
   color: var(--paper);
 }
-.portrait .tray {
-  top: auto;
-  right: 8px;
-  left: 8px;
-  bottom: calc(var(--bottom) + var(--hand) + 64px);
-}
-.portrait .tray-grid {
-  --cell: calc((100vw - 60px) / 7);
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  max-height: calc(var(--cell) * 3.5 + 12px);
-}
-.portrait .tray button {
-  background: none;
+.compact .corner .lang button.on {
+  display: none;
 }
 .portrait .tray i {
   display: none;
 }
 
 /* HUD on phones held sideways */
+.short .own,
+.short .acts {
+  gap: 4px;
+  padding-bottom: 4px;
+}
 .short .own {
-  left: 6px;
-  bottom: 8px;
-}
-.short .badge.self {
-  --a: 58px;
-}
-.short .own-turn {
-  font-size: 12px;
+  left: calc(7px + var(--safe-l));
 }
 .short .acts {
-  right: 6px;
-  bottom: 8px;
-  width: calc(var(--side) - 10px);
-  gap: 6px;
+  right: calc(6px + var(--safe-r));
+  gap: var(--gap);
 }
-.short .acts .btn {
-  min-height: 44px;
-  padding-inline: 8px;
+.short .badge.self {
+  --a: min(60px, calc((var(--dock) - 14px) / 1.72), calc((var(--dock-h) - 64px) / 1.34));
+}
+.print.low .round-tag small {
+  display: none;
+}
+.short .own-turn {
+  padding: 3px 12px 4px 8px;
   font-size: 12px;
 }
-.short .shout {
-  min-height: 50px;
-  font-size: 17px;
-}
-.short .ask {
-  bottom: calc(var(--bottom) + var(--hand) + 6px);
-  gap: 4px;
-}
-.short .ask h2 {
-  padding: 5px 16px 6px;
-  font-size: 14px;
-}
-.short .ask .btn {
-  min-height: 44px;
-  min-width: 140px;
-  font-size: 13px;
-}
-.short .ask p {
-  font-size: 13px;
-}
-.short .tray {
-  top: 52px;
-}
-.short .tray-grid {
-  max-height: calc(var(--cell) * 3.5 + 12px);
-}
-.short .hint {
-  font-size: 13px;
-  bottom: calc(var(--bottom) + var(--hand) + 18px);
-}
-.short .toast {
-  bottom: calc(var(--bottom) + var(--hand) + 40px);
+.short .acts .btn {
+  padding-inline: 7px;
+  gap: 5px;
 }
 
 /* ------------------------------------------------------------ panels */
@@ -2014,7 +2243,7 @@ form.big .btn {
   z-index: 40;
   display: grid;
   place-items: center;
-  padding: calc(12px + var(--safe-t)) 12px calc(12px + var(--safe-b));
+  padding: calc(12px + var(--safe-t)) calc(12px + var(--safe-r)) calc(12px + var(--safe-b)) calc(12px + var(--safe-l));
   background: rgb(33 9 14 / 0.74);
   animation: veil 0.16s;
 }
@@ -2194,6 +2423,21 @@ input[type='range'].cells:focus-visible {
   margin-top: 2px;
   color: #5a2f2a;
 }
+/* Held during a game: the plate waits in the strip above the hand. Fixed, so that the scrolling panel does not cut it off. */
+.lights-glow.afloat {
+  position: fixed;
+  z-index: 1;
+  left: var(--at-x);
+  bottom: var(--at-y);
+  width: var(--at-w);
+  padding-block: 4px;
+}
+.lights-glow.afloat small {
+  display: none;
+}
+[data-peek] .panel-body {
+  scrollbar-color: transparent transparent;
+}
 /* Holding the slider clears the view to the table. */
 .veil,
 .panel,
@@ -2359,11 +2603,13 @@ input[type='range']::-moz-range-thumb {
 }
 .pack {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 116px), 1fr));
   gap: 9px;
 }
 .slot {
   position: relative;
+  min-width: 0;
+  container-type: inline-size;
 }
 .slot .drop {
   width: 100%;
@@ -2383,7 +2629,10 @@ input[type='range']::-moz-range-thumb {
   object-fit: contain;
 }
 .slot b {
-  font: 700 12px/1.15 var(--display);
+  max-width: 100%;
+  font: 700 clamp(9px, 9.4cqw, 12px) / 1.15 var(--display);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 .slot small {
   font-size: 12.5px;
@@ -2600,6 +2849,8 @@ input[type='range']::-moz-range-thumb {
 }
 .score-cards {
   display: flex;
+  flex-wrap: wrap;
+  row-gap: 3px;
   min-width: 0;
   padding-right: 4px;
 }
@@ -2607,17 +2858,15 @@ input[type='range']::-moz-range-thumb {
   font-size: 14px;
   color: #7b4a10;
 }
+/* A long hand first squeezes, then goes on to a second line: the numbers stay readable. */
 .mini {
-  flex: 0 1 26px;
-  min-width: 0;
+  position: relative;
+  flex: 1 1 19px;
+  max-width: 26px;
   display: flex;
   height: 34px;
   align-items: center;
   justify-content: center;
-}
-.mini {
-  position: relative;
-  width: 26px;
   font: 800 12px/1 var(--display);
   color: #fff;
   background: var(--m, #17141a);
@@ -2707,10 +2956,9 @@ input[type='range']::-moz-range-thumb {
 .fx-banner {
   --face: var(--red);
   --edge: var(--red-d);
-  min-width: 62vw;
-  padding: 12px 40px 18px;
+  width: calc(var(--room) * 0.94);
+  padding: calc(var(--type) * 0.24) 12px calc(var(--type) * 0.24 + 7px);
   text-align: center;
-  white-space: nowrap;
   color: #fff;
   background: linear-gradient(var(--face) 0 calc(100% - 7px), var(--edge) 0);
   box-shadow: 0 0 0 5px var(--paper), 0 0 0 9px var(--ink), 0 0 calc(54px * var(--glow)) 9px color-mix(in srgb, var(--face) calc(85% * var(--glow)), transparent);
@@ -2718,8 +2966,8 @@ input[type='range']::-moz-range-thumb {
 .fx-banner span {
   display: inline-block;
   transform: skewX(12deg);
-  font: 900 clamp(26px, 5.4vw, 66px) / 1 var(--display);
-  text-shadow: 0 5px 0 var(--edge);
+  font: 900 var(--type) / 1.05 var(--display);
+  text-shadow: 0 0.08em 0 var(--edge);
 }
 .tone-blue {
   --face: var(--blue);
@@ -2757,7 +3005,7 @@ input[type='range']::-moz-range-thumb {
   -webkit-text-stroke-width: 13px;
 }
 .fx-wheel {
-  width: clamp(150px, 27vh, 270px);
+  width: var(--room);
 }
 .fx-wheel svg {
   display: block;
@@ -2769,8 +3017,8 @@ input[type='range']::-moz-range-thumb {
 }
 .fx-verdict span {
   display: block;
-  padding: 14px 34px 18px;
-  font: 900 clamp(27px, 5.6vw, 74px) / 1 var(--display);
+  padding: calc(var(--type) * 0.22) calc(var(--type) * 0.5) calc(var(--type) * 0.3);
+  font: 900 var(--type) / 1 var(--display);
   white-space: nowrap;
   color: #fff;
   background: var(--green);
@@ -2836,10 +3084,26 @@ input[type='range']::-moz-range-thumb {
 
 /* ------------------------------------------------------------ smaller screens */
 
-@media (max-width: 1240px) {
-  .rules {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+/* Big and very wide screens: the same page, drawn larger, not a small one lost in the middle. */
+@media (min-width: 2200px) and (min-height: 1000px) {
+  .menu,
+  .lobby {
+    zoom: 1.15;
   }
+}
+@media (min-width: 2200px) and (min-height: 1300px) {
+  .menu,
+  .lobby {
+    zoom: 1.3;
+  }
+}
+@media (min-width: 3000px) and (min-height: 1300px) {
+  .menu,
+  .lobby {
+    zoom: 1.5;
+  }
+}
+@media (max-width: 1240px) {
   .lobby-top .logo {
     display: none;
   }
@@ -2854,20 +3118,34 @@ input[type='range']::-moz-range-thumb {
     grid-auto-rows: 62px;
   }
 }
+@media (max-width: 1040px) {
+  .menu {
+    padding-top: calc(118px + var(--safe-t));
+  }
+}
 @media (max-width: 980px) {
   .lobby {
-    grid-template: auto auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    overflow: hidden auto;
+    grid-template: auto auto auto minmax(170px, 1fr) auto / minmax(0, 1fr);
     grid-template-areas: 'top' 'shelf' 'tabs' 'board' 'foot';
     gap: 9px;
-    padding-inline: 10px;
+    padding-inline: calc(10px + var(--safe-l)) calc(10px + var(--safe-r));
   }
   .lobby > .tabs {
     grid-area: tabs;
     margin-bottom: -9px;
   }
   .tabs button {
-    flex: 1;
-    padding: 0 8px;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 6px;
+  }
+  .room-code small {
+    display: none;
+  }
+  .invite {
+    font-size: 13px;
+    padding-inline: 14px;
   }
   .tab-players {
     display: flex !important;
@@ -2885,6 +3163,9 @@ input[type='range']::-moz-range-thumb {
   .crew h2 {
     display: none;
   }
+  .crew ul {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(132px, 31%)), 1fr));
+  }
   .lobby[data-tab='players'] .crew {
     display: flex;
   }
@@ -2901,7 +3182,6 @@ input[type='range']::-moz-range-thumb {
 }
 @media (max-width: 760px) {
   .rules {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 11px 9px;
   }
   .rule h3 {
@@ -2921,8 +3201,8 @@ input[type='range']::-moz-range-thumb {
     gap: 2px;
   }
   .rule .pips button {
-    padding-inline: 2px;
-    font-size: 10px;
+    padding-inline: 5px;
+    font-size: 10.5px;
   }
   .seat-back {
     display: none;
@@ -2939,16 +3219,14 @@ input[type='range']::-moz-range-thumb {
   .room-code {
     padding-inline: 14px;
   }
-  .room-code small {
-    display: none;
-  }
   .room-code b {
     font-size: 20px;
   }
   .invite {
     flex: 1;
-    font-size: 13px;
-    padding-inline: 10px;
+    min-width: 0;
+    font-size: clamp(11px, 3.4vw, 13px);
+    padding-inline: 8px;
   }
   .lobby-foot {
     gap: 8px;
@@ -2966,7 +3244,7 @@ input[type='range']::-moz-range-thumb {
     margin: 10px auto;
   }
   .tabs button {
-    font-size: 12.5px;
+    font-size: clamp(11px, 3.3vw, 12.5px);
     gap: 6px;
   }
   .look-row.themes {
@@ -2982,6 +3260,7 @@ input[type='range']::-moz-range-thumb {
   .menu {
     align-content: safe center;
     gap: 13px;
+    padding-top: calc(68px + var(--safe-t));
   }
   .menu-head p {
     font-size: 14.5px;
@@ -3053,7 +3332,7 @@ input[type='range']::-moz-range-thumb {
     align-self: stretch;
   }
   .pack {
-    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
   }
   .keys {
     grid-template-columns: 1fr;
@@ -3086,21 +3365,78 @@ input[type='range']::-moz-range-thumb {
   .mini {
     height: 28px;
     font-size: 10px;
-    flex-basis: 22px;
+    flex-basis: 17px;
   }
   .score footer .btn {
     flex: 1;
     min-width: 0;
   }
 }
+/* Low windows: the shelf shrinks and the whole list of players scrolls with its button. */
+@media (max-width: 980px) and (max-height: 700px) {
+  .crew {
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--paper-3) transparent;
+  }
+  .crew ul,
+  .crew .fill {
+    flex: none;
+  }
+  .crew ul {
+    overflow: visible;
+  }
+  .shelf ul {
+    padding: 8px 12px 4px;
+  }
+  .cart {
+    height: 112px;
+  }
+  .cart.on {
+    transform: translateY(7px);
+  }
+  .cart-plate p {
+    display: none;
+  }
+  .lobby-foot .start {
+    min-height: 54px;
+  }
+}
+/* No room for both languages: the switch shows the one it changes to. */
+@media (max-width: 420px), (max-width: 760px) and (max-height: 520px) {
+  .lobby .lang button {
+    min-width: 0;
+    width: 36px;
+    background: none;
+    color: var(--paper);
+  }
+  .lobby .lang button.on {
+    display: none;
+  }
+}
+@media (max-width: 350px) {
+  .menu .lang button {
+    min-width: 0;
+    width: 36px;
+    background: none;
+    color: var(--paper);
+  }
+  .menu .lang button.on {
+    display: none;
+  }
+  .tabs .icon,
+  .invite .icon {
+    display: none;
+  }
+}
 /* Phones on their side: the menu and lobby trade height for width */
 @media (max-height: 520px) and (orientation: landscape) {
   .menu {
-    grid-template: auto auto auto / auto minmax(0, 1fr);
-    align-content: center;
+    grid-template: auto auto auto / clamp(176px, 32vw, 270px) minmax(0, 1fr);
+    align-content: safe center;
     justify-content: center;
-    gap: 8px 18px;
-    padding: 58px 14px 8px;
+    gap: 8px clamp(10px, 2vw, 18px);
+    padding: calc(58px + var(--safe-t)) calc(14px + var(--safe-r)) calc(8px + var(--safe-b)) calc(14px + var(--safe-l));
   }
   .menu-head {
     grid-column: 1;
@@ -3111,19 +3447,19 @@ input[type='range']::-moz-range-thumb {
     font-size: 13.5px;
   }
   .menu .logo {
-    width: 250px;
+    width: min(100%, 250px);
   }
   .idcard {
     grid-column: 1;
     grid-row: 2;
-    width: 270px;
+    width: 100%;
   }
   .menu-cards,
   .invited .menu-cards {
     grid-column: 2;
     grid-row: 1 / 3;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
+    grid-template-columns: 1fr 1fr minmax(0, 1.15fr);
+    gap: clamp(7px, 1.2vw, 10px);
     align-self: center;
   }
   .invited .menu-cards {
@@ -3135,10 +3471,10 @@ input[type='range']::-moz-range-thumb {
     border-width: 5px;
   }
   .big b {
-    font-size: 14px;
+    font-size: clamp(11.5px, 1.7vw, 14px);
   }
   .big span {
-    font-size: 13px;
+    font-size: clamp(12px, 1.6vw, 13px);
   }
   form.big {
     display: flex;
@@ -3154,20 +3490,31 @@ input[type='range']::-moz-range-thumb {
   .code-in i {
     aspect-ratio: auto;
     height: 40px;
-    font-size: 15px;
-  }
-  .crew ul {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-auto-rows: 56px;
-  }
-  .crew .fill {
-    min-height: 40px;
+    font-size: clamp(11px, 1.8vw, 15px);
   }
   .menu-foot {
     grid-column: 1 / -1;
   }
   .menu-foot .btn {
     min-height: 42px;
+  }
+  .score-champ {
+    margin-top: 18px;
+    width: 52px;
+  }
+  .score h2 {
+    font-size: 23px;
+  }
+  .score footer .btn {
+    min-height: 46px;
+  }
+}
+@media (max-width: 980px) and (max-height: 520px) and (orientation: landscape) {
+  .crew ul {
+    grid-auto-rows: 56px;
+  }
+  .crew .fill {
+    min-height: 40px;
   }
   .lobby-top {
     flex-wrap: nowrap;
@@ -3181,9 +3528,16 @@ input[type='range']::-moz-range-thumb {
   }
   /* No height to spare: the shelf turns into a column next to the rules. */
   .lobby {
-    grid-template: auto auto minmax(0, 1fr) auto / 244px minmax(0, 1fr);
+    grid-template: auto auto minmax(0, 1fr) auto / clamp(160px, 28vw, 244px) minmax(0, 1fr);
     grid-template-areas: 'top top' 'shelf tabs' 'shelf board' 'foot foot';
     gap: 6px 10px;
+    padding-block: calc(8px + var(--safe-t)) calc(8px + var(--safe-b));
+  }
+  .lobby > .tabs {
+    margin-bottom: -6px;
+  }
+  .lobby .tabs button {
+    min-height: 40px;
   }
   .shelf ul {
     flex-direction: column;
@@ -3196,7 +3550,7 @@ input[type='range']::-moz-range-thumb {
   .cart {
     flex: none;
     width: 100%;
-    height: 118px;
+    height: clamp(96px, 28vh, 118px);
   }
   .cart.on {
     transform: none;
@@ -3205,18 +3559,48 @@ input[type='range']::-moz-range-thumb {
   .cart:has(.cart-votes) .cart-tag {
     display: none;
   }
-  .rules {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .lobby .btn.square,
+  .lobby-top .btn.leave {
+    width: 42px;
   }
-  .score-champ {
-    margin-top: 18px;
-    width: 52px;
+  .lobby-top :is(.btn, .lang, .pcard, .room-code) {
+    height: 42px;
+    min-height: 0;
   }
-  .score h2 {
-    font-size: 23px;
+}
+@media (max-width: 700px) and (max-height: 520px) and (orientation: landscape) {
+  .lobby-top,
+  .lobby-tools {
+    gap: 5px;
   }
-  .score footer .btn {
-    min-height: 46px;
+  .lobby .room {
+    flex: 1;
+    min-width: 0;
+    gap: 5px;
+  }
+  .room-code {
+    padding-inline: 10px;
+  }
+  .room-code b {
+    font-size: 17px;
+  }
+  .invite .icon {
+    display: none;
+  }
+}
+/* A wide but low window keeps the desktop lobby and saves on the shelf. */
+@media (min-width: 981px) and (max-height: 620px) {
+  .cart {
+    height: 108px;
+  }
+  .cart-plate p {
+    display: none;
+  }
+  .shelf ul {
+    padding-top: 8px;
+  }
+  .lobby-foot .start {
+    min-height: 50px;
   }
 }
 
