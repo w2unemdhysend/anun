@@ -46,13 +46,17 @@ export const cleanCode = (raw: string): string =>
     .replace(/[^A-Z0-9]/g, '')
     .slice(0, CODE_LENGTH);
 
-/** Invite links always use a query parameter, so static hosts never need rewrite rules. */
-export function inviteUrl(code: string): string {
-  const url = new URL(location.href);
-  url.hash = '';
-  const net = url.searchParams.get('net');
-  url.search = '';
-  url.searchParams.set('room', code);
+/**
+ * Invites lead to public/join/index.html: a page of its own, so chats show an invite and not just the game.
+ * It sends people on to ?room=CODE, which works as a link too.
+ */
+export function inviteUrl(code: string, page = location.href, base = import.meta.env.BASE_URL): string {
+  const url = new URL('join', new URL(base, page));
+  const net = new URL(page).searchParams.get('net');
   if (net) url.searchParams.set('net', net);
+  url.hash = code;
   return url.toString();
 }
+
+/** The room code in what somebody typed or pasted: the code itself or an invite link of either kind. */
+export const codeIn = (raw: string): string => cleanCode(/(?:\/join\b[^#\s]*#|[?&]room=)([A-Za-z0-9]+)/.exec(raw)?.[1] ?? raw);

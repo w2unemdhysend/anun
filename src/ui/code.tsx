@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { joinRoom } from '../app/session';
 import { t } from '../app/settings';
-import { cleanCode, CODE_LENGTH } from '../net/adapter';
+import { codeIn, CODE_LENGTH } from '../net/adapter';
 
 /** A room code being typed. A pasted invite link works too. */
 export function useCode(start = '') {
@@ -21,8 +21,7 @@ export function useCode(start = '') {
       spellcheck: false,
       'aria-label': t.value.menu.code,
       onInput: (e: preact.TargetedInputEvent<HTMLInputElement>): void => {
-        const raw = e.currentTarget.value;
-        const next = cleanCode(/[?&]room=([A-Za-z0-9]+)/.exec(raw)?.[1] ?? raw);
+        const next = codeIn(e.currentTarget.value);
         e.currentTarget.value = next;
         setCode(next);
       },
