@@ -42,57 +42,73 @@ export const Card = ({ x, y, r = 0, tone = RED, label = '', s = 1, cls = '' }: {
   );
 };
 
-export const Fan = ({ x, y, n, tone, s = 1, cls = '' }: { x: number; y: number; n: number; tone: string; s?: number; cls?: string }) => (
-  <g transform={`translate(${x} ${y}) scale(${s})`}>
+/** `cls` moves the whole hand; `leaf` is one card, `--a` its angle, so a scene can fold the hand and open it. */
+export const Fan = ({ x, y, n, tone, r = 0, s = 1, cls = '' }: { x: number; y: number; n: number; tone: string; r?: number; s?: number; cls?: string }) => (
+  <g transform={`translate(${x} ${y}) scale(${s}) rotate(${r})`}>
     <g class={cls}>
-      {Array.from({ length: n }, (_, i) => (
-        <g key={i} transform={`rotate(${(i - (n - 1) / 2) * 17} 0 26)`}>
-          <rect x="-12" y="-19" width="24" height="36" rx="4" fill={INK} />
-          <rect x="-10.300" y="-17.300" width="20.600" height="32.600" rx="2.600" fill={tone} />
-          <rect x="-9.700" y="-16.700" width="19.400" height="31.400" rx="2.200" fill="none" stroke="#fff" stroke-width="1.200" opacity=".6" />
-        </g>
+      {Array.from({ length: n }, (_, i) => {
+        const a = (i - (n - 1) / 2) * 17;
+        return (
+          <g key={i} class="leaf" style={{ '--a': `${a}deg` }}>
+            <g transform={`rotate(${a} 0 26)`}>
+              <rect x="-12" y="-19" width="24" height="36" rx="4" fill={INK} />
+              <rect x="-10.300" y="-17.300" width="20.600" height="32.600" rx="2.600" fill={tone} />
+              <rect x="-9.700" y="-16.700" width="19.400" height="31.400" rx="2.200" fill="none" stroke="#fff" stroke-width="1.200" opacity=".6" />
+            </g>
+          </g>
+        );
+      })}
+    </g>
+  </g>
+);
+
+/** Solid block arrow along a curve. The tip is x, y, turn and size of the head; `w` is the shaft's thickness. A moving arrow grows from its tail. */
+export const Arrow = ({ d, tip: [x, y, r, s = 1], w = 6.5, color = YELLOW.base, cls = '' }: { d: string; tip: [number, number, number, number?]; w?: number; color?: string; cls?: string }) => (
+  <g class={cls} style={{ transformOrigin: d.match(/[\d.]+/g)!.slice(0, 2).join('px ') + 'px' }}>
+    <path d={d} fill="none" stroke={INK} stroke-width={w} stroke-linecap="butt" opacity=".35" transform={`translate(0 ${3.7 * s})`} />
+    <path d={d} fill="none" stroke={color} stroke-width={w} stroke-linecap="butt" />
+    <path d="M-2-10L13 0-2 10z" fill={color} transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`} />
+  </g>
+);
+
+/** The running sum. `was` lists the sums before it; they stay hidden until a scene counts through them. */
+export const Total = ({ x, y, r = 0, text, was = [], hot = false }: { x: number; y: number; r?: number; text: string; was?: string[]; hot?: boolean }) => (
+  <g transform={`translate(${x} ${y}) rotate(${r})`}>
+    <g class="total">
+      <path d="M-1.900-26.900L9.500-15.300 23.400-16.200 21.400-4.400 31 3.400 20.600 10.700 21.300 22.900 8.700 20.700 .9 29.400-6.500 20-18.300 22.800-17.900 9.600-29 3.800-20.300-5-24.300-15.800-12.100-15.600z" fill={hot ? RED.base : YELLOW.base} stroke={INK} stroke-width="3" stroke-linejoin="round" />
+      {[...was, text].map((sum, i) => (
+        <text key={sum} class={`dg-num ${i < was.length ? `was was${i}` : 'sum'}`} x="1" y="8" font-size="19" text-anchor="middle" fill={PAPER} stroke={INK} stroke-width="5" paint-order="stroke" stroke-linejoin="round">
+          {sum}
+        </text>
       ))}
     </g>
   </g>
 );
 
-/** Solid block arrow along a quadratic curve. */
-export const Arrow = ({ d, tip, color = YELLOW.base, cls = '' }: { d: string; tip: [number, number, number]; color?: string; cls?: string }) => (
-  <g class={cls}>
-    <path d={d} fill="none" stroke={INK} stroke-width="10" stroke-linecap="butt" opacity=".35" transform="translate(0 2)" />
-    <path d={d} fill="none" stroke={color} stroke-width="6.5" stroke-linecap="butt" />
-    <path d="M-2-10L13 0-2 10z" fill={color} transform={`translate(${tip[0]} ${tip[1]}) rotate(${tip[2]})`} />
-  </g>
-);
-
-export const Total = ({ x, y, text, hot = false }: { x: number; y: number; text: string; hot?: boolean }) => (
-  <g transform={`translate(${x} ${y})`} class={hot ? 'dg-throb' : ''}>
-    <path d="M0-25l8 9 12-4 0 12 11 6-9 9 3 12-13 0-6 10-9-8-11 5-2-13-12-4 7-10-6-10 12-2 3-12z" fill={hot ? RED.base : YELLOW.base} stroke={INK} stroke-width="3" stroke-linejoin="round" />
-    <text class="dg-num" x="1" y="8" font-size="19" text-anchor="middle" fill={PAPER} stroke={INK} stroke-width="5" paint-order="stroke" stroke-linejoin="round">
-      {text}
-    </text>
-  </g>
-);
-
-export const Pile = ({ x, y }: { x: number; y: number }) => (
-  <g transform={`translate(${x} ${y})`}>
-    {[4, 3, 2, 1].map((i) => (
-      <path key={i} d={`M-26 ${i * 5}L0 ${i * 5 - 14} 26 ${i * 5} 0 ${i * 5 + 14}z`} fill={i % 2 ? PAPER : '#d9c7ac'} />
-    ))}
-    <path d="M-26 0L0-14 26 0 0 14z" fill="#7c1420" stroke={PAPER} stroke-width="1.6" stroke-linejoin="round" />
-    <path d="M-9 0L0-5 9 0 0 5z" fill="#ffb14a" />
+export const Pile = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => (
+  <g transform={`translate(${x} ${y}) scale(${s})`}>
+    <g class="pile">
+      {[4, 3, 2, 1].map((i) => (
+        <path key={i} d={`M-26 ${i * 5}L0 ${i * 5 - 14} 26 ${i * 5} 0 ${i * 5 + 14}z`} fill={i % 2 ? PAPER : '#d9c7ac'} />
+      ))}
+      <path d="M-26 0L0-14 26 0 0 14z" fill="#7c1420" stroke={PAPER} stroke-width="1.6" stroke-linejoin="round" />
+      <path d="M-9 0L0-5 9 0 0 5z" fill="#ffb14a" />
+    </g>
   </g>
 );
 
 export const Tick = ({ x, y, ok }: { x: number; y: number; ok: boolean }) => (
   <g transform={`translate(${x} ${y})`}>
-    <circle r="12" fill={ok ? GREEN.base : '#8d7c78'} stroke={INK} stroke-width="3" />
-    <path d={ok ? 'M-5.5 .5l4 4.5 7-9' : 'M-4.5-4.500l9 9M4.5-4.500l-9 9'} fill="none" stroke={PAPER} stroke-width="3.5" />
+    <g class="tick">
+      <circle r="12" fill={ok ? GREEN.base : '#8d7c78'} stroke={INK} stroke-width="3" />
+      <path d={ok ? 'M-5.5 .5l4 4.5 7-9' : 'M-4.5-4.500l9 9M4.5-4.500l-9 9'} fill="none" stroke={PAPER} stroke-width="3.5" />
+    </g>
   </g>
 );
 
-export const Stage = ({ children }: { children: ComponentChildren }) => (
-  <svg class="diagram" viewBox="0 0 240 132" aria-hidden="true">
+/** `story` names the looping scene in ruleArt.css that moves the picture's parts. */
+export const Stage = ({ story = '', children }: { story?: string; children: ComponentChildren }) => (
+  <svg class={`diagram ${story}`} viewBox="0 0 240 132" aria-hidden="true">
     <path d="M0 132L240 96v36z" fill="#000" opacity=".1" />
     {children}
   </svg>

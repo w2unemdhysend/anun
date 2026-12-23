@@ -545,132 +545,6 @@ form.big .btn {
   display: block;
   width: 100%;
 }
-.diagram g[class] {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.dg-pop {
-  animation: dg-pop 0.42s var(--pop) backwards;
-}
-.d1 {
-  animation-delay: 0.14s;
-}
-.d2 {
-  animation-delay: 0.28s;
-}
-.d3 {
-  animation-delay: 0.42s;
-}
-@keyframes dg-pop {
-  from {
-    transform: translateY(-34px) scale(0.5) rotate(-25deg);
-    opacity: 0;
-  }
-}
-.diagram g.dg-spin {
-  transform-box: view-box;
-  animation: dg-spin 9s linear infinite;
-}
-@keyframes dg-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.dg-swap-a {
-  animation: dg-swap-a 3.4s ease-in-out infinite;
-}
-.dg-swap-b {
-  animation: dg-swap-b 3.4s ease-in-out infinite;
-}
-@keyframes dg-swap-a {
-  0%,
-  35% {
-    transform: none;
-  }
-  50%,
-  85% {
-    transform: translate(60px, 0);
-  }
-}
-@keyframes dg-swap-b {
-  0%,
-  35% {
-    transform: none;
-  }
-  50%,
-  85% {
-    transform: translate(-60px, 0);
-  }
-}
-.dg-flash {
-  animation: dg-flash 2.2s steps(1) infinite;
-}
-@keyframes dg-flash {
-  8%,
-  16% {
-    opacity: 0.25;
-  }
-  12%,
-  22% {
-    opacity: 1;
-  }
-}
-.dg-cut {
-  animation: dg-cut 2.2s cubic-bezier(0.2, 0.9, 0.3, 1) infinite;
-}
-@keyframes dg-cut {
-  0% {
-    transform: translate(64px, -50px) rotate(30deg);
-  }
-  18%,
-  100% {
-    transform: none;
-  }
-}
-.dg-slam {
-  animation: dg-slam 0.5s cubic-bezier(0.5, 0, 0.9, 0.5) backwards;
-}
-@keyframes dg-slam {
-  from {
-    transform: translateY(-60px) scale(1.5);
-    opacity: 0;
-  }
-}
-.dg-peek {
-  animation: dg-peek 2.8s ease-in-out infinite alternate;
-}
-@keyframes dg-peek {
-  to {
-    transform: translate(9px, -3px) rotate(5deg);
-  }
-}
-.dg-search {
-  animation: dg-search 3.2s ease-in-out infinite alternate;
-}
-@keyframes dg-search {
-  to {
-    transform: translate(-20px, 10px);
-  }
-}
-.dg-throb {
-  animation: dg-throb 0.9s ease-in-out infinite alternate;
-}
-@keyframes dg-throb {
-  to {
-    scale: 1.12;
-  }
-}
-.dg-grow {
-  animation: dg-grow 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
-}
-.diagram g.dg-grow {
-  transform-box: view-box;
-}
-@keyframes dg-grow {
-  from {
-    transform: scaleY(0);
-  }
-}
 
 /* ------------------------------------------------------------ lobby */
 
@@ -1074,7 +948,12 @@ form.big .btn {
   width: 18px;
   height: 18px;
   background: conic-gradient(var(--red) 25%, var(--blue) 0 50%, var(--green) 0 75%, var(--yellow) 0);
-  animation: dg-spin 1.6s steps(4) infinite;
+  animation: waiting-spin 1.6s steps(4) infinite;
+}
+@keyframes waiting-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* ------------------------------------------------------------ game shelf */
@@ -3345,7 +3224,7 @@ input[type='range']::-moz-range-thumb {
 
 /* Starts on when the system asks for reduced motion; after that the player's switch decides.
    Nothing repeats, shakes or flashes: each alert keeps a solid ring or plate. The turn timer is information, so it still runs. */
-[data-calm] :is(.cart-votes, .diagram *, .rule-art, .btn, .start, .shout, .danger, .badge :not(.fuse), .logo-tile, .suit-chip, .own-turn, .score-champ .icon) {
+[data-calm] :is(.cart-votes, .rule-art, .btn, .start, .shout, .danger, .badge :not(.fuse), .logo-tile, .suit-chip, .own-turn, .score-champ .icon) {
   animation: none !important;
 }
 [data-calm] .toast {
