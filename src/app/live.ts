@@ -1,3 +1,4 @@
+import { signal } from '@preact/signals';
 import type { Demo } from '../games/anun/demo';
 import type { Stage } from '../games/types';
 import type { Arena } from '../scene/arena';
@@ -14,7 +15,9 @@ export const live: { arena: Arena | null; spam: StickerSpam | null; stage: Stage
 
 /** Throws closer together than this belong to one burst. */
 const BURST = 900;
-let burst = { n: 0, at: -BURST };
+/** How many of the player's own stickers are in the running burst. It shows on the sticker button. */
+export const burst = signal(0);
+let burstEnd: ReturnType<typeof setTimeout> | undefined;
 
 /** Own stickers fly at once; the host relays them to everybody else. */
 export function throwSticker(ref: StickerRef | undefined): void {
@@ -25,9 +28,10 @@ export function throwSticker(ref: StickerRef | undefined): void {
   if (!url) return;
   live.spam.throw(url, live.stage.seatPx(me), me);
   sendSticker(ref);
-  const now = performance.now();
-  burst = { n: now - burst.at < BURST ? burst.n + 1 : 1, at: now };
-  credit({ add: { stickers: 1 }, peak: { combo: burst.n } });
+  clearTimeout(burstEnd);
+  burstEnd = setTimeout(() => (burst.value = 0), BURST);
+  burst.value++;
+  credit({ add: { stickers: 1 }, peak: { combo: burst.peek() } });
 }
 
 /** Somebody else's sticker. Uploaded ones can be hidden, and an unknown one is never guessed at. */

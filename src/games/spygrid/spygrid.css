@@ -93,7 +93,7 @@
   min-height: 0;
   padding: 0;
   cursor: default;
-  color: #f6f0e4;
+  color: var(--tile-text);
   border-radius: 9px;
 }
 .tile:disabled {
@@ -113,7 +113,7 @@
   justify-content: center;
   gap: 2px;
   padding: 3px 3px 6px;
-  background: linear-gradient(#4a5262 0 3px, #3b4251 3px calc(100% - 4px), #232833 0);
+  background: linear-gradient(var(--tile-lit) 0 3px, var(--tile) 3px calc(100% - 4px), var(--tile-edge) 0);
   box-shadow: 0 3px 6px rgb(8 4 8 / 0.45);
   transition: transform 0.14s ease-out;
 }
@@ -136,15 +136,15 @@
 @media (hover: hover) {
   .spy-board.live .tile:not(.open):hover .tile-front {
     transform: translateY(-3px);
-    background: linear-gradient(#667084 0 3px, #4b5466 3px calc(100% - 4px), #2a303d 0);
+    background: linear-gradient(var(--tile-lit) 0 3px, var(--tile-hover) 3px calc(100% - 4px), var(--tile-edge) 0);
   }
 }
 .tile:focus-visible {
-  outline: 3px solid var(--yellow);
+  outline: 3px solid var(--focus);
   outline-offset: 1px;
 }
 .tile.voted .tile-front {
-  background: linear-gradient(#6b7488 0 3px, #465064 3px calc(100% - 4px), #232833 0);
+  background: linear-gradient(var(--tile-lit) 0 3px, var(--tile-hover) 3px calc(100% - 4px), var(--tile-edge) 0);
 }
 .tile.mine .tile-front {
   box-shadow: inset 0 0 0 2.5px var(--yellow), 0 3px 6px rgb(8 4 8 / 0.45);
@@ -165,7 +165,7 @@
 }
 .tile-votes em {
   font: 800 clamp(10px, 18cqh, 15px) / 1 var(--body);
-  color: var(--yellow-l);
+  color: var(--ground-gold);
 }
 @keyframes vote-in {
   from {
@@ -402,9 +402,10 @@
   flex: 0 1 auto;
   display: flex;
   flex-direction: column;
-  background: rgb(30 12 18 / 0.92);
+  background: var(--bg-hud);
   border-left: 5px solid var(--c);
   border-radius: 4px 9px 9px 4px;
+  color: var(--text-primary);
 }
 .crew-plate header {
   flex: none;
@@ -450,7 +451,7 @@
   padding: 9px 9px 9px 11px;
   overflow: hidden auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--ink-3) transparent;
+  scrollbar-color: var(--scroll) transparent;
 }
 .crew-plate li {
   position: relative;
@@ -484,7 +485,7 @@
   line-height: 1.3;
 }
 .crew-plate li.me b {
-  color: var(--yellow-l);
+  color: var(--accent-gold);
 }
 .crew-plate li.away {
   filter: grayscale(1);
@@ -505,8 +506,8 @@
 .keycard {
   flex: none;
   padding: 7px 8px 8px;
-  color: var(--paper);
-  background: rgb(30 12 18 / 0.92);
+  color: var(--text-primary);
+  background: var(--bg-hud);
   border-radius: 9px;
 }
 .keycard-name {
@@ -517,7 +518,7 @@
   font: 700 12.5px/1.2 var(--display);
 }
 .keycard:hover .keycard-name {
-  color: var(--yellow-l);
+  color: var(--accent-gold);
 }
 .keycard-grid {
   display: grid;
@@ -559,8 +560,9 @@
   display: flex;
   flex-direction: column;
   padding: 8px 9px 9px;
-  background: rgb(30 12 18 / 0.92);
+  background: var(--bg-hud);
   border-radius: 9px;
+  color: var(--text-primary);
 }
 .spy-log h3 {
   flex: none;
@@ -569,7 +571,7 @@
 }
 .spy-log p {
   font-size: 13px;
-  color: var(--paper-2);
+  color: var(--text-muted);
 }
 .spy-log ol {
   min-height: 0;
@@ -580,7 +582,7 @@
   gap: 5px;
   overflow: hidden auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--ink-3) transparent;
+  scrollbar-color: var(--scroll) transparent;
 }
 .spy-log li {
   display: flex;
@@ -626,8 +628,9 @@
 .spy-watchers {
   flex: none;
   padding: 7px 9px 8px;
-  background: rgb(30 12 18 / 0.92);
+  background: var(--bg-hud);
   border-radius: 9px;
+  color: var(--text-primary);
 }
 .spy-watchers small {
   display: flex;
@@ -635,7 +638,7 @@
   gap: 6px;
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--paper-2);
+  color: var(--text-muted);
 }
 .spy-watchers ul {
   display: flex;
@@ -709,6 +712,7 @@
   gap: 6px;
 }
 .spy-row.waiting {
+  color: var(--paper);
   align-items: center;
   text-align: center;
   text-wrap: balance;
@@ -721,9 +725,9 @@
   /* Below 16 px Safari zooms into the page. */
   font: 800 clamp(16px, 2.2vw, 20px) / 1 var(--body);
   text-transform: uppercase;
-  color: var(--ink);
-  background: var(--paper);
-  border: 3px solid var(--ink);
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  border: 3px solid var(--edge-tool);
   border-radius: 9px;
   user-select: text;
   -webkit-user-select: text;
@@ -732,21 +736,22 @@
   text-transform: none;
   font-weight: 600;
   font-size: 0.86em;
-  color: #7b5a4e;
+  color: var(--text-muted);
 }
 .spy-row input:focus {
-  outline: 3px solid var(--yellow);
+  outline: 3px solid var(--focus);
   outline-offset: 0;
 }
 .spy-row input.bad {
-  border-color: var(--red);
+  border-color: var(--accent-bad);
 }
 .spy-count {
   flex: none;
   display: flex;
   align-items: center;
-  background: var(--ink-2);
+  background: var(--bg-tool);
   border-radius: 9px;
+  color: var(--text-primary);
 }
 .spy-count button {
   display: grid;
@@ -755,7 +760,7 @@
   height: 100%;
 }
 .spy-count button:hover:not(:disabled) {
-  color: var(--yellow-l);
+  color: var(--accent-gold);
 }
 .spy-count button:disabled {
   opacity: 0.35;
@@ -783,8 +788,9 @@
   text-wrap: balance;
   font-size: 13.5px;
   line-height: 1.2;
-  background: rgb(30 12 18 / 0.85);
+  background: var(--bg-hud);
   border-radius: 7px;
+  color: var(--text-primary);
 }
 .spy-say p:empty {
   display: none;
@@ -858,7 +864,7 @@
   min-height: 0;
   overflow: hidden auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--ink-3) transparent;
+  scrollbar-color: var(--ground-scroll) transparent;
 }
 .over-team {
   display: grid;
@@ -913,7 +919,7 @@
   gap: 10px;
   overflow: hidden auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--ink-3) transparent;
+  scrollbar-color: var(--ground-scroll) transparent;
 }
 .places > * {
   flex: none;
@@ -1045,7 +1051,7 @@
 }
 .rivals-teams small {
   font-size: 13.5px;
-  color: #5e3029;
+  color: var(--text-muted);
 }
 
 /* ------------------------------------------------------------ rule cards */
@@ -1066,7 +1072,7 @@
   gap: 6px 14px;
   margin: 10px 5px 0;
   padding-top: 9px;
-  border-top: 2px solid var(--paper-3);
+  border-top: 2px solid var(--border-subtle);
 }
 .rule .board-lang p {
   flex: 1 1 150px;
@@ -1078,7 +1084,7 @@
 }
 .board-lang b {
   font: 750 13px/1.25 var(--display);
-  color: var(--ink);
+  color: var(--text-primary);
 }
 .rule .board-lang .pips {
   flex: 1 1 170px;
@@ -1099,15 +1105,15 @@
   padding: 8px 10px;
   resize: none;
   font: 500 16px/1.3 var(--body);
-  color: var(--ink);
-  background: var(--paper);
-  border: 2px solid var(--paper-3);
+  color: var(--text-primary);
+  background: var(--bg-raised);
+  border: 2px solid var(--border-strong);
   border-radius: 9px;
   user-select: text;
   -webkit-user-select: text;
 }
 .own-words:focus {
-  outline: 3px solid var(--blue);
+  outline: 3px solid var(--focus);
   border-color: transparent;
 }
 .rule .pips[role='group'] {
@@ -1192,6 +1198,7 @@
   gap: clamp(5px, 1vmin, 12px);
 }
 .spy-show > p {
+  color: var(--paper);
   font: 750 clamp(14px, 1.5vw, 20px) / 1.2 var(--display);
   text-align: center;
   text-shadow: 0 2px 0 var(--ink), 0 0 12px var(--ink);

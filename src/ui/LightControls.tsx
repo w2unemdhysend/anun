@@ -1,7 +1,7 @@
 import { sfx } from '../audio/sfx';
 import { patch, settings, t } from '../app/settings';
 import { layout, screen } from '../app/state';
-import { Switch } from './bits';
+import { Switch, ThemePicker } from './bits';
 import { Icon } from './icons';
 
 /**
@@ -38,6 +38,7 @@ export const LightControls = () => {
   const pct = Math.round(glow * 100);
   return (
     <section class="lights" aria-label={tr.light} style={{ '--v': glow }}>
+      <ThemePicker />
       <div class="lights-glow" title={tr.glowHint}>
         <span class="lamp" aria-hidden="true">
           <Icon name="glow" size={30} />

@@ -411,15 +411,22 @@ export async function drawAtlas(canvas: HTMLCanvasElement, skin: SkinId, symbols
 }
 
 /** Paints one card on a UI canvas with rounded corners. */
-export function paintCard(canvas: HTMLCanvasElement, what: { face: number; skin: SkinId; symbols: boolean } | { back: BackId }, width: number): void {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.round(width * dpr);
-  canvas.height = Math.round((width * dpr * DH) / DW);
-  const c = canvas.getContext('2d')!;
-  c.scale(canvas.width / DW, canvas.height / DH);
+export type CardArt = { face: number; skin: SkinId; symbols: boolean } | { back: BackId };
+
+/** One whole card in the 200 x 300 space. */
+export function drawCard(c: Ctx, what: CardArt): void {
   c.beginPath();
   c.roundRect(0, 0, DW, DH, 18);
   c.clip();
   if ('back' in what) drawBack(c, what.back);
   else drawFace(c, what.face, what.skin, what.symbols);
+}
+
+export function paintCard(canvas: HTMLCanvasElement, what: CardArt, width: number): void {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round((width * dpr * DH) / DW);
+  const c = canvas.getContext('2d')!;
+  c.scale(canvas.width / DW, canvas.height / DH);
+  drawCard(c, what);
 }

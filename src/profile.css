@@ -216,15 +216,14 @@
 
 /* Tabs and segments cut the icon's detail in their own colour. */
 .profile > .tabs button {
-  --icon-cut: #51323a;
+
 }
 .profile > .tabs button.on,
 .parts button,
 .btn.paper {
-  --icon-cut: var(--paper-2);
+
 }
 .parts button.on {
-  --icon-cut: var(--red);
 }
 
 /* Comfort: what flickers or blinks stands still, the rest moves slowly. */
@@ -259,7 +258,7 @@
   display: block;
   height: 9px;
   padding: 2px;
-  background: rgb(10 2 5 / 0.55);
+  background: var(--bg-meter);
   clip-path: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px);
 }
 .xpbar i {
@@ -290,8 +289,8 @@
   min-width: 300px;
   padding: 12px 16px 17px 15px;
   text-align: left;
-  color: var(--paper);
-  background: linear-gradient(var(--ink-2) 0 calc(100% - 5px), #14050a 0);
+  color: var(--text-primary);
+  background: linear-gradient(var(--bg-tool) 0 calc(100% - 5px), var(--edge-tool) 0);
   clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
   transition: transform 0.16s var(--pop), filter 0.12s;
 }
@@ -301,7 +300,7 @@
 }
 .pcard:focus-visible {
   outline: none;
-  background: linear-gradient(var(--ink-3) 0 calc(100% - 5px), var(--yellow-l) 0);
+  background: linear-gradient(var(--bg-hover) 0 calc(100% - 5px), var(--focus) 0);
 }
 .pcard-face {
   position: relative;
@@ -333,7 +332,7 @@
   font-weight: 600;
   font-size: 13px;
   line-height: 1.25;
-  color: var(--yellow-l);
+  color: var(--accent-gold);
   white-space: nowrap;
 }
 .pcard .xpbar {
@@ -349,7 +348,7 @@
   white-space: nowrap;
 }
 .pcard-line em {
-  color: #e2c3b2;
+  color: var(--text-muted);
 }
 .pcard.compact {
   min-width: 0;
@@ -405,14 +404,14 @@
 .profile > .tabs {
   flex: none;
   padding: 10px 14px 0;
-  background: var(--ink-2);
+  background: var(--ground-sunken);
 }
 .profile > .tabs button {
   flex: 1;
-  background: rgb(255 247 232 / 0.12);
+  background: color-mix(in srgb, var(--ground-text) 10%, transparent);
 }
 .profile > .tabs button.on {
-  background: var(--paper);
+  background: var(--bg-panel);
 }
 .profile .panel-body {
   flex: 1;
@@ -426,14 +425,15 @@
 .profile h3 em {
   flex: none;
   font-size: 14px;
-  color: #7b3a2a;
+  color: var(--text-muted);
 }
 .profile .lead {
   margin-bottom: 14px;
   font-size: 15px;
 }
 .profile .btn.paper {
-  --face: var(--paper-2);
+  --face: var(--bg-quiet);
+  --edge: var(--edge-quiet);
 }
 .profile .btn {
   min-height: 44px;
@@ -445,8 +445,8 @@
   align-items: center;
   gap: 18px 30px;
   padding: 26px 26px 31px 30px;
-  color: var(--paper);
-  background: linear-gradient(var(--ink-2) 0 calc(100% - 7px), #14050a 0);
+  color: var(--ground-text);
+  background: linear-gradient(var(--bg-tool) 0 calc(100% - 7px), var(--edge-tool) 0);
   clip-path: polygon(20px 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%, 0 20px);
 }
 .ov-face {
@@ -480,19 +480,19 @@
 .ov-rank small {
   font-weight: 600;
   font-size: 14px;
-  color: #e2c3b2;
+  color: var(--ground-muted);
 }
 .ov-who input {
   width: 100%;
   font: 850 25px/1.4 var(--display);
-  border-bottom: 3px solid var(--ink-3);
+  border-bottom: 3px solid var(--ground-strong);
 }
 .ov-who input:focus {
-  border-color: var(--yellow);
+  border-color: var(--focus);
   outline: none;
 }
 .ov-who input::placeholder {
-  color: #b98f83;
+  color: var(--ground-muted);
 }
 .ov-title {
   display: flex;
@@ -503,8 +503,8 @@
   padding: 4px 13px 6px 11px;
   font: 750 14px/1.15 var(--display);
   text-align: left;
-  color: var(--ink);
-  background: linear-gradient(var(--yellow) 0 calc(100% - 4px), var(--yellow-d) 0);
+  color: var(--text-primary);
+  background: linear-gradient(var(--bg-selected) 0 calc(100% - 4px), var(--edge-selected) 0);
   clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
 }
 .ov-title .icon:last-child {
@@ -549,7 +549,7 @@
   gap: 9px;
   margin-top: 14px;
   padding: 14px;
-  background: var(--paper-2);
+  background: var(--bg-sunken);
   border-radius: 14px;
   animation: veil 0.16s;
 }
@@ -559,21 +559,21 @@
   padding: 7px 12px;
   font: 750 14px/1.15 var(--display);
   text-align: left;
-  background: #fff;
+  background: var(--bg-raised);
   border-radius: 9px;
 }
 .titles button[role='radio']:hover:not(:disabled) {
-  background: var(--yellow-l);
+  background: var(--bg-hover);
 }
 .titles button.on {
-  background: var(--ink) !important;
-  color: var(--paper);
+  background: var(--bg-inverse) !important;
+  color: var(--text-inverse);
 }
 .titles .shut button[role='radio'] {
   min-height: 30px;
   padding-bottom: 0;
   background: none;
-  color: #6f4638;
+  color: var(--text-muted);
 }
 .titles .shut .locktag {
   padding: 2px 12px 6px;
@@ -606,8 +606,8 @@
   flex: none;
   width: 104px;
   height: 108px;
-  background: var(--paper-2);
-  box-shadow: inset 0 6px 0 var(--paper-3);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 6px 0 color-mix(in srgb, var(--edge-raised) 70%, transparent);
   clip-path: polygon(50% 0, 95% 24%, 95% 74%, 50% 98%, 5% 74%, 5% 24%);
 }
 .tracks > div {
@@ -624,17 +624,16 @@
 }
 .tracks small {
   font-size: 14px;
-  color: #6b3a30;
+  color: var(--text-muted);
 }
 .tracks .xpbar {
   grid-column: 1 / -1;
   height: 16px;
   padding: 3px;
-  background: var(--ink-2);
 }
 .tracks h3 em {
   font: 900 26px/1 var(--display);
-  color: var(--ink);
+  color: var(--text-primary);
 }
 .classic .xpbar i {
   background: linear-gradient(var(--red-l) 0 45%, var(--red) 0);
@@ -658,7 +657,7 @@
   justify-content: space-between;
   gap: 14px;
   padding: 9px 2px 8px;
-  border-bottom: 2px solid var(--paper-3);
+  border-bottom: 2px solid var(--border-subtle);
 }
 .ledger dt {
   font-size: 15.5px;
@@ -692,7 +691,7 @@
 }
 .backup .good {
   font-weight: 700;
-  color: var(--green-d);
+  color: var(--accent-good);
 }
 .backup-found {
   display: flex;
@@ -701,7 +700,7 @@
   gap: 12px 18px;
   margin-top: 14px;
   padding: 16px 18px;
-  background: var(--yellow-l);
+  background: var(--bg-selected);
   border-radius: 14px;
 }
 .backup-found p {
@@ -731,7 +730,7 @@
   min-height: 42px;
   padding: 5px 17px 7px;
   font: 750 14px/1 var(--display);
-  background: linear-gradient(var(--paper-2) 0 calc(100% - 4px), var(--paper-3) 0);
+  background: linear-gradient(var(--bg-quiet) 0 calc(100% - 4px), var(--edge-quiet) 0);
   clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
 }
 .parts button.on {
@@ -758,8 +757,8 @@
 .frame-tile {
   display: grid;
   align-content: start;
-  background: var(--ink-2);
-  color: var(--paper);
+  background: var(--bg-tool);
+  color: var(--ground-text);
   border-radius: 14px;
   overflow: hidden;
 }
@@ -782,8 +781,8 @@
   font: 750 13px/1.15 var(--display);
 }
 .frame-tile.on {
-  background: var(--yellow);
-  color: var(--ink);
+  background: var(--bg-selected);
+  color: var(--text-primary);
 }
 .frame-tile > button:focus-visible {
   outline-offset: -4px;
@@ -816,15 +815,16 @@
   min-height: 34px;
   padding: 3px 10px 5px;
   font: 750 12px/1.1 var(--display);
-  color: var(--ink);
-  background: linear-gradient(var(--paper) 0 calc(100% - 3px), var(--paper-3) 0);
+  color: var(--text-primary);
+  background: linear-gradient(var(--bg-elevated) 0 calc(100% - 3px), var(--edge-elevated) 0);
   clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
 }
 .buy:hover:not(:disabled) {
-  background: linear-gradient(#fff 0 calc(100% - 3px), var(--paper-3) 0);
+  background: linear-gradient(var(--bg-raised) 0 calc(100% - 3px), var(--edge-raised) 0);
 }
 .buy.sure {
   background: linear-gradient(var(--yellow) 0 calc(100% - 3px), var(--yellow-d) 0);
+  color: var(--ink);
 }
 .buy:disabled {
   opacity: 0.62;
@@ -847,8 +847,8 @@
   margin-top: 13px;
 }
 .gated .buy {
-  color: var(--paper);
-  background: linear-gradient(var(--ink-2) 0 calc(100% - 3px), #14050a 0);
+  color: var(--ground-text);
+  background: linear-gradient(var(--bg-tool) 0 calc(100% - 3px), var(--edge-tool) 0);
 }
 .gated .buy.sure {
   color: var(--ink);
@@ -868,13 +868,13 @@
   width: 100%;
   height: 100%;
   padding: 7px;
-  background: #fff;
+  background: var(--bg-raised);
   border: 0;
   border-radius: 13px;
-  box-shadow: 0 0 0 2px var(--paper-3), 0 4px 0 var(--paper-3);
+  box-shadow: 0 0 0 2px var(--edge-raised), 0 4px 0 var(--edge-raised);
 }
 .own-stickers li > button:first-child:hover {
-  background: var(--yellow-l);
+  background: var(--bg-hover);
 }
 .own-stickers img,
 .picker img,
@@ -891,18 +891,19 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  color: #fff;
-  background: var(--ink);
+  color: var(--text-inverse);
+  background: var(--bg-inverse);
   clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
 }
 .own-stickers .drop-it.sure {
   background: var(--red);
+  color: #fff;
 }
 .own-stickers .adder .drop {
   width: 100%;
   height: 100%;
-  border: 3px dashed #b08a63;
-  background: var(--paper-2);
+  border: 3px dashed var(--border-strong);
+  background: var(--bg-sunken);
   box-shadow: none;
 }
 .own-stickers .adder:only-child {
@@ -926,7 +927,7 @@
   gap: 10px 16px;
   margin: 0 -8px 14px;
   padding: 10px 8px 14px;
-  background: var(--paper);
+  background: var(--bg-panel);
 }
 .keycaps {
   flex: 1 1 480px;
@@ -939,11 +940,12 @@
   aspect-ratio: 1;
   max-height: 62px;
   padding: 6px;
-  background: linear-gradient(var(--paper-2) 0 calc(100% - 5px), var(--paper-3) 0);
+  background: linear-gradient(var(--bg-quiet) 0 calc(100% - 5px), var(--edge-quiet) 0);
   border-radius: 10px;
 }
 .keycaps button.on {
   background: linear-gradient(var(--yellow) 0 calc(100% - 5px), var(--yellow-d) 0);
+  color: var(--ink);
 }
 .keycaps i {
   position: absolute;
@@ -951,8 +953,8 @@
   top: 0;
   padding: 3px 5px;
   font: 800 11px/1 var(--display);
-  color: var(--paper);
-  background: var(--ink);
+  color: var(--text-inverse);
+  background: var(--bg-inverse);
   border-radius: 9px 0 7px 0;
 }
 .keyrow-acts {
@@ -975,10 +977,10 @@
   border-radius: 11px;
 }
 .picker button:hover {
-  background: var(--yellow-l);
+  background: var(--bg-hover);
 }
 .picker button.on {
-  background: var(--paper-2);
+  background: var(--bg-sunken);
 }
 
 /* medals */
@@ -998,17 +1000,17 @@
   align-items: center;
   gap: 4px 13px;
   padding: 12px 14px 14px 12px;
-  background: #fff;
+  background: var(--bg-raised);
   border-radius: 14px;
-  box-shadow: 0 0 0 2px var(--paper-3), 0 4px 0 var(--paper-3);
+  box-shadow: 0 0 0 2px var(--edge-raised), 0 4px 0 var(--edge-raised);
 }
 .mcard.raw {
-  background: var(--paper-2);
+  background: var(--bg-sunken);
   box-shadow: none;
 }
 .mcard.on {
-  background: var(--yellow-l);
-  box-shadow: 0 0 0 3px var(--ink), 0 5px 0 var(--ink);
+  background: var(--bg-selected);
+  box-shadow: 0 0 0 3px var(--border-selected), 0 5px 0 var(--border-selected);
 }
 .mcard b {
   font: 800 15px/1.2 var(--display);
@@ -1026,14 +1028,13 @@
 }
 .mcard-way .xpbar {
   height: 12px;
-  background: var(--ink-3);
 }
 .mcard small {
   font-size: 13px;
   font-weight: 650;
 }
 .mcard .full {
-  color: var(--green-d);
+  color: var(--accent-good);
 }
 .equip {
   grid-column: 1 / -1;
@@ -1044,15 +1045,16 @@
   min-height: 34px;
   margin-top: 5px;
   font: 750 13px/1 var(--display);
-  color: var(--paper);
-  background: var(--ink-2);
+  color: var(--text-inverse);
+  background: var(--bg-inverse);
   border-radius: 8px;
 }
 .equip:hover {
-  background: var(--ink-3);
+  background: color-mix(in srgb, var(--bg-inverse) 86%, var(--bg-hover));
 }
 .equip[aria-pressed='true'] {
-  background: var(--ink);
+  background: var(--accent-good);
+  color: var(--bg-panel);
 }
 .sandbox {
   display: flex;
@@ -1061,7 +1063,7 @@
   gap: 24px;
   margin-top: 26px;
   padding: 16px 20px;
-  background: var(--paper-2);
+  background: var(--bg-sunken);
   border-radius: 14px;
 }
 .sandbox h3 {
@@ -1103,7 +1105,7 @@
   gap: 16px;
   width: 100%;
   padding: 12px 16px;
-  background: var(--paper-2);
+  background: var(--bg-sunken);
   border-radius: 14px;
 }
 .medal-line p {
@@ -1114,7 +1116,7 @@
 }
 .medal-line small {
   font-size: 14px;
-  color: #6b3a30;
+  color: var(--text-muted);
 }
 
 /* ------------------------------------------------------------ news and rewards */
@@ -1132,8 +1134,8 @@
   padding: 11px 24px 16px 15px;
   translate: -50% 0;
   pointer-events: none;
-  color: var(--ink);
-  background: linear-gradient(var(--paper) 0 calc(100% - 6px), var(--paper-3) 0);
+  color: var(--text-primary);
+  background: linear-gradient(var(--bg-elevated) 0 calc(100% - 6px), var(--edge-elevated) 0);
   border-radius: 14px;
   box-shadow: 0 0 0 4px var(--ink), 0 0 calc(46px * var(--glow)) 4px rgb(255 206 84 / calc(0.75 * var(--glow)));
   animation: news 3.6s both;
@@ -1179,7 +1181,7 @@
 }
 .news small {
   font-weight: 650;
-  color: #8a3b24;
+  color: var(--text-muted);
 }
 .news .lvl {
   min-width: 54px;
@@ -1212,8 +1214,8 @@
   flex-wrap: wrap;
   gap: 6px 16px;
   padding: 9px 16px 12px 12px;
-  color: var(--paper);
-  background: linear-gradient(var(--ink-2) 0 calc(100% - 4px), #14050a 0);
+  color: var(--text-primary);
+  background: linear-gradient(var(--bg-tool) 0 calc(100% - 4px), var(--edge-tool) 0);
   clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
 }
 .rewards > div {
@@ -1229,7 +1231,7 @@
 }
 .rewards small {
   font-size: 13px;
-  color: #e2c3b2;
+  color: var(--text-muted);
 }
 .rewards b {
   display: inline-flex;
@@ -1237,7 +1239,7 @@
   font: 800 16px/1 var(--display);
 }
 .rewards .xp-gain {
-  color: #9df06a;
+  color: var(--accent-good);
 }
 
 /* ------------------------------------------------------------ smaller screens */
@@ -1245,6 +1247,20 @@
 @media (max-width: 1180px) {
   .lobby .pcard b,
   .lobby .pcard .xpbar {
+    display: none;
+  }
+}
+@media (max-width: 980px) {
+  .lobby .pcard-text {
+    display: none;
+  }
+  .lobby .pcard {
+    padding-right: 9px;
+  }
+}
+/* Where both do not fit, the name matters more than the purse. */
+@media (max-width: 760px) and (max-height: 520px), (max-width: 620px) {
+  .deck-top .pcard .coins {
     display: none;
   }
 }
@@ -1274,12 +1290,6 @@
   }
 }
 @media (max-width: 760px) {
-  .lobby .pcard-text {
-    display: none;
-  }
-  .lobby .pcard {
-    padding-right: 9px;
-  }
   .profile > .tabs {
     padding: 8px 8px 0;
   }

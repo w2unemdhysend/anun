@@ -5,7 +5,7 @@ import { lobby, modal, studio } from '../app/state';
 import { gameOf } from '../games';
 import { ROOM_SEATS, type LobbySeat } from '../net/protocol';
 import { Logo } from './art';
-import { Btn, LangSwitch, SoundButton } from './bits';
+import { Btn, LangSwitch, NetSign, SoundButton, ThemeButton } from './bits';
 import { Icon } from './icons';
 import { LookPanel, SlotBar } from './Look';
 import { ProfileCard } from './Profile';
@@ -83,6 +83,7 @@ export const Lobby = () => {
               <small>{tr.lobby.code}</small>
               <b>{room.code}</b>
             </div>
+            <NetSign size={26} />
             <Btn tone="yellow" icon={copied ? 'check' : 'link'} cls="invite" onClick={() => void copy()}>
               {copied ? tr.lobby.copied : tr.lobby.invite}
             </Btn>
@@ -93,6 +94,7 @@ export const Lobby = () => {
         <div class="lobby-tools">
           <ProfileCard compact />
           <LangSwitch />
+          <ThemeButton />
           <SoundButton />
           <Btn tone="ink" cls="square" icon="gear" label={tr.menu.settings} onClick={() => (modal.value = 'settings')} />
         </div>

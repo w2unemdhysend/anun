@@ -16,6 +16,7 @@ npm run dev      # development server
 npm test         # rules, room and network tests
 npm run build    # type check + static site in dist/
 npm run preview  # serve the built site locally
+npm run figma:export  # write figma-export/ again from the code
 ```
 
 ## Put it online for free (GitHub Pages)
@@ -55,6 +56,16 @@ All of these are shared services with no uptime guarantee, and the relays are of
 A TURN server of your own makes the backup path rarely needed. On GitHub, put the JSON in a repository variable named `VITE_ICE_SERVERS` (**Settings → Secrets and variables → Actions → Variables**) and run the deploy again.
 
 These values end up in the public site, so use only TURN credentials that are safe to expose.
+
+## Dark and light
+
+The interface follows the system theme and changes with it while the page is open. The button next to the sound key goes through System, Dark and Light, and the choice is kept in the browser. A short script in `index.html` sets the theme before anything is drawn, so a reload never flashes the wrong one.
+
+All colours are variables in `src/theme.css`: one set per theme, and no other stylesheet asks which theme is on. Both themes stand on the same dark wine ground. Light makes the plates that lie on it cream: panels, cards, seats. Text has separate names for the two places, `--text-*` on plates and `--ground-*` on the ground. The 3D table keeps the colours of its arena in both.
+
+## Figma
+
+`figma-export/` holds colours, type and sizes as design tokens, every icon, card and picture as SVG, and a guide in English and Ukrainian. Opening the site with `?figma-kit=1` lays out all components and screens in both themes as plain layers, ready for the html.to.design plugin.
 
 ## MyDesign
 
@@ -181,6 +192,7 @@ Keys: arrows walk over the board, `Enter` votes, `R` reveals, `K` shows or hides
 | `src/perf` | Performance levels, device guess, frame limiter and slowdown watch. Pure and tested; `src/app/perf.ts` connects them to the settings |
 | `src/scene` | Three.js arena, card artwork, table layout for 2 to 12 players: `layout.ts` shares the window between corners, rivals, piles, prompts and hand, so nothing overlaps |
 | `src/ui` | Shared menus: shelf, main menu, MyDesign studio, lobby, table frame, after-match buttons, icons, input |
+| `src/kit` | The `?figma-kit=1` page and everything that writes `figma-export/`. Loaded only when asked for |
 | `src/stickers`, `src/audio` | Emoji pack and throwing, synthesized sound and music |
 | `src/i18n` | `uk.ts` defines the shape; `en.ts` must match it or the build fails |
 

@@ -67,7 +67,7 @@ const Badge = ({ seat, self }: { seat: number; self?: boolean }) => {
         <span class="badge-face">
           <Avatar avatar={s.avatar} picture={pictures.value[s.id]} />
           {(aiming || exposed) && <Icon name="target" />}
-          {!s.online && <Icon name="offline" />}
+          {!s.online && <Icon name="wifi-off" />}
           {s.bot && !self && (
             <i class="badge-bot">
               <Icon name="robot" size={12} />

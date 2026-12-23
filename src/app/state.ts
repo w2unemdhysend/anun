@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
 import type { LobbyState } from '../net/protocol';
+import type { Signal } from '../net/quality';
 import type { Design, PackId } from '../profile/design';
 import type { TableLayout } from '../scene/layout';
 import type { Screen } from './route';
@@ -12,6 +13,12 @@ export const myId = signal('');
 /** Uploaded avatars by seat id, delivered separately from the lobby state. */
 export const pictures = signal<Record<string, string>>({});
 export const connecting = signal<{ kind: 'creating' | 'joining' | 'reconnecting'; code: string } | null>(null);
+/** The connection to the room, or null where there is no room to be connected to. */
+export const wifi = signal<Signal | null>(null);
+/** Smoothed round trip to the host, in milliseconds. Unknown to the host itself. */
+export const ping = signal<number | null>(null);
+/** What the browser says about the internet. */
+export const internet = signal(navigator.onLine !== false);
 export const problem = signal<Problem | null>(null);
 /** The code from an invite link. The code field starts with it when the room could not be reached. */
 export const invitedTo = signal('');

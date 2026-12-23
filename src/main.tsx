@@ -1,5 +1,7 @@
+import { FRAME, KIT } from './kit/guard';
 import '@fontsource-variable/rubik';
 import '@fontsource-variable/unbounded';
+import './theme.css';
 import './styles.css';
 import './profile.css';
 import './performance.css';
@@ -11,7 +13,7 @@ import { live, showSticker } from './app/live';
 import * as perf from './app/perf';
 import * as profile from './app/profile';
 import * as session from './app/session';
-import { calm, glow, settings, t } from './app/settings';
+import { calm, glow, settings, t, theme } from './app/settings';
 import * as state from './app/state';
 import { mixer } from './audio/mixer';
 import { music } from './audio/music';
@@ -100,10 +102,20 @@ function start(): void {
   };
 
   effect(() => {
-    const { theme, skin, vfx, back } = profile.shown.value;
-    arena.setLook({ theme, skin, vfx, symbols: settings.value.symbols });
+    const { theme: world, skin, vfx, back } = profile.shown.value;
+    arena.setLook({ theme: world, skin, vfx, symbols: settings.value.symbols });
     if (arena.menu) arena.dress(back);
-    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.arena = world;
+  });
+  effect(() => {
+    const root = document.documentElement;
+    // Text changes at once and plates would fade after it: for a moment nothing could be read. So nothing fades.
+    root.toggleAttribute('data-recolour', true);
+    root.dataset.theme = theme.value;
+    // The bars of a phone's browser take the colour of the page.
+    document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content = getComputedStyle(root).getPropertyValue('--bg-surface').trim();
+    void getComputedStyle(document.body).backgroundColor;
+    root.toggleAttribute('data-recolour', false);
   });
   // A game without cards keeps the table clear, except while the studio shows what the cards look like.
   effect(() => live.demo!.hide(gameOf(settings.value.game).ownScreen === true && !studio.value));
@@ -141,10 +153,13 @@ function start(): void {
   mountInput(arena);
   mountTube();
   live.demo.open();
-  arena.start();
-  void loadCustomStickers();
-  void profile.startProfile();
-  void boot();
+  if (FRAME) void import('./kit/scenes').then((kit) => kit.open(arena));
+  else {
+    arena.start();
+    void loadCustomStickers();
+    void profile.startProfile();
+    void boot();
+  }
   // Console handle for development. Vite drops this from the production bundle.
   if (import.meta.env.DEV) Object.assign(window, { anun: { live, session, state, settings, profile, perf } });
 }
@@ -161,7 +176,8 @@ document.addEventListener('click', (e) => {
 // A file dropped next to a drop zone must not replace the game.
 for (const type of ['dragover', 'drop'] as const) window.addEventListener(type, (e) => e.preventDefault());
 
-try {
+if (KIT) void import('./kit/Kit').then((kit) => kit.open($('ui')));
+else try {
   start();
   render(<App />, $('ui'));
 } catch (e) {

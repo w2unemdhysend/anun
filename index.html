@@ -5,7 +5,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays-content" />
     <title>ANUN.io</title>
     <meta name="description" content="3D card game for friends, right in the browser. 3D-карткова гра для друзів у браузері." />
-    <meta name="theme-color" content="#21090e" />
+    <meta name="theme-color" content="#1d080d" />
+    <!-- Before anything is drawn: the page starts in the player's theme, so there is no flash of the other one.
+         Same rules as src/app/theme.ts, same colours as src/theme.css. Tests keep them together. -->
+    <style id="theme-paint">
+      html { background: #1d080d; }
+      html[data-theme='light'] { background: #21090e; }
+    </style>
+    <script id="theme-boot">
+      (function () {
+        var mode, theme = 'dark';
+        try { mode = JSON.parse(localStorage.getItem('anun.settings')).scheme; } catch (e) {}
+        if (mode === 'dark' || mode === 'light') theme = mode;
+        else try {
+          var q = matchMedia('(prefers-color-scheme: dark)');
+          if (q.media !== 'not all' && !q.matches) theme = 'light';
+        } catch (e) {}
+        document.documentElement.dataset.theme = theme;
+        if (theme === 'light') document.querySelector('meta[name=theme-color]').content = '#21090e';
+      })();
+    </script>
     <meta property="og:title" content="ANUN.io" />
     <meta property="og:description" content="Dump your hand. Shout in time. / Скинь усі карти. Крикни вчасно." />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />

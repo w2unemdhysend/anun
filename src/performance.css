@@ -7,8 +7,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   margin-bottom: 14px;
-  color: var(--paper);
-  background: var(--ink);
+  color: var(--ground-text);
+  background: var(--ground-sunken);
   clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
 }
 .perf > header {
@@ -19,7 +19,7 @@
   padding: 12px 16px 10px 14px;
 }
 .perf > header > .icon {
-  color: var(--yellow-l);
+  color: var(--accent-gold);
 }
 .perf > header b {
   flex: 1;
@@ -51,30 +51,30 @@
   min-width: 0;
   padding: 10px 4px calc(8px + var(--d));
   font: 750 clamp(10px, 0.82vw, 12.5px) / 1.1 var(--display);
-  color: var(--paper-2);
-  background: linear-gradient(var(--ink-3) 0 calc(100% - var(--d)), #36151e 0);
+  color: var(--text-primary);
+  background: linear-gradient(var(--bg-raised) 0 calc(100% - var(--d)), var(--edge-raised) 0);
   clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
   transition: transform 0.16s var(--pop);
 }
 .perf-presets button:hover:not(.on) {
-  color: #fff;
-  background: linear-gradient(#6d2f3b 0 calc(100% - var(--d)), #431a25 0);
+  color: var(--text-primary);
+  background: linear-gradient(var(--bg-hover) 0 calc(100% - var(--d)), var(--edge-raised) 0);
 }
 .perf-presets button:active {
   --d: 2px;
   transform: translateY(2px);
 }
 .perf-presets button.on {
-  color: var(--ink);
-  background: linear-gradient(var(--paper) 0 calc(100% - var(--d)), var(--paper-3) 0);
+  color: var(--text-primary);
+  background: linear-gradient(var(--ground-selected) 0 calc(100% - var(--d)), var(--ground-selected-edge) 0);
 }
 .perf-presets button:focus-visible,
 .perf-more:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 3px var(--yellow-l);
+  box-shadow: inset 0 0 0 3px var(--focus);
 }
 .power path {
-  fill: rgb(255 247 232 / 0.2);
+  fill: color-mix(in srgb, var(--text-primary) 22%, transparent);
 }
 .power path[stroke] {
   fill: none;
@@ -83,32 +83,32 @@
   fill: currentColor;
 }
 .on .power path:not([stroke], [fill]) {
-  fill: rgb(33 9 14 / 0.16);
+  fill: color-mix(in srgb, var(--text-primary) 22%, transparent);
 }
 .power path.lit.lit {
-  fill: var(--green-l);
+  fill: var(--accent-good);
 }
 .balanced .power path.lit.lit {
-  fill: var(--yellow);
+  fill: var(--accent-warn);
 }
 .high .power path.lit.lit {
-  fill: var(--red-l);
+  fill: var(--accent-bad);
 }
 .perf-presets .on .power path.lit.lit {
-  fill: var(--green);
+  fill: var(--accent-good);
 }
 .perf-presets .on.balanced .power path.lit.lit {
-  fill: #d69a00;
+  fill: var(--accent-warn);
 }
 .perf-presets .on.high .power path.lit.lit {
-  fill: var(--red);
+  fill: var(--accent-bad);
 }
 .perf > p {
   min-height: 1.35em;
   margin: 9px 16px 11px;
   font-size: 14px;
   line-height: 1.35;
-  color: var(--paper-3);
+  color: var(--text-muted);
 }
 .perf-more {
   display: flex;
@@ -118,11 +118,11 @@
   padding: 0 16px 0 14px;
   font: 750 13.5px/1.1 var(--display);
   text-align: left;
-  color: var(--paper);
-  background: var(--ink-2);
+  color: var(--text-primary);
+  background: var(--bg-raised);
 }
 .perf-more:hover {
-  background: var(--ink-3);
+  background: var(--bg-hover);
 }
 .perf-more span {
   flex: 1;
@@ -135,13 +135,13 @@
 }
 .perf-tune {
   padding: 2px 16px 8px 14px;
-  background: var(--ink-2);
+  background: color-mix(in srgb, var(--bg-raised) 55%, var(--bg-sunken));
 }
 .perf-tune .set-row {
   gap: 14px;
   min-height: 60px;
   padding: 7px 0;
-  border-bottom-color: rgb(255 247 232 / 0.1);
+  border-bottom-color: var(--border-subtle);
 }
 .perf-tune .set-row:last-child {
   border-bottom: 0;
@@ -149,25 +149,25 @@
 .perf-tune small {
   font-size: 13px;
   line-height: 1.3;
-  color: var(--paper-3);
+  color: var(--text-muted);
 }
 .perf-tune .pips {
   flex: none;
 }
 .perf-tune .pips button {
   min-height: 38px;
-  color: var(--paper-2);
-  background: rgb(255 247 232 / 0.12);
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--text-primary) 13%, transparent);
 }
 .perf-tune .pips button:hover:not(:disabled, .on) {
-  background: rgb(255 247 232 / 0.22);
+  background: color-mix(in srgb, var(--text-primary) 25%, transparent);
 }
 .perf-tune .pips button.on {
-  color: var(--ink);
-  background: var(--paper);
+  color: var(--text-inverse);
+  background: var(--bg-inverse);
 }
 .perf-tune .pips button:focus-visible {
-  box-shadow: inset 0 0 0 3px var(--yellow-l);
+  box-shadow: inset 0 0 0 3px var(--focus);
 }
 
 /* The in-game menu is one column wide: Auto on top, the rest two by two, options under their names. */
@@ -265,8 +265,8 @@
   pointer-events: none;
   font: 600 11px/1.25 var(--body);
   font-variant-numeric: tabular-nums;
-  color: var(--paper-2);
-  background: rgb(20 5 9 / 0.86);
+  color: var(--text-primary);
+  background: var(--bg-hud);
   clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
 }
 /* It keeps a line of its own under the page. */
@@ -285,13 +285,13 @@
 }
 .fps b {
   font: 800 12px/1.2 var(--display);
-  color: var(--green-l);
+  color: var(--accent-good);
 }
 .fps.fair b {
-  color: var(--yellow-l);
+  color: var(--accent-warn);
 }
 .fps.bad b {
-  color: var(--red-l);
+  color: var(--accent-bad);
 }
 /* Lives in the strip above the hand and never grows past it. */
 .perf-offer {
@@ -302,13 +302,13 @@
   max-height: 100%;
   padding: 3px 10px 7px 13px;
   pointer-events: auto;
-  color: var(--ink);
-  background: linear-gradient(var(--paper) 0 calc(100% - 5px), var(--paper-3) 0);
+  color: var(--text-primary);
+  background: linear-gradient(var(--bg-elevated) 0 calc(100% - 5px), var(--edge-elevated) 0);
   clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
   animation: veil 0.25s;
 }
 .perf-offer > .icon {
-  color: var(--red);
+  color: var(--accent-bad);
 }
 .perf-offer p {
   display: grid;
@@ -353,7 +353,7 @@
 [data-glass='on'][data-cover='dim'] .veil {
   -webkit-backdrop-filter: blur(9px);
   backdrop-filter: blur(9px);
-  background-color: rgb(33 9 14 / 0.58);
+  background-color: color-mix(in srgb, var(--scrim) 82%, transparent);
 }
 [data-glass='on'] .lobby {
   -webkit-backdrop-filter: blur(5px);
@@ -364,21 +364,21 @@
   backdrop-filter: blur(10px) saturate(1.3);
 }
 [data-glass='on'] .hud .btn.ink:not(.on, :disabled) {
-  --face: rgb(58 20 32 / 0.62);
-  --edge: rgb(20 5 10 / 0.85);
+  --face: color-mix(in srgb, var(--bg-tool) var(--glass), transparent);
+  --edge: color-mix(in srgb, var(--edge-tool) calc(var(--glass) + 8%), transparent);
 }
 [data-glass='on'] .hud .lang {
-  background: linear-gradient(rgb(58 20 32 / 0.62) 0 calc(100% - 5px), rgb(20 5 10 / 0.85) 0);
+  background: linear-gradient(color-mix(in srgb, var(--bg-tool) var(--glass), transparent) 0 calc(100% - 5px), color-mix(in srgb, var(--edge-tool) calc(var(--glass) + 8%), transparent) 0);
 }
 
 /* ------------------------------------------------------------ nothing to see behind */
 
 /* The arena stops drawing here, so nothing may shine through. */
 [data-cover='covered'] .lobby {
-  background: linear-gradient(#2b0d14, var(--ink));
+  background: linear-gradient(var(--wall-mid), var(--bg-surface));
 }
 [data-cover='covered'] .veil {
-  background: #1a070b;
+  background: color-mix(in srgb, var(--scrim) 100%, var(--bg-surface));
 }
 
 /* ------------------------------------------------------------ lighter presets */

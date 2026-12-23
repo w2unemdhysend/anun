@@ -3,11 +3,12 @@ import { spygrid as core } from './core';
 import type { Action, GameEvent, GameState, PlayerView, Rules } from './engine';
 import { seating } from './seats';
 import { mountSpy } from './stage';
-import { FriendsArt, ShowBoard, SoloArt, SpyArt, SpyLogo } from './ui/Cartridge';
+import { FriendsArt, SoloArt, SpyArt, SpyLogo } from './ui/Cartridge';
 import { Crew } from './ui/Crew';
 import { Over } from './ui/Over';
 import { RuleCards } from './ui/RuleCards';
 import { Screen } from './ui/Screen';
+import { ShowBoard } from './ui/ShowBoard';
 
 export const spygrid: GameModule<GameState, Action, GameEvent, PlayerView, Rules> = {
   ...core,

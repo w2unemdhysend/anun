@@ -1,0 +1,195 @@
+/* The page around the screens. Its own colours, so that neither theme looks like the background. */
+html[data-kit],
+html[data-kit] body {
+  height: auto;
+  overflow: auto;
+  background: #8b7f86;
+  user-select: text;
+}
+.kit {
+  width: max-content;
+  padding: 48px;
+  color: #17090d;
+  font: 500 16px/1.4 Rubik, 'Rubik Variable', sans-serif;
+}
+.kit > header {
+  margin-bottom: 40px;
+}
+.kit h1,
+.kit h2 {
+  font-family: Unbounded, 'Unbounded Variable', sans-serif;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.kit h1 {
+  font-size: 40px;
+  margin-bottom: 12px;
+}
+.kit h2 {
+  font-size: 26px;
+  margin: 56px 0 18px;
+}
+.kit-status {
+  margin-top: 10px;
+  font-weight: 700;
+}
+.kit-save {
+  margin-top: 14px;
+  padding: 14px 20px;
+  font-weight: 700;
+  color: #fff7e8;
+  background: #21090e;
+}
+.kit-pair,
+.kit-cards {
+  display: flex;
+  gap: 40px;
+}
+.kit-screens {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+}
+.kit-screens:not(.desktop) {
+  flex-flow: row wrap;
+  width: 2600px;
+}
+.kit figcaption {
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+.kit-screen {
+  position: relative;
+  overflow: hidden;
+  contain: layout paint;
+  background: #6d6269;
+}
+/* Out of sight but not hidden: a hidden page is never laid out. */
+.kit-frame {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: -1;
+  border: 0;
+  opacity: 0.01;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------ boards */
+
+.kit-board {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: center;
+  gap: 18px;
+  width: 1280px;
+  padding: 36px;
+  color: var(--ground-text);
+  background: var(--bg-surface);
+}
+.kit-board small {
+  font-size: 13px;
+  color: var(--ground-muted);
+}
+.kit-colors p {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 0 12px;
+  width: 226px;
+  font-size: 13px;
+}
+.kit-colors i {
+  grid-row: span 2;
+  height: 40px;
+  border-radius: 9px;
+  box-shadow: 0 0 0 2px var(--border-strong);
+}
+.kit-colors span {
+  color: var(--ground-muted);
+}
+.kit-type p {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 380px;
+}
+.kit-shapes i {
+  display: block;
+  width: 110px;
+  height: 80px;
+  margin-bottom: 14px;
+  background: var(--bg-raised);
+  box-shadow: 0 5px 0 var(--edge-raised);
+}
+.kit-icons p {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 104px;
+  padding: 16px 0 12px;
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  border-radius: 14px;
+}
+/* These lie on a panel in the game, so they do here. */
+.kit-wide,
+.kit-rules {
+  color: var(--text-primary);
+  background: var(--bg-panel);
+}
+.kit-wide {
+  width: 452px;
+  padding: 16px;
+  border-radius: 14px;
+}
+.kit-icons small,
+.kit-rules small {
+  color: var(--text-muted);
+}
+.kit-controls .keyhints {
+  display: flex;
+}
+.kit-rules .rules {
+  width: 100%;
+}
+.kit-art .kit-cover {
+  width: 386px;
+}
+.kit-art .kit-cover svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 6px;
+}
+.kit-art .kit-face {
+  --a: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  width: 130px;
+  padding-top: 16px;
+}
+.kit-cards {
+  flex-wrap: wrap;
+  gap: 24px;
+  width: 2600px;
+}
+.kit-cards i {
+  display: block;
+  width: 200px;
+}
+.kit-cards.small i {
+  width: 48px;
+}
+/* The files name the font the way Figma does. */
+.kit-cards text {
+  font-family: Unbounded, 'Unbounded Variable', sans-serif;
+}
+/* Nothing is drawn until everything is there: a page this long takes its time. */
+.kit.busy .kit-screen {
+  content-visibility: hidden;
+}

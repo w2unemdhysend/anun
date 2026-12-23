@@ -66,9 +66,9 @@
   padding: calc(12px + var(--safe-t)) calc(18px + var(--safe-r)) calc(12px + var(--safe-b)) calc(18px + var(--safe-l));
   overflow: hidden auto;
   background:
-    linear-gradient(115deg, transparent 0 18%, rgb(255 176 96 / calc(0.05 + 0.09 * var(--glow))) 18% 34%, transparent 34% 41%, rgb(255 176 96 / calc(0.03 + 0.06 * var(--glow))) 41% 47%, transparent 47%),
-    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.16) 0 2px, transparent 2px 118px),
-    linear-gradient(#4a1723, #2c0d15 62%, #1a070c);
+    linear-gradient(115deg, transparent 0 18%, color-mix(in srgb, var(--wall-beam) calc(5% + 9% * var(--glow)), transparent) 18% 34%, transparent 34% 41%, color-mix(in srgb, var(--wall-beam) calc(3% + 6% * var(--glow)), transparent) 41% 47%, transparent 47%),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--wall-low) 45%, transparent) 0 2px, transparent 2px 118px),
+    linear-gradient(var(--wall-top), var(--wall-mid) 62%, var(--wall-low));
 }
 .hub-top {
   display: grid;
@@ -91,8 +91,8 @@
   gap: 9px;
   height: 58px;
   padding: 0 5px 5px 16px;
-  color: var(--ink);
-  background: linear-gradient(var(--paper) 0 calc(100% - 5px), var(--paper-3) 0);
+  color: var(--text-primary);
+  background: linear-gradient(var(--bg-elevated) 0 calc(100% - 5px), var(--edge-elevated) 0);
   clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
 }
 .quick input {
@@ -107,11 +107,11 @@
   font: 600 14px/1 var(--body);
   letter-spacing: 0;
   text-transform: none;
-  color: #7b4a43;
+  color: var(--text-muted);
   opacity: 1;
 }
 .quick:focus-within {
-  background: linear-gradient(#fff 0 calc(100% - 5px), var(--yellow) 0);
+  background: linear-gradient(var(--bg-raised) 0 calc(100% - 5px), var(--focus) 0);
 }
 .quick input:focus-visible {
   outline: none;
@@ -131,7 +131,7 @@
 .hub-head h1 {
   margin-top: 2px;
   font: 750 clamp(15px, 2.1vh, 21px)/1.2 var(--display);
-  color: var(--paper-2);
+  color: var(--ground-muted);
 }
 
 /* The console itself: a plastic deck with the cartridges standing in their slots. */
@@ -146,7 +146,7 @@
   position: absolute;
   inset: auto 0 0;
   height: clamp(34px, 6vh, 56px);
-  background: linear-gradient(#0c0306, #1d080e);
+  background: linear-gradient(var(--slot-top), var(--slot-low));
   clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 100%, 0 100%);
 }
 /* The front lip hides the lower edge of the shells: they stand in the slots, not on them. */
@@ -158,7 +158,7 @@
   pointer-events: none;
   background:
     repeating-linear-gradient(90deg, transparent 0 26px, rgb(0 0 0 / 0.3) 26px 29px) 0 60% / 100% 9px no-repeat,
-    linear-gradient(#96465a 0 4px, #6a2a3a 0 9px, #4c1a27 0 calc(100% - 6px), #1d080e 0);
+    linear-gradient(var(--lip-light) 0 4px, var(--lip-top) 0 9px, var(--lip-face) 0 calc(100% - 6px), var(--lip-low) 0);
   clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 100%, 0 100%);
 }
 .rack ul {
@@ -284,8 +284,8 @@
   gap: 2px;
   min-height: 58px;
   padding: 7px 12px 8px;
-  color: var(--ink);
-  background: var(--paper);
+  color: var(--text-primary);
+  background: var(--bg-elevated);
   border-radius: 0 0 9px 9px;
   box-shadow: 0 0 0 2px var(--ink);
 }
@@ -298,7 +298,7 @@
 .gc-plate small {
   font-size: clamp(12px, 6cqw, 14px);
   line-height: 1.2;
-  color: #5e3029;
+  color: var(--text-muted);
   text-wrap: balance;
 }
 .gc-go {
@@ -322,7 +322,9 @@
   gap: 6px 20px;
   font-size: 13px;
   font-weight: 600;
-  color: #d9b6a4;
+  color: var(--ground-muted);
+  /* The last word can reach past the edge of the plate, onto the table. */
+  text-shadow: 0 0 4px var(--halo), 0 0 8px var(--halo);
 }
 .keyhints span {
   display: flex;
@@ -332,8 +334,8 @@
 .keyhints kbd {
   padding: 4px 8px 6px;
   font: 750 11.5px/1 var(--display);
-  color: var(--ink);
-  background: linear-gradient(var(--paper) 0 calc(100% - 3px), var(--paper-3) 0);
+  color: var(--text-primary);
+  background: linear-gradient(var(--bg-elevated) 0 calc(100% - 3px), var(--edge-elevated) 0);
 }
 @media (hover: hover) and (min-height: 640px) and (min-width: 761px) {
   .keyhints {
@@ -382,7 +384,7 @@
   padding: calc(14px + var(--safe-t)) 44px calc(14px + var(--safe-b)) calc(26px + var(--safe-l));
   overflow: hidden auto;
   scrollbar-width: none;
-  background: linear-gradient(100deg, rgb(33 9 14 / 0.93) 0 74%, rgb(33 9 14 / 0.72) 74.3% 84%, transparent 84.3%);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--bg-surface) 94%, transparent) 0 74%, color-mix(in srgb, var(--bg-surface) 74%, transparent) 74.3% 84%, transparent 84.3%);
 }
 .deck-side > .logo {
   width: min(100%, 34vh, 360px);
@@ -394,7 +396,7 @@
   font-size: 15px;
   font-weight: 600;
   line-height: 1.3;
-  color: var(--paper-2);
+  color: var(--ground-muted);
 }
 .deck-side > nav {
   display: grid;
@@ -505,26 +507,26 @@ button.plate:active {
 .nameplate {
   display: grid;
   padding: 9px 20px 16px;
-  color: var(--ink);
-  background: linear-gradient(var(--paper) 0 calc(100% - 6px), var(--paper-3) 0);
+  color: var(--text-primary);
+  background: linear-gradient(var(--bg-elevated) 0 calc(100% - 6px), var(--edge-elevated) 0);
   clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
 }
 .nameplate small {
   font-weight: 600;
-  color: #7b4a43;
+  color: var(--text-muted);
 }
 .nameplate input {
   width: 100%;
   min-width: 0;
   font: 800 20px/1.4 var(--display);
-  border-bottom: 3px solid var(--paper-3);
+  border-bottom: 3px solid var(--border-subtle);
 }
 .nameplate input:focus {
-  border-color: var(--red);
+  border-color: var(--focus);
   outline: none;
 }
 .nameplate input::placeholder {
-  color: #a58474;
+  color: var(--text-muted);
 }
 .plate.join {
   grid-template-columns: minmax(0, 1fr) auto;
@@ -552,12 +554,12 @@ button.plate:active {
   place-items: center;
   height: 50px;
   font: 850 clamp(16px, 1.5vw, 22px)/1 var(--display);
-  color: var(--ink);
-  background: linear-gradient(var(--paper) 0 calc(100% - 4px), var(--paper-3) 0);
+  color: var(--text-primary);
+  background: linear-gradient(var(--bg-elevated) 0 calc(100% - 4px), var(--edge-elevated) 0);
   border-radius: 6px;
 }
 .code-in input:focus ~ .next {
-  box-shadow: 0 0 0 3px var(--yellow-l);
+  box-shadow: 0 0 0 3px var(--focus);
 }
 
 /* ------------------------------------------------------------ saved designs */
@@ -573,9 +575,9 @@ button.plate:active {
   height: 48px;
   padding: 0;
   overflow: hidden;
-  color: var(--ink);
-  background: var(--paper-3);
-  box-shadow: inset 0 0 0 3px var(--paper-3);
+  color: var(--text-primary);
+  background: var(--edge-raised);
+  box-shadow: inset 0 0 0 3px var(--edge-raised);
   clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
 }
 .slot-art {
@@ -605,18 +607,19 @@ button.plate:active {
   width: 23px;
   height: 23px;
   font: 850 13px/1 var(--display);
-  color: var(--ink);
-  background: var(--paper);
+  color: var(--text-primary);
+  background: var(--bg-elevated);
 }
 .slots button.on {
-  background: var(--yellow);
+  background: var(--border-selected);
 }
 .slots button.on b {
-  background: var(--yellow);
+  background: var(--border-selected);
+  color: var(--bg-panel);
 }
 .slots button:focus-visible {
   outline: none;
-  background: #fff;
+  background: var(--focus);
 }
 .slots.named button {
   display: grid;
@@ -624,7 +627,7 @@ button.plate:active {
   height: auto;
   min-width: 0;
   padding-bottom: 3px;
-  background: #fff;
+  background: var(--bg-raised);
 }
 .slots.named .slot-art {
   position: relative;
@@ -639,7 +642,7 @@ button.plate:active {
   hyphens: auto;
 }
 .slots.named button.on {
-  background: var(--yellow);
+  background: var(--bg-selected);
 }
 .foot-design {
   display: flex;
@@ -684,9 +687,9 @@ main:has(~ .studio) {
   flex-direction: column;
   gap: 10px;
   padding-left: var(--safe-l);
-  color: var(--ink);
-  background: var(--paper);
-  box-shadow: 8px 0 0 var(--paper-3), 22px 0 40px rgb(10 0 2 / 0.45);
+  color: var(--text-primary);
+  background: var(--bg-panel);
+  box-shadow: 8px 0 0 var(--edge-panel), 22px 0 40px rgb(10 0 2 / 0.45);
 }
 .sheet > header {
   flex: none;
@@ -722,17 +725,17 @@ main:has(~ .studio) {
   min-height: 56px;
   padding: 6px 2px 7px;
   font-size: clamp(9.5px, 0.78vw, 13px);
-  color: var(--paper-2);
-  background: var(--ink-2);
+  color: var(--ground-text);
+  background: var(--ground-sunken);
 }
 .sheet > .tabs button.on {
-  --icon-cut: var(--yellow);
+
   color: var(--ink);
   background: var(--yellow);
 }
 .sheet > .tabs button:focus-visible {
   outline-offset: -3px;
-  outline-color: var(--blue-l);
+  outline-color: var(--focus);
 }
 .sheet-body {
   flex: 1;
@@ -741,7 +744,7 @@ main:has(~ .studio) {
   overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: var(--paper-3) transparent;
+  scrollbar-color: var(--scroll) transparent;
 }
 .sheet-body h3 {
   margin: 14px 0 9px;
@@ -753,7 +756,7 @@ main:has(~ .studio) {
 .sheet-body > p {
   margin: 4px 0 10px;
   font-size: 14px;
-  color: #5e3029;
+  color: var(--text-muted);
 }
 .sheet-body .vol {
   margin-bottom: 12px;
@@ -774,14 +777,14 @@ main:has(~ .studio) {
 }
 .sheet-body .look-cb p {
   font-size: 14px;
-  color: #5e3029;
+  color: var(--text-muted);
 }
 /* Locked things can be put on the table to look at, so they do not fade away. */
 .sheet .gated.shut .swatch {
   filter: none;
 }
 .sheet .gated.shut .swatch.on {
-  background: #fff;
+  background: var(--bg-raised);
   box-shadow: 0 0 0 3px var(--blue), 0 6px 0 var(--blue);
 }
 
@@ -798,17 +801,17 @@ main:has(~ .studio) {
   gap: 4px;
   padding: 6px 6px 12px;
   text-align: left;
-  background: #fff;
+  background: var(--bg-raised);
   border-radius: 14px;
-  box-shadow: 0 0 0 2px var(--paper-3), 0 5px 0 var(--paper-3);
+  box-shadow: 0 0 0 2px var(--edge-raised), 0 5px 0 var(--edge-raised);
   transition: transform 0.2s var(--pop);
 }
 .packtile:hover {
   transform: translateY(-4px);
 }
 .packtile.on {
-  background: var(--yellow-l);
-  box-shadow: 0 0 0 3px var(--ink), 0 6px 0 var(--ink);
+  background: var(--bg-selected);
+  box-shadow: 0 0 0 3px var(--border-selected), 0 6px 0 var(--border-selected);
 }
 .packtile > b {
   padding: 4px 6px 0;
@@ -818,7 +821,7 @@ main:has(~ .studio) {
   padding: 0 6px;
   font-size: 13.5px;
   line-height: 1.25;
-  color: #5e3029;
+  color: var(--text-muted);
 }
 .packtile > em {
   position: absolute;
@@ -875,16 +878,16 @@ main:has(~ .studio) {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #fff;
+  background: var(--bg-raised);
   border-radius: 13px;
-  box-shadow: 0 0 0 2px var(--paper-3), 0 4px 0 var(--paper-3);
+  box-shadow: 0 0 0 2px var(--edge-raised), 0 4px 0 var(--edge-raised);
 }
 .row.on {
-  background: var(--yellow-l);
-  box-shadow: 0 0 0 3px var(--ink), 0 5px 0 var(--ink);
+  background: var(--bg-selected);
+  box-shadow: 0 0 0 3px var(--border-selected), 0 5px 0 var(--border-selected);
 }
 .row.shut.on {
-  background: #fff;
+  background: var(--bg-raised);
   box-shadow: 0 0 0 3px var(--blue), 0 5px 0 var(--blue);
 }
 .row > button {
@@ -897,7 +900,7 @@ main:has(~ .studio) {
   text-align: left;
 }
 .row > button:focus-visible {
-  outline-color: var(--blue);
+  outline-color: var(--focus);
   border-radius: 13px;
 }
 .row > button > span {
@@ -915,7 +918,7 @@ main:has(~ .studio) {
 .row small {
   font-size: 13.5px;
   line-height: 1.25;
-  color: #5e3029;
+  color: var(--text-muted);
 }
 .tile-art {
   flex: none;
@@ -946,12 +949,13 @@ main:has(~ .studio) {
   }
 }
 .row .buy {
-  color: var(--paper);
-  background: linear-gradient(var(--ink-2) 0 calc(100% - 3px), #14050a 0);
+  color: var(--ground-text);
+  background: linear-gradient(var(--bg-tool) 0 calc(100% - 3px), var(--edge-tool) 0);
 }
 .row .buy.sure {
   color: var(--ink);
   background: linear-gradient(var(--yellow) 0 calc(100% - 3px), var(--yellow-d) 0);
+
 }
 .sheet-body > .note {
   display: flex;
@@ -959,7 +963,7 @@ main:has(~ .studio) {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  color: var(--ink);
+  color: var(--text-primary);
 }
 
 .studio-acts {
@@ -976,6 +980,7 @@ main:has(~ .studio) {
   gap: 8px;
 }
 .studio-acts > p {
+  color: var(--paper);
   font-size: 14px;
   font-weight: 600;
   text-shadow: 0 1px 0 var(--ink), 0 0 8px var(--ink);
@@ -988,8 +993,8 @@ main:has(~ .studio) {
   gap: 6px 10px;
   padding: 6px 8px 8px 14px;
   font-weight: 650;
-  color: var(--ink);
-  background: linear-gradient(var(--paper) 0 calc(100% - 4px), var(--blue) 0);
+  color: var(--text-primary);
+  background: linear-gradient(var(--bg-elevated) 0 calc(100% - 4px), var(--blue) 0);
   clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
 }
 .trying .btn {
@@ -1013,6 +1018,7 @@ main:has(~ .studio) {
   background: none;
 }
 .studio.full .sheet h2 {
+  color: var(--paper);
   text-shadow: 0 2px 0 var(--ink), 0 0 14px var(--ink);
 }
 
@@ -1031,12 +1037,12 @@ main:has(~ .studio) {
   align-items: center;
   gap: 10px;
   min-height: 50px;
-  border-bottom: 2px solid var(--paper-2);
+  border-bottom: 2px solid var(--border-subtle);
 }
 .diff dt {
   font-weight: 600;
   font-size: 14.5px;
-  color: #5e3029;
+  color: var(--text-muted);
 }
 .diff dd {
   margin: 0;
@@ -1045,7 +1051,7 @@ main:has(~ .studio) {
 }
 .diff s {
   font: 550 13px/1.25 var(--body);
-  color: #7b4a43;
+  color: var(--text-muted);
 }
 .diff dd b {
   display: flex;
@@ -1055,7 +1061,7 @@ main:has(~ .studio) {
 }
 .diff .same dd {
   font: 550 14px/1.2 var(--body);
-  color: #7b4a43;
+  color: var(--text-muted);
 }
 
 /* ------------------------------------------------------------ two volumes */
@@ -1079,13 +1085,13 @@ main:has(~ .studio) {
   place-items: center;
   height: 50px;
   padding-bottom: 4px;
-  color: var(--paper);
-  background: linear-gradient(var(--ink-2) 0 calc(100% - 4px), #14050a 0);
+  color: var(--ground-text);
+  background: linear-gradient(var(--bg-tool) 0 calc(100% - 4px), var(--edge-tool) 0);
   clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
 }
 .vol.off .vol-mute {
-  color: var(--ink);
-  background: linear-gradient(var(--paper-3) 0 calc(100% - 4px), #b0946c 0);
+  color: var(--text-disabled);
+  background: linear-gradient(var(--bg-disabled) 0 calc(100% - 4px), var(--edge-disabled) 0);
 }
 .vol-mute:focus-visible {
   outline: none;
@@ -1118,8 +1124,8 @@ main:has(~ .studio) {
   align-items: center;
   gap: 10px 22px;
   padding: 12px 16px 14px;
-  color: var(--ink);
-  background: linear-gradient(var(--paper) 0 calc(100% - 6px), var(--paper-3) 0);
+  color: var(--text-primary);
+  background: linear-gradient(var(--bg-elevated) 0 calc(100% - 6px), var(--edge-elevated) 0);
   clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px);
 }
 .rivals-count {
@@ -1137,9 +1143,9 @@ main:has(~ .studio) {
   font: 900 30px/1 var(--display);
 }
 .rivals-count .btn {
-  --face: var(--ink-2);
-  --edge: #14050a;
-  --text: var(--paper);
+  --face: var(--bg-tool);
+  --edge: var(--edge-tool);
+  --text: var(--ground-text);
   width: 44px;
   min-height: 44px;
 }
@@ -1149,11 +1155,11 @@ main:has(~ .studio) {
   gap: 3px;
 }
 .rivals-row i {
-  --icon-cut: var(--paper);
+
   display: grid;
   place-items: center;
   min-width: 0;
-  color: var(--paper-3);
+  color: var(--groove);
   cursor: pointer;
 }
 .rivals-row i.on {
@@ -1168,7 +1174,7 @@ main:has(~ .studio) {
 
 /* Over the shelf there is no table to look at. */
 .hub ~ .veil {
-  background: rgb(20 5 9 / 0.86);
+  background: color-mix(in srgb, var(--scrim) 80%, var(--bg-surface));
 }
 
 /* ------------------------------------------------------------ smaller screens */
@@ -1280,7 +1286,11 @@ main:has(~ .studio) {
   .deck-top {
     padding: calc(8px + var(--safe-t)) calc(10px + var(--safe-r)) 0 calc(10px + var(--safe-l));
   }
+  /* Here it stands on the table itself, which is dark in both themes. */
   .deck-top .logo {
+    --logo-word: var(--paper);
+    --logo-dot: var(--yellow-l);
+    --logo-shade: var(--ink);
     display: block;
     width: clamp(84px, 28vw, 150px);
     margin-right: auto;
@@ -1291,7 +1301,7 @@ main:has(~ .studio) {
   .deck-side {
     padding: 14px calc(12px + var(--safe-r)) calc(12px + var(--safe-b)) calc(12px + var(--safe-l));
     overflow: visible;
-    background: linear-gradient(176deg, transparent 0 9px, rgb(33 9 14 / 0.9) 10px);
+    background: linear-gradient(176deg, transparent 0 9px, color-mix(in srgb, var(--bg-surface) 93%, transparent) 10px);
   }
   .deck-side > :is(.logo, .tagline) {
     display: none;
@@ -1357,7 +1367,7 @@ main:has(~ .studio) {
   .sheet {
     gap: 8px;
     padding: 0;
-    box-shadow: 0 -5px 0 var(--paper-3);
+    box-shadow: 0 -5px 0 var(--edge-panel);
   }
   .sheet > header {
     padding: 6px 10px 6px 8px;
@@ -1414,7 +1424,7 @@ main:has(~ .studio) {
     font-size: 13px;
   }
 }
-@media (max-width: 420px) {
+@media (max-width: 480px) {
   .hub-top {
     gap: 8px 6px;
   }
@@ -1429,16 +1439,30 @@ main:has(~ .studio) {
   .deck-top .pcard {
     padding-right: 9px;
   }
+  /* Five things share this row, and the name needs room for more than two letters. */
+  .hub-tools .btn.square {
+    width: 42px;
+  }
+  .hub-top > .pcard {
+    gap: 9px;
+    padding-right: 8px;
+  }
+  .hub-top .pcard-text {
+    grid-template-columns: minmax(0, 1fr);
+  }
   :is(.hub, .deck) .lang button {
-    min-width: 36px;
+    min-width: 34px;
   }
 }
 /* No room for both languages: the switch shows the one it changes to. */
 @media (max-width: 350px) {
+  .hub-top .pcard b {
+    font-size: 11.5px;
+  }
   :is(.hub, .deck) .lang button {
     width: 34px;
     min-width: 0;
-    color: var(--paper);
+    color: var(--text-primary);
     background: none;
   }
   :is(.hub, .deck) .lang button.on {
@@ -1541,7 +1565,7 @@ main:has(~ .studio) {
     gap: 7px;
     padding: calc(7px + var(--safe-t)) 26px calc(7px + var(--safe-b)) calc(12px + var(--safe-l));
     overflow: hidden auto;
-    background: linear-gradient(100deg, rgb(33 9 14 / 0.93) 0 78%, rgb(33 9 14 / 0.72) 78.3% 86%, transparent 86.3%);
+    background: linear-gradient(100deg, color-mix(in srgb, var(--bg-surface) 94%, transparent) 0 78%, color-mix(in srgb, var(--bg-surface) 74%, transparent) 78.3% 86%, transparent 86.3%);
   }
   .deck-side > :is(.logo, .tagline) {
     display: none;
@@ -1605,7 +1629,7 @@ main:has(~ .studio) {
   }
   .sheet {
     gap: 6px;
-    box-shadow: 5px 0 0 var(--paper-3);
+    box-shadow: 5px 0 0 var(--edge-panel);
   }
   .sheet > header {
     padding-block: calc(5px + var(--safe-t)) 5px;

@@ -1,3 +1,4 @@
+import type { Theme, ThemeMode } from '../app/theme';
 import type { TitleId } from '../profile/cosmetics';
 import type { MedalId } from '../profile/medals';
 
@@ -77,6 +78,8 @@ export const uk = {
     hostLeft: 'Хост закрив кімнату.',
     lost: 'Не вдалося повернутися: хост не відповідає.',
     offline: 'не в мережі',
+    signal: { strong: 'З’єднання добре', weak: 'З’єднання повільне', poor: 'З’єднання дуже повільне', connecting: 'З’єднуємося', offline: 'Немає з’єднання' },
+    ping: (ms: number) => `${ms} мс`,
   },
   lobby: {
     title: 'Лобі',
@@ -227,6 +230,10 @@ export const uk = {
     mute: (what: string) => `Вимкнути: ${what}`,
     unmute: (what: string) => `Увімкнути: ${what}`,
     light: 'Світло й ефекти',
+    theme: 'Тема інтерфейсу',
+    themes: { system: 'Системна', dark: 'Темна', light: 'Світла' },
+    themeTip: (mode: ThemeMode, now: Theme) => (mode === 'system' ? `Тема: системна, зараз ${now === 'dark' ? 'темна' : 'світла'}` : `Тема: ${mode === 'dark' ? 'темна' : 'світла'}`),
+    themeHint: 'Системна повторює тему твого пристрою і змінюється разом із нею.',
     glow: 'Сила сяйва',
     glowHint: 'Неон, відблиски й підсвітка карт та кнопок. На 0% сяйва немає зовсім.',
     glowValue: (n: number) => `Сила сяйва: ${n}%`,

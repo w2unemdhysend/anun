@@ -5,7 +5,7 @@ import { sfx } from '../audio/sfx';
 import { CARTRIDGES, type Cartridge } from '../games';
 import { isGameId } from '../games/cores';
 import { Logo } from './art';
-import { Btn, KeyHints, LangSwitch, SoundButton } from './bits';
+import { Btn, KeyHints, LangSwitch, SoundButton, ThemeButton } from './bits';
 import { useCode } from './code';
 import { Icon } from './icons';
 import { ProfileCard } from './Profile';
@@ -91,6 +91,7 @@ export const Hub = () => {
         <QuickJoin />
         <div class="hub-tools">
           <LangSwitch />
+          <ThemeButton />
           <SoundButton />
           <Btn tone="ink" cls="square" icon="gear" label={tr.menu.settings} onClick={() => (modal.value = 'settings')} />
         </div>

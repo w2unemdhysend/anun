@@ -4,3 +4,4 @@ dist
 *.local
 .vite
 .claude
+figma-export/*.html

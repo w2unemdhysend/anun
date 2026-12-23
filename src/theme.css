@@ -1,0 +1,281 @@
+/*
+ * Every colour of the interface, once. Rules elsewhere name a role ("a plate on the page", "quiet text") and the theme
+ * decides what it looks like. scripts/figma-export.mjs turns this file into figma-export/design-tokens.json.
+ *
+ * There are two kinds of places. Plates are card stock lying on the table: panels, tiles, seats. Ground is all that is
+ * around and above them: the page, keys, name signs over the table. In the light theme only the plates are light.
+ *
+ * The table itself is not here: its worlds, cards and light belong to MyDesign and stay as the player chose them.
+ */
+
+/* Paint that is the same day and night: cards, signs, suit colours, and what is written on them. */
+:root {
+  --ink: #21090e;
+  --ink-2: #3a1420;
+  --ink-3: #57222d;
+  --paper: #fff7e8;
+  --paper-2: #f3e3c8;
+  --paper-3: #d8bf99;
+  --red: #e5232b;
+  --red-l: #ff7a66;
+  --red-d: #a30d1c;
+  --blue: #1a66ee;
+  --blue-l: #5aa9ff;
+  --blue-d: #0c379f;
+  --green: #16903a;
+  --green-l: #74dc6c;
+  --green-d: #085a1f;
+  --yellow: #fccb12;
+  --yellow-l: #ffe15a;
+  --yellow-d: #a87400;
+}
+
+/* Dark: the hot table at night. Deep wine rather than black, cream rather than white. */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* The page, and what stands on it: plates with content, and keys for tools. */
+  --bg-surface: #1d080d;
+  --bg-elevated: #4b222d;
+  --edge-elevated: #2b0f17;
+  --bg-tool: #3a1420;
+  --edge-tool: #12050a;
+
+  /* A panel, the tiles in it, and the hollows in it. */
+  --bg-panel: #331520;
+  --edge-panel: #5b2736;
+  --bg-raised: #4d2430;
+  --edge-raised: #220b13;
+  --bg-sunken: #240c14;
+  /* Keys on a panel: for tools, and quiet ones. The row that is about the player. */
+  --bg-key: #4d2430;
+  --edge-key: #220b13;
+  --bg-quiet: #4d2430;
+  --edge-quiet: #220b13;
+  --bg-own: #3a1420;
+  --edge-own: #12050a;
+
+  --bg-hover: #653341;
+  --bg-selected: #5c3d10;
+  --edge-selected: #a87400;
+  --border-selected: #fccb12;
+  --bg-good: #1f4a2b;
+  --bg-inverse: #fff1dc;
+  --text-inverse: #21090e;
+  --bg-disabled: #573d3b;
+  --edge-disabled: #38211f;
+  --text-disabled: #c4a99a;
+  --track: #6b4648;
+  --groove: #6b4648;
+  --bg-dull: #6b4648;
+  --bg-meter: #543f41;
+
+  --text-primary: #fff3e0;
+  --text-muted: #dfbfae;
+  --border-subtle: #57303b;
+  --border-strong: #a07468;
+  --scroll: #7d4452;
+  --focus: #ffe15a;
+  --focus-panel: #ffe15a;
+
+  --accent-gold: #ffd84a;
+  --accent-good: #7be37a;
+  --accent-warn: #ffb52e;
+  --accent-bad: #ff8b79;
+  --accent-info: #8fc0ff;
+
+  /* What is written, drawn and pressed on the ground. */
+  --ground-text: #fff3e0;
+  --ground-muted: #dfbfae;
+  --ground-line: #57303b;
+  --ground-strong: #a07468;
+  --ground-scroll: #7d4452;
+  --ground-raised: #4d2430;
+  --ground-edge: #220b13;
+  --ground-sunken: #240c14;
+  --ground-hover: #653341;
+  --ground-selected: #5c3d10;
+  --ground-selected-edge: #fccb12;
+  --ground-inverse: #fff1dc;
+  --ground-inverse-text: #21090e;
+  --ground-gold: #ffd84a;
+  --ground-good: #7be37a;
+  --ground-warn: #ffb52e;
+  --ground-bad: #ff8b79;
+
+  /* Over the 3D table: plates that float on it, the veil under a panel, the soft edge around words on a veil. */
+  --bg-hud: #21090eeb;
+  --bg-hud-active: #fff1dc;
+  /* How much of a key is left where the table may shine through it. */
+  --glass: 66%;
+  --bg-veil: #1d080dc4;
+  --scrim: #16050abf;
+  --halo: #1d080d;
+
+  /* The console: its wall, the slot for cartridges and the lip in front of it. */
+  --wall-top: #4a1723;
+  --wall-mid: #2c0d15;
+  --wall-low: #1a070c;
+  --wall-beam: #ffb060;
+  --slot-top: #0c0306;
+  --slot-low: #1d080e;
+  --lip-light: #96465a;
+  --lip-top: #6a2a3a;
+  --lip-face: #4c1a27;
+  --lip-low: #1d080e;
+
+  /* The part of the logo that is not a card. */
+  --logo-word: #fffaf0;
+  --logo-dot: #ffe15a;
+  --logo-shade: #1a060b;
+
+  /* Word tiles of SpyGrid. */
+  --tile: #3b4251;
+  --tile-lit: #4a5262;
+  --tile-edge: #232833;
+  --tile-hover: #4b5466;
+  --tile-text: #f6f0e4;
+}
+
+/* Light: cream card stock on the same hot table, the way the game looked before it had themes. */
+[data-theme='light'] {
+  color-scheme: light;
+
+  --bg-surface: #21090e;
+  --bg-elevated: #fff7e8;
+  --edge-elevated: #d8bf99;
+  --bg-tool: #3a1420;
+  --edge-tool: #14050a;
+
+  --bg-panel: #fff7e8;
+  --edge-panel: #d8bf99;
+  --bg-raised: #ffffff;
+  --edge-raised: #d8bf99;
+  --bg-sunken: #f3e3c8;
+  --bg-key: #3a1420;
+  --edge-key: #14050a;
+  --bg-quiet: #f3e3c8;
+  --edge-quiet: #d8bf99;
+  --bg-own: #f3e3c8;
+  --edge-own: #b08a63;
+
+  --bg-hover: #ffe15a;
+  --bg-selected: #ffe15a;
+  --edge-selected: #a87400;
+  --border-selected: #21090e;
+  --bg-good: #cfe6d3;
+  --bg-inverse: #21090e;
+  --text-inverse: #fff7e8;
+  --bg-disabled: #7b5f58;
+  --edge-disabled: #523b38;
+  --text-disabled: #d5bfae;
+  --track: #7b5f58;
+  --groove: #d8bf99;
+  --bg-dull: #b99f90;
+  --bg-meter: #3a1420;
+
+  --text-primary: #21090e;
+  --text-muted: #5e3029;
+  --border-subtle: #ead7b6;
+  --border-strong: #b08a63;
+  --scroll: #d8bf99;
+  --focus: #ffe15a;
+  --focus-panel: #1a66ee;
+
+  --accent-gold: #7f4a00;
+  --accent-good: #085a1f;
+  --accent-warn: #8f4700;
+  --accent-bad: #a30d1c;
+  --accent-info: #0c379f;
+
+  --ground-text: #fff7e8;
+  --ground-muted: #e2c3b2;
+  --ground-line: #4b2631;
+  --ground-strong: #a07468;
+  --ground-scroll: #7d4452;
+  --ground-raised: #57222d;
+  --ground-edge: #36151e;
+  --ground-sunken: #2b0d14;
+  --ground-hover: #6d2f3b;
+  --ground-selected: #fff7e8;
+  --ground-selected-edge: #d8bf99;
+  --ground-inverse: #fff7e8;
+  --ground-inverse-text: #21090e;
+  --ground-gold: #ffe15a;
+  --ground-good: #74dc6c;
+  --ground-warn: #ffb52e;
+  --ground-bad: #ff7a66;
+
+  --bg-hud: #1e0c12eb;
+  --bg-hud-active: #fff7e8;
+  --glass: 62%;
+  --bg-veil: #21090ec7;
+  --scrim: #21090ebd;
+  --halo: #21090e;
+
+  --wall-top: #4a1723;
+  --wall-mid: #2c0d15;
+  --wall-low: #1a070c;
+  --wall-beam: #ffb060;
+  --slot-top: #0c0306;
+  --slot-low: #1d080e;
+  --lip-light: #96465a;
+  --lip-top: #6a2a3a;
+  --lip-face: #4c1a27;
+  --lip-low: #1d080e;
+
+  --logo-word: #fffaf0;
+  --logo-dot: #ffe15a;
+  --logo-shade: #1a060b;
+
+  --tile: #3b4251;
+  --tile-lit: #4a5262;
+  --tile-edge: #232833;
+  --tile-hover: #4b5466;
+  --tile-text: #f6f0e4;
+}
+
+/* Places that are ground through and through: inside them the usual names mean the colours of the ground. */
+.btn.ink:not(.on),
+.lang,
+.pcard,
+.rewards,
+.badge,
+.fps,
+.ask-say,
+.lights-glow,
+.perf > :is(header, p),
+.perf-presets button:not(.on),
+.perf-more,
+.perf-tune,
+:is(.room, .hud) .net,
+.keycard,
+.crew-plate,
+.spy-log,
+.spy-watchers,
+.spy-count,
+.spy-say p {
+  --text-primary: var(--ground-text);
+  --text-muted: var(--ground-muted);
+  --border-subtle: var(--ground-line);
+  --scroll: var(--ground-scroll);
+  --bg-raised: var(--ground-raised);
+  --edge-raised: var(--ground-edge);
+  --bg-sunken: var(--ground-sunken);
+  --bg-hover: var(--ground-hover);
+  --bg-inverse: var(--ground-inverse);
+  --text-inverse: var(--ground-inverse-text);
+  --focus: #ffe15a;
+  --accent-gold: var(--ground-gold);
+  --accent-good: var(--ground-good);
+  --accent-warn: var(--ground-warn);
+  --accent-bad: var(--ground-bad);
+}
+
+/* While the theme changes hands, every colour lands in the same frame. */
+[data-recolour] *,
+[data-recolour] *::before,
+[data-recolour] *::after {
+  transition: none !important;
+}

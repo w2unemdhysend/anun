@@ -11,11 +11,14 @@ import { isPicture } from '../profile/bundle';
 import type { Design } from '../profile/design';
 import { cleanIdentity, type Identity } from '../profile/identity';
 import { storage } from './storage';
+import { cleanMode, followSystem, resolveTheme, systemTheme, type ThemeMode } from './theme';
 
 export type Lang = 'uk' | 'en';
 
 export interface Settings extends Identity {
   lang: Lang;
+  /** Dark or light interface, or whatever the operating system has. The script in index.html reads it too. */
+  scheme: ThemeMode;
   /** Two volumes, 0..1, each with its own switch. */
   music: number;
   musicOff: boolean;
@@ -43,6 +46,7 @@ const DEFAULTS: Settings = {
   ...cleanIdentity({ avatar: `p${Math.floor(Math.random() * PORTRAIT_COUNT)}` }),
   // A first visit is in English. The switch is on every screen and the choice is remembered.
   lang: 'en',
+  scheme: 'system',
   music: 0.5,
   musicOff: false,
   sfx: 0.7,
@@ -66,7 +70,13 @@ const oneOf = <T>(v: unknown, list: readonly T[], fallback: T): T => (list.inclu
 export let oldPicture: string | null = null;
 
 /** Until the player decides, Eye-Comfort follows the system's reduced-motion preference. */
-const wantsCalm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function wantsCalm(): boolean {
+  try {
+    return matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
 
 /** Saved values can come from an older version, so anything unknown falls back instead of breaking the table. */
 function load(): Settings {
@@ -84,6 +94,7 @@ function load(): Settings {
       ...raw,
       ...cleanIdentity({ avatar: DEFAULTS.avatar, ...saved }),
       lang: oneOf(raw.lang, ['uk', 'en'], DEFAULTS.lang),
+      scheme: cleanMode(raw.scheme),
       perf: cleanPerf(raw.perf, quality),
       music: share(raw.music ?? volume, DEFAULTS.music),
       musicOff: (raw.musicOff ?? muted) === true,
@@ -127,6 +138,12 @@ export const COMFORT_GLOW = 0.45;
 /** Glow actually used by the table and the HUD. */
 export const glow = computed(() => settings.value.glow * (settings.value.comfort ? COMFORT_GLOW : 1));
 export const calm = computed(() => settings.value.comfort);
+
+/** The theme of the operating system, kept up to date while the page is open. */
+const system = signal(systemTheme());
+followSystem((v) => (system.value = v));
+/** The theme that is on right now. */
+export const theme = computed(() => resolveTheme(settings.value.scheme, system.value));
 
 const DICTS: Record<Lang, Dict> = { uk, en };
 export const lang = computed(() => settings.value.lang);

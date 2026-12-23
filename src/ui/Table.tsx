@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { throwSticker } from '../app/live';
+import { burst, throwSticker } from '../app/live';
 import { mine } from '../app/profile';
 import { settings, t } from '../app/settings';
 import { layout, lobby, modal, toast, trayOpen } from '../app/state';
@@ -7,7 +7,7 @@ import { gameOf } from '../games';
 import type { StickerRef } from '../stickers/custom';
 import { pinned } from '../stickers/gallery';
 import { stickers } from '../stickers/pack';
-import { Btn, LangSwitch, SoundButton } from './bits';
+import { Btn, LangSwitch, NetSign, SoundButton } from './bits';
 import { FpsMeter, PerfOffer } from './Performance';
 
 const Tray = ({ free }: { free: boolean }) => {
@@ -91,10 +91,11 @@ export const Table = () => {
         <div class="corner left">
           <Btn tone="ink" cls="square" icon="dots" label={tr.menu} onClick={() => (modal.value = 'leave')} />
           <SoundButton />
+          <NetSign />
           {!l.short && !free && <span class="print">{round}</span>}
         </div>
         <div class="corner right">
-          {settings.value.spam && <Btn tone="ink" cls={`square ${trayOpen.value ? 'on' : ''}`} icon="sticker" label={tr.stickers} onClick={() => (trayOpen.value = !trayOpen.value)} />}
+          {settings.value.spam && <Btn tone="ink" cls={`square ${trayOpen.value ? 'on' : ''}`} icon="sticker" label={tr.stickers} tag={burst.value > 2 && `×${burst.value}`} onClick={() => (trayOpen.value = !trayOpen.value)} />}
           <LangSwitch />
           {!l.short && !free && (
             <span class="print">

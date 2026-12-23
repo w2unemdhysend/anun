@@ -36,13 +36,13 @@ export const Logo = ({ small = false }: { small?: boolean }) => (
       </g>
     ))}
     <g transform="translate(487 78)">
-      <rect x="0" y="30" width="22" height="22" fill="#1a060b" transform="translate(3 5)" />
-      <rect x="0" y="30" width="22" height="22" fill="#ffe15a" />
-      <g fill="#1a060b" transform="translate(3 5)">
+      <rect x="0" y="30" width="22" height="22" fill="var(--logo-shade)" transform="translate(3 5)" />
+      <rect x="0" y="30" width="22" height="22" fill="var(--logo-dot)" />
+      <g fill="var(--logo-shade)" transform="translate(3 5)">
         <path d="M34 8h17v44H34zM34 -12h17v13H34zM74 5c17 0 25 9 25 24s-8 24-25 24-25-9-25-24 8-24 25-24z" transform="translate(0 0)" />
       </g>
-      <path d="M34 8h17v44H34zM34 -12h17v13H34z" fill="#fffaf0" />
-      <path d="M81 5c17 0 26 9 26 24s-9 24-26 24-26-9-26-24S64 5 81 5zm0 14c-6 0-9 4-9 10s3 10 9 10 9-4 9-10-3-10-9-10z" fill="#fffaf0" fill-rule="evenodd" />
+      <path d="M34 8h17v44H34zM34 -12h17v13H34z" fill="var(--logo-word)" />
+      <path d="M81 5c17 0 26 9 26 24s-9 24-26 24-26-9-26-24S64 5 81 5zm0 14c-6 0-9 4-9 10s3 10 9 10 9-4 9-10-3-10-9-10z" fill="var(--logo-word)" fill-rule="evenodd" />
     </g>
   </svg>
 );
@@ -79,7 +79,7 @@ const EMBLEMS = [
   <path d="M20 86V38L8 26l20-10 12 12h20l12-12 20 10-12 12v48H62V66H38v20zM34 44v10h10V44zM56 44v10h10V44z" fill-rule="evenodd" />,
 ];
 
-const Emblem = ({ n }: { n: number }) => {
+export const Emblem = ({ n }: { n: number }) => {
   const [mid, deep, light] = EMBLEM_TONES[n % EMBLEM_TONES.length]!;
   return (
     <svg viewBox="0 0 100 100" aria-hidden="true">

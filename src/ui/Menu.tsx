@@ -4,12 +4,12 @@ import { back, go } from '../app/nav';
 import { rank } from '../app/profile';
 import { createRoom, leave, playSolo } from '../app/session';
 import { patch, settings, t } from '../app/settings';
-import { invitedTo, modal, openProfile, studio } from '../app/state';
+import { internet, invitedTo, modal, openProfile, studio } from '../app/state';
 import { gameOf } from '../games';
 import { CODE_LENGTH } from '../net/adapter';
 import { MAX_NAME } from '../net/protocol';
 import { Logo } from './art';
-import { Btn, KeyHints, LangSwitch, SoundButton, type Tone } from './bits';
+import { Btn, KeyHints, LangSwitch, NetSign, SoundButton, ThemeButton, type Tone } from './bits';
 import { useCode } from './code';
 import { BLUE, Card, Fan, GREEN, INK, PAPER, RED, Stage, YELLOW } from './diagrams';
 import { Icon } from './icons';
@@ -72,6 +72,7 @@ const Deck = ({ cls, children }: { cls: string; children: ComponentChildren }) =
         <Logo small />
         <ProfileCard compact />
         <LangSwitch />
+        <ThemeButton />
         <SoundButton />
       </header>
       <section class="deck-side">{children}</section>
@@ -152,6 +153,7 @@ export const Online = () => {
       <header>
         <Btn tone="ink" cls="square" icon="back" label={tr.common.back} onClick={() => back(leave)} />
         <h1>{tr.menu.friends}</h1>
+        <NetSign of={internet.value ? 'strong' : 'offline'} size={28} />
       </header>
       {unnamed && (
         <label class="nameplate">

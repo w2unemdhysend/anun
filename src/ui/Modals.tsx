@@ -2,11 +2,11 @@ import { useState } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
 import { host, leave } from '../app/session';
 import { patch, settings, t } from '../app/settings';
-import { connecting, lobby, modal, openProfile, problem, screen } from '../app/state';
+import { connecting, internet, lobby, modal, openProfile, problem, screen, type Problem } from '../app/state';
 import { gameOf } from '../games';
 import { importFiles, resetAll, resetSticker, setSticker, stickers, type Sticker } from '../stickers/pack';
 import { SwitchGame } from './AfterMatch';
-import { Btn, Drop, LangSwitch, Panel, Switch, Volume } from './bits';
+import { Btn, Drop, LangSwitch, NetSign, Panel, Switch, Volume } from './bits';
 import { Icon } from './icons';
 import { LightControls } from './LightControls';
 import { LookPanel } from './Look';
@@ -184,6 +184,9 @@ const LeavePanel = () => {
   );
 };
 
+/** Troubles with the connection itself, not with the room. */
+const OFFLINE: Problem[] = ['network', 'lost', 'hostLeft', 'unsupported'];
+
 const Net = () => {
   const c = connecting.value;
   const p = problem.value;
@@ -192,6 +195,7 @@ const Net = () => {
     return (
       <Panel title={tr.lobby.title} cls="slim" onClose={() => (problem.value = null)}>
         <div class="stack">
+          {OFFLINE.includes(p) && <NetSign of="offline" size={64} />}
           <p class="big-note">{tr.net[p]}</p>
           <Btn tone="red" onClick={() => (problem.value = null)}>
             {tr.common.close}
@@ -204,13 +208,7 @@ const Net = () => {
   return (
     <div class="veil">
       <div class="linking" role="status">
-        <svg viewBox="0 0 80 80" aria-hidden="true">
-          <path d="M40 4L71 22v36L40 76 9 58V22z" fill="#e5232b" />
-          <path d="M40 4L71 22 40 40z" fill="#1a66ee" />
-          <path d="M71 22v36L40 40z" fill="#1fa53a" />
-          <path d="M71 58L40 76V40z" fill="#fccb12" />
-          <path d="M40 24l14 8v16l-14 8-14-8V32z" fill="#fffaf0" />
-        </svg>
+        <NetSign of={internet.value ? 'connecting' : 'offline'} size={84} />
         <b>{c.kind === 'creating' ? tr.net.creating : c.kind === 'joining' ? tr.net.joining(c.code) : tr.net.reconnecting}</b>
         <Btn tone="ink" onClick={() => leave()}>
           {tr.common.cancel}

@@ -1,8 +1,10 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
-import { patch, settings, t, toggleSound, type Lang } from '../app/settings';
-import { modal } from '../app/state';
+import { patch, settings, t, theme, toggleSound, type Lang } from '../app/settings';
+import { modal, ping, wifi } from '../app/state';
+import { MODES, nextMode, type ThemeMode } from '../app/theme';
+import type { Signal } from '../net/quality';
 import { Icon } from './icons';
 
 export type Tone = 'red' | 'blue' | 'green' | 'yellow' | 'paper' | 'ink';
@@ -13,12 +15,15 @@ export const Btn = (p: {
   cls?: string;
   label?: string;
   disabled?: boolean;
+  /** A small mark in the corner of the plate. */
+  tag?: ComponentChildren;
   onClick: () => void;
   children?: ComponentChildren;
 }) => (
   <button type="button" class={`btn ${p.tone ?? 'paper'} ${p.cls ?? ''}`} disabled={p.disabled} onClick={p.onClick} aria-label={p.label} title={p.label}>
     {p.icon && <Icon name={p.icon} />}
     {p.children !== undefined && <span>{p.children}</span>}
+    {p.tag && <i class="tag">{p.tag}</i>}
   </button>
 );
 
@@ -40,6 +45,75 @@ export const LangSwitch = () => (
 export const SoundButton = () => {
   const { musicOff, sfxOff } = settings.value;
   return <Btn tone="ink" cls="square" icon={musicOff && sfxOff ? 'mute' : 'sound'} label={t.value.hud.sound} onClick={toggleSound} />;
+};
+
+const THEME_ICON = { system: 'screen', dark: 'moon', light: 'sun' } as const;
+
+/** From the system's theme to dark to light and round again. The name of the new one shows for a moment under the button. */
+export const ThemeButton = () => {
+  const tr = t.value.settings;
+  const mode = settings.value.scheme;
+  const [said, setSaid] = useState(0);
+  useEffect(() => {
+    if (!said) return;
+    const id = setTimeout(() => setSaid(0), 1300);
+    return () => clearTimeout(id);
+  }, [said]);
+  return (
+    <span class="theme-button">
+      <Btn
+        tone="ink"
+        cls="square"
+        icon={THEME_ICON[theme.value]}
+        label={tr.themeTip(mode, theme.value)}
+        // An A for "automatic", drawn rather than typed, so that it looks the same in every alphabet.
+        tag={mode === 'system' && <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.500 9L5 1l3.500 8M2.800 6.200h4.400" /></svg>}
+        onClick={() => {
+          patch({ scheme: nextMode(mode) });
+          setSaid(performance.now());
+        }}
+      />
+      {said > 0 && (
+        <b role="status" key={said}>
+          {tr.themes[mode]}
+        </b>
+      )}
+    </span>
+  );
+};
+
+/** The three choices side by side, for the settings. */
+export const ThemePicker = () => {
+  const tr = t.value.settings;
+  const mode = settings.value.scheme;
+  return (
+    <section class="themes" title={tr.themeHint}>
+      <b id="theme-name">{tr.theme}</b>
+      <div class="pips" role="radiogroup" aria-labelledby="theme-name">
+        {MODES.map((m: ThemeMode) => (
+          <button key={m} type="button" role="radio" aria-checked={mode === m} class={mode === m ? 'on' : ''} onClick={() => patch({ scheme: m })}>
+            <Icon name={THEME_ICON[m]} size={19} />
+            {tr.themes[m]}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+};
+
+export const WIFI: Record<Signal, string> = { strong: 'wifi', weak: 'wifi-weak', poor: 'wifi-poor', connecting: 'wifi-wait', offline: 'wifi-off' };
+
+/** How the connection to the room is doing. Nothing at a table on this device only. */
+export const NetSign = ({ size = 24, of }: { size?: number; of?: Signal }) => {
+  const state = of ?? wifi.value;
+  if (!state) return null;
+  const tr = t.value.net;
+  const ms = !of && ping.value !== null && (state === 'strong' || state === 'weak' || state === 'poor') ? `, ${tr.ping(ping.value)}` : '';
+  return (
+    <span class={`net ${state}`} role="img" aria-label={tr.signal[state]} title={`${tr.signal[state]}${ms}`}>
+      <Icon name={WIFI[state]} size={size} />
+    </span>
+  );
 };
 
 /** One volume with its own switch. Moving the slider also turns the sound back on. */

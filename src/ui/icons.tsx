@@ -1,7 +1,16 @@
 import type { JSX } from 'preact';
 
+const Fan = ({ lit, paint = 'currentColor', mark = paint, cls = '' }: { lit: number; paint?: string; mark?: string; cls?: string }) => (
+  <g class={`fan ${cls}`} stroke-linecap="butt">
+    <circle cx="12" cy="18.700" r="2.200" fill={lit ? mark : 'currentColor'} stroke="none" opacity={lit ? undefined : 0.45} />
+    {['M8.390 14.790a5.100 5.100 0 0 1 7.220 0', 'M5.350 11.750a9.400 9.400 0 0 1 13.300 0', 'M2.310 8.710a13.700 13.700 0 0 1 19.380 0'].map((d, i) => (
+      <path key={d} d={d} stroke={i < lit ? paint : 'currentColor'} opacity={i < lit ? undefined : lit ? 0.28 : 0.45} />
+    ))}
+  </g>
+);
+
 /** One chunky icon family on a 24 unit grid. Everything in the interface uses these, never font glyphs. */
-const P: Record<string, JSX.Element> = {
+export const P: Record<string, JSX.Element> = {
   shuffle: <path d="M3 7h3.500c5 0 6 10 11 10H21M3 17h3.500c1.700 0 2.900-1.200 3.900-2.700M13.600 9.700c1-1.500 2.200-2.700 3.900-2.700H21M18 3.800L21.200 7 18 10.200M18 13.800l3.200 3.200-3.200 3.200" />,
   scales: (
     <>
@@ -35,12 +44,15 @@ const P: Record<string, JSX.Element> = {
       <path d="M16 9.500l5 5M21 9.500l-5 5" />
     </>
   ),
+  // The eyes, the grin and the fold are real holes, so the sticker reads the same on any plate.
   sticker: (
-    <>
-      <path fill="currentColor" stroke="none" d="M12 2.500a9.5 9.5 0 1 0 9.5 9.500c0-.5 0-1-.1-1.5-4.5.3-7.7-2.8-7.9-7.9-.5-.1-1-.1-1.5-.1z" />
-      <path stroke="var(--icon-cut, #21090e)" d="M8 10.500v.6M14 11.500v.6M8 15c2 2 5 2 7-.3" />
-      <path d="M15.5 3.200c.4 3.2 2.3 5 5.3 5.3" />
-    </>
+    <g fill="currentColor" stroke="none">
+      <path
+        fill-rule="evenodd"
+        d="M7 2.500h10A4.500 4.500 0 0 1 21.500 7v7.200h-2.200a5.100 5.100 0 0 0-5.100 5.100v2.200H7A4.500 4.500 0 0 1 2.500 17V7A4.500 4.500 0 0 1 7 2.500zM6.900 6.900v2.200a1.200 1.200 0 0 0 2.400 0V6.900a1.200 1.200 0 0 0-2.400 0zM12.700 6.900v2.200a1.200 1.200 0 0 0 2.400 0V6.900a1.200 1.200 0 0 0-2.400 0zM6.600 12.200a4.400 4.400 0 0 0 8.800 0z"
+      />
+      <path d="M21.300 16.300l-5 5v-2a3 3 0 0 1 3-3z" />
+    </g>
   ),
   glow: (
     <>
@@ -67,11 +79,9 @@ const P: Record<string, JSX.Element> = {
   plus: <path d="M12 4.500v15M4.5 12h15" />,
   robot: (
     <>
-      <path d="M12 6V3" />
-      <circle cx="12" cy="2.8" r="1.3" fill="currentColor" />
-      <path fill="currentColor" d="M5.5 7h13v10.500h-13z" />
-      <path stroke="var(--icon-cut, #21090e)" d="M9 11v1.500M15 11v1.500M9.5 15h5" />
-      <path d="M2.8 10v4.500M21.2 10v4.500M8.5 20.500h7" />
+      <path d="M12 6V3M2.800 10v4.500M21.200 10v4.500M8.500 20.500h7" />
+      <circle cx="12" cy="2.800" r="2.300" fill="currentColor" stroke="none" />
+      <path fill="currentColor" stroke="none" fill-rule="evenodd" d="M4.200 5.700h15.600v13.100H4.200zM7.700 8.800v3.400h2.600V8.800zM13.700 8.800v3.400h2.600V8.800zM8 14.200v2.200h8v-2.200z" />
     </>
   ),
   crown: <path fill="currentColor" d="M3.5 18.500L2.5 7l5.3 4L12 4.5 16.2 11l5.3-4-1 11.500z" />,
@@ -158,9 +168,8 @@ const P: Record<string, JSX.Element> = {
   ),
   pack: (
     <>
-      <path fill="currentColor" d="M4 9h16v11.500H4z" />
-      <path d="M2.500 9h19M12 9v11.500M12 9C8 8.500 6 3.500 9 3s3 6 3 6 0-6.500 3-6 1 5.500-3 6z" />
-      <path stroke="var(--icon-cut, #21090e)" d="M12 11v8" />
+      <path fill="currentColor" stroke="none" fill-rule="evenodd" d="M2.700 11.700h18.600v10.100H2.700zM10.700 13v7.500h2.600V13z" />
+      <path d="M2.500 9h19M12 9C8 8.500 6 3.500 9 3s3 6 3 6 0-6.500 3-6 1 5.500-3 6z" />
     </>
   ),
   eject: <path fill="currentColor" d="M12 4l8.500 9.500h-17zM4 17h16v3.500H4z" />,
@@ -178,7 +187,30 @@ const P: Record<string, JSX.Element> = {
       <circle cx="19" cy="12" r="2.3" />
     </g>
   ),
-  offline: <path d="M3.5 3.500l17 17M2.5 10c1.5-1.5 3-2.5 5-3.200M21.5 10c-2.5-2.5-6-4-9.5-4M6 14c1-1 2-1.6 3.2-2M18 14c-.6-.6-1.3-1.1-2-1.500M12 18.500v.1" />,
+  // One fan of three arcs in five states. Lit parts keep full strength, the rest stays visible as a trace.
+  wifi: <Fan lit={3} mark="var(--accent-good)" />,
+  'wifi-weak': <Fan lit={2} paint="var(--accent-warn)" />,
+  'wifi-poor': <Fan lit={1} paint="var(--accent-warn)" />,
+  'wifi-wait': <Fan lit={3} cls="wait" />,
+  'wifi-off': (
+    <>
+      <Fan lit={0} />
+      <path stroke="var(--accent-bad)" d="M4.300 4.300l15.400 15.400" />
+    </>
+  ),
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4.700" fill="currentColor" stroke="none" />
+      <path d="M12 2.800v1M12 20.200v1M2.800 12h1M20.200 12h1M5.500 5.500l.7.700M17.800 17.800l.7.700M5.500 18.500l.7-.7M17.800 6.200l.7-.7" />
+    </>
+  ),
+  moon: <path fill="currentColor" stroke="none" d="M20.900 14.900A9.500 9.500 0 1 1 9.100 3.100a7.700 7.700 0 0 0 11.800 11.800z" />,
+  screen: (
+    <>
+      <path d="M3.500 4.500h17v11.500h-17zM8.500 20.500h7" />
+      <path fill="currentColor" stroke="none" d="M4 4.500h16.500L4 16z" />
+    </>
+  ),
   lock: (
     <>
       <path d="M7.500 11V7.500a4.500 4.500 0 0 1 9 0V11" />
@@ -187,11 +219,13 @@ const P: Record<string, JSX.Element> = {
   ),
   save: <path d="M12 4v11M7 10.500l5 5 5-5M4 15.500V20h16v-4.500" />,
   medal: (
-    <>
-      <path fill="currentColor" stroke="none" d="M4.500 1.500h5L12 7l2.500-5.500h5l-4.300 8.300h-6.400z" />
-      <circle cx="12" cy="15.800" r="6.700" fill="currentColor" stroke="none" />
-      <path stroke="none" fill="var(--icon-cut, #21090e)" d="M12 11.800l1.200 2.600 2.800.4-2 2 .5 2.800-2.500-1.300-2.500 1.300.5-2.800-2-2 2.800-.4z" />
-    </>
+    <g fill="currentColor" stroke="none">
+      <path d="M4.500 1.500h5L12 7l2.500-5.500h5l-4.300 8.300h-6.400z" />
+      <path
+        fill-rule="evenodd"
+        d="M12 9.100a6.700 6.700 0 1 1 0 13.400 6.700 6.700 0 0 1 0-13.400zM12 11.800l-1.200 2.600-2.800.4 2 2-.5 2.800 2.500-1.300 2.500 1.300-.5-2.800 2-2-2.800-.4z"
+      />
+    </g>
   ),
   frame: (
     <>

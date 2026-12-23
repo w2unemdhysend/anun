@@ -51,7 +51,10 @@ export const SeatTile = ({ seat, hosting }: { seat: LobbySeat; hosting: boolean 
             <i />
           </button>
         ) : (
-          <small>{seat.online ? tr.profile.titles[seat.title] : tr.net.offline}</small>
+          <small>
+            {!seat.online && <Icon name="wifi-off" size={16} />}
+            {seat.online ? tr.profile.titles[seat.title] : tr.net.offline}
+          </small>
         )}
       </div>
       <span class="seat-back">

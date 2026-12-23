@@ -3,6 +3,7 @@ import { CORES, isGameId } from '../games/cores';
 import type { BotLevel, GameMessage } from '../games/types';
 import { inviteUrl, NetError, newRoomCode, type Link, type NetworkAdapter } from '../net/adapter';
 import { forgetHost, HostGame, savedHost } from '../net/host';
+import { Meter, signalOf } from '../net/quality';
 import { PROTOCOL, wireBack, type Profile, type ToGuest, type ToHost } from '../net/protocol';
 import { Courier, type StickerRef } from '../stickers/custom';
 import { received } from '../stickers/gallery';
@@ -27,6 +28,8 @@ let link: Link | null = null;
 export let host: HostGame | null = null;
 let heartbeat: ReturnType<typeof setInterval> | undefined;
 let lastPong = 0;
+let meter = new Meter();
+let watch: ReturnType<typeof setInterval> | undefined;
 /** Sends the picture of an own sticker before its first throw, and only its id after that. */
 const courier = new Courier((id) => myStickers.peek().find((s) => s.id === id)?.data);
 /** Bumped on every leave so that late async work from an old room is ignored. */
@@ -40,6 +43,21 @@ async function adapter(): Promise<NetworkAdapter> {
     import('../net/fallback'),
   ]);
   return withFallback(peerJsAdapter, relayAdapter);
+}
+
+/** Brings the Wi-Fi sign up to date. */
+function look(): void {
+  const c = S.connecting.value;
+  const role = host ? (S.lobby.value?.open ? 'host' : 'none') : c?.kind === 'creating' ? 'host' : link || c ? 'guest' : 'none';
+  S.wifi.value = signalOf({ role, online: S.internet.value, joining: c !== null }, meter, Date.now());
+  S.ping.value = role === 'guest' && meter.rtt !== null ? Math.round(meter.rtt) : null;
+}
+for (const type of ['online', 'offline'] as const) window.addEventListener(type, () => (S.internet.value = navigator.onLine));
+effect(look);
+
+function askPing(l: Link): void {
+  meter.sent(Date.now());
+  l.send({ t: 'ping' } satisfies ToHost);
 }
 
 const profile = (): Profile => {
@@ -147,12 +165,16 @@ function bind(l: Link, code: string): void {
   l.send({ t: 'hello', v: PROTOCOL, token: playerToken(), profile: profile() } satisfies ToHost);
   sessionStorage.setItem(ROOM_KEY, code);
   lastPong = Date.now();
+  meter = new Meter();
+  askPing(l);
+  clearInterval(watch);
+  watch = setInterval(look, 1000);
   clearInterval(heartbeat);
   heartbeat = setInterval(() => {
     if (link !== l) return;
     // Data channels can die without a close event: silence counts as a drop.
     if (Date.now() - lastPong > 13000) l.close();
-    else l.send({ t: 'ping' } satisfies ToHost);
+    else askPing(l);
   }, 4000);
 }
 
@@ -214,6 +236,8 @@ function receive(m: ToGuest): void {
       break;
     case 'pong':
       lastPong = Date.now();
+      meter.heard(lastPong);
+      look();
       break;
     case 'refused':
       leave();
@@ -231,6 +255,7 @@ function receive(m: ToGuest): void {
 export function leave(silent = false): void {
   epoch++;
   clearInterval(heartbeat);
+  clearInterval(watch);
   const leaving = host;
   host = null;
   if (leaving) leaving.close();
