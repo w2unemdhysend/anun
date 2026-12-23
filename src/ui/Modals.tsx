@@ -1,8 +1,8 @@
 import { useState } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
-import { host, leave } from '../app/session';
+import { host, joinRoom, leave } from '../app/session';
 import { patch, settings, t } from '../app/settings';
-import { connecting, internet, lobby, modal, openProfile, problem, screen, type Problem } from '../app/state';
+import { connecting, internet, lobby, modal, openProfile, problem, screen, wayBack, type Problem } from '../app/state';
 import { gameOf } from '../games';
 import { importFiles, resetAll, resetSticker, setSticker, stickers, type Sticker } from '../stickers/pack';
 import { SwitchGame } from './AfterMatch';
@@ -197,6 +197,17 @@ const Net = () => {
         <div class="stack">
           {OFFLINE.includes(p) && <NetSign of="offline" size={64} />}
           <p class="big-note">{tr.net[p]}</p>
+          {(p === 'lost' || p === 'elsewhere') && wayBack.value && (
+            <Btn
+              tone="green"
+              onClick={() => {
+                problem.value = null;
+                void joinRoom(wayBack.value);
+              }}
+            >
+              {p === 'lost' ? tr.net.again : tr.net.playHere}
+            </Btn>
+          )}
           <Btn tone="red" onClick={() => (problem.value = null)}>
             {tr.common.close}
           </Btn>

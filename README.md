@@ -40,7 +40,9 @@ ANUN's menu has six ways to go: **Play with bots** (1 to 11 rivals, three levels
 - After a match the host chooses **Play again** or **Switch game**, which takes everybody back to the lobby. Friends, bots and votes stay. **Switch game** is also in the in-game menu.
 - The host's browser runs the game. Each guest receives only what that seat may see: in ANUN, their own hand; in SpyGrid, the colours of closed words go to captains only. The host's browser holds everything, so a curious host could look.
 - **Keep the host's tab open.** If the host reloads, the room comes back and guests reconnect on their own. If the host closes the tab for good, the game ends.
-- A player who drops out keeps the seat, and a bot-like autopilot moves for them until they return. A guest who joins a running game takes over a bot's seat. In SpyGrid a late guest watches until the next match.
+- A player who drops out keeps the seat and the cards, and a bot-like autopilot moves for them until they return. The game reconnects on its own for about a minute, and for as long as the device itself has no internet. After that, or after closing the tab, the same link in the same browser leads back to the same seat. A name alone never opens somebody's seat; it takes a secret that only that browser and the host know. In the lobby a place is kept for a minute.
+- Opening the same player in a second tab moves the game there. The first tab says so and offers to take it back.
+- A guest who joins a running game takes over a bot's seat, or that of somebody who left on purpose or has been gone for over a minute. In SpyGrid a late guest watches until the next match.
 - Empty seats can be filled with bots: Chill, Smart or Ruthless.
 - Everyone in a room needs the same version of the site. After an update, friends with an old tab open have to refresh it.
 

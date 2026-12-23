@@ -5,7 +5,7 @@ import type { Design, PackId } from '../profile/design';
 import type { TableLayout } from '../scene/layout';
 import type { Screen } from './route';
 
-export type Problem = 'notFound' | 'network' | 'unsupported' | 'taken' | 'full' | 'version' | 'playing' | 'kicked' | 'hostLeft' | 'lost';
+export type Problem = 'notFound' | 'network' | 'unsupported' | 'taken' | 'full' | 'version' | 'playing' | 'kicked' | 'hostLeft' | 'lost' | 'elsewhere';
 
 export const screen = signal<Screen>('hub');
 export const lobby = signal<LobbyState | null>(null);
@@ -20,6 +20,8 @@ export const ping = signal<number | null>(null);
 /** What the browser says about the internet. */
 export const internet = signal(navigator.onLine !== false);
 export const problem = signal<Problem | null>(null);
+/** The room that 'lost' and 'elsewhere' are about: there is a way back to it. */
+export const wayBack = signal('');
 /** The code from an invite link. The code field starts with it when the room could not be reached. */
 export const invitedTo = signal('');
 /** Where everything sits on the 3D table right now. */

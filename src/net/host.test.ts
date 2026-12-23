@@ -46,10 +46,10 @@ const shelf: Shelf = { cores: { ...SHELF.cores, spies }, planned: [{ id: 'later'
 /** A room whose guests talk over an in-memory link, through JSON like the real thing. */
 const profile = (name: string): Profile => ({ name, avatar: 'e1', back: 'ember', frame: 'none', title: 'rookie', level: 1, medal: null });
 
-function room(setup = { game: 'anun', rules: {} }) {
+function room(setup: ConstructorParameters<typeof HostGame>[2] = { game: 'anun', rules: {} }, saved: ReturnType<typeof savedHost> = null) {
   let arrive: (l: Link) => void = () => {};
   const port: HostPort = { onGuest: (cb) => void (arrive = cb), close: () => {} };
-  const host = new HostGame('ROOM42', port, setup, null, shelf);
+  const host = new HostGame('ROOM42', port, setup, saved, shelf);
   const inbox = () => {
     const got: ToGuest[] = [];
     return {
@@ -62,13 +62,19 @@ function room(setup = { game: 'anun', rules: {} }) {
   };
   const me = inbox();
   const say = host.attachLocal('host-token', profile('Host'), me.take);
-  const join = (name: string) => {
+  /** `who` is what a tab says about itself. Older tabs send a token and nothing else. */
+  const join = (name: string, who: { token: string; player?: string } = { token: name }) => {
     const box = inbox();
     let hear: (d: unknown) => void = () => {};
     let closed: () => void = () => {};
-    arrive({ send: box.take, onData: (cb) => void (hear = cb), onClose: (cb) => void (closed = cb), close: () => closed() });
-    hear({ t: 'hello', v: PROTOCOL, token: name, profile: profile(name) });
-    return { ...box, say: (m: unknown) => hear(m), hangUp: () => closed() };
+    let open = true;
+    const hangUp = () => {
+      open = false;
+      closed();
+    };
+    arrive({ send: (m) => open && box.take(m), onData: (cb) => void (hear = cb), onClose: (cb) => void (closed = cb), close: hangUp });
+    hear({ t: 'hello', v: PROTOCOL, ...who, profile: profile(name) });
+    return { ...box, say: (m: unknown) => open && hear(m), hangUp, isOpen: () => open, id: () => (box.got.filter((m) => m.t === 'welcome').at(-1) as { id: string } | undefined)?.id };
   };
   return { host, me: { ...me, say }, join };
 }
@@ -203,6 +209,179 @@ describe('switching games', () => {
     const got: ToGuest[] = [];
     again.attachLocal('host-token', profile('Host'), (m) => void got.push(m));
     expect(got.at(-1)).toMatchObject({ t: 'game', game: 'spies', resync: true, view: { key: ['KEY-0', 'KEY-1', 'KEY-2'] } });
+  });
+});
+
+describe('coming back after a lost connection', () => {
+  const ann = { token: 'secret-a', player: 'ann' };
+  const names = (lobby: LobbyState) => lobby.seats.map((s) => `${s.name}${s.bot ? ' (bot)' : s.online ? '' : ' (away)'}`);
+  const minute = 60_000;
+
+  it('gives the same seat and hand back from a new tab, whatever the name is now', () => {
+    const { host, me, join } = room();
+    const first = join('Ann', ann);
+    host.addBot('smart');
+    host.start();
+    const hand = first.views<PlayerView>().at(-1)!.hand;
+    first.hangUp();
+    expect(names(me.lobby())[1]).toBe('Ann (away)');
+    const again = join('Anna', ann);
+    expect(again.id()).toBe(first.id());
+    expect(again.got.at(-1)).toMatchObject({ t: 'game', resync: true, view: { me: 1, hand } });
+    expect(names(me.lobby())[1]).toBe('Anna');
+  });
+
+  it('hangs up the old line of the same player and tells that tab why', () => {
+    const { host, me, join } = room();
+    const old = join('Ann', ann);
+    host.start();
+    const now = join('Ann', ann);
+    expect(old.got.at(-1)).toEqual({ t: 'refused', reason: 'elsewhere' });
+    vi.advanceTimersByTime(1000);
+    expect([old.isOpen(), now.isOpen()]).toEqual([false, true]);
+    expect(names(me.lobby())).toEqual(['Host', 'Ann']);
+  });
+
+  it('never gives a seat to somebody who only knows the player or the name', () => {
+    const { host, me, join } = room();
+    const first = join('Ann', ann);
+    host.start();
+    first.hangUp();
+    for (const who of [{ token: 'guess', player: 'ann' }, { token: 'other', player: 'bob' }]) {
+      const thief = join('Ann', who);
+      expect(thief.got).toEqual([{ t: 'refused', reason: 'playing' }]);
+    }
+    expect(join('Ann', ann).id()).toBe(first.id());
+    expect(names(me.lobby())).toEqual(['Host', 'Ann']);
+  });
+
+  it('lets a newcomer have the seat once its owner has been away for long, and a bot’s seat before that', () => {
+    const { host, me, join } = room();
+    join('Ann', ann).hangUp();
+    const first = join('Ann', ann);
+    host.addBot('smart');
+    host.start();
+    first.hangUp();
+    const bob = join('Bob', { token: 'secret-b', player: 'bob' });
+    expect(names(me.lobby())).toEqual(['Host', 'Ann (away)', 'Bob']);
+    const cat = { token: 'secret-c', player: 'cat' };
+    expect(join('Cat', cat).got.at(-1)).toEqual({ t: 'refused', reason: 'playing' });
+    for (let i = 0; i < 30; i++) {
+      vi.advanceTimersByTime(3000);
+      bob.say({ t: 'ping' });
+    }
+    expect(join('Cat', cat).id()).toBe(first.id());
+    expect(names(me.lobby())).toEqual(['Host', 'Cat', 'Bob']);
+    // The seat has changed hands: the first owner is a newcomer now.
+    expect(join('Ann', ann).got.at(-1)).toEqual({ t: 'refused', reason: 'playing' });
+  });
+
+  it('still lets an older tab back to its seat by name', () => {
+    const { host, me, join } = room();
+    const first = join('Ann');
+    host.start();
+    first.hangUp();
+    expect(join('Ann', { token: 'new-tab' }).id()).toBe(first.id());
+    expect(names(me.lobby())).toEqual(['Host', 'Ann']);
+  });
+
+  it('keeps the place in the lobby for a while, and gives it up at once to somebody who leaves on purpose', () => {
+    const { me, join } = room();
+    const first = join('Ann', ann);
+    const bob = join('Bob', { token: 'secret-b', player: 'bob' });
+    first.hangUp();
+    expect(names(me.lobby())).toEqual(['Host', 'Ann (away)', 'Bob']);
+    expect(join('Ann', ann).id()).toBe(first.id());
+    expect(names(me.lobby())).toEqual(['Host', 'Ann', 'Bob']);
+    bob.say({ t: 'bye' });
+    expect(names(me.lobby())).toEqual(['Host', 'Ann']);
+  });
+
+  it('clears the place in the lobby when nobody comes back to it', () => {
+    const { me, join } = room();
+    join('Ann', ann).hangUp();
+    vi.advanceTimersByTime(minute / 2);
+    expect(names(me.lobby())).toEqual(['Host', 'Ann (away)']);
+    vi.advanceTimersByTime(minute);
+    expect(names(me.lobby())).toEqual(['Host']);
+  });
+
+  it('starts a match with somebody who is just coming back', () => {
+    const { host, me, join } = room();
+    const first = join('Ann', ann);
+    first.hangUp();
+    host.start();
+    expect(me.lobby()).toMatchObject({ playing: true });
+    const again = join('Ann', ann);
+    expect(again.got.at(-1)).toMatchObject({ t: 'game', resync: true, view: { me: 1 } });
+  });
+
+  it('takes a guest back who was silent for long and then speaks on the same line', () => {
+    const { host, me, join } = room();
+    const first = join('Ann', ann);
+    host.start();
+    vi.advanceTimersByTime(20_000);
+    expect(names(me.lobby())[1]).toBe('Ann (away)');
+    first.say({ t: 'ping' });
+    expect(names(me.lobby())[1]).toBe('Ann');
+    expect(first.got.filter((m) => m.t === 'game').at(-1)).toMatchObject({ resync: true, view: { me: 1 } });
+    expect(first.got.at(-1)).toEqual({ t: 'pong' });
+  });
+
+  it('does not let a removed guest back in on the old line', () => {
+    const { host, me, join } = room();
+    const first = join('Ann', ann);
+    host.kick(first.id()!);
+    first.say({ t: 'ping' });
+    expect(names(me.lobby())).toEqual(['Host']);
+    expect(first.got.at(-1)).toEqual({ t: 'refused', reason: 'kicked' });
+  });
+
+  it('does not blame the guests for the time the host’s own device was asleep', () => {
+    const { host, me, join } = room();
+    const first = join('Ann', ann);
+    host.start();
+    first.say({ t: 'ping' });
+    vi.setSystemTime(Date.now() + 10 * minute);
+    vi.advanceTimersByTime(3000);
+    expect(names(me.lobby())).toEqual(['Host', 'Ann']);
+    vi.advanceTimersByTime(20_000);
+    expect(names(me.lobby())).toEqual(['Host', 'Ann (away)']);
+  });
+
+  it('still knows everybody after the host reloads, and never tells anyone the secrets', () => {
+    const first = room();
+    const box = first.join('Ann', ann);
+    first.host.start();
+    const saved = savedHost();
+    const next = room(undefined, saved);
+    expect(next.join('Thief', { token: 'guess', player: 'ann' }).got.at(-1)).toMatchObject({ t: 'refused' });
+    const again = next.join('Ann', ann);
+    expect(again.id()).toBe(box.id());
+    for (const wire of [first.me, box, next.me, again].map((b) => JSON.stringify(b.got))) expect(wire).not.toMatch(/secret-a|"player"|"ann"/);
+  });
+
+  it('frees the seat at once for a newcomer when somebody leaves a match on purpose, and clears it afterwards', () => {
+    const { host, me, join } = room();
+    const first = join('Ann', ann);
+    const bob = join('Bob', { token: 'secret-b', player: 'bob' });
+    host.start();
+    first.say({ t: 'bye' });
+    expect(join('Cat', { token: 'secret-c', player: 'cat' }).id()).toBe(first.id());
+    bob.say({ t: 'bye' });
+    expect(names(me.lobby())).toEqual(['Host', 'Cat', 'Bob (away)']);
+    host.backToLobby();
+    expect(names(me.lobby())).toEqual(['Host', 'Cat']);
+  });
+
+  it('keeps the seat of somebody who dropped out just before the match ended', () => {
+    const { host, me, join } = room();
+    const first = join('Ann', ann);
+    host.start();
+    first.hangUp();
+    host.backToLobby();
+    expect(join('Ann', ann).id()).toBe(first.id());
+    expect(names(me.lobby())).toEqual(['Host', 'Ann']);
   });
 });
 

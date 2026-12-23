@@ -71,10 +71,12 @@ export interface LobbyState {
   open: boolean;
 }
 
-export type RefuseReason = 'full' | 'version' | 'playing' | 'kicked';
+/** elsewhere: the same player has come in from another tab. */
+export type RefuseReason = 'full' | 'version' | 'playing' | 'kicked' | 'elsewhere';
 
 export type ToHost =
-  | { t: 'hello'; v: number; token: string; profile: Profile }
+  /** `token` is a secret between this player and this room. `player` says whose it is; older tabs leave it out. */
+  | { t: 'hello'; v: number; token: string; player?: string; profile: Profile }
   | { t: 'profile'; profile: Profile }
   | { t: 'act'; action: unknown }
   | { t: 'vote'; game: string | null }

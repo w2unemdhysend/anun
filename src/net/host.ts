@@ -1,25 +1,38 @@
 import emoji from 'virtual:bluemoji';
 import { cleanAllRules, SHELF, type Shelf } from '../games/cores';
 import type { BotLevel, Driver, GameCore } from '../games/types';
+import { LEASE, SeatLedger, type Claim } from '../network/resilience/sessionIdentity';
 import { FRAMES, PORTRAIT_COUNT } from '../profile/cosmetics';
 import { CALLS } from '../profile/design';
 import { BACKS } from '../scene/palette';
 import { CUSTOM_LIMIT, StickerCache } from '../stickers/custom';
 import type { HostPort, Link } from './adapter';
-import { cleanProfile, PROTOCOL, ROOM_SEATS, wireBack, type LobbySeat, type LobbyState, type Profile, type ToGuest, type ToHost } from './protocol';
+import { cleanProfile, PROTOCOL, ROOM_SEATS, wireBack, type LobbySeat, type LobbyState, type Profile, type RefuseReason, type ToGuest, type ToHost } from './protocol';
 
 interface Seat extends LobbySeat {
+  /** What its owner proves the seat with. Empty for bots. */
   token: string;
+  /** Who that is, unless their tab is too old to say. */
+  player?: string;
   /** Image data URL when avatar === "img". */
   image: string | null;
+  /** The last sign of life. 0 for somebody who left on purpose. */
   seen: number;
 }
 
-/** Custom stickers on one connection: what this player has uploaded here, and which pictures they already have. */
-interface Album {
+/** One connection. A player who comes back gets another one. */
+interface Line {
+  send(m: ToGuest): void;
+  close(): void;
+  /** Custom stickers: what this player has uploaded here, and which pictures they already have. */
   own: StickerCache;
   has: Set<string>;
+  /** Said goodbye, was removed or was replaced: nothing it says counts any more. */
+  over: boolean;
 }
+const newLine = (send: Line['send'], close: Line['close']): Line => ({ send, close, own: new StickerCache(CUSTOM_LIMIT), has: new Set(), over: false });
+
+type Hello = Pick<Extract<ToHost, { t: 'hello' }>, 'token' | 'player' | 'profile'>;
 
 interface Snapshot {
   v: number;
@@ -38,6 +51,8 @@ interface Snapshot {
 const SAVE_KEY = 'anun.host';
 const STALE = 2 * 60 * 60 * 1000;
 const SILENCE = 14000;
+/** How long a seat waits for its owner before somebody else may have it. */
+const HOLD = 60_000;
 
 const BOT_NAMES = ['Kyiv-8', 'Bora', 'Mavka', 'Pixel', 'Tesla', 'Iskra', 'Zubr', 'Nova', 'Orel', 'Lumen', 'Dzhura', 'Echo'];
 
@@ -62,18 +77,19 @@ export class HostGame {
   private readonly rules: Record<string, unknown>;
   private state: unknown = null;
   private past: Record<string, unknown> = {};
-  /** Places of people who dropped out of the lobby, by token: a reload does not cost anybody their team. */
+  private readonly owners: SeatLedger<Line>;
+  /** Places of people who dropped out of the lobby, by token: a long absence does not cost anybody their team. */
   private readonly kept = new Map<string, string>();
   /** The language the host reads the game in right now. */
   lang: () => string = () => 'en';
   private driver: Driver | null = null;
-  private readonly links = new Map<string, (m: ToGuest) => void>();
-  private readonly closers = new Map<string, () => void>();
-  private readonly albums = new Map<string, Album>();
+  /** Who is here right now, by seat. */
+  private readonly lines = new Map<string, Line>();
   private seq = 0;
   private deadline: number | null = null;
   private busyUntil = 0;
   private readonly pulse: ReturnType<typeof setInterval>;
+  private checked = Date.now();
   private dead = false;
 
   constructor(
@@ -92,6 +108,7 @@ export class HostGame {
       this.past = restore.past ?? {};
       if (this.state) this.driver = this.seatDriver();
     }
+    this.owners = new SeatLedger(this.seats.filter((s) => s.token).map((s) => ({ seat: s.id, playerId: s.player ?? null, token: s.token })));
     port?.onGuest((link) => this.accept(link));
     this.pulse = setInterval(() => this.checkSilence(), 3000);
   }
@@ -108,63 +125,77 @@ export class HostGame {
 
   /** The host's own player: same protocol, no network. */
   attachLocal(token: string, profile: Profile, receive: (m: ToGuest) => void): (m: ToHost) => void {
-    const id = this.enter(token, profile, receive, true);
+    const id = this.enter({ token, profile }, newLine(receive, () => {}), true);
     return (m) => id && this.handle(id, m);
   }
 
   private accept(link: Link): void {
+    const line = newLine((m) => link.send(m), () => link.close());
+    let hello: Hello | null = null;
     let id: string | null = null;
-    const send = (m: ToGuest) => link.send(m);
     link.onData((raw) => {
       const m = raw as ToHost;
-      if (!m || typeof m !== 'object') return;
-      if (m.t === 'hello' && !id) {
-        if (m.v !== PROTOCOL) {
-          send({ t: 'refused', reason: 'version' });
-          return;
-        }
-        id = this.enter(String(m.token).slice(0, 64), m.profile, send, false);
-        if (id) this.closers.set(id, () => link.close());
+      if (!m || typeof m !== 'object' || line.over) return;
+      if (m.t === 'hello' && !hello) {
+        if (m.v !== PROTOCOL) return line.send({ t: 'refused', reason: 'version' });
+        hello = m;
+        id = this.enter(hello, line, false);
         return;
       }
-      if (id && this.links.get(id) === send) this.handle(id, m);
+      if (!hello || !id) return;
+      if (m.t === 'bye') {
+        line.over = true;
+        return this.drop(id, line, true);
+      }
+      if (m.t === 'profile') hello = { ...hello, profile: m.profile };
+      // Silent for so long that it counted as gone, and now it speaks again.
+      if (this.lines.get(id) !== line) id = this.enter(hello, line, false);
+      if (id) this.handle(id, m);
     });
-    link.onClose(() => id && this.links.get(id) === send && this.drop(id));
+    link.onClose(() => {
+      line.over = true;
+      if (id) this.drop(id, line);
+    });
   }
 
-  private enter(token: string, rawProfile: unknown, send: (m: ToGuest) => void, host: boolean): string | null {
-    const p = cleanProfile(rawProfile);
-    let seat = this.seats.find((s) => s.token === token && s.bot === null);
+  private enter(hello: Hello, line: Line, host: boolean): string | null {
+    const refuse = (reason: RefuseReason): null => {
+      line.send({ t: 'refused', reason });
+      return null;
+    };
+    const p = cleanProfile(hello.profile);
+    const token = String(hello.token).slice(0, 64);
+    let who: Claim & { playerId?: string } = { sessionToken: token, ...(typeof hello.player === 'string' && { playerId: hello.player.slice(0, 64) }) };
+    let answer = this.owners.claim(who, line);
+    // A wrong secret opens nothing. Whoever that is may still come in as somebody new, known by this secret alone.
+    if (answer.kind === 'refused') answer = this.owners.claim((who = { sessionToken: token }), line);
+    if (answer.kind === 'refused') return refuse('version');
+    const own = answer.kind === 'returned' ? answer.seat : null;
+    if (answer.kind === 'returned' && answer.replaced) this.hangUp(answer.replaced, 'elsewhere');
+
+    let seat = this.seats.find((s) => s.id === own);
     if (!seat && this.state) {
-      const free = this.freeSeat(p.name);
-      if (!free && !(this.core.seating && this.seats.length < ROOM_SEATS)) {
-        send({ t: 'refused', reason: 'playing' });
-        return null;
-      }
-      if (free) {
-        free.bot = null;
-        free.token = token;
-        seat = free;
-      }
+      seat = this.freeSeat(p.name);
+      if (!seat && !(this.core.seating && this.seats.length < ROOM_SEATS)) return refuse('playing');
+      if (seat) seat.bot = null;
     }
     if (!seat) {
-      if (this.seats.length >= ROOM_SEATS) {
-        send({ t: 'refused', reason: 'full' });
-        return null;
-      }
+      if (this.seats.length >= ROOM_SEATS) return refuse('full');
       seat = { id: crypto.randomUUID().slice(0, 8), token, name: '', avatar: 'p0', image: null, back: 'ember', frame: 'none', title: 'rookie', level: 1, medal: null, bot: null, host, online: true, vote: null, seen: 0, ...(this.core.seating && { role: null }) };
       this.seats.push(seat);
       const place = this.kept.get(token);
       if (place && !this.state && this.isFree(place)) seat.role = place;
     }
+    if (seat.id !== own) this.owners.assign(seat.id, who, line);
+    seat.token = token;
+    seat.player = who.playerId;
     this.applyProfile(seat, p);
     seat.host = host;
     seat.online = true;
     seat.seen = Date.now();
-    this.links.set(seat.id, send);
-    this.albums.set(seat.id, { own: new StickerCache(CUSTOM_LIMIT), has: new Set() });
-    send({ t: 'welcome', id: seat.id });
-    for (const s of this.seats) if (s.image) send({ t: 'avatar', id: s.id, data: s.image });
+    this.lines.set(seat.id, line);
+    line.send({ t: 'welcome', id: seat.id });
+    for (const s of this.seats) if (s.image) line.send({ t: 'avatar', id: s.id, data: s.image });
     this.syncLobby();
     if (this.state) {
       this.sendGame(seat.id, [], true);
@@ -177,12 +208,18 @@ export class HostGame {
   private freeSeat(name: string): Seat | undefined {
     const idle = this.seats.filter((s) => s.bot === null && !s.online);
     const { seating } = this.core;
-    // Back to an own abandoned seat (new tab, new token), else a bot's, else any empty one.
-    if (!seating) return idle.find((s) => s.name === name) ?? this.seats.find((s) => s.bot !== null) ?? idle[0];
-    // With teams and secrets a newcomer only watches. A seat that knows something waits for its own tab.
+    // Whoever has just dropped out is on the way back. A name proves nothing, except for tabs too old to do better.
+    const given = (s: Seat): boolean => this.isLongGone(s);
+    const own = (s: Seat): boolean => s.name === name && (!s.player || given(s));
+    if (!seating) return idle.find(own) ?? this.seats.find((s) => s.bot !== null) ?? idle.find(given);
+    // With teams and secrets a newcomer only watches. A seat that knows something waits for its owner.
     const open = idle.filter((s) => !seating.secret(this.state, this.seats.indexOf(s)));
     const late = seating.roles(this.state).length;
-    return open.find((s) => s.name === name) ?? open.find((s) => this.seats.indexOf(s) >= late);
+    return open.find(own) ?? open.find((s) => given(s) && this.seats.indexOf(s) >= late);
+  }
+
+  private isLongGone(s: Seat): boolean {
+    return !s.bot && !s.online && Date.now() - s.seen > HOLD;
   }
 
   private applyProfile(seat: Seat, p: Profile): void {
@@ -203,51 +240,73 @@ export class HostGame {
     for (let i = 2; ; i++) if (!taken.has(`${name.slice(0, 11)} ${i}`)) return `${name.slice(0, 11)} ${i}`;
   }
 
-  private drop(id: string): void {
-    this.links.delete(id);
-    this.albums.delete(id);
-    this.closers.delete(id);
+  /** A line is gone. The seat waits for its owner, unless they left on purpose. */
+  private drop(id: string, line: Line, forGood = false): void {
+    const now = this.lines.get(id);
+    // Already back on another line.
+    if (now && now !== line) return;
+    this.lines.delete(id);
+    this.owners.drop(id, line);
     const seat = this.seats.find((s) => s.id === id);
     if (!seat || seat.bot) return;
     seat.online = false;
-    if (!this.state) {
-      this.seats = this.seats.filter((s) => s !== seat);
-      if (seat.role) this.kept.set(seat.token, seat.role);
-    }
+    if (forGood) seat.seen = 0;
+    if (!this.state) this.clear((s) => this.isLongGone(s));
     this.syncLobby();
-    // A bot minds the seat until its owner comes back with the same token.
+    // A bot minds the seat until its owner comes back.
     this.driver?.update();
+  }
+
+  /** Takes seats away from the table. Returns whether there were any. */
+  private clear(gone: (s: Seat) => boolean): boolean {
+    const out = this.seats.filter(gone);
+    for (const s of out) {
+      this.owners.forget(s.id);
+      if (s.role && s.token) this.kept.set(s.token, s.role);
+    }
+    this.seats = this.seats.filter((s) => !out.includes(s));
+    return out.length > 0;
   }
 
   private checkSilence(): void {
     const now = Date.now();
-    for (const s of [...this.seats]) if (!s.bot && !s.host && s.online && now - s.seen > SILENCE) this.drop(s.id);
+    // Even a hidden tab checks once a minute. After a longer break this device was asleep, and that is nobody else's fault.
+    const slept = now - this.checked > LEASE;
+    this.checked = now;
+    for (const s of [...this.seats]) {
+      if (s.bot || s.host) continue;
+      if (slept && s.seen) s.seen = now;
+      const line = this.lines.get(s.id);
+      if (line && now - s.seen > SILENCE) this.drop(s.id, line);
+    }
+    if (!this.state && this.clear((s) => this.isLongGone(s))) this.syncLobby();
+  }
+
+  private hangUp(line: Line, reason: RefuseReason): void {
+    line.over = true;
+    line.send({ t: 'refused', reason });
+    // The message has to leave first.
+    setTimeout(() => line.close(), 300);
   }
 
   kick(id: string): void {
     const seat = this.seats.find((s) => s.id === id);
     if (!seat || seat.host) return;
+    const line = this.lines.get(id);
+    if (line) this.hangUp(line, 'kicked');
+    this.lines.delete(id);
     if (this.state) {
       // Mid-game the seat has to stay: hand it to a bot.
-      this.links.get(id)?.({ t: 'refused', reason: 'kicked' });
-      this.links.delete(id);
-      this.albums.delete(id);
+      this.owners.forget(id);
       const plays = this.plays(seat);
       seat.bot = plays ? 'smart' : null;
       seat.medal = null;
       seat.token = '';
+      seat.player = undefined;
       seat.online = plays;
       seat.vote = null;
       this.driver?.update();
-    } else {
-      this.links.get(id)?.({ t: 'refused', reason: 'kicked' });
-      this.links.delete(id);
-      this.albums.delete(id);
-      this.seats = this.seats.filter((s) => s !== seat);
-    }
-    const close = this.closers.get(id);
-    this.closers.delete(id);
-    if (close) setTimeout(close, 300);
+    } else this.clear((s) => s === seat);
     this.syncLobby();
   }
 
@@ -390,7 +449,7 @@ export class HostGame {
     if (core.seating) {
       if (core.seating.missing(rules, roles()).length) return;
       // Bots without a place, and people who left while they were only watching, have no part in this match.
-      this.seats = this.seats.filter((s) => this.plays(s) || (!s.bot && s.online));
+      this.clear((s) => !this.plays(s) && (!!s.bot || !s.online));
     }
     const players = this.seats.length;
     if (players < core.minPlayers || players > core.maxPlayers) return;
@@ -405,7 +464,7 @@ export class HostGame {
 
   backToLobby(): void {
     this.endMatch();
-    this.seats = this.seats.filter((s) => s.online || s.bot);
+    this.clear((s) => this.isLongGone(s));
     this.syncLobby();
   }
 
@@ -435,7 +494,7 @@ export class HostGame {
     seat.seen = Date.now();
     switch (m.t) {
       case 'ping':
-        this.links.get(id)?.({ t: 'pong' });
+        this.lines.get(id)?.send({ t: 'pong' });
         break;
       case 'profile':
         this.applyProfile(seat, cleanProfile(m.profile));
@@ -446,7 +505,7 @@ export class HostGame {
         break;
       }
       case 'art':
-        this.albums.get(id)?.own.add(m.id, m.data);
+        this.lines.get(id)?.own.add(m.id, m.data);
         break;
       case 'vote': {
         const wish = m.game;
@@ -457,40 +516,36 @@ export class HostGame {
         break;
       }
       case 'role':
-        if ((typeof m.role === 'string' || m.role === null) && !this.sit(seat, m.role)) this.links.get(id)?.({ t: 'reject', error: 'placeTaken' });
+        if ((typeof m.role === 'string' || m.role === null) && !this.sit(seat, m.role)) this.lines.get(id)?.send({ t: 'reject', error: 'placeTaken' });
         break;
       case 'act': {
         if (!this.state || !m.action || typeof m.action !== 'object') break;
         const action = this.core.claim(m.action, index, seat.host);
         if (action === null) break;
         const error = this.apply(action);
-        if (error) this.links.get(id)?.({ t: 'reject', error });
+        if (error) this.lines.get(id)?.send({ t: 'reject', error });
         break;
       }
-      case 'bye':
-        this.drop(id);
-        break;
     }
   }
 
   /** A custom picture goes along only with its first throw; everybody who already has it gets just the id. */
   private relaySticker(from: string, seat: number, s: unknown): void {
     const custom = typeof s === 'string';
-    const data = custom ? this.albums.get(from)?.own.get(s) : undefined;
+    const data = custom ? this.lines.get(from)?.own.get(s) : undefined;
     if (custom ? !data : !(Number.isInteger(s) && (s as number) >= 0 && (s as number) < emoji.length)) return;
-    for (const [id, send] of this.links) {
+    for (const [id, line] of this.lines) {
       if (id === from) continue;
-      const has = this.albums.get(id)?.has;
-      if (custom && data && !has?.has(s)) {
-        has?.add(s);
-        send({ t: 'art', id: s, data });
+      if (custom && data && !line.has.has(s)) {
+        line.has.add(s);
+        line.send({ t: 'art', id: s, data });
       }
-      send({ t: 'sticker', seat, s: s as number | string });
+      line.send({ t: 'sticker', seat, s: s as number | string });
     }
   }
 
   private broadcast(m: ToGuest, except?: string): void {
-    for (const [id, send] of this.links) if (id !== except) send(m);
+    for (const [id, line] of this.lines) if (id !== except) line.send(m);
   }
 
   private syncLobby(): void {
@@ -501,8 +556,8 @@ export class HostGame {
       rules: this.rules[this.game],
       playing: this.state !== null,
       open: this.port !== null,
-      // Tokens, uploaded pictures and timings stay here.
-      seats: this.seats.map(({ token: _t, image: _i, seen: _s, ...seat }) => seat),
+      // Secrets, uploaded pictures and timings stay here.
+      seats: this.seats.map(({ token: _t, player: _p, image: _i, seen: _s, ...seat }) => seat),
     };
     this.broadcast({ t: 'lobby', lobby });
     this.save();
@@ -565,14 +620,14 @@ export class HostGame {
     this.seq++;
     this.busyUntil = Math.max(this.busyUntil, Date.now()) + this.core.seconds(events) * 1000;
     this.driver?.update();
-    for (const id of this.links.keys()) this.sendGame(id, events, false);
+    for (const id of this.lines.keys()) this.sendGame(id, events, false);
     this.save();
   }
 
   private sendGame(id: string, events: unknown[], resync: boolean): void {
     const seat = this.seats.findIndex((s) => s.id === id);
     if (!this.state || seat < 0) return;
-    this.links.get(id)?.({
+    this.lines.get(id)?.send({
       t: 'game',
       game: this.game,
       seq: this.seq,

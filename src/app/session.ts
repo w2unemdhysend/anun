@@ -1,9 +1,11 @@
 import { effect } from '@preact/signals';
 import { CORES, isGameId } from '../games/cores';
 import type { BotLevel, GameMessage } from '../games/types';
-import { inviteUrl, NetError, newRoomCode, type Link, type NetworkAdapter } from '../net/adapter';
+import { SessionIdentity } from '../network/resilience/sessionIdentity';
+import { inviteUrl, NetError, newRoomCode, type NetworkAdapter } from '../net/adapter';
 import { forgetHost, HostGame, savedHost } from '../net/host';
-import { Meter, signalOf } from '../net/quality';
+import { Lifeline } from '../net/lifeline';
+import { signalOf } from '../net/quality';
 import { PROTOCOL, wireBack, type Profile, type ToGuest, type ToHost } from '../net/protocol';
 import { Courier, type StickerRef } from '../stickers/custom';
 import { received } from '../stickers/gallery';
@@ -12,6 +14,7 @@ import { mine as myStickers, outfit, picture, rank } from './profile';
 import { landing } from './route';
 import { calm, patch, playerToken, settings, t } from './settings';
 import * as S from './state';
+import { textStore } from './storage';
 
 /** Set by the table once it exists. */
 export const table = {
@@ -21,15 +24,26 @@ export const table = {
 };
 
 const ROOM_KEY = 'anun.room';
-const RETRIES = 14;
 
 let send: ((m: ToHost) => void) | null = null;
-let link: Link | null = null;
+/** A guest's connection. The host has none: the table is right here. */
+let line: Lifeline | null = null;
 export let host: HostGame | null = null;
-let heartbeat: ReturnType<typeof setInterval> | undefined;
-let lastPong = 0;
-let meter = new Meter();
-let watch: ReturnType<typeof setInterval> | undefined;
+/** Who this tab is to the hosts of other rooms. */
+const identity = new SessionIdentity({ tab: textStore('sessionStorage'), browser: textStore('localStorage'), now: Date.now, newId: () => crypto.randomUUID() });
+const PAGE_LOCK = 'anun.page.';
+let present: Promise<unknown> | null = null;
+/** Frees players whose tab was killed without a goodbye. A page holds a lock for as long as it lives, and no longer. */
+async function rollCall(): Promise<void> {
+  try {
+    present ??= new Promise<void>((held) => void navigator.locks.request(PAGE_LOCK + identity.page, () => (held(), new Promise(() => {}))));
+    await present;
+    const { held = [] } = await navigator.locks.query();
+    identity.sweep(new Set(held.flatMap((l) => (l.name?.startsWith(PAGE_LOCK) ? [l.name.slice(PAGE_LOCK.length)] : []))));
+  } catch {
+    // No locks in this browser: such a player is free again after a minute and a half.
+  }
+}
 /** Sends the picture of an own sticker before its first throw, and only its id after that. */
 const courier = new Courier((id) => myStickers.peek().find((s) => s.id === id)?.data);
 /** Bumped on every leave so that late async work from an old room is ignored. */
@@ -48,17 +62,18 @@ async function adapter(): Promise<NetworkAdapter> {
 /** Brings the Wi-Fi sign up to date. */
 function look(): void {
   const c = S.connecting.value;
-  const role = host ? (S.lobby.value?.open ? 'host' : 'none') : c?.kind === 'creating' ? 'host' : link || c ? 'guest' : 'none';
-  S.wifi.value = signalOf({ role, online: S.internet.value, joining: c !== null }, meter, Date.now());
-  S.ping.value = role === 'guest' && meter.rtt !== null ? Math.round(meter.rtt) : null;
+  const role = host ? (S.lobby.value?.open ? 'host' : 'none') : c?.kind === 'creating' ? 'host' : line || c ? 'guest' : 'none';
+  const health = line?.health() ?? null;
+  S.wifi.value = signalOf({ role, online: S.internet.value, joining: c !== null }, health);
+  S.ping.value = role === 'guest' ? (health?.rttMs ?? null) : null;
 }
-for (const type of ['online', 'offline'] as const) window.addEventListener(type, () => (S.internet.value = navigator.onLine));
+for (const type of ['online', 'offline'] as const)
+  window.addEventListener(type, () => {
+    S.internet.value = navigator.onLine;
+    line?.nudge();
+  });
+document.addEventListener('visibilitychange', () => document.hidden || line?.nudge());
 effect(look);
-
-function askPing(l: Link): void {
-  meter.sent(Date.now());
-  l.send({ t: 'ping' } satisfies ToHost);
-}
 
 const profile = (): Profile => {
   const s = settings.value;
@@ -143,62 +158,44 @@ export async function joinRoom(code: string): Promise<void> {
   const mine = epoch;
   S.connecting.value = { kind: 'joining', code };
   try {
-    const l = await (await adapter()).join(code);
-    if (mine !== epoch) return l.close();
-    bind(l, code);
-    setUrl(code);
+    await rollCall();
+    if (mine !== epoch) return;
+    // From here on this tab is the player, also if another one was until now.
+    identity.in(code);
+    await openLine(code).enter();
+    if (mine === epoch) setUrl(code);
   } catch (e) {
     if (mine === epoch) {
-      S.connecting.value = null;
+      leave(true);
       S.problem.value = problemOf(e);
     }
   }
 }
 
-function bind(l: Link, code: string): void {
-  link = l;
-  courier.reset();
-  const mine = epoch;
-  l.onData((d) => link === l && receive(d as ToGuest));
-  l.onClose(() => link === l && mine === epoch && void reconnect(code));
+/** A guest's connection to a room, for as long as this tab stays in it. */
+function openLine(code: string): Lifeline {
+  const l = new Lifeline({
+    join: async () => (await adapter()).join(code),
+    hello: () => {
+      const { playerId, sessionToken } = identity.in(code);
+      courier.reset();
+      sessionStorage.setItem(ROOM_KEY, code);
+      return { t: 'hello', v: PROTOCOL, token: sessionToken, player: playerId, profile: profile() };
+    },
+    receive,
+    mine: () => identity.beat(),
+    online: () => S.internet.peek(),
+    away: () => (S.connecting.value = { kind: 'reconnecting', code }),
+    over: (why) => {
+      leave();
+      S.wayBack.value = code;
+      S.problem.value = why;
+    },
+    tick: look,
+  });
+  line = l;
   send = (m) => l.send(m);
-  l.send({ t: 'hello', v: PROTOCOL, token: playerToken(), profile: profile() } satisfies ToHost);
-  sessionStorage.setItem(ROOM_KEY, code);
-  lastPong = Date.now();
-  meter = new Meter();
-  askPing(l);
-  clearInterval(watch);
-  watch = setInterval(look, 1000);
-  clearInterval(heartbeat);
-  heartbeat = setInterval(() => {
-    if (link !== l) return;
-    // Data channels can die without a close event: silence counts as a drop.
-    if (Date.now() - lastPong > 13000) l.close();
-    else askPing(l);
-  }, 4000);
-}
-
-async function reconnect(code: string): Promise<void> {
-  const mine = epoch;
-  link = null;
-  send = null;
-  clearInterval(heartbeat);
-  S.connecting.value = { kind: 'reconnecting', code };
-  for (let i = 0; i < RETRIES; i++) {
-    await new Promise((r) => setTimeout(r, i ? Math.min(5000, 700 + i * 600) : 50));
-    if (mine !== epoch) return;
-    try {
-      const l = await (await adapter()).join(code);
-      if (mine !== epoch) return l.close();
-      bind(l, code);
-      return;
-    } catch {
-      // Keep trying: the host may be reloading their page.
-    }
-  }
-  if (mine !== epoch) return;
-  leave();
-  S.problem.value = 'lost';
+  return l;
 }
 
 /* ------------------------------------------------------------ messages */
@@ -208,6 +205,7 @@ function receive(m: ToGuest): void {
     case 'welcome':
       S.myId.value = m.id;
       S.connecting.value = null;
+      look();
       break;
     case 'lobby':
       S.lobby.value = m.lobby;
@@ -234,15 +232,13 @@ function receive(m: ToGuest): void {
     case 'reject':
       S.toast.value = { key: m.error, at: performance.now() };
       break;
-    case 'pong':
-      lastPong = Date.now();
-      meter.heard(lastPong);
-      look();
-      break;
-    case 'refused':
+    case 'refused': {
+      const code = S.lobby.value?.code ?? '';
       leave();
+      S.wayBack.value = code;
       S.problem.value = m.reason;
       break;
+    }
     case 'bye':
       leave();
       S.problem.value = 'hostLeft';
@@ -254,17 +250,10 @@ function receive(m: ToGuest): void {
 
 export function leave(silent = false): void {
   epoch++;
-  clearInterval(heartbeat);
-  clearInterval(watch);
-  const leaving = host;
+  host?.close();
   host = null;
-  if (leaving) leaving.close();
-  else if (link) {
-    link.send({ t: 'bye' } satisfies ToHost);
-    const l = link;
-    setTimeout(() => l.close(), 200);
-  }
-  link = null;
+  line?.close();
+  line = null;
   send = null;
   sessionStorage.removeItem(ROOM_KEY);
   if (S.screen.value === 'game') table.onLeave();
@@ -275,6 +264,7 @@ export function leave(silent = false): void {
   S.modal.value = null;
   if (S.screen.value === 'lobby' || S.screen.value === 'game') go('menu');
   if (!silent) setUrl(null);
+  look();
 }
 
 /** Picks up where a reload left off, follows an invite, or stays on the shelf. */
@@ -286,7 +276,10 @@ export async function boot(): Promise<void> {
   const { code } = to;
   // Whoever comes for a room does not have to find it on the shelf first.
   S.screen.value = 'menu';
-  if (to.kind === 'back') return reconnect(code);
+  if (to.kind === 'back') {
+    await rollCall();
+    return openLine(code).comeBack();
+  }
   if (to.kind === 'join') {
     S.invitedTo.value = code;
     // If the room does not answer, the code is ready for another try.
@@ -313,7 +306,11 @@ export async function boot(): Promise<void> {
   S.problem.value = 'network';
 }
 
-window.addEventListener('pagehide', () => host?.suspend());
+window.addEventListener('pagehide', () => {
+  host?.suspend();
+  // A new tab may be this player right away.
+  identity.release();
+});
 
 /* ------------------------------------------------------------ commands */
 

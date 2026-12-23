@@ -163,7 +163,7 @@ effect(() => {
   storage.save('settings', s).catch(() => undefined);
 });
 
-/** Stable identity of this browser tab's player: lets a dropped player reclaim the same seat. */
+/** What the host's own player finds their seat with after a reload. It never leaves this tab; guests have a SessionIdentity. */
 export function playerToken(): string {
   const key = 'anun.token';
   let token = sessionStorage.getItem(key);
