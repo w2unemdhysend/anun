@@ -187,6 +187,7 @@ em {
   --text: var(--paper);
 }
 .btn.ink.on {
+  --icon-cut: var(--yellow);
   --face: var(--yellow);
   --edge: var(--yellow-d);
   --text: var(--ink);
@@ -363,39 +364,12 @@ em {
 }
 
 .idcard {
-  display: flex;
-  align-items: stretch;
+  display: grid;
   width: min(100%, 390px);
   color: var(--ink);
   background: linear-gradient(var(--paper) 0 calc(100% - 6px), var(--paper-3) 0);
   clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
-  padding: 9px 16px 15px 9px;
-  gap: 14px;
-}
-.idcard-face {
-  position: relative;
-  width: 68px;
-  height: 68px;
-  flex: none;
-}
-.idcard-face i {
-  position: absolute;
-  right: -5px;
-  bottom: -4px;
-  padding: 5px;
-  background: var(--ink);
-  color: var(--yellow-l);
-  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
-  transition: scale 0.2s var(--pop);
-}
-.idcard-face:hover i {
-  scale: 1.18;
-}
-.idcard label {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  align-content: center;
+  padding: 9px 20px 17px;
 }
 .idcard small {
   font-weight: 600;
@@ -673,7 +647,7 @@ form.big .btn {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 7px;
   max-height: 92px;
   padding: 6px 8px 10px 7px;
   color: var(--ink);
@@ -694,8 +668,10 @@ form.big .btn {
   filter: grayscale(0.8) brightness(0.8);
 }
 .seat-face {
+  position: relative;
   width: 44px;
   height: 44px;
+  margin: 1px 1px 0 4px;
   flex: none;
 }
 .seat-info {
@@ -714,17 +690,28 @@ form.big .btn {
   font-size: 15px;
   line-height: 1.2;
 }
+.seat-info b i {
+  display: inline-block;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+/* Two short lines fit where one long title would be cut. */
 .seat-info small {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 18px;
-  font-size: 13px;
+  max-height: 2.3em;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.15;
   font-weight: 600;
   color: #7b3a2a;
 }
 .seat-back {
+  position: relative;
   flex: none;
+}
+.seat-back i {
+  position: absolute;
+  right: -5px;
+  bottom: -9px;
 }
 .level {
   display: flex;
@@ -1222,7 +1209,7 @@ form.big .btn {
 }
 .look-row.themes {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .swatch {
   display: grid;
@@ -1325,12 +1312,16 @@ form.big .btn {
   background: var(--ink);
   clip-path: polygon(0 0, 100% 0, calc(100% - var(--a) * 0.1) 100%, 0 100%);
 }
-.badge-face {
+.badge-head {
   position: absolute;
   left: 0;
   bottom: 0;
   width: var(--a);
   height: var(--a);
+}
+.badge-face {
+  position: absolute;
+  inset: 0;
   padding: calc(var(--a) * 0.045);
   background: var(--ink);
   clip-path: polygon(14% 0, 100% 0, 100% 86%, 86% 100%, 0 100%, 0 14%);
@@ -1399,6 +1390,8 @@ form.big .btn {
 }
 .badge.active .badge-face {
   background: var(--paper);
+}
+.badge.active .badge-head {
   animation: face-beat 0.9s ease-in-out infinite alternate;
 }
 @keyframes face-beat {
@@ -1446,6 +1439,9 @@ form.big .btn {
 .badge.aim .badge-face,
 .badge.exposed .badge-face {
   background: var(--yellow);
+}
+.badge.aim .badge-head,
+.badge.exposed .badge-head {
   animation: aim 0.5s ease-in-out infinite alternate;
 }
 .badge.aim:hover {
@@ -1756,8 +1752,10 @@ form.big .btn {
   padding: 2px;
   border-radius: 10px;
 }
-.tray button:nth-child(-n + 9) {
+.tray .pinned,
+.tray .no-pin {
   background: var(--paper-2);
+  border-radius: 10px;
 }
 .credit {
   align-self: flex-end;
@@ -2232,6 +2230,12 @@ input[type='range'].cells:focus-visible {
 }
 .set-row b {
   font-weight: 650;
+}
+.set-row small {
+  display: block;
+  font-weight: 500;
+  font-size: 14px;
+  color: #6b3a30;
 }
 .set-row .pips {
   width: min(56%, 330px);
@@ -2971,8 +2975,8 @@ input[type='range']::-moz-range-thumb {
   .swatch.card {
     padding-inline: 9px;
   }
-  .look-row:not(.themes) .swatch {
-    flex: 1;
+  .look-row:not(.themes) > * {
+    flex: 1 1 28%;
   }
 
   .menu {
@@ -3113,10 +3117,6 @@ input[type='range']::-moz-range-thumb {
     grid-column: 1;
     grid-row: 2;
     width: 270px;
-  }
-  .idcard-face {
-    width: 54px;
-    height: 54px;
   }
   .menu-cards,
   .invited .menu-cards {

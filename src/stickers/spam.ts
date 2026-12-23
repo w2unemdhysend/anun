@@ -1,5 +1,4 @@
 import { sfx } from '../audio/sfx';
-import { stickers } from './pack';
 
 /**
  * Sticker physics. A fixed pool of DOM nodes is reused forever, so mashing a key never allocates.
@@ -52,15 +51,14 @@ export class StickerSpam {
   }
 
   /** Launches one sticker from a seat towards the middle of the table. */
-  throw(slot: number, from: { x: number; y: number }, seat: number): void {
-    const sticker = stickers.value[slot];
-    if (!sticker || document.hidden) return;
-    if (this.calm) return this.mini(sticker.url, from, seat);
+  throw(url: string, from: { x: number; y: number }, seat: number): void {
+    if (document.hidden) return;
+    if (this.calm) return this.mini(url, from, seat);
     const W = innerWidth;
     const H = innerHeight;
     const b = this.bits[this.next]!;
     this.next = (this.next + 1) % POOL;
-    if (b.url !== sticker.url) b.img.src = b.url = sticker.url;
+    if (b.url !== url) b.img.src = b.url = url;
     const flight = 0.55 + Math.random() * 0.25;
     const tx = W * (0.5 + (Math.random() - 0.5) * 0.42);
     const ty = H * (0.42 + (Math.random() - 0.5) * 0.24);

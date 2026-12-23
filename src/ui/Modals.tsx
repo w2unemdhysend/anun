@@ -2,16 +2,15 @@ import { useState } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
 import { host, leave } from '../app/session';
 import { patch, settings, t } from '../app/settings';
-import { connecting, lobby, modal, problem, screen } from '../app/state';
+import { connecting, lobby, modal, openProfile, problem, screen } from '../app/state';
 import { gameOf } from '../games';
 import { importFiles, resetAll, resetSticker, setSticker, stickers, type Sticker } from '../stickers/pack';
 import { SwitchGame } from './AfterMatch';
-import { avatarFromFile } from './avatarImage';
-import { Avatar, EMBLEM_COUNT } from './art';
 import { Btn, Drop, LangSwitch, Panel, Switch } from './bits';
 import { Icon } from './icons';
 import { LightControls } from './LightControls';
 import { LookPanel } from './Look';
+import { PlayerPanel, ProfilePanel } from './Profile';
 
 const SettingsPanel = () => {
   const tr = t.value.settings;
@@ -37,6 +36,13 @@ const SettingsPanel = () => {
           <Switch on={s.spam} label={tr.spam} onChange={(spam) => patch({ spam })} />
         </div>
         <div class="set-row">
+          <b>
+            {tr.hideCustom}
+            <small>{tr.hideCustomHint}</small>
+          </b>
+          <Switch on={s.hideCustom} label={tr.hideCustom} onChange={(hideCustom) => patch({ hideCustom })} />
+        </div>
+        <div class="set-row">
           <b>{tr.auto}</b>
           <Switch on={s.auto} label={tr.auto} onChange={(auto) => patch({ auto })} />
         </div>
@@ -55,46 +61,6 @@ const SettingsPanel = () => {
         </Btn>
       </div>
       <LookPanel />
-    </Panel>
-  );
-};
-
-const AvatarPanel = () => {
-  const tr = t.value.avatar;
-  const s = settings.value;
-  const [bad, setBad] = useState(false);
-  const take = async (files: File[]): Promise<void> => {
-    const data = files[0] ? await avatarFromFile(files[0]) : null;
-    setBad(!data);
-    if (data) patch({ avatar: data });
-    else sfx.deny();
-  };
-  return (
-    <Panel title={tr.title}>
-      <div class="ava-top">
-        <span class="ava-now">
-          <Avatar avatar={s.avatar} />
-        </span>
-        <Drop accept="image/png,image/jpeg,image/webp" label={tr.upload} cls="ava-drop" onFiles={(f) => void take(f)}>
-          <Icon name="upload" size={30} />
-          <b>{tr.upload}</b>
-          <span>{tr.drop}</span>
-          <small class={bad ? 'bad' : ''} role={bad ? 'alert' : undefined}>
-            {bad ? tr.bad : tr.hint}
-          </small>
-        </Drop>
-      </div>
-      <h3>{tr.emblems}</h3>
-      <div class="emblems" role="radiogroup" aria-label={tr.emblems}>
-        {Array.from({ length: EMBLEM_COUNT }, (_, i) => (
-          <button key={i} type="button" role="radio" aria-checked={s.avatar === `e${i}`} aria-label={`${tr.emblems} ${i + 1}`} class={s.avatar === `e${i}` ? 'on' : ''} onClick={() => patch({ avatar: `e${i}` })}>
-            <Avatar avatar={`e${i}`} />
-          </button>
-        ))}
-      </div>
-      <Btn tone="green" cls="done" icon="check" onClick={() => (modal.value = null)}>
-        {t.value.common.save}
-      </Btn>
     </Panel>
   );
 };
@@ -199,6 +165,9 @@ const LeavePanel = () => {
     <Panel title={tr.hud.menu} cls="slim">
       <LightControls />
       <div class="stack">
+        <Btn tone="paper" icon="medal" onClick={() => openProfile()}>
+          {tr.profile.title}
+        </Btn>
         <Btn tone="paper" icon="gear" onClick={() => (modal.value = 'settings')}>
           {tr.menu.settings}
         </Btn>
@@ -261,7 +230,8 @@ export const Modals = () => {
   return (
     <>
       {m === 'settings' && <SettingsPanel />}
-      {m === 'avatar' && <AvatarPanel />}
+      {m === 'profile' && <ProfilePanel />}
+      {m === 'player' && <PlayerPanel />}
       {m === 'stickers' && <StickerPanel />}
       {m === 'help' && <HelpPanel />}
       {m === 'leave' && screen.value === 'game' && <LeavePanel />}

@@ -19,6 +19,19 @@ export const layout = signal<TableLayout | null>(null);
 /** A short refusal. The game on the table knows what the key means. */
 export const toast = signal<{ key: string; at: number } | null>(null);
 
-export type Modal = 'settings' | 'stickers' | 'avatar' | 'help' | 'leave' | null;
+export type Modal = 'settings' | 'stickers' | 'profile' | 'player' | 'help' | 'leave' | null;
 export const modal = signal<Modal>(null);
+
+/** Whose plate the 'player' panel shows. */
+export const inspected = signal('');
+
+export type ProfileTab = 'overview' | 'identity' | 'medals';
+export type ProfilePart = 'avatar' | 'frame' | 'stickers';
+export const profileTab = signal<ProfileTab>('overview');
+export const profilePart = signal<ProfilePart>('avatar');
+export function openProfile(tab: ProfileTab = 'overview', part: ProfilePart = 'avatar'): void {
+  profileTab.value = tab;
+  profilePart.value = part;
+  modal.value = 'profile';
+}
 export const trayOpen = signal(false);

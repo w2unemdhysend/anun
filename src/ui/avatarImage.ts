@@ -1,8 +1,8 @@
-import { MAX_AVATAR } from '../net/protocol';
+import { MAX_PICTURE } from '../profile/bundle';
 
-const SIZE = 128;
+const SIZE = 192;
 
-/** Crops the middle square, scales it to 128px and re-encodes it small enough for localStorage and peers. */
+/** Crops the middle square, scales it to 192px and re-encodes it small enough to send to everybody in the room. */
 export async function avatarFromFile(file: File): Promise<string | null> {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return null;
   const url = URL.createObjectURL(file);
@@ -27,7 +27,7 @@ export async function avatarFromFile(file: File): Promise<string | null> {
         const data = canvas.toDataURL(type, q);
         // Browsers without a WebP encoder silently answer with PNG.
         if (!data.startsWith(`data:${type}`)) break;
-        if (data.length <= MAX_AVATAR) return data;
+        if (data.length <= MAX_PICTURE) return data;
       }
     }
     return null;

@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
 import manifest from 'virtual:bluemoji';
+import { idbShelf } from '../app/idb';
 import { fallbackUrl } from './fallback';
 import { matchSlot, type ResolvedSlot } from './match';
 
@@ -11,8 +12,8 @@ export interface Sticker extends ResolvedSlot {
   source: StickerSource;
 }
 
-const DB = 'anun-bluemoji';
-const STORE = 'files';
+/** One record per slot the player has replaced. */
+const files = idbShelf('anun-bluemoji');
 const MAX_FILE = 6 * 1024 * 1024;
 
 function base(slot: ResolvedSlot): Sticker {
@@ -24,26 +25,6 @@ function base(slot: ResolvedSlot): Sticker {
 export const stickers = signal<Sticker[]>(manifest.map(base));
 export const slotIndex = (id: string): number => manifest.findIndex((s) => s.id === id);
 
-/* ------------------------------------------------------------ IndexedDB, one record per slot */
-
-function db(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const open = indexedDB.open(DB, 1);
-    open.onupgradeneeded = () => open.result.createObjectStore(STORE);
-    open.onsuccess = () => resolve(open.result);
-    open.onerror = () => reject(open.error);
-  });
-}
-
-async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const d = await db();
-  return new Promise<T>((resolve, reject) => {
-    const req = fn(d.transaction(STORE, mode).objectStore(STORE));
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  }).finally(() => d.close());
-}
-
 const show = (id: string, blob: Blob): void => {
   stickers.value = stickers.value.map((s) => {
     if (s.id !== id) return s;
@@ -54,9 +35,8 @@ const show = (id: string, blob: Blob): void => {
 
 export async function loadCustomStickers(): Promise<void> {
   try {
-    const keys = (await run('readonly', (s) => s.getAllKeys())) as string[];
-    for (const key of keys) {
-      const blob = (await run('readonly', (s) => s.get(key))) as Blob | undefined;
+    for (const key of await files.keys()) {
+      const blob = (await files.get(key)) as Blob | undefined;
       if (blob && slotIndex(key) >= 0) show(key, blob);
     }
   } catch {
@@ -83,15 +63,15 @@ async function usable(file: File): Promise<boolean> {
 export async function setSticker(id: string, file: File): Promise<boolean> {
   if (!(await usable(file))) return false;
   show(id, file);
-  await run('readwrite', (s) => s.put(file, id)).catch(() => undefined);
+  await files.put(id, file).catch(() => undefined);
   return true;
 }
 
 /** Sorts a pile of dropped files into slots by name or bluemoji.io number. */
-export async function importFiles(files: File[]): Promise<{ done: number; unmatched: string[] }> {
+export async function importFiles(pile: File[]): Promise<{ done: number; unmatched: string[] }> {
   let done = 0;
   const unmatched: string[] = [];
-  for (const file of files) {
+  for (const file of pile) {
     const slot = matchSlot(file.name, manifest);
     if (slot && (await setSticker(slot.id, file))) done++;
     else unmatched.push(file.name);
@@ -107,7 +87,7 @@ export async function resetSticker(id: string): Promise<void> {
     if (s.source === 'custom') URL.revokeObjectURL(s.url);
     return base(slot);
   });
-  await run('readwrite', (s) => s.delete(id)).catch(() => undefined);
+  await files.delete(id).catch(() => undefined);
 }
 
 export const resetAll = async (): Promise<void> => {

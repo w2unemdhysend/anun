@@ -4,13 +4,16 @@ import type { GameMessage } from '../games/types';
 import { inviteUrl, NetError, newRoomCode, type Link, type NetworkAdapter } from '../net/adapter';
 import { forgetHost, HostGame, savedHost } from '../net/host';
 import { PROTOCOL, type Profile, type ToGuest, type ToHost } from '../net/protocol';
+import { Courier, type StickerRef } from '../stickers/custom';
+import { received } from '../stickers/gallery';
+import { mine as myStickers, outfit, picture, rank } from './profile';
 import { patch, playerToken, settings, t } from './settings';
 import * as S from './state';
 
 /** Set by the table once it exists. */
 export const table = {
   onGame: (_game: string, _: GameMessage): void => {},
-  onSticker: (_seat: number, _slot: number): void => {},
+  onSticker: (_seat: number, _s: StickerRef): void => {},
   onLeave: (): void => {},
 };
 
@@ -22,6 +25,8 @@ let link: Link | null = null;
 export let host: HostGame | null = null;
 let heartbeat: ReturnType<typeof setInterval> | undefined;
 let lastPong = 0;
+/** Sends the picture of an own sticker before its first throw, and only its id after that. */
+const courier = new Courier((id) => myStickers.peek().find((s) => s.id === id)?.data);
 /** Bumped on every leave so that late async work from an old room is ignored. */
 let epoch = 0;
 
@@ -37,7 +42,9 @@ async function adapter(): Promise<NetworkAdapter> {
 
 const profile = (): Profile => {
   const s = settings.value;
-  return { name: s.name.trim() || t.value.menu.defaultName, avatar: s.avatar, back: s.back };
+  const { frame, title, medal, back } = outfit.value;
+  const avatar = s.avatar === 'img' ? (picture.value ?? 'p0') : s.avatar;
+  return { name: s.name.trim() || t.value.menu.defaultName, avatar, back, frame, title, medal, level: rank.value.level };
 };
 
 function setUrl(code: string | null): void {
@@ -52,6 +59,7 @@ const problemOf = (e: unknown): S.Problem => (e instanceof NetError ? e.code : '
 /* ------------------------------------------------------------ entering */
 
 function startHost(code: string, port: ConstructorParameters<typeof HostGame>[1], restore: ReturnType<typeof savedHost>): void {
+  courier.reset();
   host = new HostGame(code, port, { game: settings.value.game, rules: settings.value.gameRules }, restore);
   send = host.attachLocal(playerToken(), profile(), receive);
 }
@@ -106,6 +114,7 @@ export async function joinRoom(code: string): Promise<void> {
 
 function bind(l: Link, code: string): void {
   link = l;
+  courier.reset();
   const mine = epoch;
   l.onData((d) => link === l && receive(d as ToGuest));
   l.onClose(() => link === l && mine === epoch && void reconnect(code));
@@ -167,8 +176,11 @@ function receive(m: ToGuest): void {
       S.screen.value = 'game';
       table.onGame(m.game, { ...m, at: performance.now() });
       break;
+    case 'art':
+      received.add(m.id, m.data);
+      break;
     case 'sticker':
-      table.onSticker(m.seat, m.slot);
+      table.onSticker(m.seat, m.s);
       break;
     case 'reject':
       S.toast.value = { key: m.error, at: performance.now() };
@@ -206,6 +218,7 @@ export function leave(silent = false): void {
   if (S.screen.value === 'game') table.onLeave();
   S.lobby.value = null;
   S.pictures.value = {};
+  received.clear();
   S.connecting.value = null;
   S.modal.value = null;
   S.screen.value = 'menu';
@@ -249,7 +262,9 @@ window.addEventListener('pagehide', () => host?.suspend());
 /* ------------------------------------------------------------ commands */
 
 export const act = (action: unknown): void => send?.({ t: 'act', action });
-export const sendSticker = (slot: number): void => send?.({ t: 'sticker', slot });
+export function sendSticker(s: StickerRef): void {
+  if (send) for (const m of courier.pack(s)) send(m);
+}
 /** Suggests a game to the host, or takes the suggestion back. */
 export const vote = (game: string | null): void => send?.({ t: 'vote', game });
 export const mySeat = (): number => S.lobby.value?.seats.findIndex((s) => s.id === S.myId.value) ?? -1;
@@ -288,8 +303,9 @@ export async function copyInvite(): Promise<boolean> {
 // Profile edits reach the table straight away.
 let lastProfile = '';
 effect(() => {
-  const key = JSON.stringify([settings.value.name, settings.value.avatar, settings.value.back]);
+  const p = profile();
+  const key = JSON.stringify(p);
   if (key === lastProfile) return;
   lastProfile = key;
-  send?.({ t: 'profile', profile: profile() });
+  send?.({ t: 'profile', profile: p });
 });

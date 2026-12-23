@@ -1,27 +1,38 @@
 import type { BotLevel, GameMessage } from '../games/types';
-import type { BackId } from '../scene/palette';
+import { isPicture } from '../profile/bundle';
+import { isAvatar, isFrame, isTitle, type FrameId, type TitleId } from '../profile/cosmetics';
+import { MAX_LEVEL } from '../profile/level';
+import { isMedal, isTier, type Award } from '../profile/medals';
+import { BACKS, type BackId } from '../scene/palette';
+import type { StickerRef } from '../stickers/custom';
 
 /** Raise it whenever messages change or a game is added, so that nobody plays with an old version. */
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 /** The room itself. A game may seat fewer. */
 export const ROOM_SEATS = 12;
 export const MAX_NAME = 14;
-/** Avatars are cropped to 128px WebP/JPEG before sending; anything larger is refused. */
-export const MAX_AVATAR = 40_000;
 
-export interface Profile {
-  name: string;
-  /** "e0".."e11" for a built-in emblem, or an image data URL. */
-  avatar: string;
+/** What everybody at the table sees of a player besides their name and picture. */
+export interface Flair {
   back: BackId;
+  frame: FrameId;
+  title: TitleId;
+  level: number;
+  /** The medal on show with its tier, or null. */
+  medal: Award | null;
 }
 
-export interface LobbySeat {
+export interface Profile extends Flair {
+  name: string;
+  /** "p0".. or "e0".. for a built-in picture, or an image data URL. */
+  avatar: string;
+}
+
+export interface LobbySeat extends Flair {
   id: string;
   name: string;
-  /** Emblem id, or "img" when the picture is delivered separately. */
+  /** Built-in picture id, or "img" when the picture is delivered separately. */
   avatar: string;
-  back: BackId;
   bot: BotLevel | null;
   host: boolean;
   online: boolean;
@@ -48,7 +59,9 @@ export type ToHost =
   | { t: 'profile'; profile: Profile }
   | { t: 'act'; action: unknown }
   | { t: 'vote'; game: string | null }
-  | { t: 'sticker'; slot: number }
+  /** Picture of a custom sticker, sent once per connection before its first use. */
+  | { t: 'art'; id: string; data: string }
+  | { t: 'sticker'; s: StickerRef }
   | { t: 'ping' }
   | { t: 'bye' };
 
@@ -58,14 +71,13 @@ export type ToGuest =
   | { t: 'avatar'; id: string; data: string }
   /** view and events are already cut down to what this one player may know. */
   | ({ t: 'game'; game: string } & Omit<GameMessage, 'at'>)
-  | { t: 'sticker'; seat: number; slot: number }
+  | { t: 'art'; id: string; data: string }
+  | { t: 'sticker'; seat: number; s: StickerRef }
   | { t: 'reject'; error: string }
   | { t: 'refused'; reason: RefuseReason }
   | { t: 'pong' }
   | { t: 'bye' };
 
-const IMAGE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
-const BACK_IDS = ['ember', 'orbit', 'lattice', 'tide'];
 
 /** Guests are untrusted: everything that ends up on other screens passes through here. */
 export function cleanProfile(p: unknown): Profile {
@@ -74,10 +86,14 @@ export function cleanProfile(p: unknown): Profile {
     .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e]/g, '')
     .trim()
     .slice(0, MAX_NAME);
-  const avatar = String(raw.avatar ?? '');
+  const medal = raw.medal;
   return {
     name: name || 'Player',
-    avatar: /^e([0-9]|1[01])$/.test(avatar) || (avatar.length <= MAX_AVATAR && IMAGE.test(avatar)) ? avatar : 'e0',
-    back: BACK_IDS.includes(raw.back as string) ? (raw.back as BackId) : 'ember',
+    avatar: isAvatar(raw.avatar) || isPicture(raw.avatar) ? raw.avatar : 'p0',
+    back: BACKS.includes(raw.back as BackId) ? (raw.back as BackId) : 'ember',
+    frame: isFrame(raw.frame) ? raw.frame : 'none',
+    title: isTitle(raw.title) ? raw.title : 'rookie',
+    level: Math.min(MAX_LEVEL, Math.max(1, Math.floor(Number(raw.level)) || 1)),
+    medal: medal && isMedal(medal.id) && isTier(medal.tier) ? { id: medal.id, tier: medal.tier } : null,
   };
 }

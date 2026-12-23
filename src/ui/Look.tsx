@@ -1,7 +1,10 @@
+import { outfit, wallet } from '../app/profile';
 import { patch, settings, t } from '../app/settings';
+import { BACK_GATES, isOpen, THEME_GATES } from '../profile/cosmetics';
 import { BACKS, SKINS, THEME, THEMES, type ThemeId } from '../scene/palette';
 import { CardThumb } from './art';
 import { Switch } from './bits';
+import { LockTag } from './Profile';
 
 /** The table seen from above in a theme's own light. */
 const ThemeArt = ({ id }: { id: ThemeId }) => {
@@ -41,28 +44,45 @@ const ThemeArt = ({ id }: { id: ThemeId }) => {
 export const LookPanel = () => {
   const tr = t.value.look;
   const s = settings.value;
+  const { theme, back } = outfit.value;
   return (
     <div class="look">
       <section>
         <h3>{tr.theme}</h3>
         <div class="look-row themes" role="radiogroup" aria-label={tr.theme}>
-          {THEMES.map((id) => (
-            <button key={id} type="button" role="radio" aria-checked={s.theme === id} class={`swatch ${s.theme === id ? 'on' : ''}`} onClick={() => patch({ theme: id })}>
-              <ThemeArt id={id} />
-              <span>{tr.themes[id]}</span>
-            </button>
-          ))}
+          {THEMES.map((id) => {
+            const gate = THEME_GATES[id];
+            const open = isOpen(gate, wallet.value);
+            const take = (): void => patch({ theme: id });
+            return (
+              <div key={id} class={`gated ${open ? '' : 'shut'}`}>
+                <button type="button" role="radio" aria-checked={theme === id} disabled={!open} class={`swatch ${theme === id ? 'on' : ''}`} onClick={take}>
+                  <ThemeArt id={id} />
+                  <span>{tr.themes[id]}</span>
+                </button>
+                {!open && gate && <LockTag gate={gate} onOpen={take} />}
+              </div>
+            );
+          })}
         </div>
       </section>
       <section>
         <h3>{tr.back}</h3>
         <div class="look-row" role="radiogroup" aria-label={tr.back}>
-          {BACKS.map((id) => (
-            <button key={id} type="button" role="radio" aria-checked={s.back === id} class={`swatch card ${s.back === id ? 'on' : ''}`} onClick={() => patch({ back: id })}>
-              <CardThumb width={74} back={id} />
-              <span>{tr.backs[id]}</span>
-            </button>
-          ))}
+          {BACKS.map((id) => {
+            const gate = BACK_GATES[id];
+            const open = isOpen(gate, wallet.value);
+            const take = (): void => patch({ back: id });
+            return (
+              <div key={id} class={`gated ${open ? '' : 'shut'}`}>
+                <button type="button" role="radio" aria-checked={back === id} disabled={!open} class={`swatch card ${back === id ? 'on' : ''}`} onClick={take}>
+                  <CardThumb width={74} back={id} />
+                  <span>{tr.backs[id]}</span>
+                </button>
+                {!open && gate && <LockTag gate={gate} onOpen={take} />}
+              </div>
+            );
+          })}
         </div>
         <p>{tr.own}</p>
       </section>

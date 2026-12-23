@@ -1,22 +1,33 @@
 import { useEffect, useState } from 'preact/hooks';
 import { throwSticker } from '../app/live';
+import { mine } from '../app/profile';
 import { settings, t } from '../app/settings';
 import { layout, lobby, modal, toast, trayOpen } from '../app/state';
 import { gameOf } from '../games';
+import type { StickerRef } from '../stickers/custom';
+import { pinned } from '../stickers/gallery';
 import { stickers } from '../stickers/pack';
 import { Btn, LangSwitch, SoundButton } from './bits';
 
 const Tray = () => {
   const tr = t.value.stickers;
+  const { pins } = settings.value;
+  const Throw = ({ s, url, name, key9 }: { s: StickerRef; url: string; name: string; key9?: number }) => (
+    <button type="button" class={`quiet ${key9 ? 'pinned' : ''}`} aria-label={name} title={name} onClick={() => throwSticker(s)}>
+      <img src={url} alt="" loading="lazy" decoding="async" draggable={false} />
+      {key9 && <i>{key9}</i>}
+    </button>
+  );
+  const own = (name: string): string => name || t.value.profile.stickers.own;
   return (
     <div class="tray">
       <div class="tray-grid" role="group" aria-label={t.value.hud.stickers}>
-        {stickers.value.map((s, i) => (
-          <button key={s.id} type="button" class="quiet" aria-label={tr.names[s.id] ?? s.title} title={tr.names[s.id] ?? s.title} onClick={() => throwSticker(i)}>
-            <img src={s.url} alt="" loading="lazy" decoding="async" draggable={false} />
-            {s.hotkey && <i>{s.hotkey}</i>}
-          </button>
-        ))}
+        {pins.map((id, i) => {
+          const s = pinned(id, mine.value);
+          return s ? <Throw key={`key${i}`} s={s.ref} url={s.url} name={s.own ? own(s.own.name) : (tr.names[id!] ?? id!)} key9={i + 1} /> : <span key={`key${i}`} class="no-pin" />;
+        })}
+        {mine.value.map((s) => !pins.includes(s.id) && <Throw key={s.id} s={s.id} url={pinned(s.id, mine.value)!.url} name={own(s.name)} />)}
+        {stickers.value.map((s, i) => !pins.includes(s.id) && <Throw key={s.id} s={i} url={s.url} name={tr.names[s.id] ?? s.title} />)}
       </div>
       <a class="credit" href="https://bluemoji.io/" target="_blank" rel="noreferrer noopener">
         {tr.credit}

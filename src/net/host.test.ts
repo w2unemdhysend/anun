@@ -4,7 +4,8 @@ import { chooseAction, type PlayerView } from '../games/anun/engine';
 import type { GameCore } from '../games/types';
 import type { HostPort, Link } from './adapter';
 import { HostGame, savedHost } from './host';
-import { PROTOCOL, type LobbyState, type ToGuest } from './protocol';
+import { stickerId } from '../stickers/custom';
+import { PROTOCOL, type LobbyState, type Profile, type ToGuest } from './protocol';
 
 /* A tiny hidden-role game. Two spymasters share a key card, everybody else has to do without. */
 interface Spy {
@@ -42,6 +43,8 @@ const spies: GameCore<Spy, SpyAction, SpyEvent, SpyView, { cards: number }> = {
 const shelf: Shelf = { cores: { ...SHELF.cores, spies }, planned: [{ id: 'later', minPlayers: 2, maxPlayers: 4 }] };
 
 /** A room whose guests talk over an in-memory link, through JSON like the real thing. */
+const profile = (name: string): Profile => ({ name, avatar: 'e1', back: 'ember', frame: 'none', title: 'rookie', level: 1, medal: null });
+
 function room(setup = { game: 'anun', rules: {} }) {
   let arrive: (l: Link) => void = () => {};
   const port: HostPort = { onGuest: (cb) => void (arrive = cb), close: () => {} };
@@ -56,7 +59,6 @@ function room(setup = { game: 'anun', rules: {} }) {
       errors: () => got.filter((m) => m.t === 'reject').map((m) => m.error),
     };
   };
-  const profile = (name: string) => ({ name, avatar: 'e1', back: 'ember' as const });
   const me = inbox();
   const say = host.attachLocal('host-token', profile('Host'), me.take);
   const join = (name: string) => {
@@ -125,6 +127,16 @@ describe('hidden information', () => {
   });
 });
 
+describe('bots', () => {
+  it('gives every bot at the table a portrait of its own', () => {
+    const { host, me } = room();
+    for (let i = 0; i < 11; i++) host.addBot('smart');
+    const faces = me.lobby().seats.map((s) => s.avatar);
+    expect(faces).toHaveLength(12);
+    expect(new Set(faces).size).toBe(12);
+  });
+});
+
 describe('switching games', () => {
   it('keeps every friend and bot in the room', () => {
     const { host, me, join } = room();
@@ -188,7 +200,7 @@ describe('switching games', () => {
     const saved = savedHost();
     const again = new HostGame('ROOM42', null, { game: 'anun', rules: {} }, saved, shelf);
     const got: ToGuest[] = [];
-    again.attachLocal('host-token', { name: 'Host', avatar: 'e1', back: 'ember' }, (m) => void got.push(m));
+    again.attachLocal('host-token', profile('Host'), (m) => void got.push(m));
     expect(got.at(-1)).toMatchObject({ t: 'game', game: 'spies', resync: true, view: { key: ['KEY-0', 'KEY-1', 'KEY-2'] } });
   });
 });
@@ -255,5 +267,67 @@ describe('ANUN on the shared host', () => {
     expect(last().phase).toBe('roundEnd');
     me.say({ t: 'act', action: { type: 'nextRound' } });
     expect(last().round).toBe(2);
+  });
+});
+
+describe('custom stickers and identity', () => {
+  const art = (seed: string) => {
+    const data = `data:image/webp;base64,${btoa(seed.repeat(30)).replace(/=+$/, '')}`;
+    return { t: 'art', id: stickerId(data), data };
+  };
+  const kinds = (box: { got: ToGuest[] }) => box.got.filter((m) => m.t === 'art' || m.t === 'sticker').map((m) => m.t);
+
+  it('delivers a picture to every friend once, however fast it is thrown', () => {
+    const { host, me, join } = room();
+    const [ann, bob] = [join('Ann'), join('Bob')];
+    host.start();
+    const cat = art('cat');
+    ann.say(cat);
+    for (let i = 0; i < 20; i++) ann.say({ t: 'sticker', s: cat.id });
+    for (const box of [me, bob]) {
+      expect(kinds(box)).toEqual(['art', ...Array<string>(20).fill('sticker')]);
+      expect(box.got.filter((m) => m.t === 'sticker').at(-1)).toEqual({ t: 'sticker', seat: 1, s: cat.id });
+    }
+    expect(kinds(ann)).toEqual([]);
+  });
+
+  it('gives the picture to somebody who comes back later, on the next throw', () => {
+    const { host, join } = room();
+    const ann = join('Ann');
+    const bob = join('Bob');
+    host.start();
+    const cat = art('cat');
+    ann.say(cat);
+    ann.say({ t: 'sticker', s: cat.id });
+    bob.hangUp();
+    const again = join('Bob');
+    expect(kinds(again)).toEqual([]);
+    ann.say({ t: 'sticker', s: cat.id });
+    expect(kinds(again)).toEqual(['art', 'sticker']);
+  });
+
+  it('ignores forged pictures, unknown ids and a seventeenth sticker', () => {
+    const { host, me, join } = room();
+    const ann = join('Ann');
+    host.start();
+    const cat = art('cat');
+    ann.say({ ...cat, data: art('dog').data });
+    ann.say({ t: 'sticker', s: cat.id });
+    ann.say({ t: 'sticker', s: 9999 });
+    expect(kinds(me)).toEqual([]);
+    const many = Array.from({ length: 17 }, (_, i) => art(`pic${i}`));
+    many.forEach((a) => ann.say(a));
+    many.forEach((a) => ann.say({ t: 'sticker', s: a.id }));
+    expect(me.got.filter((m) => m.t === 'sticker')).toHaveLength(16);
+  });
+
+  it('shows everybody the frame, title, level and medal, and nothing invented', () => {
+    const { me, join } = room();
+    const ann = join('Ann');
+    const base = { name: 'Ann', avatar: 'p3', back: 'tide' };
+    ann.say({ t: 'profile', profile: { ...base, frame: 'neon', title: 'stackSurvivor', level: 12, medal: { id: 'stack', tier: 2 } } });
+    expect(me.lobby().seats[1]).toMatchObject({ avatar: 'p3', frame: 'neon', title: 'stackSurvivor', level: 12, medal: { id: 'stack', tier: 2 } });
+    ann.say({ t: 'profile', profile: { ...base, avatar: 'p99', frame: '<b>', title: 'king', level: 1e9, medal: { id: 'stack', tier: 7 } } });
+    expect(me.lobby().seats[1]).toMatchObject({ avatar: 'p0', frame: 'none', title: 'rookie', level: 99, medal: null });
   });
 });

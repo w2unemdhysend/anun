@@ -5,10 +5,10 @@ import { invitedTo, modal } from '../app/state';
 import { cleanCode, CODE_LENGTH } from '../net/adapter';
 import { MAX_NAME } from '../net/protocol';
 import { SUITS } from '../scene/palette';
-import { Avatar, Logo } from './art';
+import { Logo } from './art';
 import { Btn, LangSwitch, SoundButton } from './bits';
 import { Card, Fan, Stage } from './diagrams';
-import { Icon } from './icons';
+import { ProfileCard } from './Profile';
 
 const [RED, , GREEN, YELLOW] = SUITS as [(typeof SUITS)[0], (typeof SUITS)[0], (typeof SUITS)[0], (typeof SUITS)[0]];
 
@@ -47,6 +47,8 @@ export const Menu = () => {
   const s = settings.value;
   const invited = invitedTo.value;
   const [code, setCode] = useState('');
+  // Newcomers are asked for a name right here; after that it lives in the profile.
+  const [unnamed] = useState(() => !settings.peek().name.trim());
   const ready = code.length === CODE_LENGTH;
   const join = (e: Event): void => {
     e.preventDefault();
@@ -54,6 +56,9 @@ export const Menu = () => {
   };
   return (
     <main class={`menu ${invited ? 'invited' : ''}`}>
+      <div class="corner left">
+        <ProfileCard />
+      </div>
       <div class="corner right">
         <LangSwitch />
         <SoundButton />
@@ -63,18 +68,12 @@ export const Menu = () => {
         <p>{tr.menu.tagline}</p>
       </div>
 
-      <div class="idcard">
-        <button type="button" class="idcard-face" onClick={() => (modal.value = 'avatar')} aria-label={tr.menu.avatar} title={tr.menu.avatar}>
-          <Avatar avatar={s.avatar} />
-          <i>
-            <Icon name="brush" size={18} />
-          </i>
-        </button>
-        <label>
+      {unnamed && (
+        <label class="idcard">
           <small>{tr.menu.name}</small>
           <input value={s.name} maxLength={MAX_NAME} placeholder={tr.menu.defaultName} spellcheck={false} autocomplete="off" onInput={(e) => patch({ name: e.currentTarget.value })} />
         </label>
-      </div>
+      )}
 
       <div class="menu-cards">
         {invited ? (

@@ -23,8 +23,8 @@ export const Btn = (p: {
 );
 
 const LANGS: { id: Lang; code: string }[] = [
-  { id: 'uk', code: 'UA' },
   { id: 'en', code: 'EN' },
+  { id: 'uk', code: 'UA' },
 ];
 
 export const LangSwitch = () => (
@@ -59,8 +59,20 @@ export const Switch = ({ on, label, onChange }: { on: boolean; label: string; on
 );
 
 /** Modal panel: closes on Escape or a click outside, keeps keyboard focus inside. */
-export const Panel = (p: { title: string; cls?: string; onClose?: () => void; children: ComponentChildren }) => {
+export const Panel = (p: {
+  title: string;
+  cls?: string;
+  onClose?: () => void;
+  /** Extra controls next to the close button, and a fixed bar under the header. */
+  tools?: ComponentChildren;
+  bar?: ComponentChildren;
+  /** A new value starts again from the top. */
+  page?: string;
+  children: ComponentChildren;
+}) => {
   const ref = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => body.current?.scrollTo(0, 0), [p.page]);
   // Read once: flipping Eye-Comfort inside the panel must not replay its entrance.
   const [entrance] = useState(() => (settings.peek().comfort ? 'calm' : ''));
   const close = p.onClose ?? (() => (modal.value = null));
@@ -86,9 +98,13 @@ export const Panel = (p: { title: string; cls?: string; onClose?: () => void; ch
       <div class={`panel ${entrance} ${p.cls ?? ''}`} role="dialog" aria-modal="true" aria-label={p.title} tabIndex={-1} ref={ref} onKeyDown={trap}>
         <header>
           <h2>{p.title}</h2>
+          {p.tools}
           <Btn tone="ink" cls="square" icon="close" label={t.value.common.close} onClick={close} />
         </header>
-        <div class="panel-body">{p.children}</div>
+        {p.bar}
+        <div class="panel-body" ref={body}>
+          {p.children}
+        </div>
       </div>
     </div>
   );

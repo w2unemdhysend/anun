@@ -1,14 +1,17 @@
 import { useState } from 'preact/hooks';
 import { copyInvite, host, leave, setRules } from '../app/session';
 import { t } from '../app/settings';
-import { lobby, modal, myId, pictures } from '../app/state';
+import { inspected, lobby, modal, myId, openProfile, pictures } from '../app/state';
 import { gameOf } from '../games';
 import type { BotLevel } from '../games/types';
 import { ROOM_SEATS, type LobbySeat } from '../net/protocol';
-import { Avatar, CardThumb, Logo } from './art';
+import { CardThumb, Logo } from './art';
 import { Btn, LangSwitch, SoundButton } from './bits';
+import { Framed } from './frames';
 import { Icon } from './icons';
 import { LookPanel } from './Look';
+import { MedalArt } from './medals';
+import { Level, ProfileCard } from './Profile';
 import { Shelf } from './Shelf';
 
 const LEVELS: BotLevel[] = ['chill', 'smart', 'ruthless'];
@@ -17,13 +20,26 @@ const SeatTile = ({ seat, hosting }: { seat: LobbySeat; hosting: boolean }) => {
   const tr = t.value;
   const me = seat.id === myId.value;
   const level = seat.bot;
+  const look = (): void => {
+    if (me) return openProfile();
+    inspected.value = seat.id;
+    modal.value = 'player';
+  };
   return (
     <li class={`seat ${me ? 'me' : ''} ${seat.online ? '' : 'away'}`}>
-      <button type="button" class="seat-face" disabled={!me} onClick={() => (modal.value = 'avatar')} aria-label={me ? tr.menu.avatar : seat.name}>
-        <Avatar avatar={seat.avatar} picture={pictures.value[seat.id]} />
+      <button type="button" class="seat-face" disabled={!!level} onClick={look} aria-label={me ? tr.profile.open : `${tr.profile.title}: ${seat.name}`}>
+        <Framed avatar={seat.avatar} picture={pictures.value[seat.id]} frame={seat.frame} />
+        {!level && <Level n={seat.level} />}
       </button>
       <div class="seat-info">
-        <b>{seat.name}</b>
+        <b>
+          {seat.host && (
+            <i role="img" aria-label={tr.common.host} title={tr.common.host}>
+              <Icon name="crown" size={15} />
+            </i>
+          )}
+          {seat.name}
+        </b>
         {level ? (
           <button
             type="button"
@@ -39,14 +55,16 @@ const SeatTile = ({ seat, hosting }: { seat: LobbySeat; hosting: boolean }) => {
             <i />
           </button>
         ) : (
-          <small>
-            {seat.host && <Icon name="crown" size={15} />}
-            {!seat.online ? tr.net.offline : seat.host ? tr.common.host : me ? tr.common.you : ''}
-          </small>
+          <small>{seat.online ? tr.profile.titles[seat.title] : tr.net.offline}</small>
         )}
       </div>
       <span class="seat-back">
         <CardThumb width={26} back={seat.back} />
+        {seat.medal && (
+          <i role="img" aria-label={tr.profile.medals.names[seat.medal.id]} title={tr.profile.medals.names[seat.medal.id]}>
+            <MedalArt {...seat.medal} size={30} />
+          </i>
+        )}
       </span>
       {hosting && !me && (
         <button type="button" class="seat-kick" aria-label={`${tr.lobby.kick}: ${seat.name}`} title={tr.lobby.kick} onClick={() => host?.kick(seat.id)}>
@@ -94,6 +112,7 @@ export const Lobby = () => {
           <p class="room-solo">{tr.lobby.soloRoom}</p>
         )}
         <div class="lobby-tools">
+          <ProfileCard compact />
           <LangSwitch />
           <SoundButton />
           <Btn tone="ink" cls="square" icon="gear" label={tr.menu.settings} onClick={() => (modal.value = 'settings')} />

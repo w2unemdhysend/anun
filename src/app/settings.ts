@@ -3,21 +3,20 @@ import { sfx } from '../audio/sfx';
 import { cleanAllRules, isGameId, type GameId } from '../games/cores';
 import { en } from '../i18n/en';
 import { uk, type Dict } from '../i18n/uk';
-import { BACKS, SKINS, THEMES, type BackId, type SkinId, type ThemeId } from '../scene/palette';
+import { PORTRAIT_COUNT } from '../profile/cosmetics';
+import { isPicture } from '../profile/bundle';
+import { cleanIdentity, type Identity } from '../profile/identity';
+import { storage } from './storage';
 
 export type Lang = 'uk' | 'en';
 
-export interface Settings {
+export interface Settings extends Identity {
   lang: Lang;
-  name: string;
-  avatar: string;
-  theme: ThemeId;
-  skin: SkinId;
-  back: BackId;
-  symbols: boolean;
   volume: number;
   muted: boolean;
   spam: boolean;
+  /** Stickers that other players uploaded are replaced by a neutral Bluemoji. */
+  hideCustom: boolean;
   auto: boolean;
   /** Glow strength the player chose, 0..1. */
   glow: number;
@@ -29,19 +28,14 @@ export interface Settings {
   gameRules: Record<string, unknown>;
 }
 
-const KEY = 'anun.settings';
-
 const DEFAULTS: Settings = {
-  lang: 'uk',
-  name: '',
-  avatar: `e${Math.floor(Math.random() * 12)}`,
-  theme: 'arena',
-  skin: 'prism',
-  back: 'ember',
-  symbols: false,
+  ...cleanIdentity({ avatar: `p${Math.floor(Math.random() * PORTRAIT_COUNT)}` }),
+  // A first visit is in English. The switch is on every screen and the choice is remembered.
+  lang: 'en',
   volume: 0.7,
   muted: false,
   spam: true,
+  hideCustom: false,
   auto: true,
   glow: 1,
   comfort: false,
@@ -53,6 +47,9 @@ const DEFAULTS: Settings = {
 const share = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : fallback);
 const oneOf = <T>(v: unknown, list: readonly T[], fallback: T): T => (list.includes(v as T) ? (v as T) : fallback);
 
+/** Avatar from before pictures moved to IndexedDB. The profile picks it up from here once. */
+export let oldPicture: string | null = null;
+
 /** Until the player decides, Eye-Comfort follows the system's reduced-motion preference. */
 const wantsCalm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -60,14 +57,16 @@ const wantsCalm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').
 function load(): Settings {
   try {
     // Before there were several games, ANUN's rules were saved on their own.
-    const { rules, ...raw } = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings> & { rules?: unknown };
+    const { rules, ...raw } = (storage.cached('settings') ?? {}) as Partial<Settings> & { rules?: unknown };
+    if (isPicture(raw.avatar)) {
+      oldPicture = raw.avatar;
+      raw.avatar = 'img';
+    }
     return {
       ...DEFAULTS,
       ...raw,
+      ...cleanIdentity({ avatar: DEFAULTS.avatar, ...raw }),
       lang: oneOf(raw.lang, ['uk', 'en'], DEFAULTS.lang),
-      theme: oneOf(raw.theme, THEMES, DEFAULTS.theme),
-      skin: oneOf(raw.skin, SKINS, DEFAULTS.skin),
-      back: oneOf(raw.back, BACKS, DEFAULTS.back),
       quality: oneOf(raw.quality, ['auto', 'high', 'low'], DEFAULTS.quality),
       volume: share(raw.volume, DEFAULTS.volume),
       glow: share(raw.glow, DEFAULTS.glow),
@@ -100,11 +99,8 @@ effect(() => {
   const s = settings.value;
   sfx.set(s.volume, s.muted);
   document.documentElement.lang = s.lang;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(s));
-  } catch {
-    // Private mode or full storage: settings simply last for this session.
-  }
+  // Private mode or full storage: settings simply last for this session.
+  storage.save('settings', s).catch(() => undefined);
 });
 
 /** Stable identity of this browser tab's player: lets a dropped player reclaim the same seat. */

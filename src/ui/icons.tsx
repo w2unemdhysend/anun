@@ -116,6 +116,26 @@ const P: Record<string, JSX.Element> = {
     </g>
   ),
   offline: <path d="M3.5 3.500l17 17M2.5 10c1.5-1.5 3-2.5 5-3.200M21.5 10c-2.5-2.5-6-4-9.5-4M6 14c1-1 2-1.6 3.2-2M18 14c-.6-.6-1.3-1.1-2-1.500M12 18.500v.1" />,
+  lock: (
+    <>
+      <path d="M7.500 11V7.500a4.500 4.500 0 0 1 9 0V11" />
+      <path fill="currentColor" d="M5 11h14v9.500H5z" />
+    </>
+  ),
+  save: <path d="M12 4v11M7 10.500l5 5 5-5M4 15.500V20h16v-4.500" />,
+  medal: (
+    <>
+      <path fill="currentColor" stroke="none" d="M4.500 1.500h5L12 7l2.500-5.500h5l-4.300 8.300h-6.400z" />
+      <circle cx="12" cy="15.800" r="6.700" fill="currentColor" stroke="none" />
+      <path stroke="none" fill="var(--icon-cut, #21090e)" d="M12 11.800l1.200 2.600 2.800.4-2 2 .5 2.800-2.500-1.300-2.500 1.300.5-2.800-2-2 2.800-.4z" />
+    </>
+  ),
+  frame: (
+    <>
+      <path d="M7 3h14v14l-4 4H3V7z" />
+      <path fill="currentColor" d="M9.500 9h5.500v5.500l-.5.500H9z" />
+    </>
+  ),
   play: <path fill="currentColor" d="M7 4.500l12 7.5-12 7.500z" />,
 };
 

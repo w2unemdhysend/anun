@@ -4,6 +4,7 @@ import { layout, lobby, pictures } from '../../../app/state';
 import { SUITS } from '../../../scene/palette';
 import { Avatar } from '../../../ui/art';
 import { Btn } from '../../../ui/bits';
+import { Frame } from '../../../ui/frames';
 import { Icon } from '../../../ui/icons';
 import { canStack, colorOf, mustPlayDrawn, type Color } from '../engine';
 import { callAnun, canCall, catchable, catchThem, challenge, chooseColor, chooseTarget, draw, isMyTurn, keep, playable, tryPlay } from '../play';
@@ -62,16 +63,19 @@ const Badge = ({ seat, self }: { seat: number; self?: boolean }) => {
       onClick={aiming ? () => chooseTarget(seat) : exposed ? () => catchThem(seat) : undefined}
     >
       <span class="badge-name">{s.name}</span>
-      <span class="badge-face">
-        <Avatar avatar={s.avatar} picture={pictures.value[s.id]} />
+      <span class={`badge-head f-${s.frame} ${self || active ? '' : 'still'}`}>
+        <span class="badge-face">
+          <Avatar avatar={s.avatar} picture={pictures.value[s.id]} />
+          {aiming && <Icon name="target" />}
+          {!s.online && <Icon name="offline" />}
+          {s.bot && !self && (
+            <i class="badge-bot">
+              <Icon name="robot" size={12} />
+            </i>
+          )}
+        </span>
+        <Frame id={s.frame} />
         {active && <TurnFrame />}
-        {aiming && <Icon name="target" />}
-        {!s.online && <Icon name="offline" />}
-        {s.bot && !self && (
-          <i class="badge-bot">
-            <Icon name="robot" size={12} />
-          </i>
-        )}
       </span>
       <span class={`badge-count ${n === 1 ? 'one' : ''}`}>
         <b key={n}>{n}</b>

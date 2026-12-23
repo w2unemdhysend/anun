@@ -3,6 +3,7 @@ import { layout } from '../../app/state';
 import { sfx } from '../../audio/sfx';
 import type { GameModule } from '../types';
 import { anun as core } from './core';
+import { DeedReader } from './deeds';
 import { Director } from './director';
 import { DECK_SIZE, decksFor, type Action, type GameEvent, type GameState, type PlayerView, type Rules } from './engine';
 import { mountHand } from './input';
@@ -19,12 +20,14 @@ export const anun: GameModule<GameState, Action, GameEvent, PlayerView, Rules> =
   Art: AnunArt,
   RuleCards,
   note: (d, players) => ({ title: d.games.anun.deck(decksFor(players) * DECK_SIZE), text: d.games.anun.doubleDeck }),
+  ruleName: (d, rule) => (d.games.anun.rules as Record<string, { name: string }>)[rule]?.name ?? rule,
   Arena: Hud,
   Corner: RoundTag,
   Result: Score,
 
   mount: (arena) => {
     const director = new Director(arena);
+    const reader = new DeedReader();
     const hand = mountHand(arena);
     const pile = effect(() => {
       if (layout.value) pileAt.value = arena.toScreen(layout.value.drawPos);
@@ -40,6 +43,7 @@ export const anun: GameModule<GameState, Action, GameEvent, PlayerView, Rules> =
     });
     return {
       push: (m) => director.push(m),
+      deeds: (m) => reader.read(m),
       seatPx: (seat) => director.seatPx(seat),
       key: hand.key,
       dispose: () => {

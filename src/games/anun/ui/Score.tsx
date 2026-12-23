@@ -5,7 +5,9 @@ import { lobby, pictures } from '../../../app/state';
 import { AfterMatch } from '../../../ui/AfterMatch';
 import { Avatar } from '../../../ui/art';
 import { Btn } from '../../../ui/bits';
+import { Framed } from '../../../ui/frames';
 import { Icon } from '../../../ui/icons';
+import { Rewards } from '../../../ui/News';
 import { sortHand, TARGET_SCORE } from '../engine';
 import { act } from '../play';
 import { clock, hud, scoreboard, tx } from '../state';
@@ -41,7 +43,7 @@ export const Score = () => {
           {winner && (
             <span class="score-champ">
               <Icon name="crown" size={34} />
-              <Avatar avatar={winner.avatar} picture={pictures.value[winner.id]} />
+              <Framed avatar={winner.avatar} picture={pictures.value[winner.id]} frame={winner.frame} />
             </span>
           )}
           <div>
@@ -78,6 +80,7 @@ export const Score = () => {
             );
           })}
         </div>
+        <Rewards />
         <footer>
           {final ? (
             <AfterMatch />

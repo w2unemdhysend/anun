@@ -57,11 +57,26 @@ Both controls are in **Settings** and in the in-game menu. They apply at once an
 - **Glow intensity (0-100%)** scales all light on the table and in the interface. At 0% there is none: playable cards keep a drawn outline and stay raised, and the turn arrows stay solid.
 - **Eye-Comfort Mode** dims the table and roughly halves the glow. It turns off shaking, flashes and fireworks, makes alerts steady, and shows emoji as one small picture near the sender. It starts switched on if the system asks for reduced motion and the player has not chosen yet.
 
+## Player profile
+
+The card in the corner of the home screen and the lobby opens the profile. There is no sign-up: everything is saved in the browser as you play.
+
+- **Overview.** Name, title, level, coins, showcase medal, medal completion and career statistics.
+- **Look and stickers.** Your own photo or a built-in avatar, a frame, up to 16 stickers of your own, and what the keys `1` to `9` throw.
+- **Medals.** 22 medals with three tiers each. Rounds, matches and medals pay XP and coins. Frames, two arenas and two card backs open at a level, or earlier for coins. Titles come with medals. **Unlock All Cosmetics (Sandbox)** opens everything at once.
+- **Backup.** **Export profile** saves one `.anun` file, and **Import profile** restores it in another browser. Clearing the site's data in the browser deletes the profile, so keep a copy.
+
+Friends in the room see your avatar, frame, title, level and medal. An uploaded sticker is reduced to 128 pixels and sent to each player once. After that every throw sends only its short ID. **Settings → Hide peer-uploaded custom stickers** shows a neutral emoji instead.
+
+Coins cannot be bought and have no value outside the game. Progress is counted in each player's own browser, so it is for fun and not protected from editing.
+
+The interface starts in English. The `EN / UA` switch is on every screen, and the choice is saved.
+
 ## Bluemoji
 
 All 108 emoji from [bluemoji.io](https://bluemoji.io/) are included in `public/bluemoji/`, in the original blue and exactly as the site serves them.
 
-- **Throwing.** The emoji button opens the whole set. The first nine are also on keys `1` to `9`.
+- **Throwing.** The emoji button opens the whole set. Keys `1` to `9` throw the first nine, or whatever you set in the profile.
 - **Reactions.** The game shows an emoji by itself only at key moments: a called bluff, a penalty of 6 or more cards, and a win. One emoji at a time, next to the player it happened to. Players can turn this off in **Settings**.
 - **Your own pictures.** Open **Bluemoji** in the game and drop a file on a slot to change it in your browser only. To change it for everyone, put the file in `public/bluemoji/` and build again. Naming rules are in [`public/bluemoji/README.txt`](public/bluemoji/README.txt).
 
@@ -105,6 +120,7 @@ The usual rules apply. These are the calls ANUN makes where house rules differ:
 | `src/games/anun` | Everything that is only ANUN: `engine/` (pure, deterministic rules and bots), host driver, animation director, HUD, rule cards |
 | `src/net` | `HostGame` (the authority, knows no game's rules), message format, and transports |
 | `src/app` | Session, settings, and what is on the screen now |
+| `src/profile` | Levels, medals, statistics, unlocks, the `.anun` file, and `ProfileStorage`: the one interface a cloud save would have to implement |
 | `src/scene` | Three.js arena, card artwork, table layout for 2 to 12 players |
 | `src/ui` | Shared menus: lobby, shelf, table frame, after-match buttons, icons, input |
 | `src/stickers`, `src/audio` | Emoji pack and throwing, synthesized sound |

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { fontsReady, paintCard } from '../scene/cardArt';
 import { SUITS, type BackId, type SkinId } from '../scene/palette';
+import { Portrait } from './portraits';
 
 /* ------------------------------------------------------------ wordmark: four letters, four suits */
 
@@ -77,8 +78,6 @@ const EMBLEMS = [
   <path d="M20 86V38L8 26l20-10 12 12h20l12-12 20 10-12 12v48H62V66H38v20zM34 44v10h10V44zM56 44v10h10V44z" fill-rule="evenodd" />,
 ];
 
-export const EMBLEM_COUNT = EMBLEMS.length;
-
 const Emblem = ({ n }: { n: number }) => {
   const [mid, deep, light] = EMBLEM_TONES[n % EMBLEM_TONES.length]!;
   return (
@@ -95,10 +94,11 @@ const Emblem = ({ n }: { n: number }) => {
   );
 };
 
-/** Emblem id ("e4"), an image data URL, or "img" with the picture supplied separately. */
+/** Character ("p4"), emblem ("e4"), an image data URL, or "img" with the picture supplied separately. */
 export const Avatar = ({ avatar, picture }: { avatar: string; picture?: string | undefined }) => {
   const src = avatar.startsWith('data:') ? avatar : avatar === 'img' ? picture : undefined;
-  return <span class="avatar">{src ? <img src={src} alt="" draggable={false} /> : <Emblem n={Number(avatar.slice(1)) || 0} />}</span>;
+  const n = Number(avatar.slice(1)) || 0;
+  return <span class="avatar">{src ? <img src={src} alt="" draggable={false} /> : avatar[0] === 'e' ? <Emblem n={n} /> : <Portrait n={n} />}</span>;
 };
 
 /* ------------------------------------------------------------ real card artwork on a small canvas */

@@ -1,12 +1,12 @@
 /** Suit colours and arena themes. Everything visual that needs a colour reads it from here. */
 
 export type SkinId = 'prism' | 'bloc' | 'noir';
-export type BackId = 'ember' | 'orbit' | 'lattice' | 'tide';
-export type ThemeId = 'arena' | 'neon' | 'club' | 'frost';
+export type BackId = 'ember' | 'orbit' | 'lattice' | 'tide' | 'petals' | 'signal';
+export type ThemeId = 'arena' | 'neon' | 'club' | 'frost' | 'reef' | 'foundry';
 
 export const SKINS: readonly SkinId[] = ['prism', 'bloc', 'noir'];
-export const BACKS: readonly BackId[] = ['ember', 'orbit', 'lattice', 'tide'];
-export const THEMES: readonly ThemeId[] = ['arena', 'neon', 'club', 'frost'];
+export const BACKS: readonly BackId[] = ['ember', 'orbit', 'lattice', 'tide', 'petals', 'signal'];
+export const THEMES: readonly ThemeId[] = ['arena', 'neon', 'club', 'frost', 'reef', 'foundry'];
 
 export interface SuitTone {
   base: string;
@@ -99,5 +99,33 @@ export const THEME: Record<ThemeId, Theme> = {
     key: '#ffffff',
     mirror: 0.5,
     shard: 0.8,
+  },
+  reef: {
+    id: 'reef',
+    pattern: 0,
+    idle: { edge: '#01161c', mid: '#067a86', hot: '#7ff0d0', line: '#2fe0d0' },
+    suits: [
+      { edge: '#1f0710', mid: '#a5283f', hot: '#ff9a7c', line: '#ff6f73' },
+      { edge: '#020f2c', mid: '#0a56b4', hot: '#5fd2ff', line: '#46b4ff' },
+      { edge: '#011d18', mid: '#078a63', hot: '#8ff2ae', line: '#4bea9a' },
+      { edge: '#221c04', mid: '#a88c1c', hot: '#ffeb84', line: '#ffe04a' },
+    ],
+    key: '#e6fff8',
+    mirror: 0.7,
+    shard: 0.8,
+  },
+  foundry: {
+    id: 'foundry',
+    pattern: 1,
+    idle: { edge: '#0a0504', mid: '#2a1510', hot: '#7a3214', line: '#ff9a3c' },
+    suits: [
+      { edge: '#0c0403', mid: '#33100c', hot: '#8c1f14', line: '#ff5236' },
+      { edge: '#05070f', mid: '#14203c', hot: '#1d4684', line: '#58b0ff' },
+      { edge: '#050a04', mid: '#17290f', hot: '#2d5e1a', line: '#8df04e' },
+      { edge: '#0c0803', mid: '#36260a', hot: '#8a640f', line: '#ffd23c' },
+    ],
+    key: '#ffe9d2',
+    mirror: 0.7,
+    shard: 0.7,
   },
 };

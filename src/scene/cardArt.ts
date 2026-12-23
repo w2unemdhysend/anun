@@ -642,6 +642,67 @@ export function drawBack(c: Ctx, back: BackId): void {
     c.lineWidth = 4;
     c.stroke();
     emblem(c, cx, cy, 42, '#fff0b8', '#dfae4b', '#8a5a14');
+  } else if (back === 'petals') {
+    plate(c, BACK_RIM, linear(c, 0, 0, DW, DH, '#7a1f45', '#3a0b2a'));
+    // Five-petal blossoms on a loose diagonal, the big one behind the mark.
+    const bloom = (x: number, y: number, r: number, turn: number, fill: string, heart: string): void => {
+      for (let i = 0; i < 5; i++) {
+        c.save();
+        c.translate(x, y);
+        c.rotate(turn + (i / 5) * Math.PI * 2);
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.bezierCurveTo(-r * 0.75, -r * 0.35, -r * 0.55, -r * 1.05, -r * 0.13, -r);
+        c.lineTo(0, -r * 0.84);
+        c.lineTo(r * 0.13, -r);
+        c.bezierCurveTo(r * 0.55, -r * 1.05, r * 0.75, -r * 0.35, 0, 0);
+        c.fillStyle = fill;
+        c.fill();
+        c.restore();
+      }
+      c.beginPath();
+      c.arc(x, y, r * 0.17, 0, 7);
+      c.fillStyle = heart;
+      c.fill();
+    };
+    const small: [number, number, number, number][] = [[42, 50, 27, 0.2], [158, 74, 21, 0.9], [92, 26, 15, 0.5], [30, 142, 17, 0.4], [172, 168, 23, 0.1], [48, 238, 23, 0.7], [152, 254, 29, 0.3], [100, 278, 14, 1.1]];
+    for (const [x, y, r, turn] of small) bloom(x, y, r, turn, r > 20 ? '#ff9fb8' : '#d9587f', '#ffe3a1');
+    bloom(cx, cy, 78, 0, '#ffc9d4', '#ffe3a1');
+    emblem(c, cx, cy, 34, '#fff3d6', '#ff8f6b', '#a81f4c');
+  } else if (back === 'signal') {
+    plate(c, BACK_RIM, linear(c, 0, 0, 0, DH, '#04252b', '#021015'));
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    // Traces leave the chip in the middle and end in solder points. Mirrored, so the card has no wrong way up.
+    const traces: [number, number][][] = [[[100, 104], [100, 60], [72, 32], [72, 18]], [[116, 108], [116, 72], [150, 38], [150, 18]], [[84, 108], [84, 84], [44, 44], [44, 18]], [[64, 134], [36, 134], [18, 116], [18, 70]], [[136, 134], [160, 134], [182, 112], [182, 60]], [[64, 150], [14, 150]]];
+    for (const flip of [false, true]) {
+      traces.forEach((pts, i) => {
+        c.save();
+        if (flip) {
+          c.translate(DW, DH);
+          c.rotate(Math.PI);
+        }
+        c.beginPath();
+        pts.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y)));
+        c.strokeStyle = i % 3 === 0 ? '#ffb347' : '#17a08e';
+        c.lineWidth = 6;
+        c.stroke();
+        const [x, y] = pts[pts.length - 1]!;
+        c.beginPath();
+        c.arc(x, y, 8, 0, 7);
+        c.fillStyle = '#021015';
+        c.fill();
+        c.lineWidth = 5;
+        c.stroke();
+        c.restore();
+      });
+    }
+    c.fillStyle = '#0b5b54';
+    c.fillRect(cx - 42, cy - 46, 84, 92);
+    c.strokeStyle = '#7ff0d0';
+    c.lineWidth = 4;
+    c.strokeRect(cx - 42, cy - 46, 84, 92);
+    emblem(c, cx, cy, 34, '#d8fff2', '#2fd6b4', '#0b6f66');
   } else {
     plate(c, BACK_RIM, linear(c, 0, 0, 0, DH, '#fff0dc', '#ffd9c0'));
     const bands = ['#ffb48a', '#ff7f66', '#e8455a', '#a82a5e', '#5b2160'];

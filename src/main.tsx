@@ -1,9 +1,11 @@
 import '@fontsource-variable/rubik';
 import '@fontsource-variable/unbounded';
 import './styles.css';
+import './profile.css';
 import { effect } from '@preact/signals';
 import { render } from 'preact';
-import { live } from './app/live';
+import { live, showSticker } from './app/live';
+import * as profile from './app/profile';
 import * as session from './app/session';
 import { calm, glow, settings, t } from './app/settings';
 import * as state from './app/state';
@@ -17,6 +19,8 @@ import { mountInput } from './ui/input';
 import { Lobby } from './ui/Lobby';
 import { Menu } from './ui/Menu';
 import { Modals } from './ui/Modals';
+import { FrameDefs } from './ui/frames';
+import { NewsPlate } from './ui/News';
 import { Table } from './ui/Table';
 
 const { boot, table } = session;
@@ -30,6 +34,8 @@ const App = () => (
     {screen.value === 'lobby' && <Lobby />}
     {screen.value === 'game' && <Table />}
     <Modals />
+    <NewsPlate />
+    <FrameDefs />
   </>
 );
 
@@ -47,21 +53,23 @@ function start(): void {
     if (live.stage && running !== game) table.onLeave();
     running = game;
     live.stage ??= gameOf(game).mount(arena);
+    const deeds = live.stage.deeds?.(m);
+    if (deeds) profile.credit(deeds, gameOf(game).seconds(m.events) * 1000);
     live.stage.push(m);
   };
-  table.onSticker = (seat, slot) => {
-    if (settings.value.spam && live.stage) spam.throw(slot, live.stage.seatPx(seat), seat);
-  };
+  table.onSticker = showSticker;
   table.onLeave = () => {
     live.stage?.dispose();
     live.stage = null;
+    profile.reward.value = null;
     trayOpen.value = false;
     modal.value = null;
     arena.attract();
   };
 
   effect(() => {
-    const { theme, skin, symbols } = settings.value;
+    const { skin, symbols } = settings.value;
+    const { theme } = profile.outfit.value;
     void arena.setLook({ theme, skin, symbols });
     document.documentElement.dataset.theme = theme;
   });
@@ -93,9 +101,10 @@ function start(): void {
   arena.attract();
   arena.start();
   void loadCustomStickers();
+  void profile.startProfile();
   void boot();
   // Console handle for development. Vite drops this from the production bundle.
-  if (import.meta.env.DEV) Object.assign(window, { anun: { live, session, state, settings } });
+  if (import.meta.env.DEV) Object.assign(window, { anun: { live, session, state, settings, profile } });
 }
 
 // Browsers only allow sound after a gesture.

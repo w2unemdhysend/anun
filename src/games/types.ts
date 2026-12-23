@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import type { Dict } from '../i18n/uk';
+import type { Deeds } from '../profile/stats';
 import type { Arena } from '../scene/arena';
 
 /**
@@ -85,6 +86,8 @@ export interface GameMessage<View = unknown, Event = unknown> {
 /** A match on screen. Lives from the first game message until the room is back in the lobby. */
 export interface Stage<View = unknown, Event = unknown> {
   push(m: GameMessage<View, Event>): void;
+  /** What this player has just achieved, for their profile. Called once per message, before push. */
+  deeds?(m: GameMessage<View, Event>): Deeds;
   /** Where a seat's portrait is on screen: stickers fly out of here. */
   seatPx(seat: number): { x: number; y: number };
   /** Returns true when the key belonged to the game; otherwise the shared shortcuts get it. */
@@ -108,6 +111,8 @@ export interface GameFace<View = unknown, Event = unknown, Rules = unknown> {
   /** The picture on the cartridge. */
   Art(): ComponentChildren;
   RuleCards(p: { rules: Rules; locked: boolean; set(patch: Partial<Rules>): void }): ComponentChildren;
+  /** Name of a house rule reported by deeds(). */
+  ruleName?(d: Dict, rule: string): string;
   /** One fact for the lobby's bottom line. */
   note?(d: Dict, players: number): { title: string; text: string };
   /** The main view, drawn over the 3D table inside the shared frame. */

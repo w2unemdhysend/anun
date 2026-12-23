@@ -2,7 +2,8 @@ import { live, throwSticker } from '../app/live';
 import { patch, settings } from '../app/settings';
 import { modal, screen, trayOpen } from '../app/state';
 import type { Arena } from '../scene/arena';
-import { stickers } from '../stickers/pack';
+import { mine } from '../app/profile';
+import { pinned } from '../stickers/gallery';
 
 /** Shortcuts that work the same in every game. The game on the table sees each key first. */
 export function mountInput(arena: Arena): void {
@@ -25,6 +26,6 @@ export function mountInput(arena: Arena): void {
       return;
     }
     const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
-    if (digit) throwSticker(stickers.value.findIndex((s) => s.hotkey === Number(digit)));
+    if (digit) throwSticker(pinned(settings.value.pins[Number(digit) - 1] ?? null, mine.value)?.ref);
   });
 }

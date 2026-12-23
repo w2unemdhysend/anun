@@ -1,7 +1,9 @@
 import emoji from 'virtual:bluemoji';
 import { cleanAllRules, SHELF, type Shelf } from '../games/cores';
 import type { BotLevel, Driver, GameCore } from '../games/types';
+import { FRAMES, PORTRAIT_COUNT } from '../profile/cosmetics';
 import { BACKS } from '../scene/palette';
+import { CUSTOM_LIMIT, StickerCache } from '../stickers/custom';
 import type { HostPort, Link } from './adapter';
 import { cleanProfile, PROTOCOL, ROOM_SEATS, type LobbySeat, type LobbyState, type Profile, type ToGuest, type ToHost } from './protocol';
 
@@ -10,6 +12,12 @@ interface Seat extends LobbySeat {
   /** Image data URL when avatar === "img". */
   image: string | null;
   seen: number;
+}
+
+/** Custom stickers on one connection: what this player has uploaded here, and which pictures they already have. */
+interface Album {
+  own: StickerCache;
+  has: Set<string>;
 }
 
 interface Snapshot {
@@ -53,6 +61,7 @@ export class HostGame {
   private driver: Driver | null = null;
   private readonly links = new Map<string, (m: ToGuest) => void>();
   private readonly closers = new Map<string, () => void>();
+  private readonly albums = new Map<string, Album>();
   private seq = 0;
   private deadline: number | null = null;
   private busyUntil = 0;
@@ -134,7 +143,7 @@ export class HostGame {
         send({ t: 'refused', reason: 'full' });
         return null;
       }
-      seat = { id: crypto.randomUUID().slice(0, 8), token, name: '', avatar: 'e0', image: null, back: 'ember', bot: null, host, online: true, vote: null, seen: 0 };
+      seat = { id: crypto.randomUUID().slice(0, 8), token, name: '', avatar: 'p0', image: null, back: 'ember', frame: 'none', title: 'rookie', level: 1, medal: null, bot: null, host, online: true, vote: null, seen: 0 };
       this.seats.push(seat);
     }
     this.applyProfile(seat, p);
@@ -142,6 +151,7 @@ export class HostGame {
     seat.online = true;
     seat.seen = Date.now();
     this.links.set(seat.id, send);
+    this.albums.set(seat.id, { own: new StickerCache(CUSTOM_LIMIT), has: new Set() });
     send({ t: 'welcome', id: seat.id });
     for (const s of this.seats) if (s.image) send({ t: 'avatar', id: s.id, data: s.image });
     this.syncLobby();
@@ -153,8 +163,8 @@ export class HostGame {
   }
 
   private applyProfile(seat: Seat, p: Profile): void {
-    seat.name = this.uniqueName(p.name, seat.id);
-    seat.back = p.back;
+    const { name, avatar: _, ...flair } = p;
+    Object.assign(seat, flair, { name: this.uniqueName(name, seat.id) });
     const image = p.avatar.startsWith('data:') ? p.avatar : null;
     seat.avatar = image ? 'img' : p.avatar;
     if (image !== seat.image) {
@@ -171,6 +181,7 @@ export class HostGame {
 
   private drop(id: string): void {
     this.links.delete(id);
+    this.albums.delete(id);
     this.closers.delete(id);
     const seat = this.seats.find((s) => s.id === id);
     if (!seat || seat.bot) return;
@@ -193,7 +204,9 @@ export class HostGame {
       // Mid-game the seat has to stay: hand it to a bot.
       this.links.get(id)?.({ t: 'refused', reason: 'kicked' });
       this.links.delete(id);
+      this.albums.delete(id);
       seat.bot = 'smart';
+      seat.medal = null;
       seat.token = '';
       seat.online = true;
       seat.vote = null;
@@ -201,6 +214,7 @@ export class HostGame {
     } else {
       this.links.get(id)?.({ t: 'refused', reason: 'kicked' });
       this.links.delete(id);
+      this.albums.delete(id);
       this.seats = this.seats.filter((s) => s !== seat);
     }
     const close = this.closers.get(id);
@@ -216,13 +230,19 @@ export class HostGame {
     const names = new Set(this.seats.map((s) => s.name));
     const free = BOT_NAMES.filter((n) => !names.has(n));
     const name = free[Math.floor(Math.random() * free.length)] ?? `Bot ${this.seats.length}`;
+    const worn = new Set(this.seats.map((s) => s.avatar));
+    const faces = Array.from({ length: PORTRAIT_COUNT }, (_, i) => `p${i}`).filter((p) => !worn.has(p));
     this.seats.push({
       id: crypto.randomUUID().slice(0, 8),
       token: '',
       name,
-      avatar: `e${Math.floor(Math.random() * 12)}`,
+      avatar: faces[Math.floor(Math.random() * faces.length)] ?? 'p0',
       image: null,
       back: BACKS[Math.floor(Math.random() * BACKS.length)]!,
+      frame: FRAMES[Math.floor(Math.random() * FRAMES.length)]!.id,
+      title: 'rookie',
+      level: 1,
+      medal: null,
       bot: level,
       host: false,
       online: true,
@@ -309,10 +329,12 @@ export class HostGame {
         this.syncLobby();
         break;
       case 'sticker': {
-        const slot = Number(m.slot);
-        if (this.state && Number.isInteger(slot) && slot >= 0 && slot < emoji.length) this.broadcast({ t: 'sticker', seat: index, slot }, id);
+        if (this.state) this.relaySticker(id, index, m.s);
         break;
       }
+      case 'art':
+        this.albums.get(id)?.own.add(m.id, m.data);
+        break;
       case 'vote': {
         const wish = m.game;
         const known = typeof wish === 'string' && wish !== this.game && (this.playable(wish) || this.shelf.planned.some((g) => g.id === wish));
@@ -335,6 +357,22 @@ export class HostGame {
     }
   }
 
+  /** A custom picture goes along only with its first throw; everybody who already has it gets just the id. */
+  private relaySticker(from: string, seat: number, s: unknown): void {
+    const custom = typeof s === 'string';
+    const data = custom ? this.albums.get(from)?.own.get(s) : undefined;
+    if (custom ? !data : !(Number.isInteger(s) && (s as number) >= 0 && (s as number) < emoji.length)) return;
+    for (const [id, send] of this.links) {
+      if (id === from) continue;
+      const has = this.albums.get(id)?.has;
+      if (custom && data && !has?.has(s)) {
+        has?.add(s);
+        send({ t: 'art', id: s, data });
+      }
+      send({ t: 'sticker', seat, s: s as number | string });
+    }
+  }
+
   private broadcast(m: ToGuest, except?: string): void {
     for (const [id, send] of this.links) if (id !== except) send(m);
   }
@@ -347,7 +385,8 @@ export class HostGame {
       rules: this.rules[this.game],
       playing: this.state !== null,
       open: this.port !== null,
-      seats: this.seats.map(({ id, name, avatar, back, bot, host, online, vote }) => ({ id, name, avatar, back, bot, host, online, vote })),
+      // Tokens, uploaded pictures and timings stay here.
+      seats: this.seats.map(({ token: _t, image: _i, seen: _s, ...seat }) => seat),
     };
     this.broadcast({ t: 'lobby', lobby });
     this.save();
