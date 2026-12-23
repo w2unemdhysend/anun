@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- An invite link, join#CODE. Chats read the tags below and show an invite; people are sent on to the room at once. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Lobby invite - ANUN.io</title>
+    <meta name="description" content="You've been invited to a room on ANUN.io. Open the link to join the game." />
+    <meta name="theme-color" content="#fccb12" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ANUN.io" />
+    <meta property="og:title" content="Lobby invite - ANUN.io" />
+    <meta property="og:description" content="You've been invited to a room on ANUN.io. Open the link to join the game." />
+    <meta property="og:url" content="https://w2unemdhysend.github.io/anun/join/" />
+    <meta property="og:image" content="https://w2unemdhysend.github.io/anun/og-cover.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="ANUN.io written on four game cards" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Lobby invite - ANUN.io" />
+    <meta name="twitter:description" content="You've been invited to a room on ANUN.io. Open the link to join the game." />
+    <meta name="twitter:image" content="https://w2unemdhysend.github.io/anun/og-cover.png" />
+    <meta name="twitter:image:alt" content="ANUN.io written on four game cards" />
+    <style>
+      html { background: #1d080d; }
+      body { display: grid; place-items: center; min-height: 100vh; margin: 0; font: 600 20px/1.5 system-ui, sans-serif; }
+      a { color: #ffe15a; }
+    </style>
+    <script>
+      (function () {
+        // The accent in the tag is only for link previews: the bars of a phone's browser stay as dark as the page.
+        document.querySelector('meta[name=theme-color]').content = '#1d080d';
+        var asked = new URLSearchParams(location.search);
+        var clean = function (raw) { return (raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); };
+        var code = clean(new URLSearchParams('room=' + location.hash.slice(1)).get('room')) || clean(asked.get('room'));
+        // GitHub Pages adds the slash to /join. Where a host does not, the game is one step nearer.
+        var to = new URL(/\/join$/.test(location.pathname) ? './' : '../', location.href);
+        if (code) to.searchParams.set('room', code);
+        ['game', 'net'].forEach(function (name) {
+          if (asked.get(name)) to.searchParams.set(name, asked.get(name));
+        });
+        location.replace(to.href);
+      })();
+    </script>
+  </head>
+  <body>
+    <noscript><a href="../">Open ANUN.io / Відкрити ANUN.io</a></noscript>
+  </body>
+</html>

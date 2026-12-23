@@ -4,8 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays-content" />
     <title>ANUN.io</title>
-    <meta name="description" content="3D card game for friends, right in the browser. 3D-карткова гра для друзів у браузері." />
-    <meta name="theme-color" content="#1d080d" />
+    <meta name="description" content="Free browser party games for 2–12 players. Open a room and play with friends." />
+    <!-- The accent is for link previews, which read this file as it is. For people theme-boot puts in the page's colour. -->
+    <meta name="theme-color" content="#fccb12" />
     <!-- Before anything is drawn: the page starts in the player's theme, so there is no flash of the other one.
          Same rules as src/app/theme.ts, same colours as src/theme.css. Tests keep them together. -->
     <style id="theme-paint">
@@ -22,11 +23,25 @@
           if (q.media !== 'not all' && !q.matches) theme = 'light';
         } catch (e) {}
         document.documentElement.dataset.theme = theme;
-        if (theme === 'light') document.querySelector('meta[name=theme-color]').content = '#21090e';
+        document.querySelector('meta[name=theme-color]').content = theme === 'light' ? '#21090e' : '#1d080d';
       })();
     </script>
+    <!-- Link previews. Crawlers need whole addresses; the picture is public/og-cover.png, 1200 by 630. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ANUN.io" />
     <meta property="og:title" content="ANUN.io" />
-    <meta property="og:description" content="Dump your hand. Shout in time. / Скинь усі карти. Крикни вчасно." />
+    <meta property="og:description" content="Free browser party games for 2–12 players. Open a room and play with friends." />
+    <meta property="og:url" content="https://w2unemdhysend.github.io/anun/" />
+    <meta property="og:image" content="https://w2unemdhysend.github.io/anun/og-cover.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="ANUN.io written on four game cards" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="ANUN.io" />
+    <meta name="twitter:description" content="Free browser party games for 2–12 players. Open a room and play with friends." />
+    <meta name="twitter:image" content="https://w2unemdhysend.github.io/anun/og-cover.png" />
+    <meta name="twitter:image:alt" content="ANUN.io written on four game cards" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   </head>
   <body>

@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, type Connect, type Plugin } from 'vite';
 import { hasDrawing } from './src/stickers/fallback.ts';
 import { IMAGE, matchSlot, type ResolvedSlot, type StickerSlot } from './src/stickers/match.ts';
 
@@ -47,10 +47,25 @@ function bluemojiPack(): Plugin {
   };
 }
 
+/** GitHub Pages answers /join with /join/ and finds index.html there. Local servers do the same, so copied invites work. */
+function invitePage(): Plugin {
+  const answer: Connect.NextHandleFunction = (req, res, next) => {
+    const [path = '', query] = (req.url ?? '').split(/(?=\?)/);
+    if (path.endsWith('/join')) return void res.writeHead(302, { Location: `join/${query ?? ''}` }).end();
+    if (path.endsWith('/join/')) req.url = `${path}index.html${query ?? ''}`;
+    next();
+  };
+  return {
+    name: 'anun-invite-page',
+    configureServer: (server) => void server.middlewares.use(answer),
+    configurePreviewServer: (server) => void server.middlewares.use(answer),
+  };
+}
+
 export default defineConfig({
   // Relative base: the same build works on user pages, project pages and any static host.
   base: './',
-  plugins: [bluemojiPack()],
+  plugins: [bluemojiPack(), invitePage()],
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 900,

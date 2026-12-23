@@ -139,7 +139,8 @@ describe('the script in index.html that paints the page before anything else loa
   const html = readFileSync('index.html', 'utf8');
   const code = /<script id="theme-boot">([\s\S]*?)<\/script>/.exec(html)?.[1] ?? 'throw new Error("no boot script")';
   const run = (saved: string | null | Error, win: { matchMedia?: unknown }) => {
-    const page = { documentElement: { dataset: {} as Record<string, string> }, querySelector: () => ({ content: '' }) };
+    const bar = { content: 'the accent' };
+    const page = { documentElement: { dataset: {} as Record<string, string> }, querySelector: (q: string) => (q === 'meta[name=theme-color]' ? bar : null) };
     const localStorage = {
       getItem: () => {
         if (saved instanceof Error) throw saved;
@@ -147,7 +148,7 @@ describe('the script in index.html that paints the page before anything else loa
       },
     };
     new Function('document', 'localStorage', 'matchMedia', code)(page, localStorage, win.matchMedia);
-    return page.documentElement.dataset.theme;
+    return { theme: page.documentElement.dataset.theme, bar: bar.content };
   };
 
   it('stands in the head before the game itself', () => {
@@ -157,13 +158,18 @@ describe('the script in index.html that paints the page before anything else loa
 
   it('comes to the same theme as the game for every choice and every system', () => {
     for (const scheme of [...MODES, 'neon', undefined] as ThemeMode[])
-      for (const win of [os(true), os(false), {}, throwing]) expect(run(JSON.stringify({ scheme }), win), `${scheme}`).toBe(resolveTheme(cleanMode(scheme), systemTheme(win)));
+      for (const win of [os(true), os(false), {}, throwing]) expect(run(JSON.stringify({ scheme }), win).theme, `${scheme}`).toBe(resolveTheme(cleanMode(scheme), systemTheme(win)));
   });
 
   it('survives an empty, broken or forbidden storage', () => {
     for (const saved of [null, 'null', '{oops', new Error('blocked')]) {
-      expect(run(saved, os(false))).toBe('light');
-      expect(run(saved, os(true))).toBe('dark');
+      expect(run(saved, os(false)).theme).toBe('light');
+      expect(run(saved, os(true)).theme).toBe('dark');
     }
+  });
+
+  it('gives the bars of a phone the colour of the page: the accent in the tag is only for link previews', () => {
+    const page = (theme: Theme) => new RegExp(theme === 'light' ? /html\[data-theme='light'\] \{ background: (#\w+)/ : /html \{ background: (#\w+)/).exec(html)![1];
+    for (const theme of ['dark', 'light'] as const) expect(run(JSON.stringify({ scheme: theme }), {}).bar).toBe(page(theme));
   });
 });

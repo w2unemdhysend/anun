@@ -36,8 +36,14 @@ describe('the colours of both themes', () => {
     const page = text('index.html');
     expect(page).toContain(`html { background: ${themes.dark.get('bg-surface')}; }`);
     expect(page).toContain(`html[data-theme='light'] { background: ${themes.light.get('bg-surface')}; }`);
-    expect(page).toContain(`<meta name="theme-color" content="${themes.dark.get('bg-surface')}" />`);
-    expect(page).toContain(`.content = '${themes.light.get('bg-surface')}'`);
+    expect(page).toContain(`.content = theme === 'light' ? '${themes.light.get('bg-surface')}' : '${themes.dark.get('bg-surface')}'`);
+  });
+
+  test('match what the invite page paints, and link previews get the yellow of the game', () => {
+    const invite = text('public/join/index.html');
+    expect(invite).toContain(`html { background: ${themes.dark.get('bg-surface')}; }`);
+    expect(invite).toContain(`.content = '${themes.dark.get('bg-surface')}'`);
+    for (const page of [text('index.html'), invite]) expect(page).toContain(`<meta name="theme-color" content="${themes.core.get('yellow')}" />`);
   });
 
   test.each<[Theme, string, string]>(
