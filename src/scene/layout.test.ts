@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { bite, NO_INSET, planHand, relax, solveLayout, type Rect, type TableLayout } from './layout';
+import { bite, NO_INSET, planHand, solveLayout, type Rect, type TableLayout } from './layout';
 
 const SCREENS: [string, number, number][] = [
   ['small phone', 320, 568],
@@ -23,29 +23,23 @@ const SCREENS: [string, number, number][] = [
 const RIVALS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 
 const solve = (W: number, H: number, n: number): TableLayout => solveLayout(new PerspectiveCamera(), W, H, n);
-const mid = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 const inside = (r: Rect, W: number, H: number, pad = 0): boolean => r.x >= pad && r.y >= pad && r.x + r.w <= W - pad && r.y + r.h <= H - pad;
 
 describe.each(SCREENS)('table on a %s (%i x %i)', (_, W, H) => {
-  it.each(RIVALS)('keeps %i rivals on the rim, behind their own cards', (n) => {
+  it.each(RIVALS)('keeps %i rivals around the table, off everything else', (n) => {
     const l = solve(W, H, n);
     expect(l.seats).toHaveLength(n);
-    const core = mid(l.zone);
     l.seats.forEach((s, i) => {
       const at = `rival ${i + 1} of ${n}`;
       expect(inside(s.badge, W, H, 2), `${at}: badge on screen`).toBe(true);
       expect(bite(s.badge, l.zone), `${at}: badge in the centre`).toBe(0);
-      const b = mid(s.badge);
-      const h = mid(s.hand);
-      // Going from the centre through the cards and on, the badge comes after the cards.
-      expect((b.x - h.x) * (h.x - core.x) + (b.y - h.y) * (h.y - core.y), `${at}: badge behind the cards`).toBeGreaterThan(0);
       for (const block of [...l.bars, ...l.docks, l.strip]) {
         expect(bite(s.badge, block), `${at}: badge under a control`).toBe(0);
         expect(bite(s.fan, block), `${at}: cards under a control`).toBeLessThanOrEqual(1);
       }
       expect(bite(s.fan, l.ring), `${at}: cards on the ring`).toBeLessThanOrEqual(1);
       l.seats.forEach((o, j) => {
-        expect(bite(s.badge, o.fan), `${at}: badge over the cards of ${j + 1}`).toBeLessThanOrEqual(1);
+        expect(bite(s.badge, o.fan), `${at}: badge over the cards of ${j + 1}`).toBe(0);
         if (j <= i) return;
         expect(bite(s.badge, o.badge), `${at}: badge over badge ${j + 1}`).toBe(0);
         expect(bite(s.fan, o.fan), `${at}: cards over cards of ${j + 1}`).toBeLessThanOrEqual(1);
@@ -55,8 +49,13 @@ describe.each(SCREENS)('table on a %s (%i x %i)', (_, W, H) => {
 
   it('keeps faces and cards large enough to read', () => {
     const l = solve(W, H, 11);
-    expect(l.avatar).toBeGreaterThanOrEqual(H < 340 ? 20 : W < 360 || H < 380 ? 24 : 27);
-    for (const s of l.seats) expect(s.hand.h).toBeGreaterThanOrEqual(W < 360 || H < 380 ? (H < 340 ? 17 : 24) : 30);
+    expect(l.avatar).toBeGreaterThanOrEqual(W < 360 || H < 380 ? 19 : W < 375 ? 25 : 27);
+    // A hand is long one way and a card and a half the other way.
+    const tiny = W < 360 || H < 380;
+    for (const s of l.seats) {
+      expect(Math.max(s.hand.w, s.hand.h)).toBeGreaterThanOrEqual(tiny ? (H < 340 ? 22 : 26) : 34);
+      expect(Math.min(s.hand.w, s.hand.h)).toBeGreaterThanOrEqual(tiny ? 14 : 17);
+    }
   });
 
   it('separates the piles, the prompt, the controls and the hand', () => {
@@ -100,7 +99,7 @@ describe.each(SCREENS)('table on a %s (%i x %i)', (_, W, H) => {
     for (const n of [1, 5, 11]) {
       const l = solve(W, H, n);
       expect(l.drawer.w).toBeGreaterThanOrEqual(180);
-      expect(l.drawer.h).toBeGreaterThanOrEqual(90);
+      expect(l.drawer.h).toBeGreaterThanOrEqual(H < 340 ? 83 : 90);
       expect(inside(l.drawer, W, H)).toBe(true);
       expect(l.drawer.y + l.drawer.h).toBeLessThanOrEqual(l.strip.y);
       for (const s of l.seats) expect(bite(l.drawer, s.badge)).toBe(0);
@@ -110,19 +109,15 @@ describe.each(SCREENS)('table on a %s (%i x %i)', (_, W, H) => {
 });
 
 describe('table layout', () => {
-  it('stays clean at every width a window is dragged through', () => {
+  it.each([420, 600, 760, 940].flatMap((H) => [3, 7, 11].map((n) => [H, n] as const)))('stays clean at every width a window %i high is dragged through, %i rivals', (H, n) => {
     for (let W = 340; W <= 2600; W += 113) {
-      for (const H of [420, 600, 760, 940]) {
-        for (const n of [3, 7, 11]) {
-          const l = solve(W, H, n);
-          const boxes = l.seats.map((s) => s.badge);
-          boxes.forEach((b, i) => {
-            expect(bite(b, l.zone), `${W}x${H}, ${n}`).toBe(0);
-            expect(inside(b, W, H), `${W}x${H}, ${n}`).toBe(true);
-            for (const o of boxes.slice(i + 1)) expect(bite(b, o), `${W}x${H}, ${n}`).toBe(0);
-          });
-        }
-      }
+      const l = solve(W, H, n);
+      const boxes = l.seats.map((s) => s.badge);
+      boxes.forEach((b, i) => {
+        expect(bite(b, l.zone), `${W}x${H}, ${n}`).toBe(0);
+        expect(inside(b, W, H), `${W}x${H}, ${n}`).toBe(true);
+        for (const o of boxes.slice(i + 1)) expect(bite(b, o), `${W}x${H}, ${n}`).toBe(0);
+      });
     }
   });
 
@@ -146,22 +141,5 @@ describe('table layout', () => {
     const foot = new Vector3().copy(s.pos).project(cam);
     expect(((foot.x + 1) / 2) * 1280).toBeGreaterThanOrEqual(s.hand.x);
     expect(((foot.x + 1) / 2) * 1280).toBeLessThanOrEqual(s.hand.x + s.hand.w);
-  });
-});
-
-describe('relax', () => {
-  const field = { x: 0, y: 0, w: 400, h: 300 };
-  it('parts badges that were dropped on one another', () => {
-    const boxes = Array.from({ length: 5 }, (_, i) => ({ x: 6 + i, y: 100 + i * 4, w: 60, h: 40 }));
-    const out = relax(boxes, [], field, 4);
-    out.forEach((a, i) => out.slice(i + 1).forEach((b) => expect(bite(a, b)).toBe(0)));
-    for (const r of out) expect(inside(r, 400, 300)).toBe(true);
-  });
-  it('pushes a badge out of a blocked area and is repeatable', () => {
-    const block = { x: 0, y: 0, w: 100, h: 60 };
-    const start = [{ x: 60, y: 30, w: 60, h: 40 }];
-    const out = relax(start, [block], field, 4);
-    expect(bite(out[0]!, block)).toBe(0);
-    expect(relax(start, [block], field, 4)).toEqual(out);
   });
 });

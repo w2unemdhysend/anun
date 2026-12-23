@@ -1,17 +1,33 @@
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
+import { solid, type FanSpot } from './fan';
 
 /**
- * Pure placement maths: where every seat, badge, pile, prompt and hand card goes for a given viewport.
+ * Pure placement maths: where the table, every seat, badge, pile, prompt and hand card goes for a given viewport.
  *
  * The screen is shared out from the edges inwards. First come the fixed zones (corner buttons, the player's controls,
- * the hand, the prompt strip), then the rivals' badges along the rim, then each rival's cards on the inner side of
- * their badge. The camera moves back until the ring with both piles fits into what is left in the middle, so a badge
- * can never end up between its cards and the centre.
+ * the hand, the prompt strip), then the portraits of the rivals around the outside of the table. Inside its rail, in front
+ * of each portrait, stands a hand of cards that looks at the middle. The camera moves back until the ring with both piles
+ * fits between them.
  */
 
 export const CARD_W = 1;
 export const CARD_H = 1.5;
-export const LEAN = 0.17;
+/** The widest and highest rail of all boards, with everything that sits on it. */
+const RAIL = { wide: 0.68, high: 0.28 };
+/** Free cloth between the farthest corner of a card and the rail. */
+const BRIM = 0.1;
+const RAD = Math.PI / 180;
+/**
+ * A hand looks at the middle of the table. Out at the sides it stops a little short of that: more than `SIDE` it never
+ * turns, nor more than `AWAY` from the eye of the viewer, or its outer cards would be seen edge-on and nobody could count them.
+ */
+const SIDE = 72 * RAD;
+const AWAY = 41 * RAD;
+/** Size of a rival's card next to one on a pile: where the search starts, and the most it may get. */
+const HELD = { from: 0.36, to: 0.86 };
+/** Shares of the size of a portrait: its height, the width of the line over it. */
+const FACE = 0.97;
+const HEAD_W = 2.1;
 
 export interface Rect {
   x: number;
@@ -32,21 +48,14 @@ export interface Inset {
 }
 export const NO_INSET: Inset = { t: 0, r: 0, b: 0, l: 0 };
 
-/** full: face and count side by side. tall: the count sits on the face. flat: one low line for screens without height. */
-export type BadgeShape = 'full' | 'tall' | 'flat';
-const SHAPES: Record<BadgeShape, { w: number; h: number }> = { full: { w: 1.72, h: 1.34 }, tall: { w: 1.4, h: 1.34 }, flat: { w: 2.5, h: 1.04 } };
+/** The line with the name and the number of cards over the portrait. */
+export const headOf = (badge: Rect, avatar: number): Rect => ({ ...badge, h: badge.h - avatar * FACE });
 
-export interface SeatSpot {
-  /** Bottom centre of the hand, on the table plane. */
-  pos: Vector3;
-  yaw: number;
-  scale: number;
-  /** Widest the row of cards may get, in card widths. */
-  row: number;
-  /** -1 left, 1 right: decides which end of the row is in front. */
-  side: number;
+export interface SeatSpot extends FanSpot {
+  /** How high over the table the middle of the hand is. */
+  air: number;
   badge: Rect;
-  /** Outline of the widest row of cards on the screen, and the box around it. */
+  /** The outline of the fullest hand on the screen, and the box around it. */
   fan: Pt[];
   hand: Rect;
 }
@@ -59,6 +68,8 @@ export interface HandBox {
   cardH: number;
   maxRows: number;
   minStrip: number;
+  /** How far the fan may open to either side. */
+  arc: number;
   /** How far a raised card may stand out above the box. Nothing else is placed there. */
   lift: number;
 }
@@ -72,8 +83,12 @@ export interface TableLayout {
   compact: boolean;
   ppu: number;
   avatar: number;
-  shape: BadgeShape;
   ringR: number;
+  /** Half the size of the cloth, without the rail. */
+  table: { x: number; z: number };
+  /** The outer edge of the rail and the edge of the cloth on the screen. */
+  rail: Pt[];
+  felt: Pt[];
   drawPos: Vector3;
   discardPos: Vector3;
   centre: Pt;
@@ -110,8 +125,13 @@ const corners = (r: Rect): Pt[] => [
   { x: r.x, y: r.y + r.h },
 ];
 
-/** How deep two convex shapes reach into one another, in pixels. 0 when they are apart. */
-export function bite(a: Rect | Pt[], b: Rect | Pt[]): number {
+type Shape = Rect | Pt[] | Pt[][];
+const isGroup = (s: Shape): s is Pt[][] => Array.isArray(s) && Array.isArray(s[0]);
+
+/** How deep two shapes reach into one another, in pixels. 0 when they are apart. A shape is convex, or a group of convex pieces. */
+export function bite(a: Shape, b: Shape): number {
+  if (isGroup(a)) return a.reduce((most, piece) => Math.max(most, bite(piece, b)), 0);
+  if (isGroup(b)) return b.reduce((most, piece) => Math.max(most, bite(a, piece)), 0);
   if (!Array.isArray(a) && !Array.isArray(b)) {
     const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
     const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
@@ -169,55 +189,22 @@ const boxOf = (pts: Pt[]): Rect => {
   return { x, y, w: x1 - x, h: y1 - y };
 };
 
-/**
- * Pushes boxes apart, out of blocked areas and into the field. Always the same steps in the same order,
- * so equal input gives equal output and a badge does not wander between two redraws.
- */
-export function relax(boxes: readonly Rect[], blocks: readonly Rect[], field: Rect, gap: number): Rect[] {
-  const out = boxes.map((r) => ({ ...r }));
-  const clamp = (r: Rect): void => {
-    r.x = Math.max(field.x, Math.min(field.x + field.w - r.w, r.x));
-    r.y = Math.max(field.y, Math.min(field.y + field.h - r.h, r.y));
-  };
-  for (let turn = 0; turn < 90; turn++) {
-    let moved = false;
-    for (let i = 0; i < out.length; i++) {
-      const a = out[i]!;
-      for (let j = i + 1; j < out.length; j++) {
-        const b = out[j]!;
-        const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) + gap;
-        const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) + gap;
-        if (ox <= 0.01 || oy <= 0.01) continue;
-        moved = true;
-        if (ox < oy) {
-          const way = a.x + a.w / 2 <= b.x + b.w / 2 ? 1 : -1;
-          a.x -= (way * ox) / 2;
-          b.x += (way * ox) / 2;
-        } else {
-          const way = a.y + a.h / 2 <= b.y + b.h / 2 ? 1 : -1;
-          a.y -= (way * oy) / 2;
-          b.y += (way * oy) / 2;
-        }
+/** The convex outline of a cloud of points. */
+function hull(pts: Pt[]): Pt[] {
+  const p = [...pts].sort((a, b) => a.x - b.x || a.y - b.y);
+  const half = (list: Pt[]): Pt[] => {
+    const out: Pt[] = [];
+    for (const c of list) {
+      while (out.length > 1) {
+        const [a, b] = [out[out.length - 2]!, out[out.length - 1]!];
+        if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) > 0) break;
+        out.pop();
       }
-      for (const block of blocks) {
-        const q = grown(block, gap);
-        if (bite(a, q) <= 0.01) continue;
-        moved = true;
-        // The nearest way out that does not lead off the field.
-        const ways = [
-          { x: q.x - a.w, y: a.y },
-          { x: q.x + q.w, y: a.y },
-          { x: a.x, y: q.y - a.h },
-          { x: a.x, y: q.y + q.h },
-        ].filter((w) => w.x >= field.x - 0.01 && w.y >= field.y - 0.01 && w.x + a.w <= field.x + field.w + 0.01 && w.y + a.h <= field.y + field.h + 0.01);
-        const best = ways.sort((v, w) => Math.hypot(v.x - a.x, v.y - a.y) - Math.hypot(w.x - a.x, w.y - a.y))[0];
-        if (best) Object.assign(a, best);
-      }
+      out.push(c);
     }
-    out.forEach(clamp);
-    if (!moved) break;
-  }
-  return out;
+    return out.slice(0, -1);
+  };
+  return [...half(p), ...half(p.reverse())];
 }
 
 /* ----------------------------------------------------------- camera */
@@ -236,9 +223,12 @@ interface View {
 }
 
 /** `ppu`: pixels per card width at the middle of the table. `midY`: screen height of that point. */
+/** How steeply the camera looks down. */
+const downOf = (portrait: boolean): number => ((portrait ? 56 : 44) * Math.PI) / 180;
+
 function look(W: number, H: number, portrait: boolean, ppu: number, midY: number): View {
   const fov = portrait ? 44 : 36;
-  const pitch = ((portrait ? 56 : 44) * Math.PI) / 180;
+  const pitch = downOf(portrait);
   const sin = Math.sin(pitch);
   const cos = Math.cos(pitch);
   const f = H / 2 / Math.tan((fov * Math.PI) / 360);
@@ -253,12 +243,6 @@ const project = (v: View, x: number, y: number, z: number): Pt => {
   const dz = z - v.z;
   const depth = -dy * v.sin - dz * v.cos;
   return { x: v.W / 2 + (v.f * x) / depth, y: v.H / 2 - (v.f * (dy * v.cos - dz * v.sin)) / depth };
-};
-
-const ground = (v: View, sx: number, sy: number): { x: number; z: number } => {
-  const up = v.H / 2 - sy;
-  const t = v.y / Math.max(1e-3, v.sin * v.f - v.cos * up);
-  return { x: t * (sx - v.W / 2), z: v.z + t * (-v.cos * v.f - v.sin * up) };
 };
 
 function aim(cam: PerspectiveCamera, v: View): void {
@@ -280,18 +264,63 @@ export const holdOf = (W: number, H: number): { portrait: boolean; short: boolea
   return { portrait, short: !portrait && H < 520 };
 };
 
-/** The outline of a rival's row of cards, standing at (x, z) and turned by `yaw`. */
-const fanAt = (v: View, x: number, z: number, yaw: number, scale: number, row: number): Pt[] => {
-  const c = Math.cos(yaw);
-  const s = Math.sin(yaw);
-  const at = (side: number, up: number): Pt => {
-    const lx = side * 0.5 * row * CARD_W * scale;
-    const ly = up * (CARD_H + 0.05) * scale * Math.cos(LEAN);
-    const lz = -up * (CARD_H + 0.05) * scale * Math.sin(LEAN);
-    return project(v, x + lx * c + lz * s, ly, z - lx * s + lz * c);
-  };
-  return [at(-1, 0), at(1, 0), at(1, 1), at(-1, 1)];
+let shape: { all: Vector3[]; foot: Pt[] } | null = null;
+/** All the room a hand may need, and the same as seen from straight above. */
+const bodyOf = (): { all: Vector3[]; foot: Pt[] } => {
+  if (!shape) {
+    const all = solid();
+    shape = { all, foot: hull(all.map((p) => ({ x: p.x, y: p.z }))) };
+  }
+  return shape;
 };
+
+/** Which way a hand at this point of the table looks. */
+function facing(v: View, x: number, z: number): number {
+  const wish = Math.atan2(-x, -z);
+  const eye = Math.abs(Math.atan2(-x, v.z - z));
+  return Math.sign(wish) * Math.min(Math.abs(wish), SIDE, eye + AWAY);
+}
+
+/** `n` directions from one angle to another. The same few are needed for every table that is tried. */
+const fans = new Map<string, readonly (readonly [number, number])[]>();
+const raysOf = (n: number, from: number, to: number): readonly (readonly [number, number])[] => {
+  const key = `${n} ${from} ${to}`;
+  let rays = fans.get(key);
+  if (!rays) {
+    rays = Array.from({ length: n }, (_, i) => [Math.cos(from + ((to - from) * i) / n), Math.sin(from + ((to - from) * i) / n)] as const);
+    fans.set(key, rays);
+  }
+  return rays;
+};
+
+/** A hand in the direction (`dx`, `dz`) from the middle, as far out as the cloth reaches. */
+function stand(v: View, table: { x: number; z: number }, dx: number, dz: number, scale: number): { x: number; z: number; yaw: number } {
+  const X = (table.x - BRIM) ** 2;
+  const Z = (table.z - BRIM) ** 2;
+  const a = (dx * dx) / X + (dz * dz) / Z;
+  let far = 0.7 / Math.sqrt(a);
+  let yaw = 0;
+  for (let i = 0; i < 2; i++) {
+    yaw = facing(v, dx * far, dz * far);
+    const c = Math.cos(yaw) * scale;
+    const s = Math.sin(yaw) * scale;
+    far = Infinity;
+    // Every corner has to stay on this side of the rail.
+    for (const p of bodyOf().foot) {
+      const x = p.x * c + p.y * s;
+      const z = p.y * c - p.x * s;
+      const b = (dx * x) / X + (dz * z) / Z;
+      far = Math.min(far, (Math.sqrt(Math.max(0, b * b - a * ((x * x) / X + (z * z) / Z - 1))) - b) / a);
+    }
+  }
+  return { x: dx * far, z: dz * far, yaw };
+}
+
+function seatAt(v: View, x: number, z: number, yaw: number, scale: number, badge: Rect): SeatSpot {
+  const [c, s] = [Math.cos(yaw) * scale, Math.sin(yaw) * scale];
+  const fan = hull(bodyOf().all.map((p) => project(v, x + p.x * c + p.z * s, p.y * scale, z + p.z * c - p.x * s)));
+  return { pos: new Vector3(x, 0, z), yaw, scale, side: x < -1e-3 ? -1 : 1, air: scale * 0.95, badge, fan, hand: boxOf(fan) };
+}
 
 export function solveLayout(cam: PerspectiveCamera, W: number, H: number, opponents: number, safe: Inset = NO_INSET): TableLayout {
   const { portrait, short } = holdOf(W, H);
@@ -318,6 +347,7 @@ export function solveLayout(cam: PerspectiveCamera, W: number, H: number, oppone
     cardH,
     maxRows: 3,
     minStrip: portrait ? 25 : short ? 21 : 24,
+    arc: portrait ? 0.2 : short ? 0.19 : 0.27,
     lift,
   };
   const handTop = bottom - hand.budget - lift;
@@ -359,30 +389,67 @@ export function solveLayout(cam: PerspectiveCamera, W: number, H: number, oppone
 
   /* ---- everything that is tried ---- */
   const unit = Math.min(wide / 1600, H / 900);
-  const shape: BadgeShape = phone ? 'tall' : short ? 'flat' : 'full';
-  const row = airy ? 2.6 : portrait ? (opponents <= 4 ? 1.9 : 1.55) : short ? 1.7 : opponents <= 6 ? 2.3 : 1.9;
   const cap = Math.round(
-    phone ? MathUtils.clamp(wide * 0.125, 30, 54) : portrait ? 66 : short ? MathUtils.clamp(H * 0.1, 27, 44) : (opponents <= 3 ? 88 : opponents <= 6 ? 74 : 64) * MathUtils.clamp(unit, 0.72, 1.5),
+    phone ? MathUtils.clamp(wide * (crowd ? 0.1 : 0.125), 30, 54) : portrait ? 80 : short ? MathUtils.clamp(H * 0.11, 27, 48) : (opponents <= 3 ? 100 : opponents <= 6 ? 88 : 76) * MathUtils.clamp(unit, 0.72, 1.5),
   );
-  const far = portrait ? 0.66 : 0.72;
   const tilt = portrait ? 0.829 : 0.695;
   const maxPpu = portrait ? Math.min(wide * 0.155, H * 0.1) : Math.min(H * 0.142, wide * 0.083);
   // On an ultrawide screen the rim follows the table instead of running off to the far corners.
   const reach = Math.min(wide, (floor - top) * 2.3);
   const field: Rect = { x: (left + right - reach) / 2 + pad, y: top + pad, w: reach - pad * 2, h: roof - top - pad - 1 };
 
-  const attempt = (avatar: number, k: number, zoom: number, bulge: number): TableLayout => {
-    const bw = avatar * SHAPES[shape].w;
-    const bh = avatar * SHAPES[shape].h;
-    /* camera: as close as the corridor between the top hands and the prompt allows */
-    const up = Math.max(ringR * 1.08 * tilt * 0.88, pileTop * 0.72 + 0.5);
+  // On a narrow screen the sticker drawer opens under or between the last portraits. A crowd leaves that room by itself.
+  const { w: dw, h: dh } = leastDrawer(W, H);
+  const nook: Rect | null = phone && !crowd ? { x: W / 2 - dw / 2 - 6, y: strip.y - dh - 8, w: dw + 12, h: dh + 7 } : null;
+
+  /**
+   * `margin`: how much of a portrait fits beside the table; without one, portraits only find room in its corners.
+   * `crest`: how much of one fits above it. `over`: how much of the rail they may cover. `long`: how much longer than wide it may be.
+   */
+  const { tall, deep } = ((): { tall: number; deep: number } => {
+    const [sin, cos] = [Math.sin(downOf(portrait)), Math.cos(downOf(portrait))];
+    const span = (list: number[]): number => Math.max(...list) - Math.min(...list);
+    return { tall: span(bodyOf().all.map((p) => p.y * cos - p.z * sin)), deep: span(bodyOf().foot.map((p) => p.y)) };
+  })();
+  const least = phone && W < 360 ? 22 : short ? 25 : 29;
+  // Faces and cards both have to be read. Once they can be, more of either counts for less.
+  const gain = (size: number, good: number): number => Math.log(size / good) * (size < good ? 1 : 0.35);
+  const worth = (size: Size, how: Try, ppu: number, x: number, z: number): number => {
+    const read = 2.4 * gain(size.avatar, cap * 0.75) + 3 * Math.min(0, Math.log(size.avatar / least)) + 2 * gain(size.held * ppu, cap * 0.55);
+    // Rather a round table than a long one: at its sides people really sit at the side.
+    const long = short ? 0 : Math.max(0, Math.log(x / z / (crowd ? 1.7 : 1.35)), Math.log(z / x / 1.4));
+    // The cards in the middle are what the game is about.
+    const piles = 0.7 * Math.log(ppu) + 2.4 * Math.min(0, Math.log(ppu / (maxPpu * (opponents <= 3 ? 0.66 : 0.52))));
+    return read + piles - long * (portrait && opponents > 3 ? 0.25 : 0.8) - how.over * 0.15 - (how.margin < 0 ? 0.5 : 0);
+  };
+  const free = [...bars, ...docks, strip, ...(nook ? [nook] : [])].map((q) => grown(q, gap - 1));
+  const LOST = { overlap: 1e4, value: -1e4 } as Tried;
+  /** How near the camera may come: as close as the corridor between the hands across the table and the prompt allows. */
+  const frame = ({ avatar, zoom, held }: Size, { crest, over }: Try) => {
+    const head = Math.max(short ? 14 : 16, Math.round(avatar * 0.42));
+    const bh = head + avatar * FACE;
+    const [sin, cos] = [Math.sin(downOf(portrait)), Math.cos(downOf(portrait))];
+    const crown = field.y + bh * crest + gap;
+    const behind = RAIL.wide * (1 - over);
+    // From the edge of the portrait to the foot of the cards in front of it: past the rail, and past the cards themselves.
+    const kerb = Math.max(tall * held, (behind + BRIM + deep * held) * sin + RAIL.high * cos) * 0.88;
+    const up = Math.max(ringR * 1.08 * tilt * 0.88, pileTop * 0.72 + 0.5) + kerb;
     const down = 0.98;
-    const farH = 1.55 * k * (portrait ? 0.62 : 0.68);
-    const ceiling = top + pad + bh + gap;
-    const tallFit = (strip.y - 4 - ceiling - gap) / (farH + up + down);
-    const ppu = Math.max(14, Math.min(maxPpu * zoom, tallFit));
-    const low = strip.y - 4 - down * ppu;
-    const high = Math.min(low, ceiling + (farH + up) * ppu + gap);
+    // The ring may run under the prompts, but not under the player's own hand.
+    const dip = ringR * 1.08 * tilt * 1.17;
+    const ceiling = crown + gap * 2;
+    const ppu = Math.max(14, Math.min(maxPpu * zoom, (strip.y - 4 - ceiling) / (up + down), (roof - 2 - ceiling) / (up + dip)));
+    const low = Math.min(strip.y - 4 - down * ppu, roof - 2 - dip * ppu);
+    const high = Math.min(low, ceiling + up * ppu);
+    return { bh, crown, behind, ppu, low, high };
+  };
+  /** The most a table of this kind could be worth, whatever its shape. Quick to tell. */
+  const most = (size: Size, how: Try): number => worth(size, how, frame(size, how).ppu, 1, 1);
+  const attempt = ({ avatar, zoom, held }: Size, how: Try, bar = -Infinity, sure = false): Tried => {
+    const { margin, over, long } = how;
+    const { bh, crown, behind, ppu, low, high } = frame({ avatar, zoom, held }, how);
+    if (worth({ avatar, zoom, held }, how, ppu, 1, 1) <= bar) return LOST;
+    const bw = Math.max(phone && W < 360 ? 40 : 46, avatar * (compact && crowd ? 1.9 : HEAD_W));
     const v = look(W, H, portrait, ppu, high + (low - high) * 0.5);
 
     const middle = project(v, 0, 0, 0);
@@ -395,108 +462,132 @@ export function solveLayout(cam: PerspectiveCamera, W: number, H: number, oppone
     const piles: Rect = { x: middle.x - ppu * 1.62, y: pileTopPx, w: ppu * 3.24, h: centre.y + ppu * 0.96 - pileTopPx };
     const zone = boxOf([...ring, ...corners(piles)]);
 
-    /* rim: up the left edge, over the top, down the right edge */
-    const x0 = field.x + bw / 2;
-    const x1 = field.x + field.w - bw / 2;
-    const cx = (x0 + x1) / 2;
-    const rx = (x1 - x0) / 2;
-    const y0 = field.y + bh / 2;
-    const sideFloor = Math.min(field.y + field.h, portrait ? strip.y - gap : docks[0]!.y - gap) - bh / 2;
-    const scale = 0.98 * k;
-    const cy = Math.max(y0 + 1, Math.min(middle.y, sideFloor));
-    const ry = cy - y0;
-    const fanH = 1.55 * k * ppu * (portrait ? 0.7 : 0.8);
-    const fanW = row * k * ppu * far;
-    // Neighbours need room twice: for the badges on the rim, and for the cards on a tighter curve inside it.
-    const path: { x: number; y: number; ix: number; iy: number; ox: number; oy: number; s: number }[] = [];
-    const put = (x: number, y: number, ox: number, oy: number): void => {
-      const d = Math.min(((bw + fanW) / 2 + gap) / Math.max(1e-3, Math.abs(ox)), ((bh + fanH) / 2 + gap) / Math.max(1e-3, Math.abs(oy)));
-      const ix = x - ox * d;
-      const iy = y - oy * d;
-      const prev = path[path.length - 1];
-      const step = prev
-        ? Math.max(Math.abs(x - prev.x) / (bw + gap), Math.abs(y - prev.y) / (bh + gap), Math.abs(ix - prev.ix) / (fanW + gap), Math.abs(iy - prev.iy) / (fanH + gap))
-        : 0;
-      path.push({ x, y, ix, iy, ox, oy, s: prev ? prev.s + step : 0 });
-    };
-    for (let i = 0; i < 16; i++) put(x0, sideFloor + ((cy - sideFloor) * i) / 16, -1, 0);
-    const steep = 2 / bulge - 1;
-    for (let i = 0; i <= 96; i++) {
-      const a = Math.PI * (1 - i / 96);
-      const c = Math.cos(a);
-      const s = Math.sin(a);
-      const px = Math.sign(c) * Math.abs(c) ** bulge;
-      const py = Math.abs(s) ** bulge;
-      const gx = (Math.sign(px) * Math.abs(px) ** steep) / rx;
-      const gy = -(py ** steep) / Math.max(1, ry);
-      const g = Math.hypot(gx, gy) || 1;
-      put(cx + rx * px, cy - ry * py, gx / g, gy / g);
+    /* the table: its far edge lies right under the portraits at the top, its sides leave the wanted margin */
+    const e = (H / 2 - crown) / v.f;
+    const back = v.z + ((RAIL.high - v.y) * (v.cos + e * v.sin)) / (v.sin - e * v.cos);
+    const side = margin < 0 ? -0.05 : behind;
+    const half = reach / 2 - 2 - margin * (bw + pad + gap);
+    const deepest = Math.max(ringR + 0.9, -back - behind);
+    let across = half / ppu;
+    let table = { x: across, z: deepest };
+    const edge = (off: number, high: number, n: number, from = 0, to = Math.PI * 2): Pt[] =>
+      raysOf(n, from, to).map(([c, s]) => {
+        const l = Math.sqrt((c * table.z) ** 2 + (s * table.x) ** 2);
+        return project(v, c * table.x + ((c * table.z) / l) * off, high, -(s * table.z + ((s * table.x) / l) * off));
+      });
+    for (let i = 0; i < 3; i++) {
+      // Perspective makes the near half look wider: what counts is the widest place on the screen.
+      across = Math.max(ringR + 0.8, ((table.x + side) * half) / (Math.max(...edge(side, RAIL.high, 48).map((p) => p.x)) - W / 2) - side);
+      table = { x: across, z: Math.min(across * long, deepest) };
     }
-    for (let i = 1; i <= 16; i++) put(x1, cy + ((sideFloor - cy) * i) / 16, 1, 0);
-    const length = path[path.length - 1]!.s;
+    table.x = Math.min(table.z * (short ? 2.8 : crowd ? 2.3 : 1.9), across);
+    const { x, z } = table;
+    // Nothing found further on can make it better than this.
+    const value = worth({ avatar, zoom, held }, how, ppu, x, z);
+    if (value <= bar) return LOST;
+    const rail = edge(RAIL.wide, RAIL.high, 64);
+    const felt = edge(0, 0, 64);
+    const shut = over ? edge(behind, RAIL.high, 64) : rail;
 
-    const markAt = (at: number): { x: number; y: number; ox: number; oy: number } => {
-      const j = Math.max(1, path.findIndex((q) => q.s >= at));
-      const [p, q] = [path[j - 1]!, path[j]!];
-      const u = q.s > p.s ? (at - p.s) / (q.s - p.s) : 0;
-      const mix = (a: number, b: number): number => a + (b - a) * u;
-      return { x: mix(p.x, q.x), y: mix(p.y, q.y), ox: mix(p.ox, q.ox), oy: mix(p.oy, q.oy) };
-    };
-    const settle = (at: readonly number[]): SeatSpot[] => {
-    const marks = at.map(markAt);
-    const badges = relax(
-      marks.map((m) => ({ x: m.x - bw / 2, y: m.y - bh / 2, w: bw, h: bh })),
-      [...bars, ...docks, strip, zone],
-      field,
-      gap,
-    );
-
-    /* cards: on the inner side of the badge */
-    return badges.map((badge, i): SeatSpot => {
-      const m = marks[i]!;
-      const b = { x: badge.x + bw / 2, y: badge.y + bh / 2 };
-      const side = b.x < W * 0.46 ? -1 : 1;
-      let pos = ground(v, b.x - m.ox * bw, b.y - m.oy * bh + fanH / 2);
-      let yaw = 0;
-      let fan: Pt[] = [];
-      let hand = badge;
-      for (let step = 0; step < 6; step++) {
-        const toCentre = Math.atan2(-pos.x, -pos.z);
-        const away = Math.abs(toCentre) > Math.PI / 2 ? Math.sign(toCentre) * (Math.PI - Math.abs(toCentre)) : toCentre;
-        yaw = MathUtils.clamp(away * 0.62, -0.95, 0.95);
-        fan = fanAt(v, pos.x, pos.z, yaw, scale, row);
-        hand = boxOf(fan);
-        const d = Math.min((bw / 2 + hand.w / 2 + gap) / Math.max(1e-3, Math.abs(m.ox)), (bh / 2 + hand.h / 2 + gap) / Math.max(1e-3, Math.abs(m.oy)));
-        const foot = project(v, pos.x, 0, pos.z);
-        pos = ground(v, foot.x + b.x - m.ox * d - (hand.x + hand.w / 2), foot.y + b.y - m.oy * d - (hand.y + hand.h / 2));
-      }
-      fan = fanAt(v, pos.x, pos.z, yaw, scale, row);
-      return { pos: new Vector3(pos.x, 0, pos.z), yaw, scale, row, side, badge, fan, hand: boxOf(fan) };
+    /* places around it, from the lower left over the top to the lower right: a hand on the cloth, a portrait outside */
+    const spans = 120;
+    const [from, to] = [220 * RAD, -40 * RAD];
+    const kerbs = edge(behind, RAIL.high, spans + 1, from, to + (to - from) / spans);
+    const lowest = (portrait ? strip.y : docks[0]!.y) - 0.35 * held * ppu;
+    const rays = raysOf(spans, from, to);
+    // The table is the same on the left and on the right.
+    const leftOf = Array.from({ length: spans / 2 + 1 }, (_, i) => {
+      const [c, s] = rays[i]!;
+      const at = stand(v, table, c * x, -s * z, held);
+      return { ...at, low: project(v, at.x, 0, at.z).y > lowest };
     });
-    };
+    const around = kerbs.map((p, i) => {
+      const own = leftOf[Math.min(i, spans - i)]!;
+      const at = i <= spans / 2 ? own : { ...own, x: -own.x, yaw: -own.yaw };
+      if (at.low) return { ...at, badge: null };
+      const b = kerbs[Math.max(0, i - 1)]!;
+      const c = kerbs[Math.min(spans, i + 1)]!;
+      const l = Math.hypot(c.x - b.x, c.y - b.y);
+      const nx = (c.y - b.y) / l;
+      const ny = (b.x - c.x) / l;
+      const off = (Math.abs(nx) * bw) / 2 + (Math.abs(ny) * bh) / 2 + gap * 0.6;
+      const wx = p.x + nx * off - bw / 2;
+      const wy = p.y + ny * off - bh / 2;
+      const badge = { x: MathUtils.clamp(wx, field.x, field.x + field.w - bw), y: MathUtils.clamp(wy, field.y, field.y + field.h - bh), w: bw, h: bh };
+      const moved = Math.abs(badge.x - wx) + Math.abs(badge.y - wy) > 0.01;
+      const hits = moved && shut.some((q) => q.x > badge.x - 3 && q.x < badge.x + bw + 3 && q.y > badge.y - 3 && q.y < badge.y + bh + 3);
+      return { ...at, badge: hits || free.some((q) => bite(badge, q) > 0) ? null : badge };
+    });
+    const path: Place[] = [];
+    // Two or three rivals cannot be mixed up, however far their portraits are from their cards.
+    const stray = opponents <= 3 ? 48 : opponents <= 6 ? 20 : 11;
+    around.forEach((p, i) => {
+      if (p.low) return;
+      // Where a portrait cannot be right behind its hand, it is a little farther up the table.
+      let badge = p.badge;
+      for (let k = 1; !badge && k <= stray; k++) badge = (i < spans / 2 ? around[i + k] : around[i - k])?.badge ?? null;
+      if (badge) path.push({ x: p.x, z: p.z, yaw: p.yaw, bx: badge.x, by: badge.y });
+    });
+    if (path.length < 2) path.push(...[0, 1].map(() => ({ x: 0, z: -z * 0.7, yaw: 0, bx: W / 2 - bw / 2, by: field.y })));
+    // A few rivals sit across the table and at its sides. The more there are, the farther they come round.
+    const round = Math.min(120, 74 + (portrait ? 20 : 12) * Math.max(0, opponents - 3)) * RAD;
+    const upper = path.filter((p) => Math.abs(Math.atan2(-p.x, -p.z)) <= round);
 
-    // An even start, then neighbours that still touch move apart along the rim and take up the slack of the others.
-    const at = Array.from({ length: opponents }, (_, i) => ((i + 0.5) / opponents) * length);
-    let seats = settle(at);
-    for (let turn = 0; turn < 5; turn++) {
-      let tight = false;
-      for (let i = 0; i + 1 < opponents; i++) {
-        const [a, b] = [seats[i]!, seats[i + 1]!];
-        const deep = Math.max(bite(a.fan, b.fan), bite(a.badge, b.fan), bite(a.fan, b.badge));
-        if (deep <= 0.4) continue;
-        tight = true;
-        const push = (deep + 2) / (fanW + fanH);
-        at[i]! -= push;
-        at[i + 1]! += push;
+    /** As far from one another as they can be: `room` is 1 when neighbours just do not touch. */
+    const share = (list: readonly Place[]): { room: number; at: number[] } => {
+      const last = list.length - 1;
+      if (opponents <= 3) {
+        const at = opponents === 1 ? [last / 2] : opponents === 2 ? [0, last] : [0, last / 2, last];
+        const room = at.slice(1).map((i, k) => {
+          const [p, q] = [list[Math.floor(at[k]!)]!, list[Math.floor(i)]!];
+          return Math.min(Math.max(Math.abs(p.bx - q.bx) / (bw + gap), Math.abs(p.by - q.by) / (bh + gap)), Math.hypot(p.x - q.x, p.z - q.z) / (held * SPAN));
+        });
+        return { room: Math.min(9, ...room), at };
       }
-      if (!tight) break;
-      const even = 0.3 * (length / opponents);
-      at.forEach((v, i) => (at[i] = MathUtils.clamp(v, even, length - even)));
-      seats = settle(at);
-    }
+      const step = (room: number): number[] | null => {
+        const at = [0];
+        for (let i = 1; i <= last && at.length < opponents; i++) {
+          const [p, q] = [list[at[at.length - 1]!]!, list[i]!];
+          const clear = Math.abs(p.bx - q.bx) >= room * (bw + gap) || Math.abs(p.by - q.by) >= room * (bh + gap);
+          if (clear && (p.x - q.x) ** 2 + (p.z - q.z) ** 2 >= (room * held * SPAN) ** 2) at.push(i);
+        }
+        return at.length < opponents ? null : at;
+      };
+      let [no, yes] = [8, 0];
+      for (let i = 0; i < 12; i++) {
+        const mid = (no + yes) / 2;
+        if (step(mid)) yes = mid;
+        else no = mid;
+      }
+      const at = yes && step(yes);
+      if (!at) return { room: 0, at: Array.from({ length: opponents }, (_, i) => (i / (opponents - 1)) * last) };
+      return { room: yes, at: at.map((i, k) => (i + last - at[opponents - 1 - k]!) / 2) };
+    };
+    let list = upper.length > opponents * 2 ? upper : path;
+    let plan = share(list);
+    if (plan.room < 1 && list !== path) plan = share((list = path));
+    // Most of what is tried ends here: no need to look at it any closer.
+    if (plan.room < 1 && !sure) return { overlap: 1 + (1 - plan.room) * 1e3, value: -1e3 - (1 - plan.room) * 1e3 } as Tried;
+
+    const seats = plan.at.map((t): SeatSpot => {
+      const [p, q] = [list[Math.floor(t)]!, list[Math.ceil(t)]!];
+      const mix = (k: keyof Place): number => (p[k] + q[k]) / 2;
+      const badge = { x: mix('bx'), y: mix('by'), w: bw, h: bh };
+      let [hx, hz] = [mix('x'), mix('z')];
+      let seat = seatAt(v, hx, hz, mix('yaw'), held, badge);
+      // Cards stand up in front of the rail: across the table they may need a step back from the portrait behind them.
+      for (let k = 0; k < 6; k++) {
+        const deep = bite(badge, seat.fan);
+        if (!deep) break;
+        const less = Math.max(0.4, 1 - (deep + 1.5) / (Math.hypot(hx, hz) * ppu * 0.62));
+        [hx, hz] = [hx * less, hz * less];
+        seat = seatAt(v, hx, hz, facing(v, hx, hz), held, badge);
+      }
+      return seat;
+    });
 
     let overlap = 0;
-    const hit = (a: Rect | Pt[], b: Rect | Pt[], weight = 1): void => {
+    const hit = (a: Shape, b: Shape, weight = 1): void => {
       const d = bite(a, b);
       // Names and faces may not touch at all; card edges may brush.
       if (d > (weight >= 4 ? 0 : 0.4)) overlap += d * weight;
@@ -507,63 +598,122 @@ export function solveLayout(cam: PerspectiveCamera, W: number, H: number, oppone
         hit(s.fan, b);
       }
       hit(s.badge, zone, 6);
+      hit(s.badge, shut, 4);
+      if (nook) hit(s.badge, nook, 4);
       hit(s.fan, ring);
       hit(s.fan, handArea);
       overlap += Math.max(0, left + 1 - s.hand.x) + Math.max(0, s.hand.x + s.hand.w - right + 1) + Math.max(0, top + 1 - s.hand.y);
       seats.forEach((o, j) => {
-        hit(s.badge, o.fan, i === j ? 2 : 1.5);
+        if (bite(s.badge, o.hand)) hit(s.badge, o.fan, 4);
         if (j <= i) return;
         hit(s.badge, o.badge, 6);
-        hit(s.fan, o.fan);
+        if (bite(s.hand, o.hand)) hit(s.fan, o.fan);
       });
     });
-    overlap += Math.max(0, piles.y + piles.h - strip.y);
+    // Whose cards these are has to be obvious: another portrait may not be nearer to them.
+    const far = (s: SeatSpot, o: SeatSpot): number => Math.hypot(o.badge.x + bw / 2 - s.hand.x - s.hand.w / 2, o.badge.y + bh / 2 - s.hand.y - s.hand.h / 2);
+    const mixed = seats.filter((s) => seats.some((o) => o !== s && far(s, o) < far(s, s) + 2)).length;
+    overlap += Math.max(0, piles.y + piles.h - strip.y) + Math.max(0, 1 - plan.room) * 40;
 
     return {
-      W, H, safe, portrait, short, compact, ppu, avatar, shape, ringR, drawPos, discardPos, centre, seats, hand,
-      zone, ring, piles, strip, bars, docks, keys, stage: zone, drawer: field, overlap, view: v,
-    } as TableLayout & { view: View };
+      W, H, safe, portrait, short, compact, ppu, avatar, ringR, table, rail, felt, drawPos, discardPos, centre, seats, hand,
+      zone, ring, piles, strip, bars, docks, keys, stage: zone, drawer: field, overlap, value: overlap ? -1e3 - overlap : value - mixed * 0.4, view: v,
+    } as Tried;
   };
 
-  /* ---- grow faces, cards and the table in turns for as long as nothing touches ---- */
-  const least = phone && W < 360 ? 24 : short ? 26 : 28;
-  let best: TableLayout | null = null;
-  let score = -Infinity;
-  for (const bulge of [0.8, 0.62, 0.46, 0.34]) {
-    const size = { avatar: Math.min(cap, least), k: 0.5, zoom: 0.5 };
-    const full = { avatar: cap, k: 1, zoom: 1 };
-    const pace = { avatar: 1.07, k: 1.07, zoom: 1.05 };
-    let l = attempt(size.avatar, size.k, size.zoom, bulge);
-    // A window far too small for this many players: better tiny than on top of one another.
-    for (let tiny = 0; tiny < 4 && l.overlap > 0; tiny++) {
-      size.avatar *= 0.9;
-      size.k *= 0.86;
-      size.zoom *= 0.86;
-      l = attempt(size.avatar, size.k, size.zoom, bulge);
+  /* ---- a coarse look at every kind of table, then the best few are made as good as they get ---- */
+  const full: Size = { avatar: cap, zoom: 1, held: HELD.to };
+  const keys3 = ['held', 'avatar', 'zoom'] as const;
+  const tries: Try[] = [0, 0.4, 0.7, 1].flatMap((margin) => (opponents === 2 ? [1, 0.5] : [1]).map((crest) => ({ margin, crest, over: 0, long: portrait ? 1.3 : 9 })));
+  // Where every pixel counts, portraits may lie over the rail. Never over the cloth.
+  if (portrait) tries.push(...[0.4, 1].map((margin) => ({ margin, crest: 1, over: 0, long: 9 })));
+  if (compact) tries.push(...[-1, 0, 0.5, 1].map((margin) => ({ margin, crest: 1, over: 0.9, long: 9 })));
+  interface Found {
+    l: Tried;
+    size: Size;
+    how: Try;
+  }
+  /** Looks no further than needed to see that it is no better than `bar`. */
+  const weigh = (size: Size, how: Try, bar?: number): Found => ({ l: attempt(size, how, bar), size, how });
+  // The best of each kind of table, so that what follows does not all end in the same place. The most promising come first,
+  // and once three kinds are found that nothing left can beat, there is no need to look on.
+  const sizes = [1, 0.75, 0.5].flatMap((a) => [1, 0.7, 0.5, 0.35].flatMap((zoom) => [HELD.to, 0.6, 0.42].map((held): Size => ({ avatar: cap * a, zoom, held }))));
+  const hopes = tries.flatMap((how) => sizes.map((size) => ({ how, size, most: most(size, how) }))).sort((a, b) => b.most - a.most);
+  const best3 = new Map<Try, Found>();
+  let third = -Infinity;
+  for (const { how, size, most } of hopes) {
+    if (most <= third) break;
+    const one = weigh(size, how, Math.max(third, best3.get(how)?.l.value ?? -Infinity));
+    if (one.l.value <= (best3.get(how)?.l.value ?? -Infinity)) continue;
+    best3.set(how, one);
+    third = [...best3.values()].map((f) => f.l.value).sort((a, b) => b - a)[2] ?? -Infinity;
+  }
+  const found = [...best3.values()].sort((a, b) => b.l.value - a.l.value);
+  const climb = (one: Found): Found => {
+    let best = one;
+    for (let turn = 0, from: Found | null = null; from !== best && turn < 24; turn++) {
+      from = best;
+      const next = (size: Partial<Size>, how: Partial<Try> = {}): void => {
+        const other = weigh({ ...from!.size, ...size }, { ...from!.how, ...how }, best.l.value + 0.004);
+        if (other.l.value > best.l.value + 0.004) best = other;
+      };
+      const more = (key: keyof Size, by: number): Partial<Size> => ({ [key]: Math.min(full[key], from!.size[key] * by) });
+      for (const key of keys3) if (from.size[key] < full[key]) next(more(key, 1.07));
+      if (from.how.margin >= 0) for (const step of [-0.1, 0.1]) next({}, { margin: MathUtils.clamp(from.how.margin + step, 0, 1.1) });
+      if (from !== best) continue;
+      // Nothing can simply grow any more: a little less of one for more of another.
+      for (const less of keys3) for (const key of keys3) if (key !== less && from.size[key] < full[key]) next({ ...more(key, 1.07), [less]: from.size[less] / 1.05 });
     }
-    const open = new Set(['zoom', 'k', 'avatar'] as const);
-    while (open.size && l.overlap === 0) {
-      for (const key of [...open]) {
-        const next = { ...size, [key]: Math.min(full[key], size[key] * pace[key]) };
-        const bigger = size[key] < full[key] ? attempt(next.avatar, next.k, next.zoom, bulge) : null;
-        if (bigger?.overlap === 0) {
-          Object.assign(size, next);
-          l = bigger;
-        } else open.delete(key);
+    return best;
+  };
+  let best = found[0]!;
+  if (best.l.overlap) {
+    // A window far too small for this many players: better tiny than on top of one another. Faces and their cards give way last.
+    for (const how of tries) {
+      const size: Size = { avatar: Math.min(cap, phone && W < 360 ? 24 : 26), zoom: 0.5, held: HELD.from };
+      for (let tiny = 0; tiny < 14; tiny++) {
+        const one = weigh({ ...size }, how);
+        if (one.l.value > best.l.value) best = one;
+        if (!one.l.overlap) break;
+        if (tiny > 2) size.avatar *= 0.965;
+        size.zoom *= 0.93;
+        size.held *= 0.96;
       }
     }
-    const value = l.overlap ? -1e3 - l.overlap : Math.log(l.avatar) + Math.log(size.k * l.ppu) + 0.8 * Math.log(l.ppu) + bulge * 0.1;
-    if (value > score) {
-      score = value;
-      best = l;
-    }
+    if (!best.l.overlap) best = climb(best);
+  } else {
+    best = found.slice(0, 3).filter((f) => !f.l.overlap).map(climb).reduce((a, b) => (b.l.value > a.l.value ? b : a));
   }
-  const l = best as TableLayout & { view: View };
+  const l = best.l.overlap ? attempt(best.size, best.how, undefined, true) : best.l;
   aim(cam, l.view);
   l.stage = stageIn(l);
   l.drawer = drawerIn(l);
   return l;
 }
+
+/** A layout on its way, and how good it is. */
+type Tried = TableLayout & { view: View; value: number };
+interface Size {
+  avatar: number;
+  zoom: number;
+  held: number;
+}
+interface Try {
+  margin: number;
+  crest: number;
+  over: number;
+  long: number;
+}
+/** A place at the table: where the hand stands and which way it looks, and the corner of the portrait behind it. */
+interface Place {
+  x: number;
+  z: number;
+  yaw: number;
+  bx: number;
+  by: number;
+}
+/** From the middle of one full hand to the middle of the next, in card widths. */
+const SPAN = 4.25;
 
 function stageIn(l: TableLayout): Rect {
   const gap = 4;
@@ -591,9 +741,13 @@ function stageIn(l: TableLayout): Rect {
   return best;
 }
 
+/** The sticker drawer is of no use below this size. */
+const leastDrawer = (W: number, H: number): { w: number; h: number } => ({ w: Math.min(180, W * 0.57), h: Math.min(90, H * 0.26) });
+
 /** The roomiest box for the sticker drawer: beside the ring if there is width for it, otherwise over the table. */
 function drawerIn(l: TableLayout): Rect {
   const gap = 5;
+  const least = leastDrawer(l.W, l.H);
   const taken = [...l.bars, ...l.seats.map((s) => s.badge)];
   const y1 = l.strip.y - 2;
   const ys = [l.safe.t + gap, ...taken.map((r) => r.y + r.h + gap)];
@@ -606,7 +760,7 @@ function drawerIn(l: TableLayout): Rect {
       for (const y of ys) {
         for (const x1 of x1s) {
           const r = { x, y, w: Math.min(490, x1 - x), h: Math.min(330, y1 - y) };
-          if (r.w < (beside ? 236 : 180) || r.h < 90) continue;
+          if (r.w < (beside ? 236 : least.w) || r.h < least.h) continue;
           // Hung from the right, under the button that opens it.
           r.x = x1 - r.w;
           if (taken.some((t) => bite(r, t) > 0)) continue;
@@ -646,57 +800,73 @@ export interface HandPlan {
 /** Fits any number of cards in the hand box: tighter spacing first, then a second or third row. */
 export function planHand(box: HandBox, count: number, W: number): HandPlan {
   if (count === 0) return { slots: [], cardW: 0, cardH: box.cardH, rows: 0, top: box.bottom };
-  const avail = box.x1 - box.x0;
   const rowStep = 0.44;
-  let pick = { rows: 1, h: box.cardH, w: (box.cardH * 2) / 3, strip: 0 };
+  let pick: { rows: number; h: number; w: number; arc: Arc } | null = null;
   for (let rows = 1; rows <= box.maxRows; rows++) {
     const h = Math.min(box.cardH, box.budget / (1 + (rows - 1) * rowStep));
     const w = (h * CARD_W) / CARD_H;
-    const per = Math.ceil(count / rows);
-    const strip = per > 1 ? Math.min(w * 0.66, (avail - w) / (per - 1)) : w;
-    if (rows === 1 || strip > pick.strip) pick = { rows, h, w, strip };
-    if (strip >= box.minStrip) break;
+    const arc = arcOf(Math.ceil(count / rows), w, h, box);
+    if (!pick || arc.strip > pick.arc.strip) pick = { rows, h, w, arc };
+    if (arc.strip >= box.minStrip) break;
   }
-  const { rows, h, w, strip } = pick;
+  const { rows, h, w } = pick!;
   const cx = (box.x0 + box.x1) / 2;
   const slots: HandSlot[] = [];
   const base = Math.floor(count / rows);
   const extra = count % rows;
   for (let r = 0; r < rows; r++) {
     const n = base + (r < extra ? 1 : 0);
-    const step = n > 1 ? Math.min(strip, (avail - w) / (n - 1)) : 0;
-    const curve = rows === 1 ? Math.min(1, 8 / n) : 0.15;
+    const { half, radius, strip } = arcOf(n, w, h, box);
+    const y = box.bottom - h / 2 - (rows - 1 - r) * h * rowStep - Math.min(h * 0.04, box.budget - h * (1 + (rows - 1) * rowStep));
     for (let i = 0; i < n; i++) {
-      const u = n > 1 ? i / (n - 1) - 0.5 : 0;
-      const x = cx + (i - (n - 1) / 2) * step;
-      const drop = u * u * 4 * h * 0.045 * curve;
-      slots.push({
-        x: Math.max(w / 2 + 3, Math.min(W - w / 2 - 3, x)),
-        y: box.bottom - h / 2 - (rows - 1 - r) * h * rowStep - h * 0.045 * curve + drop,
-        w,
-        angle: -u * 0.2 * curve * Math.min(1, n / 5),
-        row: r,
-        strip: i === n - 1 ? w : step,
-      });
+      const lean = n > 1 ? ((i / (n - 1)) * 2 - 1) * half : 0;
+      const x = cx + radius * Math.sin(lean);
+      slots.push({ x: Math.max(w / 2 + 3, Math.min(W - w / 2 - 3, x)), y: y + radius * (1 - Math.cos(lean)), w, angle: -lean, row: r, strip: i === n - 1 ? w : strip });
     }
   }
   return { slots, cardW: w, cardH: h, rows, top: box.bottom - h * (1 + (rows - 1) * rowStep) };
 }
 
+interface Arc {
+  /** Angle from the middle to the outermost card, and distance to the grip far below the screen. */
+  half: number;
+  radius: number;
+  /** Between two neighbours, along the arc. */
+  strip: number;
+}
+
+/** The most one card leans away from its neighbour, and how much of its height the outermost card may sink. */
+const TILT = 0.085;
+const SINK = 0.28;
+
+/** A row of `n` cards as a fan: the more cards, the wider it opens, until the box is full. Then the cards move closer. */
+function arcOf(n: number, w: number, h: number, box: HandBox): Arc {
+  if (n < 2) return { half: 0, radius: 0, strip: w };
+  let half = Math.min(box.arc, ((n - 1) / 2) * TILT);
+  for (let turn = 0; ; turn++) {
+    // A leaning card is wider than an upright one.
+    const room = (box.x1 - box.x0 - w * Math.cos(half) - h * Math.sin(half)) / 2;
+    const wide = Math.min(room, (w * 0.33 * Math.sin(half)) / Math.sin(half / (n - 1)));
+    const sunk = 2 * Math.atan((h * SINK) / wide);
+    if (half <= sunk || turn > 3) {
+      const radius = wide / Math.sin(half);
+      return { half, radius, strip: 2 * radius * Math.sin(half / (n - 1)) };
+    }
+    half = sunk;
+  }
+}
+
 /** Which card is under the pointer. Later cards lie on top; front rows cover back rows. */
 export function pickHand(plan: HandPlan, x: number, y: number, slack = 10): number {
   for (let row = plan.rows - 1; row >= 0; row--) {
-    let best = -1;
     for (let i = plan.slots.length - 1; i >= 0; i--) {
       const s = plan.slots[i]!;
       if (s.row !== row) continue;
-      if (y < s.y - plan.cardH / 2 - slack || y > s.y + plan.cardH / 2 + slack * 3) continue;
-      if (x >= s.x - s.w / 2 && x <= s.x + s.w / 2) {
-        best = i;
-        break;
-      }
+      // Into the card's own frame: a leaning card is touched where it is drawn.
+      const [dx, dy, c, n] = [x - s.x, y - s.y, Math.cos(s.angle), Math.sin(s.angle)];
+      const [u, v] = [dx * c - dy * n, dx * n + dy * c];
+      if (Math.abs(u) <= s.w / 2 && v >= -plan.cardH / 2 - slack && v <= plan.cardH / 2 + slack * 3) return i;
     }
-    if (best >= 0) return best;
   }
   return -1;
 }

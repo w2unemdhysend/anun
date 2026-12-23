@@ -21,8 +21,8 @@ import type { Theme } from './palette';
 import { MIRROR_LAYER } from './surface';
 
 /**
- * What moves in the air of a table: petals, voxels, embers, stones among stars, rain. Everything is one instanced draw
- * call whose motion lives in the vertex shader, so it costs the processor nothing. A world exists only while its table is
+ * What moves in the air of a table: petals, voxels, embers, stones among stars, or a few motes of light (rain has a file of
+ * its own). Everything is one instanced draw call whose motion lives in the vertex shader, so it costs the processor nothing. A world exists only while its table is
  * shown and the preset has room for it.
  */
 type Air = NonNullable<Theme['air']>;
@@ -100,6 +100,20 @@ const KINDS: Record<Air, Kind> = {
       vec3 c = mix(uB * (0.5 + 0.7 * max(n.y, 0.0) + 0.3 * abs(n.x)), neon * (0.7 + 0.5 * uGlowK), wire); float alpha = 1.0;`,
     colors: ['#ff4fb4', '#241a52'],
   },
+  motes: {
+    shape: () => new PlaneGeometry(1, 1),
+    many: 1.3,
+    blend: 'light',
+    // Around the rim, never over the piles: low above the rail and a little beyond it.
+    move: `float a = s.x * 6.2832; float ring = 1.12 + s.y * s.y * 0.9;
+      vec3 at = vec3(cos(a) * uExtent.x * ring, 0.1 + s.z * 1.9 + sin(t * 0.4 + s.w * 20.0) * 0.35, sin(a) * uExtent.y * ring);
+      at.xz += vec2(sin(t * 0.16 + s.z * 30.0), cos(t * 0.13 + s.x * 30.0)) * 0.45;
+      vec3 turn = vec3(0.0);
+      float size = 0.09 + s.w * s.w * 0.3;`,
+    paint: 'float d = max(1.0 - length(q.xy) * 2.0, 0.0); d *= d; vec3 c = mix(uTint, uA, 0.35 + 0.4 * d); float alpha = d * (0.2 + 0.1 * sin(uT * 1.3 + vS.x * 60.0));',
+    colors: ['#ffe2b0', '#ffffff'],
+    rich: { paint: 'float d = texture2D(uMap, vUv).r; vec3 c = mix(uTint, uA, 0.35 + 0.4 * d); float alpha = d * (0.26 + 0.12 * sin(uT * 1.3 + vS.x * 60.0));' },
+  },
   embers: {
     shape: () => new PlaneGeometry(1, 1),
     many: 2.4,
@@ -122,18 +136,6 @@ const KINDS: Record<Air, Kind> = {
       float size = 0.1 + s.w * s.w * 0.46;`,
     paint: 'float rim = pow(1.0 - abs(n.z), 1.6); vec3 c = mix(uB, uTint, 0.25) * (0.35 + 0.7 * max(n.y, 0.0)) + mix(uA, uTint, 0.5) * rim * (0.3 + 0.6 * uGlowK); float alpha = 1.0;',
     colors: ['#a7e8ff', '#5b5f8a'],
-  },
-  drops: {
-    shape: () => new PlaneGeometry(0.05, 1),
-    many: 1.6,
-    blend: 'light',
-    move: `${AROUND}
-      float life = fract(t * (0.34 + s.w * 0.2) + s.z);
-      vec3 at = home * 1.05 + vec3(0.0, 7.5 * (1.0 - life), 0.0);
-      vec3 turn = vec3(0.0);
-      float size = 0.5 + s.w * 0.5;`,
-    paint: 'vec3 c = mix(uA, uB, 0.4); float alpha = 0.22 * smoothstep(0.5, 0.0, abs(q.y)) * (0.5 + 0.5 * uGlowK);',
-    colors: ['#8fb4d8', '#ffd9a8'],
   },
 };
 
@@ -207,8 +209,11 @@ export class World {
           void main() {
             vec4 s = iSeed; float t = uT; vS = s; q = position; ${rich ? 'vUv = uv;' : ''}
             ${kind.move}
-            // Solid pieces make room for the cards: anything that would be seen in front of the field or a rival's hand shrinks away.
-            ${flat ? '' : 'vec2 seen = cameraPosition.xz + (at.xz - cameraPosition.xz) * cameraPosition.y / (abs(cameraPosition.y - at.y) < 0.5 ? 0.5 : cameraPosition.y - at.y); size *= smoothstep(1.24, 1.5, length(seen / uExtent));'}
+            // Everything makes room for the cards: what would be seen in front of the field or a rival's hand shrinks away.
+            // Hands stand up behind the rail, so the higher a solid piece floats, the farther out it has to keep. Light may come nearer.
+            vec2 seen = cameraPosition.xz + (at.xz - cameraPosition.xz) * cameraPosition.y / (abs(cameraPosition.y - at.y) < 0.5 ? 0.5 : cameraPosition.y - at.y);
+            float keep = ${flat ? '0.86' : 'clamp(0.8 + at.y * 0.5, 1.24, 2.2)'};
+            size *= smoothstep(keep, keep + 0.26, length(seen / uExtent));
             ${flat ? 'vec4 mv = viewMatrix * vec4(at, 1.0); mv.xy += position.xy * size; n = vec3(0.0, 0.0, 1.0);' : 'mat3 m = spin(turn); n = normalize(m * normal); vec4 mv = viewMatrix * vec4(at + m * position * size, 1.0);'}
             gl_Position = projectionMatrix * mv;
           }`,

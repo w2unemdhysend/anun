@@ -38,6 +38,8 @@ interface Grade {
   props: 0 | 1 | 2;
   /** Real lamps on top of the fixed studio light: first the one that follows the colour in play, then candles and lanterns. */
   lamps: 0 | 1 | 2 | 4;
+  /** Longest side of the grid on which rain makes waves in the puddles of the terrace. 0 draws painted rings instead. */
+  waves: 0 | 512 | 1024;
   /** Ribbons behind flying cards, at most this many at once. */
   trails: number;
   /** Shadow map side in pixels. Soft painted spots lie under the cards on every preset. */
@@ -61,11 +63,11 @@ export interface Plan extends Knobs, Grade {
 }
 
 const TABLE: Record<Tier, Knobs & Grade> = {
-  lite: { scale: 0.75, fps: 30, mirror: 'off', ambience: 'off', glass: false, detail: 0, tex: 0, coat: false, bloom: 'off', props: 0, lamps: 0, trails: 0, shadow: 0, cell: 192, stickers: 8, fan: 6, pool: 10, solid: true },
-  low: { scale: 1, fps: 60, mirror: 'off', ambience: 'reduced', glass: false, detail: 1, tex: 0, coat: false, bloom: 'off', props: 0, lamps: 0, trails: 2, shadow: 0, cell: 256, stickers: 15, fan: 99, pool: 275, solid: true },
-  balanced: { scale: 1.25, fps: 60, mirror: 'off', ambience: 'reduced', glass: false, detail: 2, tex: 512, coat: false, bloom: 'off', props: 1, lamps: 1, trails: 4, shadow: 0, cell: 256, stickers: 22, fan: 99, pool: 550, solid: false },
-  high: { scale: 1.5, fps: 'max', mirror: 'simple', ambience: 'full', glass: true, detail: 2, tex: 1024, coat: true, bloom: 'half', props: 2, lamps: 2, trails: 8, shadow: 2048, cell: 384, stickers: 26, fan: 99, pool: 825, solid: false },
-  ultra: { scale: 'native', fps: 'max', mirror: 'full', ambience: 'full', glass: true, detail: 2, tex: 1024, coat: true, bloom: 'full', props: 2, lamps: 4, trails: 14, shadow: 2048, cell: 512, stickers: 30, fan: 99, pool: 1100, solid: false },
+  lite: { scale: 0.75, fps: 30, mirror: 'off', ambience: 'off', glass: false, detail: 0, tex: 0, coat: false, bloom: 'off', props: 0, lamps: 0, waves: 0, trails: 0, shadow: 0, cell: 192, stickers: 8, fan: 12, pool: 10, solid: true },
+  low: { scale: 1, fps: 60, mirror: 'off', ambience: 'reduced', glass: false, detail: 1, tex: 0, coat: false, bloom: 'off', props: 0, lamps: 0, waves: 0, trails: 2, shadow: 0, cell: 256, stickers: 15, fan: 99, pool: 275, solid: true },
+  balanced: { scale: 1.25, fps: 60, mirror: 'off', ambience: 'reduced', glass: false, detail: 2, tex: 512, coat: false, bloom: 'off', props: 1, lamps: 1, waves: 0, trails: 4, shadow: 0, cell: 256, stickers: 22, fan: 99, pool: 550, solid: false },
+  high: { scale: 1.5, fps: 'max', mirror: 'simple', ambience: 'full', glass: true, detail: 2, tex: 1024, coat: true, bloom: 'half', props: 2, lamps: 2, waves: 512, trails: 8, shadow: 2048, cell: 384, stickers: 26, fan: 99, pool: 825, solid: false },
+  ultra: { scale: 'native', fps: 'max', mirror: 'full', ambience: 'full', glass: true, detail: 2, tex: 1024, coat: true, bloom: 'full', props: 2, lamps: 4, waves: 1024, trails: 14, shadow: 2048, cell: 512, stickers: 30, fan: 99, pool: 1100, solid: false },
 };
 
 /** Size of every pool at full ambience. */
@@ -107,7 +109,7 @@ export function planOf(p: Perf, guess: Tier): Plan {
   const all = { ...TABLE[tier], ...(p.preset === 'custom' ? p.over : {}) };
   const particles = { off: FEW, reduced: Math.min(all.pool, FULL_PARTICLES / 2), full: Math.max(all.pool, FULL_PARTICLES * 0.75) }[all.ambience];
   const shards = all.ambience === 'off' ? 0 : Math.round((FULL_SHARDS * particles) / FULL_PARTICLES);
-  return { ...all, tier, solid: all.solid && !all.glass, particles, shards };
+  return { ...all, tier, solid: all.solid && !all.glass, particles, shards, waves: shards ? all.waves : 0 };
 }
 
 export const pick = (p: Perf, preset: Exclude<Preset, 'custom'>): Perf => ({ ...FRESH, preset, meter: p.meter, dynamic: p.dynamic });

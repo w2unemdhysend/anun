@@ -172,14 +172,17 @@ const BODIES: Partial<Record<VfxId, Body>> = {
 
 type Recipe = Omit<Burst, 'at' | 'count' | 'colors'>;
 
-/** The classic answers with splinters alone: the wave that repaints the table is its picture. */
+/**
+ * The classic answers with soft sparks alone: the wave that repaints the table is its picture. They rise from the ring
+ * around the piles and fly outwards, so nothing ever covers the card that was just played.
+ */
 const CLASSIC: Record<Moment, readonly Recipe[]> = {
-  play: [{ sprite: 'shard', speed: 4, up: 0.7, size: 0.11, life: 0.7 }],
-  color: [{ sprite: 'streak', speed: 13, up: 0.12, gravity: 2, size: 0.26, life: 0.75, drag: 2.2 }, { sprite: 'shard', speed: 7, up: 0.9, size: 0.17, life: 1.1, light: 0.4 }],
-  stack: [{ sprite: 'streak', speed: 7, up: 0.8, size: 0.2, life: 0.6 }],
-  skip: [{ sprite: 'shard', speed: 4.5, size: 0.13, life: 0.7 }],
+  play: [{ sprite: 'dot', speed: 2.4, up: 0.8, gravity: 2.4, size: 0.13, life: 0.8, faint: 0.5, rim: true }],
+  color: [{ sprite: 'streak', speed: 13, up: 0.12, gravity: 2, size: 0.26, life: 0.75, drag: 2.2, rim: true }, { sprite: 'dot', speed: 4.5, up: 0.9, gravity: 3, size: 0.17, life: 1.1, faint: 0.55, rim: true }],
+  stack: [{ sprite: 'streak', speed: 7, up: 0.8, size: 0.2, life: 0.6, rim: true }],
+  skip: [{ sprite: 'dot', speed: 3, up: 0.8, gravity: 2.4, size: 0.15, life: 0.8, faint: 0.6, radius: 0.6 }],
   reverse: [{ sprite: 'streak', speed: 3.5, up: 0.4, size: 0.2, life: 0.55, rim: true }],
-  call: [{ sprite: 'star', speed: 8, up: 0.8, size: 0.2, life: 1 }],
+  call: [{ sprite: 'star', speed: 8, up: 0.8, size: 0.2, life: 1, rim: true }],
 };
 
 /** Loose pieces of every other style: a main burst and what follows it. */
@@ -226,7 +229,7 @@ export class Vfx {
     const from = at.clone().setY(moment === 'call' ? 0.9 : 0.15);
     const small = moment === 'play' || moment === 'skip';
     if (this.style === 'shockwave') {
-      CLASSIC[moment].forEach((b, i) => this.particles.emit({ at: from, count: i ? Math.round(count * 0.45) : count, colors, ...b, ...(b.rim && { radius: ring }) }));
+      CLASSIC[moment].forEach((b, i) => this.particles.emit({ at: from, count: i ? Math.round(count * 0.45) : count, colors, ...b, ...(b.rim && { at: new Vector3(0, from.y, 0), radius: ring }) }));
       return;
     }
     const [main, rest] = PIECES[this.style];

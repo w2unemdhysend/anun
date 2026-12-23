@@ -1,6 +1,7 @@
 import { sfx } from '../audio/sfx';
 import { patch, settings, t } from '../app/settings';
 import { layout, screen } from '../app/state';
+import { HIGHLIGHTS } from '../scene/highlight';
 import { Switch, ThemePicker } from './bits';
 import { Icon } from './icons';
 
@@ -31,10 +32,10 @@ function peek(e: PointerEvent): void {
   for (const type of ['pointerup', 'pointercancel', 'blur'] as const) window.addEventListener(type, end);
 }
 
-/** Glow slider and Eye-Comfort switch: in Settings and in the in-game menu. */
+/** Glow of the table, light around playable cards, and Eye-Comfort: in Settings and in the in-game menu. */
 export const LightControls = () => {
   const tr = t.value.settings;
-  const { glow, comfort } = settings.value;
+  const { glow, cardGlow, comfort } = settings.value;
   const pct = Math.round(glow * 100);
   return (
     <section class="lights" aria-label={tr.light} style={{ '--v': glow }}>
@@ -62,6 +63,29 @@ export const LightControls = () => {
           onChange={() => sfx.toggle(true)}
         />
         <small>{comfort ? tr.comfortGlow : tr.glowHint}</small>
+      </div>
+      <div class="lights-card" title={tr.cardGlowHint}>
+        <Icon name="cardglow" size={30} />
+        <b id="card-glow-name">{tr.cardGlow}</b>
+        <div class="pips" role="radiogroup" aria-labelledby="card-glow-name">
+          {HIGHLIGHTS.map((h) => (
+            <button
+              key={h}
+              type="button"
+              role="radio"
+              aria-checked={cardGlow === h}
+              class={cardGlow === h ? 'on' : ''}
+              title={tr.cardGlows[h].tip}
+              onClick={() => {
+                sfx.toggle(h !== 'off');
+                patch({ cardGlow: h });
+              }}
+            >
+              {tr.cardGlows[h].name}
+            </button>
+          ))}
+        </div>
+        <small>{tr.cardGlowHint}</small>
       </div>
       <div class={`lights-calm ${comfort ? 'on' : ''}`} title={tr.comfortHint}>
         <Icon name="calm" size={34} />

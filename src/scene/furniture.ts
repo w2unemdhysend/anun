@@ -14,6 +14,7 @@ import {
   ShaderMaterial,
   SphereGeometry,
   Vector2,
+  Vector3,
   type Material,
   type Texture,
 } from 'three';
@@ -22,6 +23,7 @@ import type { Board, Finish } from './boards';
 import { light } from './light';
 import { toneOf } from './synth';
 import type { Shelf } from './textures';
+import { soak } from './wet';
 
 /** The table itself: rail, trims, brackets, studs, the strip of light, the body underneath and the floor it stands on. */
 
@@ -187,18 +189,23 @@ function ground(board: Board, kit: Kit): Mesh | null {
   const uv = g.getAttribute('uv');
   for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / f.tile, p.getZ(i) / f.tile);
   const m = finish(f, kit) as MeshStandardMaterial | MeshLambertMaterial;
+  const wetGround = f.art === 'wet';
   const before = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => {
     before.call(m, s, r);
-    Object.assign(s.uniforms, { uExtent: kit.uniforms.uExtent, uFlow: kit.uniforms.uFlow, bLine: kit.uniforms.bLine }, { uGlowK: light.uGlowK, uHdr: light.uHdr });
+    Object.assign(s.uniforms, { uHaze: { value: new Color(board.haze) }, uExtent: kit.uniforms.uExtent, uFlow: kit.uniforms.uFlow, bLine: kit.uniforms.bLine }, { uGlowK: light.uGlowK, uHdr: light.uHdr });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position.xz;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vAt; uniform vec2 uExtent; uniform vec3 bLine; uniform float uFlow, uGlowK, uHdr;')
+      .replace('#include <common>', '#include <common>\nvarying vec2 vAt; uniform vec2 uExtent; uniform vec3 bLine, uHaze; uniform float uFlow, uGlowK, uHdr;')
       .replace(
         '#include <opaque_fragment>',
         `float away = length(vAt / (uExtent + vec2(0.7)));
-        float pool = exp(-pow(max(away - 1.0, 0.0) * 1.05, 1.5)) * (0.12 + 0.88 * smoothstep(0.72, 1.3, away));
-        outgoingLight *= pool;
+        float pool = exp(-pow(max(away - 1.0, 0.0) * ${wetGround ? 0.62 : 1.05}, 1.5)) * (0.12 + 0.88 * smoothstep(0.72, ${wetGround ? 1.12 : 1.3}, away));
+        // The floor itself goes on into the dark behind the table and never ends in plain black.
+        outgoingLight *= max(pool, 0.1);
+        // Where the lamps no longer reach, the air itself is faintly lit: thickest just behind the table, thinner far off.
+        float air = max(away - 1.0, 0.0);
+        outgoingLight += uHaze * smoothstep(0.0, 0.9, air) * (0.75 + 0.75 * exp(-air * air * 0.12));
         ${
           f.art === 'grid'
             ? `vec2 g = vec2(vAt.x, vAt.y - uFlow * 0.9) * 0.62;
@@ -211,13 +218,42 @@ function ground(board: Board, kit: Kit): Mesh | null {
         }
         #include <opaque_fragment>`,
       );
+    if (wetGround) soak(s, !kit.plan.tex, kit.plan.waves > 0);
   };
-  m.customProgramCacheKey = () => `floor-${f.art ?? ''}-${f.rough ? 1 : 0}`;
+  m.customProgramCacheKey = () => `floor-${f.art ?? ''}-${f.rough ? 1 : 0}-${kit.plan.waves > 0}`;
   const mesh = new Mesh(g, m);
   mesh.position.y = -f.drop;
   mesh.receiveShadow = true;
   mesh.renderOrder = 2;
   return mesh;
+}
+
+/** Lights let into the outer shoulder of the rail: a flat brass frame with warm glass in it. Nothing stands up from the table. */
+export function sconces(board: Board, oval: Oval, kit: Kit, n: number): { parts: Mesh[]; at: Vector3[] } {
+  const { rail, trim } = board;
+  const outline = railProfile(rail, true);
+  // From just past the top of the rail to where it turns down.
+  const from = outline.findIndex(([o]) => o > rail.wide * 0.52);
+  const shoulder = outline.slice(from, outline.length - 2);
+  const spots = Array.from({ length: n }, (_, i) => (i / n) * Math.PI * 2);
+  const arcs = (half: number, shift = 0): (readonly [number, number])[] =>
+    spots.map((a) => {
+      const unit = 1 / Math.hypot(Math.sin(a) * oval.x, Math.cos(a) * oval.z);
+      return [a + (shift - half) * unit, a + (shift + half) * unit] as const;
+    });
+  const last = shoulder.length - 1;
+  // A frame has a slope on both sides, so its edges catch the light.
+  const raised = (part: Profile, by: number): Profile => [part[0]!, ...around(part, by).slice(1, -1), part[part.length - 1]!];
+  // Dull and dark: a frame that caught the lamps would shine brighter than the light it holds.
+  const gold = metal(`#${new Color(trim.color).multiplyScalar(0.42).getHexString()}`, Math.min(0.7, trim.rough + 0.24), kit, 0.7);
+  const parts = [
+    new Mesh(sweep(raised(shoulder.slice(0, 3), 0.018), oval, 0, 1, arcs(0.5)), gold),
+    new Mesh(sweep(raised(shoulder.slice(last - 2), 0.018), oval, 0, 1, arcs(0.5)), gold),
+    new Mesh(sweep(around(shoulder, 0.016), oval, 0, 1, [...arcs(0.05, -0.47), ...arcs(0.05, 0.47)]), gold),
+    new Mesh(sweep(around(shoulder.slice(1, last), 0.006), oval, 0, 1, arcs(0.43)), lit({ value: new Color('#ff9a3c') }, 0.34, 0.3)),
+  ];
+  const mid = shoulder[last >> 1]!;
+  return { parts, at: spots.map((a) => { const [x, z] = onRail(oval, a, mid[0]); return new Vector3(x, mid[1], z); }) };
 }
 
 /** Builds everything for one size of table. The caller disposes of the group with `clear`. */

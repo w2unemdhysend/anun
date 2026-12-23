@@ -7,8 +7,11 @@ import {
   Fog,
   InstancedBufferAttribute,
   InstancedMesh,
+  Mesh,
+  MeshStandardMaterial,
   NoToneMapping,
   OneFactor,
+  OneMinusSrcAlphaFactor,
   OneMinusSrcColorFactor,
   PCFShadowMap,
   PerspectiveCamera,
@@ -16,9 +19,11 @@ import {
   Quaternion,
   Scene,
   ShaderMaterial,
+  SrcAlphaFactor,
   SRGBColorSpace,
   Vector3,
   WebGLRenderer,
+  ZeroFactor,
   type Texture,
 } from 'three';
 import { faceIndex } from '../games/anun/engine';
@@ -29,11 +34,15 @@ import { backCell, drawAtlas } from './cardArt';
 import { fontsReady } from './cardInk';
 import { atlasTexture, Card3D, CardLayer, cardMaterial, cardUniforms, THICK, type CardMaterial, type Flight } from './cardMesh';
 import { Diorama } from './diorama';
-import { Callout, ContactShade, Particles, Shards, TurnRing } from './effects';
+import { Callout, ContactShade, Particles, TurnRing } from './effects';
+import { hold, sliceOf, splayOf } from './fan';
 import { Film } from './film';
-import { CARD_H, CARD_W, LEAN, NO_INSET, pickHand, planHand, solveLayout, type HandPlan, type Inset, type TableLayout } from './layout';
+import { HandLight, handUniforms, sceneLight } from './handLight';
+import type { Highlight } from './highlight';
+import { CARD_H, CARD_W, NO_INSET, pickHand, planHand, solveLayout, type HandPlan, type HandSlot, type Inset, type TableLayout } from './layout';
 import { COVER, EXPOSURE, HDR, light } from './light';
 import { SUITS, THEME, type BackId, type SkinId, type ThemeId } from './palette';
+import { Rain } from './rain';
 import { MOODS, Reaction, type Mood } from './reaction';
 import { Rig } from './rig';
 import { showOf, type Show } from './show';
@@ -44,6 +53,7 @@ import { Shelf } from './textures';
 import { Trails } from './trails';
 import { Vfx, type Moment } from './vfx';
 import { World } from './worlds';
+import { freeSpots } from './yard';
 import type { VfxId } from '../profile/design';
 
 export interface Look {
@@ -68,9 +78,21 @@ const TURN = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI);
 const Y = new Vector3(0, 1, 0);
 const Z = new Vector3(0, 0, 1);
 const TILT = new Quaternion();
+const POSE = new Quaternion();
+const BACK = new Quaternion();
 const AXIS = new Vector3();
 const EYE = new Vector3();
 const CENTRE = new Vector3();
+
+/** Shadow painted over the picture. It leaves the mark of print alone, by which the film knows cards (see cardMesh.ts). */
+const PAINT = { transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor } as const;
+
+/** Where a hand is held, and how. */
+class Grip {
+  readonly at = new Vector3();
+  readonly base = new Quaternion();
+  stir = 0;
+}
 
 export const ease = {
   linear: (u: number) => u,
@@ -108,6 +130,12 @@ const DISCARD_LIMIT = 20;
 const REST = 0.15;
 /** Depth between two resting neighbours of the big hand, as a share of its nearness scale. */
 const NEAR_STEP = 0.0011;
+/** A wide hand is cupped: every card turns a little towards its owner, by this share of its lean. */
+const CUP = 0.3;
+/** The own hand leans back a little, like cards somebody really holds. The chosen card stands up straighter. */
+const PITCH = 0.2;
+/** How far the hand turns after the pointer. */
+const SWING = 0.045;
 
 export class Arena {
   readonly renderer: WebGLRenderer;
@@ -116,9 +144,9 @@ export class Arena {
   readonly surface = new TableSurface();
   readonly ring = new TurnRing();
   readonly particles = new Particles();
-  readonly shards = new Shards();
   readonly callout = new Callout();
   private readonly world = new World(this.scene, this.surface.uniforms.uExtent!);
+  private readonly rain = new Rain(this.scene, this.surface.uniforms.uExtent!, this.surface.uniforms.uRes!, this.surface.uniforms.bLine!);
   private readonly vfx = new Vfx(this.scene, this.particles);
   readonly reaction: Reaction;
   private readonly baseCam = new PerspectiveCamera();
@@ -132,8 +160,15 @@ export class Arena {
   private readonly handCards: CardLayer;
   private readonly halo: InstancedMesh;
   private readonly handShade: InstancedMesh;
-  private readonly contact = new ContactShade();
+  private readonly handGround: Mesh;
+  private readonly contact = new ContactShade(this.surface.uniforms.uExtent!);
   private cards: CardMaterial = cardMaterial(true);
+  /** The same cards in the player's own hand, lit by the table. */
+  private held: CardMaterial = cardMaterial(true, false, true);
+  private readonly handLight = new HandLight();
+  private highlight: Highlight = 'subtle';
+  /** The colour in play, or null. */
+  private suit: number | null = null;
   /** The neutral room cards reflect, and the room of this table. */
   private studio: Texture | null = null;
   private room: { key: string; map: Texture } | null = null;
@@ -154,6 +189,8 @@ export class Arena {
   pile: Card3D[] = [];
   discard: Card3D[] = [];
   private loose = new Set<Card3D>();
+  /** Every hand as one thing around its grip: how it stands, and how much it still gives after a card came or went. */
+  private readonly grips: Grip[] = [];
   private backs: number[] = [54];
   private readonly recycled: Card3D[] = [];
 
@@ -205,17 +242,17 @@ export class Arena {
     this.renderer.autoClear = true;
 
     this.tableCards = new CardLayer(this.cards, 300);
-    this.handCards = new CardLayer(this.cards, 230);
+    this.handCards = new CardLayer(this.held, 230);
     this.tableCards.mesh.castShadow = true;
     this.tableCards.mesh.receiveShadow = true;
     this.tableCards.mesh.layers.enable(MIRROR_LAYER);
     this.halo = this.makeHalo();
     this.handShade = this.makeHandShade();
+    this.handGround = this.makeHandGround();
 
-    this.shards.mesh.layers.enable(MIRROR_LAYER);
     this.particles.mesh.layers.enable(MIRROR_LAYER);
     this.trails.mesh.layers.enable(MIRROR_LAYER);
-    this.scene.add(this.surface.mesh, this.ring.mesh, this.shards.mesh, this.tableCards.mesh, this.handCards.mesh, this.halo, this.handShade);
+    this.scene.add(this.surface.mesh, this.ring.mesh, this.tableCards.mesh, this.handCards.mesh, this.halo, this.handShade, this.handGround);
     this.scene.add(this.contact.mesh, this.particles.mesh, this.trails.mesh, this.callout.group);
     this.reaction = new Reaction(this.scene, this.renderer);
     // three.js rebuilds its own state after a lost context, and it listens first. What was only ever on the GPU is up to us.
@@ -273,8 +310,7 @@ export class Arena {
     const g = new PlaneGeometry(CARD_W + 0.8, CARD_H + 0.8);
     g.setAttribute('iPow', new InstancedBufferAttribute(new Float32Array(120), 1));
     const m = new ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
+      ...PAINT,
       uniforms: { ...light },
       vertexShader:
         'attribute float iPow; varying vec2 vP; varying float vA; void main(){ vP = position.xy; vA = iPow; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position,1.0); }',
@@ -295,8 +331,25 @@ export class Arena {
     return mesh;
   }
 
+  /** Where the hand comes to rest at the rail: one wide soft shadow on the table behind it. */
+  private makeHandGround(): Mesh {
+    const m = new ShaderMaterial({
+      ...PAINT,
+      uniforms: { ...light },
+      vertexShader: 'varying vec2 vQ; void main(){ vQ = vec2(uv.x * 2.0 - 1.0, uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec2 vQ; uniform float uFilm; ${COVER}
+        void main(){ float up = clamp(vQ.y + 0.22 * vQ.x * vQ.x, 0.0, 1.0); float k = (1.0 - smoothstep(0.55, 1.0, abs(vQ.x))) * (1.0 - up * up * (3.0 - 2.0 * up));
+        gl_FragColor = vec4(0.0, 0.0, 0.0, cover(k * 0.6)); }`,
+    });
+    const mesh = new Mesh(new PlaneGeometry(1, 1), m);
+    mesh.frustumCulled = mesh.visible = false;
+    mesh.renderOrder = -2;
+    return mesh;
+  }
+
+  /** Light around playable cards: a crisp line right at the edge and a thin veil outside it. */
   private makeHalo(): InstancedMesh {
-    const g = new PlaneGeometry(2.2, 2.7);
+    const g = new PlaneGeometry(1.7, 2.2);
     const strength = new InstancedBufferAttribute(new Float32Array(120), 1);
     g.setAttribute('iPow', strength);
     const m = new ShaderMaterial({
@@ -306,12 +359,13 @@ export class Arena {
       blending: CustomBlending,
       blendSrc: OneFactor,
       blendDst: OneMinusSrcColorFactor,
-      uniforms: { uGlow: cardUniforms.uGlow, uTime: cardUniforms.uTime, ...light },
+      uniforms: { uGlow: cardUniforms.uGlow, uTime: cardUniforms.uTime, uHalo: handUniforms.uHalo, uPulse: handUniforms.uPulse },
       vertexShader:
         'attribute float iPow; varying vec2 vP; varying float vA; void main(){ vP = position.xy; vA = iPow; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position,1.0); }',
-      fragmentShader: `varying vec2 vP; varying float vA; uniform vec3 uGlow; uniform float uTime, uGlowK, uCalm;
-        void main(){ vec2 d = abs(vP) - vec2(0.42, 0.67); float s = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
-        float g = exp(-max(s, 0.0) * 9.5) * step(-0.12, s) * 0.55; gl_FragColor = vec4(uGlow * g * vA * (0.75 + 0.2 * sin(uTime * 5.0) * (1.0 - uCalm)) * uGlowK, 0.0);
+      fragmentShader: `varying vec2 vP; varying float vA; uniform vec3 uGlow; uniform float uTime, uHalo, uPulse;
+        void main(){ vec2 d = abs(vP) - vec2(0.405, 0.655); float s = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - 0.095;
+        float g = (exp(-max(s, 0.0) * 60.0) * 0.8 + exp(-max(s, 0.0) * 15.0) * 0.42 * uHalo) * step(-0.12, s) * (1.0 - smoothstep(0.24, 0.34, s));
+        gl_FragColor = vec4(uGlow * g * vA * uHalo * (1.0 + uPulse * sin(uTime * 4.0)), 0.0);
         #include <colorspace_fragment>
         }`,
     });
@@ -326,7 +380,6 @@ export class Arena {
     const repaint = look.skin !== this.look.skin || look.symbols !== this.look.symbols || !cardUniforms.uAtlas.value;
     this.look = { ...look };
     this.furnish();
-    this.shards.tint(this.surface.lineColor, 9, THEME[look.theme].shard);
     if (repaint) void this.paintCards();
   }
 
@@ -345,10 +398,14 @@ export class Arena {
     const has = (id: (typeof pictures)[number]): Texture | null => (pictures.includes(id) ? shelf.art(id) : null);
     const room = plan.detail > 1 ? this.roomOf(look.theme) : null;
     const set = (f: Finish) => shelf.set(f.set, plan.tex);
-    const inlay = has(board.art === 'desk' ? 'ripple' : board.art === 'rune' ? 'rune' : 'circuit');
+    const inlay = has(board.art === 'rune' ? 'rune' : 'circuit');
     this.surface.setTheme(theme, plan.detail, plan.tex ? { board, set: set(board.top), mat: board.mat ? set(board.mat) : null, inlay, room } : null, plan.coat);
-    this.diorama.build(board, look.theme, this.built, { plan, shelf, room, uniforms: this.surface.uniforms });
+    this.diorama.build(board, look.theme, this.built, { plan, shelf, room, uniforms: this.surface.uniforms }, this.spots());
     this.rig.setBoard(board, theme.key, this.diorama.lamps);
+    const { floor, rail } = board;
+    this.rain.set(floor?.art === 'wet' ? { oval: this.built, drop: floor.drop, rail, lamps: this.diorama.lamps, eye: this.baseCam.position, ring: has('ripple') } : null, plan);
+    this.relight();
+    if (this.held instanceof MeshStandardMaterial) this.held.envMap = room;
     this.ring.pale = theme.pattern === 3;
     this.dark.set(board.fog);
     this.scene.fog = plan.tex ? (this.mist ??= new Fog(0)) : null;
@@ -386,9 +443,18 @@ export class Arena {
     cardUniforms.uAtlas.value = tex;
   }
 
-  /** Glow 0..1 and Eye-Comfort. Only targets change here; frame() eases the shared uniforms. */
-  setLight(glow: number, calm: boolean): void {
+  /** The hand is lit by this table and by the colour in play. */
+  private relight(): void {
+    this.handLight.set(sceneLight(this.look.theme, this.suit), this.baseCam.quaternion);
+  }
+
+  /**
+   * Glow of the table 0..1, Eye-Comfort, and the light around playable cards, which goes its own way. Only targets change
+   * here; frame() eases the shared uniforms.
+   */
+  setLight(glow: number, calm: boolean, highlight: Highlight): void {
     this.glowTo = glow;
+    this.highlight = highlight;
     this.calm = this.particles.calm = this.ring.calm = calm;
     if (calm) this.shake = 0;
     if (this.lightSet) return;
@@ -418,9 +484,10 @@ export class Arena {
     if (changed('detail', 'coat')) {
       const { detail, coat } = plan;
       const lacquer = detail > 1;
-      const before = this.cards;
-      this.cards = this.tableCards.mesh.material = this.handCards.mesh.material = cardMaterial(lacquer, coat);
-      before.dispose();
+      const before = [this.cards, this.held];
+      this.cards = this.tableCards.mesh.material = cardMaterial(lacquer, coat);
+      this.held = this.handCards.mesh.material = cardMaterial(lacquer, coat, true);
+      for (const m of before) m.dispose();
       this.setStudio(lacquer);
       if (!old || detail > 0 !== old.detail > 0) for (const layer of [this.tableCards, this.handCards]) layer.setShape(detail > 0);
       this.reaction.setQuality(lacquer ? Infinity : 256, lacquer);
@@ -441,7 +508,6 @@ export class Arena {
     if (changed('lamps')) this.rig.setLamps(plan.lamps);
     if (changed('trails')) this.trails.setRoom(plan.trails);
     if (changed('particles')) this.particles.setRoom(plan.particles);
-    if (changed('shards')) this.shards.limit = plan.shards;
     if (changed('cell')) void this.paintCards();
     if (changed('mirror')) this.surface.setMirror(plan.mirror);
     if (changed('shards', 'detail', 'tex', 'coat', 'props', 'shadow', 'mirror')) this.furnish();
@@ -509,6 +575,8 @@ export class Arena {
     this.screen = { w: this.view ? w : W, h: this.view ? h : H, k };
     this.baseCam.clearViewOffset();
     this.layout = solveLayout(this.baseCam, W, H, Math.max(1, this.seats - 1), this.view ? NO_INSET : this.inset());
+    // The ends of the fan hang low. In a game they run off the screen; under a window onto the table there are buttons.
+    if (this.view) this.layout.hand.bottom -= Math.round(this.layout.hand.cardH * 0.17);
     // The table is centred in its part of the window and simply carries on behind whatever covers the rest.
     if (this.view) this.baseCam.setViewOffset(W, H, -v.x * k, -v.y * k, w * k, h * k);
     this.sizeCanvas();
@@ -517,14 +585,10 @@ export class Arena {
     this.camera.layers.enable(0);
     this.ring.radius = this.surface.uniforms.uRing!.value = l.ringR;
     this.ring.mesh.position.x = 0;
-    // The rail runs just outside the farthest hands, also where they sit towards the corners.
-    let x = Math.max(5, ...l.seats.map((s) => Math.abs(s.pos.x))) + 0.6;
-    let z = Math.max(3.4, ...l.seats.map((s) => Math.abs(Math.min(0, s.pos.z)))) + 0.9;
-    const wide = Math.max(1, ...l.seats.map((s) => Math.hypot(s.pos.x / x, s.pos.z / z) / 0.9));
-    x *= wide;
-    z *= wide;
+    const { x, z } = l.table;
     this.surface.setExtent(x, z);
     this.rig.setReach(x, z);
+    this.relight();
     this.haze();
     this.fit(x, z);
     this.relayout(true);
@@ -537,7 +601,13 @@ export class Arena {
     this.want = { x, z };
     if (this.diorama.empty) this.built = this.want;
     else this.diorama.stretch(x / built.x, z / built.z);
-    this.restless = Math.abs(this.built.x - x) + Math.abs(this.built.z - z) < 0.01 ? 0 : REST;
+    const fits = Math.abs(built.x - x) + Math.abs(built.z - z) < 0.01 && this.diorama.fits(this.spots());
+    this.restless = fits ? 0 : REST;
+  }
+
+  /** Where something may stand around this table: not where a rival sits. */
+  private spots(): number[] {
+    return freeSpots(BOARD[this.look.theme].props, this.want, (v) => this.toScreen(v), this.layout.seats.flatMap((s) => (this.view ? [s.hand] : [s.hand, s.badge])));
   }
 
   /** The air thickens behind the table, from wherever the camera stands. */
@@ -569,7 +639,7 @@ export class Arena {
     c.face = id < 0 ? 0 : faceIndex(id);
     c.back = back;
     c.s = c.ts = 1;
-    c.glow = c.dim = c.occ = c.flash = c.bend = c.tGlow = c.tDim = c.tOcc = 0;
+    c.glow = c.dim = c.occ = c.flash = c.bend = c.tGlow = c.tDim = c.tOcc = c.splay = 0;
     c.k = 13;
     c.thin = 1;
     c.local = c.spare = false;
@@ -592,6 +662,9 @@ export class Arena {
     this.seats = n;
     this.setBacks(backs);
     this.hands = Array.from({ length: n }, () => []);
+    this.grips.length = 0;
+    this.suit = null;
+    this.relight();
     this.pile = [];
     this.discard = [];
     this.loose.clear();
@@ -655,7 +728,7 @@ export class Arena {
     yield* this.loose;
   }
 
-  /** Lays out one hand: upright in front of its seat, or the big fan for the local player. */
+  /** Lays out one hand: a fan that stands on the table in front of a rival, or the big one of the local player. */
   arrange(seat: number): void {
     const hand = this.hands[seat];
     if (!hand || !this.layout) return;
@@ -666,39 +739,31 @@ export class Arena {
     const spot = this.layout.seats[seat - 1];
     if (!spot) return;
     const n = hand.length;
-    const s = spot.scale;
-    const span = Math.min(spot.row - 1, (n - 1) * 0.34);
-    const step = n > 1 ? span / (n - 1) : 0;
-    const base = new Quaternion().setFromAxisAngle(Y, spot.yaw).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -LEAN));
-    const right = new Vector3(1, 0, 0).applyQuaternion(base);
-    const up = new Vector3(0, 1, 0).applyQuaternion(base);
-    const out = new Vector3(0, 0, 1).applyQuaternion(base);
-    const tilt = Math.min(0.028, 0.2 / Math.max(1, n));
-    // On the cheapest preset a long hand keeps its width but draws only some of its cards, spread evenly from end to end.
+    const grip = (this.grips[seat] ??= new Grip());
+    // It breathes from where it stands.
+    grip.base.setFromAxisAngle(Y, spot.yaw);
+    grip.at.copy(spot.pos);
+    const way = spot.side < 0 ? -1 : 1;
+    // On the cheapest preset a very long hand keeps its width but draws only some of its cards, spread evenly from end to end.
     const shown = Math.min(n, this.plan?.fan ?? n);
     const pitch = (n - 1) / Math.max(1, shown - 1);
     const drawn = Array.from({ length: shown }, (_, k) => Math.round(k * pitch));
+    const splay = (splayOf(n) / Math.max(1, n - 1)) * pitch;
+    const apart = sliceOf(n) * pitch;
     hand.forEach((c, i) => {
-      const front = spot.side < 0 ? n - 1 - i : i;
+      const front = way < 0 ? n - 1 - i : i;
       const rank = drawn.indexOf(front);
       c.spare = rank < 0;
-      const u = ((c.spare ? front : rank * pitch) - (n - 1) / 2) * (spot.side < 0 ? -1 : 1);
-      const lift = (CARD_H / 2 + 0.05) * s;
-      c.tp
-        .copy(spot.pos)
-        .addScaledVector(right, u * step * s)
-        .addScaledVector(up, lift - u * u * step * tilt * 0.5 * s)
-        // A long row stays about as deep as a short one, so it never grows out over the table.
-        .addScaledVector(out, front * Math.min(0.026, 0.3 / n) * s);
+      hold(spot, c.spare ? front : rank * pitch, n, c.tp, c.tq);
       // The back faces the table, the face stays with its owner.
-      c.tq.copy(base).multiply(new Quaternion().setFromAxisAngle(Z, -u * tilt)).multiply(TURN);
-      c.ts = s;
+      c.tq.multiply(TURN);
+      c.ts = spot.scale;
       c.thin = 1;
       c.back = this.backs[seat] ?? 54;
       // Shadow on the part next to the overlapping neighbour (mirrored: we look at the back).
-      const last = front === n - 1 || !!hand[spot.side < 0 ? i - 1 : i + 1]?.flight;
-      const gap = step * pitch;
-      c.tOcc = last ? 0 : spot.side < 0 ? -Math.max(0.02, 1 - gap) : Math.min(0.99, gap);
+      const last = front === n - 1 || !!hand[way < 0 ? i - 1 : i + 1]?.flight;
+      c.tOcc = last ? 0 : way < 0 ? -Math.max(0.02, 1 - apart) : Math.min(0.99, apart);
+      c.splay = last ? 0 : splay;
       c.tGlow = 0;
       c.tDim = 0;
     });
@@ -716,47 +781,102 @@ export class Arena {
     return this.baseCam.near * 2.6;
   }
 
+  /** The hand is one slanted plane. How much further away than its middle it is at this height of the view (in tangents). */
+  private slant(ry: number): number {
+    const { H } = this.layout;
+    const mid = (1 - ((this.handPlan.top + this.layout.hand.bottom) / 2 / H) * 2) * Math.tan((this.baseCam.fov * Math.PI) / 360);
+    const lean = Math.tan(PITCH);
+    return (1 - lean * mid) / (1 - lean * ry);
+  }
+
+  /** How near each card of the own hand is. Cards that turn against each other need more room between them. */
+  private nearOf(i: number): number {
+    const { slots, rows } = this.handPlan;
+    const slot = slots[i]!;
+    const near = i * NEAR_STEP + slot.row * 0.05;
+    if (rows > 1) return near;
+    // The bend itself, in pixels: its ends come forward. Then enough for a card to clear the one it lies on.
+    const first = slots[0]!;
+    const mid = (first.x + slots[slots.length - 1]!.x) / 2;
+    const bend = (s: HandSlot): number => (CUP / 2) * Math.abs(s.angle * (s.x - mid));
+    const px = (2 * Math.tan((this.baseCam.fov * Math.PI) / 360)) / this.layout.H / 0.09;
+    return near + (bend(slot) - bend(first) + 0.85 * slot.w * CUP * (first.angle - slot.angle)) * px;
+  }
+
   private arrangeLocal(hand: Card3D[]): void {
     const { W, H, hand: box } = this.layout;
     const plan = planHand(box, hand.length, W);
     this.handPlan = plan;
-    const depth = this.handDepth;
-    const perPx = (2 * depth * Math.tan((this.baseCam.fov * Math.PI) / 360)) / H;
+    const half = Math.tan((this.baseCam.fov * Math.PI) / 360);
     const f = this.focus;
     const fr = f >= 0 ? plan.slots[f]?.row : undefined;
+    // Cards that can be played stand out by a few pixels on any screen.
+    const raise = Math.max(8, Math.min(12, plan.cardH * 0.065));
     hand.forEach((c, i) => {
       const slot = plan.slots[i]!;
       let { x, y, angle } = slot;
       let grow = 1;
-      let near = i * NEAR_STEP + slot.row * 0.05;
+      let pitch = PITCH;
+      let near = this.nearOf(i);
+      // Along the card's own spoke of the fan, away from the grip.
+      const rise = (by: number): void => {
+        x -= Math.sin(slot.angle) * by;
+        y -= Math.cos(slot.angle) * by;
+      };
       if (f >= 0 && slot.row === fr) {
         const d = i - f;
         if (d === 0) {
           grow = Math.max(1.16, Math.min(1.55, (H * (this.layout.portrait ? 0.17 : 0.24)) / plan.cardH));
-          // Up and out of the row, but only as far as the space kept free above the hand.
-          y = Math.max(y - plan.cardH * (0.16 + (grow - 1) * 0.5), box.bottom - box.budget - box.lift + (plan.cardH * grow) / 2);
+          rise(plan.cardH * (0.16 + (grow - 1) * 0.5));
+          // Up and out of the fan, but only as far as the space kept free above the hand.
+          y = Math.max(y, box.bottom - box.budget - box.lift + (plan.cardH * grow) / 2);
           y = Math.min(y, box.bottom - (plan.cardH * grow) / 2);
-          angle *= 0.3;
+          angle *= 0.5;
+          pitch *= 0.3;
           near = 0.42;
           x = Math.max((slot.w * grow) / 2 + 5, Math.min(W - (slot.w * grow) / 2 - 5, x));
         } else {
-          // Neighbours part, more so when they are packed tightly.
-          const push = Math.max(0, slot.w * 0.66 - slot.strip) * Math.exp(-(Math.abs(d) - 1) / 2.4);
-          x += Math.sign(d) * push * (d > 0 ? 0.95 : 0.25);
+          // Neighbours part along the arc, more so when they are packed tightly.
+          const push = Math.sign(d) * Math.max(0, slot.w * 0.66 - slot.strip) * Math.exp(-(Math.abs(d) - 1) / 2.4) * (d > 0 ? 0.95 : 0.4);
+          x += push * Math.cos(slot.angle);
+          y -= push * Math.sin(slot.angle);
         }
       }
-      if (c.tGlow > 0.5 && i !== f) y -= plan.cardH * 0.055;
+      if (i !== f) rise(c.tGlow > 0.5 ? raise : c.tDim > 0.5 ? -raise * 0.3 : 0);
       x = Math.max(slot.w / 2 + 2, Math.min(W - slot.w / 2 - 2, x));
-      this.toHandSpace(x, y, depth * (1 - near * 0.09), c.tp);
-      c.tq.copy(this.baseCam.quaternion).multiply(new Quaternion().setFromAxisAngle(Z, angle));
-      c.ts = (slot.w * grow * perPx * (1 - near * 0.09)) / CARD_W;
+      const depth = this.handDepth * (1 - near * 0.09) * (i === f ? 1 : this.slant((1 - (y / H) * 2) * half));
+      this.toHandSpace(x, y, depth, c.tp);
+      c.tq.copy(this.baseCam.quaternion).multiply(TILT.setFromEuler(E.set(-pitch, plan.rows > 1 ? 0 : angle * CUP, angle, 'XYZ')));
+      c.ts = (slot.w * grow * 2 * depth * half) / H / CARD_W;
       c.thin = 1;
       c.spare = false;
       c.back = this.backs[0] ?? 54;
       // drawHalo() gives this hand real shadows: a target could not keep up with cards that lift and part.
-      c.tOcc = 0;
+      c.tOcc = c.splay = 0;
       c.k = 17;
     });
+    const grip = (this.grips[0] ??= new Grip());
+    grip.base.copy(this.baseCam.quaternion);
+    this.toHandSpace(W / 2, (plan.top + box.bottom) / 2, this.handDepth, grip.at);
+    this.settle();
+  }
+
+  /** Puts the wide shadow under the hand as it is now. */
+  private settle(): void {
+    const { handGround: g, handPlan: plan } = this;
+    const { H, hand: box } = this.layout;
+    g.visible = plan.slots.length > 0;
+    if (!g.visible) return;
+    const ends = plan.slots.flatMap((s) => [s.x - s.w / 2, s.x + s.w / 2]);
+    const [x0, x1] = [Math.min(...ends), Math.max(...ends)];
+    const side = plan.cardW * 0.9;
+    const top = plan.top - plan.cardH * 0.3;
+    const low = Math.max(H, box.bottom) + 4;
+    const depth = this.handDepth * 1.12;
+    this.toHandSpace((x0 + x1) / 2, (top + low) / 2, depth, g.position);
+    g.quaternion.copy(this.baseCam.quaternion);
+    const px = (2 * depth * Math.tan((this.baseCam.fov * Math.PI) / 360)) / H;
+    g.scale.set((x1 - x0 + side * 2) * px, (low - top) * px, 1);
   }
 
   setFocus(i: number): void {
@@ -767,10 +887,12 @@ export class Arena {
     if (old?.local && !old.flight && slot) {
       // Slide the leaving card along the line of sight to just above its slot. Nothing moves on screen, but it now
       // slips under its neighbour halfway down instead of jumping there after it has already come to rest.
-      const near = (this.hands[0]!.indexOf(old) + 4) * NEAR_STEP + slot.row * 0.05;
+      const near = this.nearOf(this.hands[0]!.indexOf(old)) + 4 * NEAR_STEP;
       const eye = this.baseCam.position;
       const sight = this.baseCam.getWorldDirection(new Vector3());
-      const by = (this.handDepth * (1 - near * 0.09)) / old.p.clone().sub(eye).dot(sight);
+      const way = old.p.clone().sub(eye);
+      const far = way.dot(sight);
+      const by = (this.handDepth * (1 - near * 0.09) * this.slant(way.dot(AXIS.set(0, 1, 0).applyQuaternion(this.baseCam.quaternion)) / far)) / far;
       if (by > 1) {
         old.p.sub(eye).multiplyScalar(by).add(eye);
         old.s *= by;
@@ -875,7 +997,7 @@ export class Arena {
   private spawnAt(seat: number): Card3D {
     const c = this.make(-1, this.backs[seat] ?? 54);
     const spot = this.layout.seats[seat - 1];
-    if (spot) c.p.copy(spot.pos);
+    if (spot) c.p.copy(spot.pos).setY(spot.air);
     return c;
   }
 
@@ -931,6 +1053,7 @@ export class Arena {
       ...o,
       onLand: () => {
         if (seat === 0) c.local = true;
+        this.stir(seat, 0.6);
         o.onLand?.();
       },
     });
@@ -950,6 +1073,12 @@ export class Arena {
     return c;
   }
 
+  /** A hand gives a little when a card comes or goes. */
+  private stir(seat: number, power: number): void {
+    const grip = this.grips[seat];
+    if (grip) grip.stir = Math.max(grip.stir, power);
+  }
+
   /** Throws a card from a hand onto the discard pile. */
   throwCard(seat: number, id: number, o: FlightOptions = {}): Promise<void> {
     const hand = this.hands[seat]!;
@@ -957,6 +1086,10 @@ export class Arena {
     if (at < 0) at = hand.length - 1;
     const c = hand.splice(at, 1)[0] ?? this.spawnAt(seat);
     if (seat === 0) this.focus = this.selected = -1;
+    // It leaves from where it was seen last, not from where it would lie in a hand that stands still.
+    c.p.copy(c.at);
+    c.q.copy(c.aq);
+    this.stir(seat, 1);
     this.arrange(seat);
     return this.land(c, id, { spin: seat === 0 ? 0 : 1, side: this.sweep(c.p, this.layout.discardPos, 0.55), ...o });
   }
@@ -1124,10 +1257,10 @@ export class Arena {
 
   /* ------------------------------------------------------------ mood */
 
-  /** Point in front of a seat, used by bursts and the spotlight. */
+  /** The middle of a rival's hand, or the point in front of the own one. Bursts start here. At height 0 it is the table below, for the spotlight. */
   seatPoint(seat: number, height = 0.6): Vector3 {
     const s = this.layout.seats[seat - 1];
-    return s ? s.pos.clone().setY(height) : this.groundAt(this.layout.W / 2, this.layout.hand.bottom - this.layout.hand.budget - 30).setY(height);
+    return s ? s.pos.clone().setY(height && s.air) : this.groundAt(this.layout.W / 2, this.layout.hand.bottom - this.layout.hand.budget - 30).setY(height);
   }
 
   private groundAt(x: number, y: number): Vector3 {
@@ -1154,6 +1287,8 @@ export class Arena {
   }
 
   recolor(suit: number, power: number): void {
+    this.suit = suit < 0 ? null : suit;
+    this.relight();
     this.surface.recolor(suit, this.vfx.wave ? power : power * 0.4, this.layout.discardPos);
   }
 
@@ -1173,11 +1308,16 @@ export class Arena {
         return d < best.d ? { d, s: s.scale } : best;
       }, { d: 1, s: 0 });
       // Over a rival's fan, and a little nearer than it. The viewer's own sign stands on the table in front of the hand.
-      const [size, high] = spot.s ? [spot.s * 1.05, 0.72 * spot.s] : [0.8, 0.8];
+      const [size, up] = spot.s ? [spot.s * 1.05, 0] : [0.8, 0.3];
       EYE.copy(this.baseCam.position).sub(at).normalize().multiplyScalar(0.55 * size);
-      this.signature.skip(EYE.add(at).setY(EYE.y + high - 0.5), tone, size);
+      this.signature.skip(EYE.add(at).setY(EYE.y + up), tone, size);
     }
     this.rig.strike(moment === 'play' ? (count > 20 ? 0.55 : 0.3) : moment === 'color' || moment === 'call' ? 1 : 0.7);
+  }
+
+  /** How hard it rains right now, 0..1. */
+  get downpour(): number {
+    return this.rain.now.rain;
   }
 
   setDanger(stack: number): void {
@@ -1187,6 +1327,7 @@ export class Arena {
   impact(strength: number): void {
     if (this.calm) return;
     this.shake = Math.min(1.4, this.shake + strength);
+    this.rain.thump(strength);
     this.surface.uniforms.uPulse!.value = Math.max(this.surface.uniforms.uPulse!.value, strength);
   }
 
@@ -1283,6 +1424,42 @@ export class Arena {
     // Nothing lies over a card in the air: its neighbour's shadow comes with the landing.
     c.occ = c.flight || Math.abs(c.tOcc) < 0.001 ? 0 : c.occ === 0 || Math.sign(c.occ) !== Math.sign(c.tOcc) ? c.tOcc : c.occ + (c.tOcc - c.occ) * b;
     c.flash *= Math.exp(-dt * 9);
+    c.at.copy(c.p);
+    c.aq.copy(c.q);
+  }
+
+  /**
+   * Rivals breathe: the whole fan rocks where it stands, everybody at their own pace. The player's own hand turns a little after
+   * the pointer. Both move as one piece, so cards that lie close together never cut through each other.
+   */
+  private holdHands(dt: number): void {
+    const calm = light.uCalm.value;
+    const { sx, sy } = this.pointer;
+    this.hands.forEach((hand, seat) => {
+      const grip = this.grips[seat];
+      if (!grip || !hand.length) return;
+      grip.stir = grip.stir < 0.01 ? 0 : grip.stir * Math.exp(-dt * 5.5);
+      const give = Math.sin(Math.min(1, grip.stir) * Math.PI) * (1 - 0.6 * calm);
+      if (seat) {
+        const t = this.time * (0.8 + 0.13 * ((seat * 5) % 4)) + seat * 2.4;
+        const breath = 1 - 0.75 * calm;
+        // Only so much to the sides that no corner dips into the cloth.
+        E.set(Math.sin(t) * 0.014 * breath + give * 0.07, 0, Math.sin(t * 0.61 + 1.3) * 0.005 * breath, 'XYZ');
+      } else {
+        const swing = this.plan?.coat ? SWING * (1 - calm) : 0;
+        if (!swing && !give) return;
+        E.set(sy * swing + give * 0.03, sx * swing, 0, 'XYZ');
+      }
+      const turn = POSE.copy(grip.base).multiply(TILT.setFromEuler(E)).multiply(BACK.copy(grip.base).invert());
+      for (const c of hand) {
+        // A card on its way in joins the movement as it arrives.
+        const share = c.flight ? (c.flight.delay > 0 ? 0 : Math.min(1, c.flight.t / c.flight.dur) ** 3) : 1;
+        if (!share) continue;
+        TILT.identity().slerp(turn, share);
+        c.at.sub(grip.at).applyQuaternion(TILT).add(grip.at);
+        c.aq.premultiply(TILT);
+      }
+    });
   }
 
   frame(now: number): void {
@@ -1311,13 +1488,15 @@ export class Arena {
 
     this.tableCards.begin();
     this.handCards.begin();
+    for (const c of this.everyCard()) this.stepCard(c, dt);
+    this.holdHands(dt);
     for (const c of this.everyCard()) {
-      this.stepCard(c, dt);
       if (!c.spare || c.flight) (c.local ? this.handCards : this.tableCards).push(c);
     }
     this.tableCards.end();
     this.handCards.end();
     this.drawHalo();
+    this.handLight.update(real, this.time, this.highlight, light.uCalm.value);
 
     /* camera: idle sway, pointer parallax, impact shake */
     const pt = this.pointer;
@@ -1351,9 +1530,8 @@ export class Arena {
     this.ring.tint(this.surface.lineColor, dt);
     this.ring.update(dt, this.time);
     u.uTurn!.value = -this.ring.angle;
-    this.shards.tint(this.surface.lineColor, dt, THEME[this.look.theme].shard);
-    this.shards.update(this.time);
     this.world.update(dt, this.surface.lineColor);
+    this.rain.update(dt, light.uCalm.value);
     this.diorama.update(dt, this.show);
     this.rig.update(dt, this.time, this.show, light.uCalm.value, this.surface.lineColor, { x: spot.x, y: spot.y, w: spot.w });
     this.vfx.update(dt);
@@ -1369,6 +1547,7 @@ export class Arena {
     if (this.lost || (this.cover === 'covered' && this.unseen <= 0)) return;
     this.unseen--;
     this.ground();
+    this.rain.flow(this.renderer);
     this.surface.renderMirror(this.renderer, this.scene, this.camera);
     if (this.film) this.film.render(this.show.bloom, 0.62);
     else {
@@ -1384,7 +1563,13 @@ export class Arena {
     if (this.discard.some((c) => !c.flight)) contact.add(l.discardPos.x + 0.05, l.discardPos.z + 0.08, 1.9, 2.3, 0);
     l.seats.forEach((spot, i) => {
       const n = this.hands[i + 1]?.length ?? 0;
-      if (n) contact.add(spot.pos.x, spot.pos.z, (Math.min(spot.row - 1, (n - 1) * 0.34) + 1.7) * spot.scale, 0.95 * spot.scale, spot.yaw);
+      if (!n) return;
+      // It stands on the cloth: a few soft spots along the bend of the fan, right under the cards, run into one shadow.
+      const spots = Math.min(5, Math.ceil(sliceOf(n) * (n - 1) * 1.6) + 1);
+      for (let k = 0; k < spots; k++) {
+        hold(spot, spots > 1 ? (k / (spots - 1)) * (n - 1) : 0, n, EYE, POSE);
+        contact.add(EYE.x + 0.05, EYE.z + 0.08, 1.7 * spot.scale, 1.15 * spot.scale, spot.yaw, spots > 1 ? 0.5 : 0.7);
+      }
     });
     contact.end();
   }
@@ -1402,22 +1587,22 @@ export class Arena {
     const s = new Vector3();
     for (const c of this.hands[0] ?? []) {
       if (k < 120 && (c.local || c.flight)) {
-        p.set(0, 0, (THICK / 2) * c.s - under).applyQuaternion(c.q).add(c.p);
-        this.handShade.setMatrixAt(k, m.compose(p, c.q, s.setScalar(c.s)));
+        p.set(0, 0, (THICK / 2) * c.s - under).applyQuaternion(c.aq).add(c.at);
+        this.handShade.setMatrixAt(k, m.compose(p, c.aq, s.setScalar(c.s)));
         // A card on its way in brings its shadow along gradually.
         shade.setX(k, c.flight ? Math.min(1, c.flight.t / c.flight.dur) ** 3 : 1);
         k++;
       }
       if (!c.local || c.glow < 0.03 || n >= 120) continue;
-      p.set(0, 0, -THICK * 1.4).applyQuaternion(c.q).multiplyScalar(c.s).add(c.p);
-      this.halo.setMatrixAt(n, m.compose(p, c.q, s.setScalar(c.s)));
-      pow.setX(n, c.glow * 0.85);
+      p.set(0, 0, -THICK * 1.4).applyQuaternion(c.aq).multiplyScalar(c.s).add(c.at);
+      this.halo.setMatrixAt(n, m.compose(p, c.aq, s.setScalar(c.s)));
+      pow.setX(n, c.glow);
       n++;
     }
     this.handShade.count = k;
     this.handShade.instanceMatrix.needsUpdate = shade.needsUpdate = true;
     this.halo.count = n;
-    this.halo.visible = light.uGlowK.value > 0;
+    this.halo.visible = handUniforms.uHalo.value > 0.01;
     if (n) {
       this.halo.instanceMatrix.needsUpdate = true;
       pow.needsUpdate = true;

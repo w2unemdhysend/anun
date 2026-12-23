@@ -1,6 +1,7 @@
 import type { Theme, ThemeMode } from '../app/theme';
 import type { TitleId } from '../profile/cosmetics';
 import type { MedalId } from '../profile/medals';
+import type { Highlight } from '../scene/highlight';
 
 /** Ukrainian plural: 1 карта, 2 карти, 5 карт. */
 const plural = (n: number, one: string, few: string, many: string): string => {
@@ -148,7 +149,7 @@ export const uk = {
       arcade: { name: 'Кіберзал', text: 'Синтвейв-автомат із піксельними картами' },
       tavern: { name: 'Таверна рун', text: 'Дуб, руни й золото для довгого вечора' },
       orbital: { name: 'Орбітальна палуба', text: 'Скляний стіл над туманністю' },
-      rain: { name: 'Lo-Fi дощ', text: 'Спокійний стіл біля мокрого вікна, лагідний до очей' },
+      rain: { name: 'Lo-Fi дощ', text: 'Сухий стіл під навісом, а довкола справжній дощ' },
     },
     vfx: { shockwave: 'Класична хвиля', spotlight: 'Прожектори', fireworks: 'Феєрверк', sparks: 'Чарівні іскри', ribbons: 'Стрічки призми', vortex: 'Кібервихор' },
     vfxText: {
@@ -235,8 +236,15 @@ export const uk = {
     themeTip: (mode: ThemeMode, now: Theme) => (mode === 'system' ? `Тема: системна, зараз ${now === 'dark' ? 'темна' : 'світла'}` : `Тема: ${mode === 'dark' ? 'темна' : 'світла'}`),
     themeHint: 'Системна повторює тему твого пристрою і змінюється разом із нею.',
     glow: 'Сила сяйва',
-    glowHint: 'Неон, відблиски й підсвітка карт та кнопок. На 0% сяйва немає зовсім.',
+    glowHint: 'Лампи, неон, відблиски й ефекти на столі, а також кнопки. Твої карти чіткі за будь-якого значення. На 0% сяйва немає зовсім.',
     glowValue: (n: number) => `Сила сяйва: ${n}%`,
+    cardGlow: 'Підсвічування карт',
+    cardGlowHint: 'Світло навколо карт, якими можна піти. Воно не залежить від сяйва столу.',
+    cardGlows: {
+      off: { name: 'Вимкнено', tip: 'Без світла. Карти, якими можна піти, однаково підняті й обведені.' },
+      subtle: { name: 'Легке', tip: 'Тонка смужка світла по краю.' },
+      vivid: { name: 'Яскраве', tip: 'Яскравий край, який видно з першого погляду.' },
+    } satisfies Record<Highlight, { name: string; tip: string }>,
     comfort: 'Комфорт для очей',
     comfortHint: 'М’яке світло без спалахів, тряски й феєрверків. Рухи спокійні, емоджі маленькі, біля аватара.',
     comfortGlow: 'Комфорт для очей робить усе сяйво приблизно вдвічі слабшим.',
@@ -272,7 +280,7 @@ export const uk = {
     mirror: 'Віддзеркалення на столі',
     mirrorHint: 'Повні малюють усі карти ще раз.',
     mirrors: { off: 'Вимк.', simple: 'Прості', full: 'Повні' },
-    ambience: 'Уламки й частинки',
+    ambience: 'Пил, іскри й частинки',
     ambienceHint: 'Те, що літає довкола столу та розлітається від ударів.',
     ambiences: { off: 'Вимк.', reduced: 'Менше', full: 'Повністю' },
     glass: 'Скляне розмиття панелей',

@@ -9,6 +9,7 @@ import { cleanPerf, FRESH, type Perf } from '../perf/tiers';
 import { PORTRAIT_COUNT } from '../profile/cosmetics';
 import { isPicture } from '../profile/bundle';
 import type { Design } from '../profile/design';
+import { HIGHLIGHTS, type Highlight } from '../scene/highlight';
 import { cleanIdentity, type Identity } from '../profile/identity';
 import { storage } from './storage';
 import { cleanMode, followSystem, resolveTheme, systemTheme, type ThemeMode } from './theme';
@@ -30,6 +31,8 @@ export interface Settings extends Identity {
   auto: boolean;
   /** Glow strength the player chose, 0..1. */
   glow: number;
+  /** Light around the cards one can play. It has nothing to do with the glow of the table. */
+  cardGlow: Highlight;
   /** Eye-Comfort: softer light, no flashes, calm motion. */
   comfort: boolean;
   /** Performance preset and its overrides. What they come to on this device is in app/perf. */
@@ -55,6 +58,7 @@ const DEFAULTS: Settings = {
   hideCustom: false,
   auto: true,
   glow: 1,
+  cardGlow: 'subtle',
   comfort: false,
   perf: FRESH,
   game: 'anun',
@@ -101,6 +105,7 @@ function load(): Settings {
       sfx: share(raw.sfx ?? volume, DEFAULTS.sfx),
       sfxOff: (raw.sfxOff ?? muted) === true,
       glow: share(raw.glow, DEFAULTS.glow),
+      cardGlow: oneOf(raw.cardGlow, HIGHLIGHTS, DEFAULTS.cardGlow),
       comfort: typeof raw.comfort === 'boolean' ? raw.comfort : wantsCalm(),
       game: isGameId(raw.game) ? raw.game : DEFAULTS.game,
       gameRules: cleanAllRules(raw.gameRules ?? { anun: rules }),

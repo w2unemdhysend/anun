@@ -88,10 +88,17 @@ A tab that was opened before an update still understands the room: it sees a sim
 
 ## Glow and Eye-Comfort
 
-Both controls are in **Settings** and in the in-game menu. They apply at once and are saved in the browser.
+All three controls are in **Settings** and in the in-game menu. They apply at once and are saved in the browser.
 
-- **Glow intensity (0-100%)** scales all light on the table and in the interface. At 0% there is none: playable cards keep a drawn outline and stay raised, and the turn arrows stay solid.
+- **Glow intensity (0-100%)** scales the light of the table and the interface: lamps, neon, the turn ring, bloom and effects. It never touches the cards in your own hand. At 0% there is none, and the turn arrows stay solid.
+- **Card Highlight Glow (Off, Subtle, Vivid)** is the light around the cards you can play. It is separate from the glow of the table. With every setting playable cards are raised, outlined and in full light, while the others step back into the shade.
 - **Eye-Comfort Mode** dims the table and roughly halves the glow. It turns off shaking and flashes, softens the effects, replaces the television with a plain cross-fade, makes alerts steady, and shows emoji as one small picture near the sender. It starts switched on if the system asks for reduced motion and the player has not chosen yet.
+
+### How hands are held and lit
+
+A rival's cards stand on the cloth inside the rail and look at the middle of the table, so hands at the sides are seen at an angle, like at a real table. Each hand is a low arch whose outer cards curl a little back around its holder, and every card shows a slice of itself, so the cards can be counted at a glance. `src/scene/fan.ts` has the numbers: how far 1 to 25+ cards splay, curl and overlap. `layout.ts` finds the seats, the largest portraits and cards that fit the screen, with the portraits outside the rail and nothing touching. Under each hand lies a soft shadow (`ContactShade` in `effects.ts`) and, from High upwards, its reflection. Ultra-Lite draws at most 12 cards of a hand, spread over the full arch. Your own hand is an arc around a point under the screen (`planHand` in `layout.ts`).
+
+Your hand takes its light from the table on the screen. `sceneLight()` in `src/scene/handLight.ts` reads the board (`boards.ts`, `palette.ts`) and the colour in play, and the card material uses it: coloured edges on every preset, a gradient from the lamp from **Balanced** up, and a sheen with reflections of the room on **High** and **Ultra**. The bloom of the table is masked out over these cards.
 
 ## Performance
 
@@ -115,6 +122,8 @@ Levels and their exact numbers are in `src/perf/tiers.ts`, the first guess in `s
 ## Tables and textures
 
 Every arena is a real 3D table in a room of its own. `src/scene/boards.ts` says what each one is made of, `tabletop.ts` and `surface.ts` draw the playing surface, `furniture.ts` the rail and the floor, `diorama.ts` what stands around it, `rig.ts` the lamps, and `film.ts` the bloom and tone mapping. Cards keep their exact colours: tone mapping and bloom leave them out.
+
+Lo-Fi Rainy Desk stands under an awning. One random number decides where and when each drop lands, so the falling streak, the splash and the ring in the puddle agree without any work for the processor (`src/scene/rain.ts`, `src/scene/wet.ts`). Ultra and High compute the puddles as a small field of waves on the graphics chip (`src/scene/water.ts`), Balanced draws rings, Low keeps the drops over a plain wet floor, and Ultra-Lite keeps the floor. One value for the strength of the rain (`src/scene/weather.ts`) drives the drops, the wind, the waves and the sound.
 
 Pictures are in `public/textures/` and are loaded only for the arena and the preset that need them. A picture that does not arrive is replaced by one painted on the spot (`src/scene/synth.ts`), so a table is never black. Where everything comes from is written in [public/textures/CREDITS.md](public/textures/CREDITS.md). `scripts/textures.py` rebuilds the folder from the sources.
 

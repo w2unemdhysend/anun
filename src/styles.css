@@ -1449,7 +1449,8 @@ em {
 .badge-bot {
   position: absolute;
   left: 4%;
-  bottom: 4%;
+  /* Under the cut corner. */
+  top: 14%;
   padding: calc(var(--a) * 0.03);
   background: var(--bg-hud);
 }
@@ -1486,48 +1487,54 @@ em {
 .badge-count.one small {
   color: #fff;
 }
-/* Narrow upright screens: the count sits on the corner of the face. */
-.badge.tall {
-  width: calc(var(--a) * 1.4);
+/* A rival: the name and the count in one line over the portrait, because the cards curl around the rest of it. */
+.badge.rival {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: calc(var(--head) * 0.12);
 }
-.badge.tall .badge-count {
-  width: calc(var(--a) * 0.54);
-  min-height: calc(var(--a) * 0.62);
+.badge.rival .badge-name {
+  --name: calc(var(--head) - 2px);
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0 calc(var(--head) * 0.3) 0 calc(var(--head) * 0.24);
+  font-size: clamp(9.5px, calc(var(--head) * 0.56), 17px);
 }
-.badge.tall .many b {
-  font-size: calc(var(--a) * 0.28);
-  letter-spacing: -0.04em;
+.badge.rival .badge-head {
+  left: calc(50% - var(--a) * 0.465);
 }
-/* Low wide screens: face on the left, name over count on the right. */
-.badge.flat {
-  width: calc(var(--a) * 2.5);
-  height: calc(var(--a) * 1.04);
-}
-.badge.flat .badge-name {
-  --name: calc(var(--a) * 0.46);
-  left: calc(var(--a) * 1.05);
-  max-width: calc(var(--a) * 1.45);
-  font-size: clamp(9.5px, calc(var(--a) * 0.3), 13px);
-}
-.badge.flat .badge-count {
-  left: calc(var(--a) * 1.1);
+.badge.rival .badge-count {
+  position: relative;
+  order: 1;
+  flex: none;
   right: auto;
-  bottom: calc(var(--a) * 0.04);
+  bottom: auto;
   width: auto;
-  min-width: calc(var(--a) * 0.6);
-  min-height: calc(var(--a) * 0.46);
-  padding: 0 calc(var(--a) * 0.1);
+  min-width: calc(var(--head) * 1.1);
+  min-height: 0;
+  height: calc(var(--head) - 2px);
+  padding: 0 calc(var(--head) * 0.2);
   grid-auto-flow: column;
   align-items: center;
-  gap: calc(var(--a) * 0.1);
+  gap: calc(var(--head) * 0.18);
+  border-radius: calc(var(--head) * 0.2);
+  box-shadow: 0 0 0 max(1px, calc(var(--head) * 0.06)) var(--ink);
+}
+.badge.rival .badge-count b {
+  font-size: calc(var(--head) * 0.8);
+}
+.badge.rival .badge-count small {
+  font-size: max(9px, calc(var(--head) * 0.42));
 }
 @keyframes count {
   from {
     transform: scale(1.7);
   }
 }
-/* The light sits on the parent: clip-path on the face would cut it off. */
-.badge.active {
+/* The light sits on the parent: clip-path on the face would cut it off. The cards hide it together with the portrait. */
+.badge.active :is(.badge-head, .badge-name, .badge-count) {
   filter: drop-shadow(0 0 calc(var(--a) * 0.17 * var(--glow)) rgb(255 206 84 / calc(0.95 * var(--glow))));
 }
 .badge.active .badge-name {
@@ -2418,6 +2425,29 @@ input[type='range'].cells:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: -1px;
 }
+.lights-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 11px 14px;
+  background: var(--bg-sunken);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  transition: opacity 0.16s;
+}
+.lights-card .pips {
+  grid-column: 1 / -1;
+}
+.lights-card .pips button {
+  flex: 1 1 0;
+  min-height: 38px;
+  padding: 5px 12px;
+  font-size: 13px;
+}
+.lights-card small {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+}
 .lights-calm {
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -2468,6 +2498,7 @@ input[type='range'].cells:focus-visible {
 }
 [data-peek] .panel > header,
 [data-peek] .panel-body > :not(.lights),
+[data-peek] .lights-card,
 [data-peek] .lights-calm {
   opacity: 0;
 }

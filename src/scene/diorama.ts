@@ -28,10 +28,11 @@ import {
   type Scene,
 } from 'three';
 import type { Board, PropKind } from './boards';
-import { clear, finish, furniture, lit, metal, type Kit, type Oval } from './furniture';
+import { clear, finish, furniture, lit, metal, sconces, type Kit, type Oval } from './furniture';
 import { light } from './light';
 import type { Show } from './show';
 import { MIRROR_LAYER } from './surface';
+import { place, SPOTS } from './yard';
 
 /** Everything around the playing surface: the table's own body and the things that stand in the dark behind it. */
 
@@ -43,26 +44,6 @@ export interface Lamp {
   /** 0 burns steadily, 1 is a candle in a draught. */
   flicker: number;
 }
-
-/**
- * Places around the table, as an angle and a share of its size. The far corners come first: they are what a player sees
- * best, and nobody's cards or portrait are there.
- */
-const SPOTS: readonly (readonly [angle: number, out: number])[] = [
-  [-2.3, 1.42],
-  [-0.84, 1.42],
-  [-1.92, 1.5],
-  [-1.22, 1.5],
-  [-2.78, 1.36],
-  [-0.36, 1.36],
-  [2.86, 1.34],
-  [0.28, 1.34],
-];
-
-const place = (oval: Oval, i: number, y: number): Vector3 => {
-  const [a, k] = SPOTS[i]!;
-  return new Vector3(Math.cos(a) * oval.x * k, y, Math.sin(a) * oval.z * k);
-};
 
 const Q = new Quaternion();
 const E = new Euler();
@@ -94,6 +75,24 @@ function halo(at: readonly Vector3[], color: string | { value: Color }, size: nu
   });
   const mesh = many(new PlaneGeometry(1, 1), m, at.map((p) => ({ p })));
   mesh.renderOrder = 4;
+  return mesh;
+}
+
+/** Light that lies on the floor: a soft round patch, nothing without glow. */
+function pools(at: readonly Vector3[], color: string, size: number, power: number): InstancedMesh {
+  const g = new PlaneGeometry(1, 1);
+  g.rotateX(-Math.PI / 2);
+  const m = new ShaderMaterial({
+    ...glow,
+    uniforms: { uTone: { value: new Color(color) }, uPow: { value: power }, ...light },
+    vertexShader: 'varying vec2 q; void main() { q = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec2 q; uniform vec3 uTone; uniform float uPow, uGlowK, uCalm;
+      void main() { float d = max(1.0 - dot(q, q), 0.0); gl_FragColor = vec4(uTone * d * d * uPow * (0.25 + 0.75 * uGlowK) * (1.0 - 0.3 * uCalm), 0.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const mesh = many(g, m, at.map((p) => ({ p, s: size })));
+  mesh.renderOrder = 3;
   return mesh;
 }
 
@@ -166,51 +165,51 @@ interface Yard {
   oval: Oval;
   kit: Kit;
   clock: { value: number };
-  /** How many places are furnished. */
-  n: number;
+  /** The places that are furnished, see yard.ts. */
+  spots: readonly number[];
 }
 
-const upTo = (n: number): number[] => Array.from({ length: Math.min(n, SPOTS.length) }, (_, i) => i);
 const line = (kit: Kit): { value: Color } => kit.uniforms.bLine as { value: Color };
 
 const PROPS: Record<PropKind, (y: Yard) => Built> = {
-  /** Brass standing lamps with globes of warm glass. */
-  torches({ board, oval, kit, clock, n }) {
+  /** Lights let into the rail. They wash over the floor around the table. */
+  sconces({ board, oval, kit, clock }) {
     const drop = board.floor?.drop ?? 2.6;
-    const heads = upTo(Math.min(n, 6)).map((i) => place(oval, i, 0.95));
-    const stem = new LatheGeometry([[0, 0], [0.36, 0], [0.36, 0.05], [0.12, 0.12], [0.05, 0.3], [0.045, 0.6], [0.075, 0.63], [0.045, 0.66], [0.04, 0.93], [0.14, 0.96], [0.17, 1]].map(([x, y]) => new Vector2(x, y! * (drop + 0.75))), 18);
+    const { parts, at } = sconces(board, oval, kit, board.brackets || 10);
+    const out = (p: Vector3, by: number, y: number): Vector3 => {
+      const n = new Vector3(p.x / oval.x ** 2, 0, p.z / oval.z ** 2).normalize();
+      return p.clone().addScaledVector(n, by).setY(y);
+    };
+    // Every other light also shines on things: from below the rail, so it never reaches a card.
+    const lamps = [...at].sort((a, b) => a.z - b.z).filter((_, i) => i % 2 === 0);
     return {
-      parts: [
-        many(stem, metal(board.trim.color, 0.26, kit), heads.map((p) => ({ p: p.clone().setY(-drop) }))),
-        many(new SphereGeometry(0.27, 24, 16), lit({ value: new Color('#ffcf8a') }, 0.95, 0.5), heads.map((p) => ({ p }))),
-        halo(heads, '#ffb866', 3.4, 0.55, clock, 0),
-      ],
-      lamps: heads.map((at) => ({ at, color: '#ffc27a', power: 16, flicker: 0 })),
+      parts: [...parts, pools(at.map((p) => out(p, 2.7, 0.03 - drop)), '#ff9d4a', 6.4, 0.34), halo(at.map((p) => out(p, 0.12, p.y)), '#ffb060', 0.8, 0.1, clock, 0)],
+      lamps: lamps.map((p) => ({ at: out(p, 1.9, -1.5), color: '#ffb468', power: 9, flicker: 0 })),
     };
   },
-  /** Posts with a slit of light that follows the colour in play. */
-  pylons({ board, oval, kit, clock, n }) {
+  /** Low bollards on the floor with a slit of light that follows the colour in play. They end well below the table. */
+  pylons({ board, oval, kit, clock, spots }) {
     const drop = board.floor?.drop ?? 2.6;
-    const at = upTo(n).map((i) => ({ p: place(oval, i, 0), turn: -SPOTS[i]![0] + Math.PI / 2 }));
-    const high = drop + 1.5;
-    const mid = 1.5 - high / 2;
+    const at = spots.map((i) => ({ p: place(oval, i, 0), turn: -SPOTS[i]![0] + Math.PI / 2 }));
+    const high = drop * 0.45;
+    const mid = high / 2 - drop;
     const slit = at.map(({ p, turn }) => ({ p: p.clone().setY(mid).add(new Vector3(Math.sin(turn), 0, Math.cos(turn)).multiplyScalar(-0.17)), turn }));
     return {
       parts: [
         many(new BoxGeometry(0.42, high, 0.3), finish({ ...board.rail, coat: 0 }, kit), at.map(({ p, turn }) => ({ p: p.clone().setY(mid), turn }))),
         many(new BoxGeometry(0.09, high * 0.92, 0.05), lit(line(kit), 1), slit),
-        halo(slit.map(({ p }) => p.clone().setY(0.7)), line(kit), 2.8, 0.4, clock, 0),
+        halo(slit.map(({ p }) => p.clone()), line(kit), 2.2, 0.3, clock, 0),
       ],
-      lamps: slit.map(({ p }) => ({ at: p.clone().setY(0.8), color: '', power: 9, flicker: 0 })),
+      lamps: slit.map(({ p }) => ({ at: p.clone().setY(-0.6), color: '', power: 9, flicker: 0 })),
     };
   },
-  crystals({ board, oval, kit, clock, n }) {
+  crystals({ board, oval, kit, clock, spots }) {
     const drop = board.floor?.drop ?? 2.6;
     const g = new ConeGeometry(0.34, 1, 6, 1);
     g.translate(0, 0.5, 0);
     const pieces: { p: Vector3; s: Vector3; turn: number }[] = [];
     const tops: Vector3[] = [];
-    for (const i of upTo(n)) {
+    for (const i of spots) {
       const c = place(oval, i, -drop);
       for (let k = 0; k < 5; k++) {
         const a = k * 1.32 + i;
@@ -222,8 +221,8 @@ const PROPS: Record<PropKind, (y: Yard) => Built> = {
     return { parts: [many(g, gem(line(kit), board.art === 'ice' ? '#b8d8f4' : '#0c6a70', clock, false), pieces), halo(tops, line(kit), 3.2, 0.22, clock, 0)], lamps: tops.map((at) => ({ at: at.clone().setY(0.6), color: '', power: 8, flicker: 0 })) };
   },
   /** Paper lanterns on cords. They sway, so they are one shader and not a stack of meshes. */
-  lanterns({ oval, clock, n }) {
-    const at = upTo(n).map((i) => place(oval, i, 0.75 + 0.5 * Math.abs(Math.sin(i * 2.1))));
+  lanterns({ oval, clock, spots }) {
+    const at = spots.map((i) => place(oval, i, 0.75 + 0.5 * Math.abs(Math.sin(i * 2.1))));
     const profile = [[0.001, -0.5], [0.2, -0.5], [0.22, -0.43], [0.36, -0.36], [0.46, -0.2], [0.49, 0], [0.46, 0.2], [0.36, 0.36], [0.22, 0.43], [0.2, 0.5], [0.012, 0.5], [0.012, 7]].map(([x, y]) => new Vector2(x, y));
     const m = new ShaderMaterial({
       uniforms: { uT: clock, ...light },
@@ -248,10 +247,10 @@ const PROPS: Record<PropKind, (y: Yard) => Built> = {
     return { parts: [many(new LatheGeometry(profile, 22), m, at.map((p, i) => ({ p, s: 1.05 + 0.25 * Math.abs(Math.sin(i * 1.3)) }))), halo(at, '#ff8a4a', 3.6, 0.42, clock, 0.4)], lamps: at.map((p) => ({ at: p, color: '#ff9a5c', power: 13, flicker: 0.25 })) };
   },
   /** Clusters of candles on stone posts. */
-  candles({ board, oval, kit, clock, n }) {
+  candles({ board, oval, kit, clock, spots }) {
     const drop = board.floor?.drop ?? 2.6;
     const top = -0.35;
-    const posts = upTo(n).map((i) => place(oval, i, 0));
+    const posts = spots.map((i) => place(oval, i, 0));
     const wax: { p: Vector3; s: Vector3 }[] = [];
     const wicks: Vector3[] = [];
     posts.forEach((c, i) => {
@@ -289,9 +288,9 @@ const PROPS: Record<PropKind, (y: Yard) => Built> = {
     };
   },
   /** Low-poly solids of light above their projectors. */
-  prisms({ board, oval, kit, clock, n }) {
+  prisms({ board, oval, kit, clock, spots }) {
     const drop = board.floor?.drop ?? 2.6;
-    const at = upTo(n).map((i) => place(oval, i, 0.55 + 0.4 * Math.abs(Math.sin(i * 1.7))));
+    const at = spots.map((i) => place(oval, i, 0.55 + 0.4 * Math.abs(Math.sin(i * 1.7))));
     const half = at.filter((_, i) => i % 2 === 0);
     const rest = at.filter((_, i) => i % 2);
     const base = at.map((p) => p.clone().setY(-drop + 0.16));
@@ -403,8 +402,8 @@ const PROPS: Record<PropKind, (y: Yard) => Built> = {
     holo.renderOrder = 4;
     return { parts: [sky, world, air, holo], lamps: [{ at: new Vector3(oval.x * 1.2, -1.5, -oval.z), color: '#4aa8ff', power: 26, flicker: 0 }, { at: new Vector3(-oval.x * 1.2, 2, -oval.z), color: '#cfe4ff', power: 12, flicker: 0 }] };
   },
-  /** One desk lamp in the far left corner, and the cone of dust it lights. */
-  lamp({ board, oval, kit, clock }) {
+  /** One desk lamp in the far left corner with the cone of dust it lights, and storm lanterns out on the wet stones. */
+  lamp({ board, oval, kit, clock, spots }) {
     const drop = board.floor?.drop ?? 1.5;
     const foot = new Vector3(-oval.x * 1.02, -drop, -oval.z * 1.3);
     const elbow = foot.clone().add(new Vector3(-0.7, drop + 1.5, -0.35));
@@ -429,7 +428,7 @@ const PROPS: Record<PropKind, (y: Yard) => Built> = {
         side: DoubleSide,
         uniforms: { uT: clock, ...light },
         vertexShader: 'varying float vY; varying vec3 vN; varying vec3 vV; void main() { vY = uv.y; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }',
-        fragmentShader: 'varying float vY; varying vec3 vN; varying vec3 vV; uniform float uGlowK, uCalm; void main() { float f = pow(abs(dot(normalize(vN), normalize(vV))), 1.6); gl_FragColor = vec4(vec3(1.0, 0.68, 0.36) * f * pow(vY, 1.8) * 0.13 * uGlowK * (1.0 - 0.4 * uCalm), 0.0);\n#include <colorspace_fragment>\n}',
+        fragmentShader: 'varying float vY; varying vec3 vN; varying vec3 vV; uniform float uGlowK, uCalm; void main() { float f = pow(abs(dot(normalize(vN), normalize(vV))), 1.6); gl_FragColor = vec4(vec3(1.0, 0.68, 0.36) * f * pow(max(vY, 0.0), 1.8) * 0.13 * uGlowK * (1.0 - 0.4 * uCalm), 0.0);\n#include <colorspace_fragment>\n}',
       }),
     );
     for (const m of [shade, bulb, cone]) {
@@ -444,9 +443,41 @@ const PROPS: Record<PropKind, (y: Yard) => Built> = {
     };
     const base = new Mesh(new CylinderGeometry(0.55, 0.62, 0.14, 28), steel);
     base.position.copy(foot).setY(foot.y + 0.07);
+    // Out in the open, where the whole lantern and its reflection can be seen past the edge of the table.
+    const storm = ([[1.12, -1.42], [-1.36, 0.42], [1.36, 0.3]] as const).slice(0, spots.length > 4 ? 3 : 2).map(([x, z]) => new Vector3(x * oval.x, -drop, z * oval.z));
+    const at = (y: number): { p: Vector3 }[] => storm.map((p) => ({ p: p.clone().setY(y - drop) }));
+    const iron = metal('#3b3d40', 0.42, kit);
+    const turned = (shape: readonly (readonly [number, number])[]): LatheGeometry => new LatheGeometry(shape.map(([x, y]) => new Vector2(x, y)), 20);
+    // Glass with a candle in it: brightest around the flame, and at the edges where it is seen through lengthwise.
+    const glass = new ShaderMaterial({
+      ...glow,
+      side: DoubleSide,
+      uniforms: { ...light },
+      vertexShader: 'varying float vY; varying vec3 vN; varying vec3 vV; void main() { vY = position.y; vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: `varying float vY; varying vec3 vN; varying vec3 vV; uniform float uGlowK, uCalm;
+        void main() {
+          float rim = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+          float near = exp(-pow((vY - 0.42) * 2.4, 2.0));
+          gl_FragColor = vec4((vec3(1.0, 0.52, 0.2) * near * (0.1 + 0.3 * rim * rim) * (0.3 + 0.7 * uGlowK) + vec3(0.3, 0.42, 0.55) * pow(rim, 4.0) * 0.16) * (1.0 - 0.3 * uCalm), 0.0);
+          #include <colorspace_fragment>
+        }`,
+    });
+    const jar = many(turned([[0.2, 0.12], [0.27, 0.22], [0.29, 0.45], [0.26, 0.72], [0.19, 0.86]]), glass, at(0));
+    jar.renderOrder = 4;
+    const bars = many(new CylinderGeometry(0.016, 0.016, 0.84, 6), iron, storm.flatMap((p) => [0, 1, 2, 3].map((k) => ({ p: p.clone().add(new Vector3(Math.cos(k * 1.57 + 0.5) * 0.3, 0.52, Math.sin(k * 1.57 + 0.5) * 0.3)) }))));
+    const wicks = storm.map((p) => p.clone().setY(0.36 - drop));
     return {
-      parts: [base, rod(foot, elbow, 0.045), rod(elbow, head.clone().addScaledVector(aim, -0.45), 0.045), joint(elbow), shade, bulb, cone, halo([head], '#ffb36a', 2.6, 0.5, clock, 0)],
-      lamps: [{ at: head.clone().addScaledVector(aim, 0.5), color: '#ffb873', power: 30, flicker: 0 }],
+      parts: [
+        many(turned([[0, 0], [0.38, 0], [0.38, 0.05], [0.33, 0.1], [0.2, 0.13], [0, 0.13]]), iron, at(0)),
+        many(turned([[0.36, 0.86], [0.37, 0.9], [0.22, 1.04], [0.12, 1.1], [0.1, 1.2], [0, 1.22]]), iron, at(0)),
+        many(new CylinderGeometry(0.1, 0.11, 0.22, 14), new MeshStandardMaterial({ color: '#d8c4a0', emissive: '#ff8a3c', emissiveIntensity: 0.35, roughness: 0.6 }), at(0.24)),
+        bars,
+        jar,
+        flames(wicks, 0.36, clock),
+        halo(wicks.map((p) => p.clone().setY(p.y + 0.16)), '#ff9a48', 3.4, 0.5, clock, 1),
+        base, rod(foot, elbow, 0.045), rod(elbow, head.clone().addScaledVector(aim, -0.45), 0.045), joint(elbow), shade, bulb, cone, halo([head], '#ffb36a', 2.6, 0.5, clock, 0),
+      ],
+      lamps: [{ at: head.clone().addScaledVector(aim, 0.5), color: '#ffb873', power: 30, flicker: 0 }, ...wicks.map((p) => ({ at: p.clone().setY(p.y + 0.3), color: '#ffa04a', power: 9, flicker: 1 }))],
     };
   },
 };
@@ -456,15 +487,18 @@ export class Diorama {
   private props = new Group();
   lamps: Lamp[] = [];
   private key = '';
+  private free = '';
   private gloss = 1;
   private readonly clock = { value: 0 };
 
   constructor(private readonly scene: Scene) {}
 
   /** Rebuilds what the new board, size or preset needs. */
-  build(board: Board, id: string, oval: Oval, kit: Kit): void {
+  build(board: Board, id: string, oval: Oval, kit: Kit, free: readonly number[]): void {
     const { plan } = kit;
-    const key = [id, oval.x.toFixed(2), oval.z.toFixed(2), plan.detail, plan.tex, plan.coat, plan.props, plan.shadow > 0, kit.room?.uuid].join();
+    const spots = free.slice(0, plan.props > 1 ? 8 : 4);
+    const key = [id, spots.join('.'), oval.x.toFixed(2), oval.z.toFixed(2), plan.detail, plan.tex, plan.coat, plan.props, plan.shadow > 0, plan.waves > 0, kit.room?.uuid].join();
+    this.free = free.join('.');
     if (key === this.key) return;
     this.dispose();
     this.key = key;
@@ -474,7 +508,7 @@ export class Diorama {
     this.stretch(1, 1);
     if (this.gloss < 1) this.polish();
     if (!plan.props) return;
-    const { parts, lamps } = PROPS[board.props]({ board, oval, kit, clock: this.clock, n: plan.props > 1 ? 8 : 4 });
+    const { parts, lamps } = PROPS[board.props]({ board, oval, kit, clock: this.clock, spots });
     this.lamps = lamps;
     for (const m of parts) {
       m.frustumCulled = false;
@@ -483,6 +517,11 @@ export class Diorama {
     }
     if (this.gloss < 1) this.polish();
     this.scene.add(this.props);
+  }
+
+  /** Whether what stands around the table still has these places to itself. */
+  fits(free: readonly number[]): boolean {
+    return this.free === free.join('.');
   }
 
   get empty(): boolean {

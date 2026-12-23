@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { t } from '../../../app/settings';
 import { layout, lobby, pictures } from '../../../app/state';
+import { headOf } from '../../../scene/layout';
 import { SUITS } from '../../../scene/palette';
 import { Avatar } from '../../../ui/art';
 import { Btn } from '../../../ui/bits';
@@ -51,14 +52,15 @@ const Badge = ({ seat, self }: { seat: number; self?: boolean }) => {
   const aiming = !self && prompt.value?.kind === 'target';
   const exposed = !self && !over && view.exposed[seat] === true && h.settled;
   const n = h.counts[seat] ?? 0;
-  const spot = self ? null : l.seats[(seat - view.me + view.counts.length) % view.counts.length - 1];
+  const place = (seat - view.me + view.counts.length) % view.counts.length;
+  const spot = self ? null : l.seats[place - 1];
   if (!self && !spot) return null;
   const Tag = aiming || exposed ? 'button' : 'div';
   return (
     <Tag
       type={Tag === 'button' ? 'button' : undefined}
-      class={`badge ${self ? 'self' : l.shape} ${active ? 'active' : ''} ${aiming ? 'aim' : ''} ${exposed ? 'exposed' : ''} ${s.online ? '' : 'away'}`}
-      style={spot ? { left: px(spot.badge.x), top: px(spot.badge.y), '--a': px(l.avatar) } : undefined}
+      class={`badge ${self ? 'self' : 'rival'} ${active ? 'active' : ''} ${aiming ? 'aim' : ''} ${exposed ? 'exposed' : ''} ${s.online ? '' : 'away'}`}
+      style={spot ? { left: px(spot.badge.x), top: px(spot.badge.y), width: px(spot.badge.w), height: px(spot.badge.h), '--a': px(l.avatar), '--head': px(headOf(spot.badge, l.avatar).h) } : undefined}
       aria-label={`${s.name}, ${t.value.common.cards(n)}${s.online ? '' : `, ${tr.waiting}`}`}
       onClick={aiming ? () => chooseTarget(seat) : exposed ? () => catchThem(seat) : undefined}
     >

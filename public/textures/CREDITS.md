@@ -13,7 +13,7 @@ Made for this game. The originals are kept outside the repository; `scripts/text
 | `sakura/petal_sprite.webp` | falling petals of Sakura Twilight, with real transparency |
 | `orbital/planet_albedo.webp` | the planet under Orbital Deck |
 | `orbital/nebula_sky.webp` | the sky around Orbital Deck |
-| `lofi/rain_ripple_sprite.webp` | rain rings on the glass rim of Lo-Fi Rainy Desk |
+| `lofi/rain_ripple_sprite.webp` | rain rings in the puddles of Lo-Fi Rainy Desk on Balanced |
 | `shared/card_foil_pattern.webp` | foil on Wild and action cards |
 | `shared/fx_shockwave_ring.webp` | shockwaves |
 | `shared/fx_spark_soft.webp` | sparks, embers and star dust |

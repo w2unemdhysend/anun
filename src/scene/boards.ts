@@ -24,7 +24,7 @@ export type Panel = readonly [color: string, power: number, wide: number, high: 
 
 /** What is drawn into the playing surface. Each has its own block in tabletop.ts. */
 export type TopArt = 'sun' | 'grid' | 'diamond' | 'ice' | 'facet' | 'forge' | 'blossom' | 'circuit' | 'rune' | 'glass' | 'desk';
-export type PropKind = 'torches' | 'pylons' | 'crystals' | 'lanterns' | 'candles' | 'prisms' | 'planet' | 'lamp';
+export type PropKind = 'sconces' | 'pylons' | 'crystals' | 'lanterns' | 'candles' | 'prisms' | 'planet' | 'lamp';
 
 export interface Board {
   art: TopArt;
@@ -42,13 +42,18 @@ export interface Board {
   neon?: number;
   brackets: number;
   studs?: boolean;
-  floor: (Finish & { drop: number; art?: 'grid' }) | null;
+  /** `wet` lies in the rain: it brings puddles, and the rain itself. */
+  floor: (Finish & { drop: number; art?: 'grid' | 'wet' }) | null;
   /** The air far away. */
   fog: string;
+  /** The lit air behind the table, where the floor fades away: the picture never ends in black. */
+  haze: string;
   room: { sky: 'studio' | 'sunset'; tint: string; power: number; panels: readonly Panel[] };
   /** Colour from above and from below. */
   sky: readonly [string, string, number];
   props: PropKind;
+  /** What catches the edges of the player's own cards from the left and the right, where the panels of the room do not say it well. */
+  rims?: readonly [string, string];
 }
 
 const KEY: Panel = ['#fff1dc', 9, 7, 3, [-5, 8, 3]];
@@ -63,9 +68,10 @@ export const BOARD: Record<ThemeId, Board> = {
     studs: true,
     floor: { set: 'timber', tile: 5, tint: '#8a4a3c', gain: 1.4, drop: 2.6, rough: -0.2, env: 0.5 },
     fog: '#0c0304',
+    haze: '#4a2016',
     room: { sky: 'studio', tint: '#ffe9d2', power: 1, panels: [KEY, ['#ffb27a', 6, 3, 9, [9, 3, -2]], ['#ff6a4a', 3, 9, 2, [0, 4, -9]]] },
     sky: ['#ffe9d8', '#3a1410', 0.5],
-    props: 'torches',
+    props: 'sconces',
   },
   neon: {
     art: 'grid',
@@ -76,6 +82,7 @@ export const BOARD: Record<ThemeId, Board> = {
     brackets: 16,
     floor: { set: 'hull', tile: 4, tint: '#4a587e', drop: 2.6, rough: 0.1, env: 0.4 },
     fog: '#02030a',
+    haze: '#142452',
     room: { sky: 'studio', tint: '#a8c4ff', power: 0.7, panels: [['#dfe9ff', 8, 8, 2, [-4, 8, 2]], ['#38e1ff', 6, 1.4, 10, [9, 3, 0]], ['#6a4cff', 5, 1.4, 10, [-9, 3, -2]]] },
     sky: ['#9db8ff', '#06081a', 0.4],
     props: 'pylons',
@@ -89,9 +96,10 @@ export const BOARD: Record<ThemeId, Board> = {
     studs: true,
     floor: { set: 'walnut', tile: 5.5, tint: '#8a6a52', drop: 2.6, rough: -0.15, env: 0.5 },
     fog: '#040806',
+    haze: '#1c3526',
     room: { sky: 'studio', tint: '#ffe6bf', power: 0.95, panels: [KEY, ['#ffd48a', 6, 3, 8, [9, 4, 0]], ['#7fe0a8', 2, 9, 2, [0, 4, -9]]] },
     sky: ['#fff0d4', '#1a2a1c', 0.5],
-    props: 'torches',
+    props: 'sconces',
   },
   frost: {
     art: 'ice',
@@ -101,6 +109,7 @@ export const BOARD: Record<ThemeId, Board> = {
     brackets: 12,
     floor: { set: 'flagstone', tile: 5, tint: '#a9c6e4', gain: 1.6, drop: 2.6, rough: -0.2, env: 0.6 },
     fog: '#0e1a2a',
+    haze: '#5a7ea6',
     room: { sky: 'studio', tint: '#d8ebff', power: 1.2, panels: [['#ffffff', 9, 8, 3, [-5, 8, 3]], ['#bfe0ff', 6, 3, 8, [9, 3, 0]], ['#ffffff', 5, 9, 2, [0, 4, -9]]] },
     sky: ['#ffffff', '#5a7898', 0.7],
     props: 'crystals',
@@ -113,6 +122,7 @@ export const BOARD: Record<ThemeId, Board> = {
     brackets: 10,
     floor: { set: 'flagstone', tile: 4.5, tint: '#4f8f92', gain: 1.4, drop: 2.6, rough: -0.3, env: 0.7 },
     fog: '#01090c',
+    haze: '#0f454c',
     room: { sky: 'studio', tint: '#c4fff0', power: 0.9, panels: [['#e6fff8', 9, 7, 3, [-5, 8, 3]], ['#3fe0d0', 6, 2, 9, [9, 3, 0]], ['#ffd79a', 4, 9, 2, [0, 4, -9]]] },
     sky: ['#d8fff6', '#04282c', 0.5],
     props: 'crystals',
@@ -127,6 +137,7 @@ export const BOARD: Record<ThemeId, Board> = {
     studs: true,
     floor: { set: 'hull', tile: 4, tint: '#4c3c34', drop: 2.6, rough: 0.1, env: 0.4 },
     fog: '#080302',
+    haze: '#4a2112',
     room: { sky: 'sunset', tint: '#ffb98a', power: 0.7, panels: [['#ffe9d2', 7, 6, 3, [-5, 8, 3]], ['#ff7a2c', 8, 2, 8, [9, 2, -1]], ['#ff5a1c', 6, 9, 2, [0, 2, -9]]] },
     sky: ['#ffd2ac', '#2a0e06', 0.4],
     props: 'pylons',
@@ -139,9 +150,11 @@ export const BOARD: Record<ThemeId, Board> = {
     brackets: 8,
     floor: { set: 'timber', tile: 6, tint: '#a8788a', gain: 1.5, drop: 1.7, rough: -0.12, env: 0.5 },
     fog: '#140a1e',
+    haze: '#5c3050',
     room: { sky: 'sunset', tint: '#ffd0c8', power: 0.9, panels: [['#ffe2d2', 8, 7, 3, [-5, 8, 3]], ['#ff9a86', 6, 3, 8, [9, 3, -3]], ['#ffc0a8', 4, 9, 2.4, [0, 4, -9]]] },
     sky: ['#ffdccc', '#2a1428', 0.5],
     props: 'lanterns',
+    rims: ['#b896ff', '#ffb08c'],
   },
   arcade: {
     art: 'circuit',
@@ -152,6 +165,7 @@ export const BOARD: Record<ThemeId, Board> = {
     brackets: 16,
     floor: { set: 'carbon', tile: 3, tint: '#2a2050', drop: 2.8, rough: -0.1, env: 0.3, art: 'grid' },
     fog: '#0a0220',
+    haze: '#38186e',
     room: { sky: 'studio', tint: '#b49cff', power: 0.6, panels: [['#eadcff', 7, 7, 2.4, [-4, 8, 3]], ['#ff3fc4', 8, 1.6, 10, [9, 3, -1]], ['#2fd0ff', 7, 1.6, 10, [-9, 3, -2]]] },
     sky: ['#c8a8ff', '#0e0430', 0.4],
     props: 'prisms',
@@ -165,6 +179,7 @@ export const BOARD: Record<ThemeId, Board> = {
     studs: true,
     floor: { set: 'flagstone', tile: 4.4, tint: '#c8a890', gain: 1.1, bump: 1.4, drop: 2.6, rough: 0.05, env: 0.4 },
     fog: '#070302',
+    haze: '#42230f',
     room: { sky: 'sunset', tint: '#ffdcb8', power: 0.6, panels: [['#ffe3bd', 7, 6, 3, [-5, 8, 3]], ['#ff9a3c', 7, 2, 5, [9, 2, -2]], ['#ff8a30', 5, 6, 2, [-2, 3, -9]]] },
     sky: ['#ffdcae', '#2c1206', 0.42],
     props: 'candles',
@@ -178,6 +193,7 @@ export const BOARD: Record<ThemeId, Board> = {
     brackets: 12,
     floor: null,
     fog: '#01020a',
+    haze: '#0a1230',
     room: { sky: 'studio', tint: '#b4ccff', power: 0.8, panels: [['#ffffff', 9, 6, 2.6, [-5, 8, 3]], ['#5ab4ff', 6, 2, 9, [9, 1, 0]], ['#3a6cff', 4, 9, 3, [0, -5, -6]]] },
     sky: ['#dcebff', '#16306a', 0.5],
     props: 'planet',
@@ -189,9 +205,10 @@ export const BOARD: Record<ThemeId, Board> = {
     rail: { shape: 'slab', wide: 0.6, high: 0.16, set: 'titanium', tile: 3, tint: '#5a6c7c', bump: 0.3, rough: -0.22, coat: 1, env: 1.3 },
     trim: { color: '#c8b49a', rough: 0.3 },
     brackets: 0,
-    floor: { set: 'walnut', tile: 7, tint: '#6c625c', drop: 1.5, rough: 0.05, env: 0.35 },
+    floor: { set: 'flagstone', tile: 5.2, tint: '#b4bcc8', gain: 1.5, bump: 1.1, drop: 1.5, env: 0.9, art: 'wet' },
     fog: '#05080c',
-    room: { sky: 'studio', tint: '#a8c0dc', power: 0.5, panels: [['#ffcf96', 9, 4, 3, [-6, 7, -3]], ['#9cc0e8', 4, 8, 4, [2, 5, -9]]] },
+    haze: '#1c2a38',
+    room: { sky: 'studio', tint: '#a8c0dc', power: 0.5, panels: [['#ffcf96', 9, 4, 3, [-6, 7, -3]], ['#9cc0e8', 4, 8, 4, [2, 5, -9]], ['#6f93bc', 2.6, 7, 3.4, [-8, 5, -7]], ['#ffb870', 16, 0.7, 2, [-3.4, 6.4, -9]]] },
     sky: ['#cfe0f4', '#141a22', 0.4],
     props: 'lamp',
   },
@@ -199,8 +216,8 @@ export const BOARD: Record<ThemeId, Board> = {
 
 export const setsOf = (b: Board): SetId[] => [...new Set([b.top.set, b.mat?.set, b.rail.set, b.trim.set, b.floor?.set, ...(b.props === 'candles' ? (['brass'] as const) : [])].filter((s): s is SetId => !!s))];
 
-const PICTURES: Partial<Record<TopArt | PropKind, readonly ArtId[]>> = { rune: ['rune'], circuit: ['circuit'], blossom: ['petal'], planet: ['planet', 'nebula'], desk: ['ripple'] };
+const PICTURES: Partial<Record<TopArt | PropKind, readonly ArtId[]>> = { rune: ['rune'], circuit: ['circuit'], blossom: ['petal'], planet: ['planet', 'nebula'] };
 /** Pictures only this table needs. */
-export const picturesOf = (b: Board): ArtId[] => [...new Set([...(PICTURES[b.art] ?? []), ...(PICTURES[b.props] ?? [])])];
+export const picturesOf = (b: Board): ArtId[] => [...new Set([...(PICTURES[b.art] ?? []), ...(PICTURES[b.props] ?? []), ...(b.floor?.art === 'wet' ? (['ripple'] as const) : [])])];
 /** Pictures every table needs. */
 export const SHARED: readonly ArtId[] = ['spark', 'shock'];

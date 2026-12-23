@@ -17,10 +17,12 @@ import { calm, glow, settings, t, theme } from './app/settings';
 import * as state from './app/state';
 import { mixer } from './audio/mixer';
 import { music } from './audio/music';
+import { rainfall } from './audio/rain';
 import { sfx } from './audio/sfx';
 import { gameOf } from './games';
 import { Demo } from './games/anun/demo';
 import { Arena } from './scene/arena';
+import { BOARD } from './scene/boards';
 import { loadCustomStickers } from './stickers/pack';
 import { StickerSpam } from './stickers/spam';
 import { mountFx } from './ui/fx';
@@ -120,8 +122,10 @@ function start(): void {
   effect(() => live.demo!.hide(gameOf(settings.value.game).ownScreen === true && !studio.value));
   // The shelf of cartridges is quiet: a tune belongs to the game that has been put in.
   effect(() => music.play(screen.value === 'hub' ? null : (trial.value?.music ?? profile.outfit.value.music)));
+  // Where it rains it is heard, too.
+  effect(() => rainfall.play(screen.value !== 'hub' && BOARD[profile.shown.value.theme].floor?.art === 'wet', () => arena.downpour));
   effect(() => {
-    arena.setLight(glow.value, calm.value);
+    arena.setLight(glow.value, calm.value, settings.value.cardGlow);
     spam.calm = calm.value;
     const root = document.documentElement;
     root.style.setProperty('--glow', String(glow.value));

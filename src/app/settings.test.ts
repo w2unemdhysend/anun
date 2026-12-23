@@ -36,6 +36,21 @@ it('falls back to English when the saved language is unknown', async () => {
   expect(settings.value).toMatchObject({ lang: 'en', name: 'Bora' });
 });
 
+it('lights playable cards softly at first, whatever the glow of the table, and remembers another choice', async () => {
+  const first = await import('./settings');
+  expect(first.settings.value.cardGlow).toBe('subtle');
+  first.patch({ glow: 0 });
+  expect(first.settings.value.cardGlow).toBe('subtle');
+  first.patch({ cardGlow: 'vivid' });
+  expect(first.glow.value).toBe(0);
+
+  vi.resetModules();
+  expect((await import('./settings')).settings.value.cardGlow).toBe('vivid');
+  store.set('anun.settings', JSON.stringify({ cardGlow: 'blinding' }));
+  vi.resetModules();
+  expect((await import('./settings')).settings.value.cardGlow).toBe('subtle');
+});
+
 it('remembers the performance preset, its overrides and the FPS counter', async () => {
   const first = await import('./settings');
   expect(first.settings.value.perf.preset).toBe('auto');

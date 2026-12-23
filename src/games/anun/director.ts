@@ -97,7 +97,7 @@ export class Director {
     const l = layout.value;
     if (!l) return { x: innerWidth / 2, y: innerHeight - 80 };
     const s = l.seats[this.rel(seat) - 1];
-    if (s) return { x: s.badge.x + s.badge.w * 0.42, y: s.badge.y + s.badge.h * 0.6 };
+    if (s) return { x: s.badge.x + s.badge.w / 2, y: s.badge.y + s.badge.h - l.avatar * 0.5 };
     const dock = l.docks[0]!;
     return l.portrait ? { x: 40, y: dock.y + dock.h / 2 } : { x: dock.x + dock.w * 0.42, y: dock.y + dock.h - 56 };
   }

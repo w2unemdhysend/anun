@@ -40,9 +40,8 @@ export interface Theme {
   /** Key light tint and how strongly cards mirror in the surface. */
   key: string;
   mirror: number;
-  shard: number;
-  /** What drifts around the table instead of the usual splinters. */
-  air?: 'petals' | 'voxels' | 'embers' | 'stars' | 'drops';
+  /** What drifts around the table. */
+  air?: 'motes' | 'petals' | 'voxels' | 'embers' | 'stars';
 }
 
 export const THEME: Record<ThemeId, Theme> = {
@@ -58,7 +57,7 @@ export const THEME: Record<ThemeId, Theme> = {
     ],
     key: '#fff1dc',
     mirror: 0.62,
-    shard: 1,
+    air: 'motes',
   },
   neon: {
     id: 'neon',
@@ -72,7 +71,7 @@ export const THEME: Record<ThemeId, Theme> = {
     ],
     key: '#dfe9ff',
     mirror: 0.78,
-    shard: 0.6,
+    air: 'motes',
   },
   club: {
     id: 'club',
@@ -86,7 +85,7 @@ export const THEME: Record<ThemeId, Theme> = {
     ],
     key: '#fff3d6',
     mirror: 0.4,
-    shard: 0.25,
+    air: 'motes',
   },
   frost: {
     id: 'frost',
@@ -100,7 +99,7 @@ export const THEME: Record<ThemeId, Theme> = {
     ],
     key: '#ffffff',
     mirror: 0.5,
-    shard: 0.8,
+    air: 'motes',
   },
   reef: {
     id: 'reef',
@@ -114,7 +113,7 @@ export const THEME: Record<ThemeId, Theme> = {
     ],
     key: '#e6fff8',
     mirror: 0.7,
-    shard: 0.8,
+    air: 'motes',
   },
   foundry: {
     id: 'foundry',
@@ -128,7 +127,7 @@ export const THEME: Record<ThemeId, Theme> = {
     ],
     key: '#ffe9d2',
     mirror: 0.7,
-    shard: 0.7,
+    air: 'embers',
   },
   sakura: {
     id: 'sakura',
@@ -142,7 +141,6 @@ export const THEME: Record<ThemeId, Theme> = {
     ],
     key: '#ffe2d2',
     mirror: 0.6,
-    shard: 0,
     air: 'petals',
   },
   arcade: {
@@ -157,7 +155,6 @@ export const THEME: Record<ThemeId, Theme> = {
     ],
     key: '#eadcff',
     mirror: 0.8,
-    shard: 0,
     air: 'voxels',
   },
   tavern: {
@@ -172,7 +169,6 @@ export const THEME: Record<ThemeId, Theme> = {
     ],
     key: '#ffe3bd',
     mirror: 0.42,
-    shard: 0,
     air: 'embers',
   },
   orbital: {
@@ -187,7 +183,6 @@ export const THEME: Record<ThemeId, Theme> = {
     ],
     key: '#e6f0ff',
     mirror: 0.85,
-    shard: 0,
     air: 'stars',
   },
   rain: {
@@ -202,7 +197,5 @@ export const THEME: Record<ThemeId, Theme> = {
     ],
     key: '#ffeedb',
     mirror: 0.66,
-    shard: 0,
-    air: 'drops',
   },
 };

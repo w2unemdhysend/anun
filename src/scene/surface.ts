@@ -139,18 +139,6 @@ float stars(vec2 q, float n) {
   return step(0.62, h) * smoothstep(size, size * 0.25, length(f - o)) * (0.45 + 0.55 * fract(h * 91.0));
 }
 #endif
-#if PATTERN == 8
-/* Rings spreading from drops: height of the water, one drop per cell. */
-float ripples(vec2 q, float n) {
-  vec2 c = floor(q);
-  float h = hash(c + n);
-  float t = fract(uFlow * 0.22 + h);
-  vec2 o = (vec2(hash(c + n + 2.1), hash(c + n + 8.3)) - 0.5) * 0.3;
-  float d = length(fract(q) - 0.5 - o);
-  float reach = t * 0.42;
-  return step(0.45, fract(h * 37.0)) * sin((d - reach) * 62.0) * exp(-abs(d - reach) * 24.0) * (1.0 - t) * smoothstep(0.0, 0.06, t);
-}
-#endif
 
 void main() {
   vec2 p = vP;
@@ -304,16 +292,11 @@ void main() {
     col += lin * frame * (0.5 + 0.4 * uGlowK);
     col += lin * exp(-abs(r - 0.985) * 30.0) * 0.3 * uGlowK;
   #else
-    // A desk by a wet window at night: matte, dark, with rings of rain and one warm lamp.
-    float height = ripples(p * 0.62, 1.0);
-    #if DETAIL > 0
-    height += ripples(p * 0.9 + 4.7, 30.0) * 0.7;
-    #endif
+    // A dry table under an awning at night: matte, dark, one warm lamp. The rain stays outside.
     vec2 lampAt = (p - vec2(-0.72, -0.66) * uExtent) / uExtent;
     float lamp = exp(-dot(lampAt, lampAt) * 1.5);
     vec3 warm = vec3(1.0, 0.66, 0.36);
     col = mix(col, col * 0.7 + warm * 0.2, lamp * (0.45 + 0.4 * uGlowK));
-    col += (lin * 0.35 + warm * lamp) * height * (0.13 + 0.12 * uGlowK);
     col += lin * line(r - 1.0, 0.003) * 0.2;
   #endif
 

@@ -1,6 +1,7 @@
 import { BufferGeometry, CircleGeometry, Color, MeshPhysicalMaterial, MeshStandardMaterial, Vector4, type Texture } from 'three';
 import type { Board, TopArt } from './boards';
 import type { MaterialSet } from './textures';
+import { wet } from './wet';
 
 /**
  * The playing surface as a real material: wood, cloth, carbon or glass with inlays of metal and light, lit by the lamps of
@@ -65,13 +66,26 @@ vec4 plates(vec2 p) {
 }
 #endif
 #if ART == 10
-/* One drop per cell, never twice in the same place: the ring sprite grows and fades. Height of the water. */
-float drop(vec2 q, float n) {
-  vec2 c = floor(q); float h = hash(c + n), age = uFlow * (0.24 + 0.1 * h) + h * 7.0, t = fract(age); c += floor(age) * vec2(13.0, 7.0);
-  vec2 e = (fract(q) - 0.5 - (vec2(hash(c + n + 2.1), hash(c + n + 8.3)) - 0.5) * 0.2) / (0.08 + 0.48 * t);
-  return textureLod(tInlay, e * 0.5 + 0.5, 1.0).r * (1.0 - t) * (1.0 - t) * smoothstep(0.0, 0.06, t);
+uniform float uT;
+/* Beads of water on glass, one per cell. They grow as more rain lands on them and run together at last. xy: tilt, z: water. */
+vec3 beads(vec2 q, float n, float pace) {
+  vec2 c = floor(q); float h = hash(c + n), age = uT * pace * (0.5 + h) + h * 9.0, t = fract(age); c += mod(floor(age), 61.0) * vec2(13.0, 7.0);
+  vec2 at = (vec2(hash(c + n + 2.1), hash(c + n + 8.3)) - 0.5) * 0.42;
+  float wide = (0.12 + 0.3 * hash(c + n + 4.4)) * pow(smoothstep(0.0, 0.5, t), 0.33) * (1.0 - smoothstep(0.96, 1.0, t));
+  vec2 d = (fract(q) - 0.5 - at) / max(wide, 0.001);
+  d *= 1.0 + 0.14 * sin(atan(d.y, d.x) * 3.0 + h * 30.0);
+  float m = 1.0 - dot(d, d);
+  return m > 0.0 ? vec3(d / sqrt(m + 0.22), smoothstep(0.0, 0.3, m)) : vec3(0.0);
 }
-float water(vec2 q) { return drop(q * 1.15, 1.0) + drop(q * 1.7 + 4.7, 30.0) * 0.7; }
+/* Heavy ones crawl to the edge in jerks, wiping a path clean behind them. s runs along the edge, u across it. w: the path. */
+vec4 runner(float s, float u, float n) {
+  float c = floor(s), h = hash(vec2(c, n)), age = uT * (0.05 + 0.07 * h) + h * 11.0, t = fract(age); h = hash(vec2(c + mod(floor(age), 61.0) * 17.0, n));
+  float to = smoothstep(0.35, 1.0, t + 0.05 * sin(t * 40.0 + h * 9.0) * (1.0 - t)) * 1.3 - 0.08;
+  float x = fract(s) - 0.5 - (h - 0.5) * 0.5 - 0.05 * sin(u * 9.0 + h * 20.0);
+  vec2 d = vec2(x * 2.6, (u - to) * 3.4) / (0.34 + 0.2 * h); float m = 1.0 - dot(d, d);
+  float path = (1.0 - smoothstep(0.05, 0.12, abs(x))) * step(u, to) * smoothstep(0.35, 0.45, t);
+  return vec4(m > 0.0 ? vec3(d / sqrt(m + 0.22), smoothstep(0.0, 0.3, m)) : vec3(0.0), path);
+}
 #endif
 `;
 
@@ -195,20 +209,28 @@ const INLAYS: Record<TopArt, string> = {
     holo += ink(abs(sin(ang * 60.0 + uTurn * 6.0)) / 60.0 * len, 0.005, px) * step(0.665, r) * step(r, 0.69);
     em += lin * holo * pane * (0.12 + 0.6 * uGlowK) + lin * ink(r - 0.765, 0.003, pr) * (0.1 + 1.1 * uGlowK);`,
   desk: `
-    // Felt in the middle, walnut around it, and along the edge a strip of wet glass where the rain gets in.
+    // Felt in the middle, walnut around it, and along the edge a strip of glass that the rain reaches. Under the awning it stays drier.
     float felt = 1.0 - smoothstep(0.7, 0.7 + pr * 1.5, r);
     float glass = smoothstep(0.86, 0.86 + pr * 1.5, r);
     float seam = ink(r - 0.68, 0.0016, pr) * step(0.45, abs(fract(ang * 34.0) - 0.5) * 2.0);
     slope += normalize(p / uExtent + 0.0001) * (smoothstep(0.685, 0.7, r) - smoothstep(0.7, 0.705, r)) * 0.8;
     tone = mix(tone, tone * 0.55 + warm * 0.1, seam * felt);
     tone *= 1.0 - 0.4 * exp(-abs(r - 0.707) * 90.0) * (1.0 - felt);
-    float wet = glass;
-    float h0 = water(p), hx = water(p + vec2(0.03, 0.0)), hy = water(p + vec2(0.0, 0.03));
-    tone = mix(tone, vec3(0.02, 0.032, 0.045), wet);
-    rough = mix(rough, 0.05, wet);
-    slope = mix(slope, vec2(h0 - hx, h0 - hy) * 0.9 * (1.0 - 0.5 * uCalm), wet);
-    gloss = mix(mix(gloss, 0.02, felt), 1.0, wet);
-    em += (lin * 0.2 + vec3(0.1, 0.16, 0.22)) * h0 * wet * (0.16 + 0.4 * uGlowK);
+    float open = 0.25 + 0.75 * smoothstep(0.55, -0.35, p.y / uExtent.y);
+    vec2 outward = normalize(p / (uExtent * uExtent) + 0.00001), along = vec2(-outward.y, outward.x);
+    float u = (r - 0.86) / 0.14;
+    vec4 run = runner(ang * 9.0, u, 3.0);
+    vec3 big = beads(p * 5.2, 1.0, 0.045), small = beads(p * 12.5 + 3.7, 30.0, 0.09), tiny = beads(p * 27.0 + 8.1, 57.0, 0.14) * (1.0 - smoothstep(0.01, 0.018, px));
+    vec3 bead = big.z > 0.0 ? big : small.z > 0.0 ? small * step(0.3, hash(floor(p * 12.5 + 3.7))) : tiny * step(0.45, hash(floor(p * 27.0 + 8.1)));
+    bead *= (1.0 - 0.9 * run.w) * step(hash(floor(p * 5.2) + 0.7), open + 0.2);
+    if (run.z > 0.0) bead = vec3(along * run.x + outward * run.y, run.z);
+    bead *= glass;
+    tone = mix(tone, vec3(0.02, 0.032, 0.045), glass);
+    // A bead is a lens: dark towards the lamp, bright on the far side of it.
+    tone += (vec3(0.05, 0.07, 0.09) + warm * 0.07 * uGlowK) * max(dot(bead.xy, vec2(0.6, 0.75)), 0.0) * bead.z;
+    rough = mix(rough, 0.05, glass);
+    slope = mix(slope, bead.xy * 0.62 * bead.z, glass);
+    gloss = mix(mix(gloss, 0.02, felt), 1.0, glass);
     metal = ink(r - 0.86, 0.003, pr);`,
 };
 
@@ -312,6 +334,7 @@ export function topMaterial(look: TopLook, shared: Record<string, { value: unkno
     uMetal: { value: new Color(board.trim.color) },
     uDye: { value: top.dye },
     uGloss: { value: top.gloss },
+    uT: wet.uT,
   };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared, own);
@@ -342,7 +365,7 @@ export function topMaterial(look: TopLook, shared: Record<string, { value: unkno
         `#ifdef MIRROR
         // The mirror image, bent by the relief. Premultiplied by its own fade.
         vec4 m = texture2DProj(uMir, vMir + vec4(slope * 0.02 * vMir.w, 0.0, 0.0));
-        float fres = clamp(gloss * uGlowK, 0.0, 1.0) * (0.35 + 0.65 * smoothstep(0.75, 0.05, rough)) * 0.8;
+        float fres = clamp(gloss * uGlowK, 0.0, 1.0) * (0.62 + 0.38 * smoothstep(0.75, 0.05, rough)) * 0.8;
         outgoingLight = outgoingLight * (1.0 - m.a * fres) + m.rgb * fres;
         #endif
         // Eye-Comfort: dimmer, a little greyer, and the brighter a spot is the more it gives up.
