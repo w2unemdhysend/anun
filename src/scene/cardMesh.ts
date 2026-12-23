@@ -8,6 +8,7 @@ import {
   InstancedMesh,
   LinearMipmapLinearFilter,
   Matrix4,
+  MeshLambertMaterial,
   MeshStandardMaterial,
   Quaternion,
   SRGBColorSpace,
@@ -20,9 +21,10 @@ import { light } from './light';
 export const THICK = 0.022;
 
 /** Rounded card with real thickness. aCard = u, v, part (0 edge, 1 face, 2 back). Rows let it bend in flight. */
-export function cardGeometry(): BufferGeometry {
+export function cardGeometry(fine: boolean): BufferGeometry {
   const r = 0.095;
-  const seg = 6;
+  const seg = fine ? 6 : 2;
+  const rows = fine ? 8 : 3;
   const hw = CARD_W / 2;
   const hh = CARD_H / 2;
   // Right-hand outline from bottom to top; the left side mirrors it.
@@ -31,7 +33,7 @@ export function cardGeometry(): BufferGeometry {
     const a = -Math.PI / 2 + (i / seg) * (Math.PI / 2);
     side.push([hw - r + Math.cos(a) * r, -hh + r + Math.sin(a) * r, Math.cos(a), Math.sin(a)]);
   }
-  for (let i = 1; i < 8; i++) side.push([hw, -hh + r + (i / 8) * (CARD_H - 2 * r), 1, 0]);
+  for (let i = 1; i < rows; i++) side.push([hw, -hh + r + (i / rows) * (CARD_H - 2 * r), 1, 0]);
   for (let i = 0; i <= seg; i++) {
     const a = (i / seg) * (Math.PI / 2);
     side.push([hw - r + Math.cos(a) * r, hh - r + Math.sin(a) * r, Math.cos(a), Math.sin(a)]);
@@ -84,6 +86,8 @@ export const cardUniforms = {
   uMirror: { value: 0 },
   uTime: { value: 0 },
   uGlow: { value: new Color('#ffd34d') },
+  /** Below 0 the print is read from a sharper mip level: small canvases blur it once already. */
+  uSharp: { value: 0 },
   ...light,
 };
 
@@ -96,8 +100,13 @@ export function atlasTexture(canvas: HTMLCanvasElement, anisotropy: number): Can
   return t;
 }
 
-export function cardMaterial(): MeshStandardMaterial {
-  const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0, envMapIntensity: 0.2 });
+export type CardMaterial = MeshStandardMaterial | MeshLambertMaterial;
+
+/** Lacquered cards with a studio reflected in them, or the same print under plain lamps at a fraction of the cost. */
+export function cardMaterial(lacquer: boolean): CardMaterial {
+  const m = lacquer ? new MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0, envMapIntensity: 0.2 }) : new MeshLambertMaterial({ color: 0xffffff });
+  // The studio also brightens the print a little. Without it the print lights itself by as much.
+  const own = lacquer ? '0.26' : '0.33';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, cardUniforms);
     s.vertexShader = s.vertexShader
@@ -118,7 +127,7 @@ export function cardMaterial(): MeshStandardMaterial {
       .replace(
         '#include <common>',
         `#include <common>
-        uniform sampler2D uAtlas; uniform float uMirror; uniform float uTime; uniform vec3 uGlow; uniform float uGlowK; uniform float uCalm;
+        uniform sampler2D uAtlas; uniform float uSharp; uniform float uMirror; uniform float uTime; uniform vec3 uGlow; uniform float uGlowK; uniform float uCalm;
         varying vec3 vCard; varying vec4 vFx; varying float vArt; varying float vWy; varying float vEdge;`,
       )
       .replace(
@@ -131,7 +140,7 @@ export function cardMaterial(): MeshStandardMaterial {
         } else {
           float cell = floor(vArt + 0.5);
           vec2 at = (vec2(mod(cell, ${ATLAS_COLS}.0), floor(cell / ${ATLAS_COLS}.0)) + vec2(vCard.x, 1.0 - vCard.y)) / vec2(${ATLAS_COLS}.0, ${ATLAS_ROWS}.0);
-          art = texture2D(uAtlas, vec2(at.x, 1.0 - at.y)).rgb;
+          art = texture2D(uAtlas, vec2(at.x, 1.0 - at.y), uSharp).rgb;
           // Distance in from the rounded outline, in card widths.
           vec2 b = abs(vCard.xy - 0.5) * vec2(1.0, 1.5) - vec2(0.405, 0.655);
           float inset = 0.095 - length(max(b, 0.0)) - min(max(b.x, b.y), 0.0);
@@ -160,7 +169,7 @@ export function cardMaterial(): MeshStandardMaterial {
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-        totalEmissiveRadiance += art * 0.26;
+        totalEmissiveRadiance += art * ${own};
         totalEmissiveRadiance += uGlow * rim * vFx.x * (0.85 + 0.35 * sin(uTime * 5.0) * (1.0 - uCalm)) * uGlowK;
         totalEmissiveRadiance += vec3(1.0) * vFx.w * uGlowK * (1.0 - uCalm);`,
       )
@@ -200,6 +209,8 @@ export class Card3D {
   tOcc = 0;
   /** Drawn in the un-mirrored hand layer. */
   local = false;
+  /** Left out of a rival's long hand on the cheapest preset. A card in flight is always drawn. */
+  spare = false;
   thin = 1;
   flight: Flight | null = null;
 }
@@ -228,10 +239,10 @@ export class CardLayer {
   private n = 0;
 
   constructor(
-    material: MeshStandardMaterial,
+    material: CardMaterial,
     readonly capacity: number,
   ) {
-    const g = cardGeometry();
+    const g = cardGeometry(true);
     this.fx = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
     this.art = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
     g.setAttribute('iFx', this.fx);
@@ -240,6 +251,16 @@ export class CardLayer {
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
+  }
+
+  /** Rounder or simpler cards. The per-card data moves over, the old shape leaves the GPU. */
+  setShape(fine: boolean): void {
+    const old = this.mesh.geometry;
+    const g = cardGeometry(fine);
+    g.setAttribute('iFx', this.fx);
+    g.setAttribute('iArt', this.art);
+    this.mesh.geometry = g;
+    old.dispose();
   }
 
   begin(): void {

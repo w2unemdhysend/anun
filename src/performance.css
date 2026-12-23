@@ -1,0 +1,397 @@
+/* Performance: the control desk in Settings, the FPS plate, and what the HUD gives up on lighter presets.
+   main.tsx keeps three attributes on <html>: data-tier, data-glass and data-cover. */
+
+/* ------------------------------------------------------------ control desk */
+
+.perf {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 14px;
+  color: var(--paper);
+  background: var(--ink);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+}
+.perf > header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 11px;
+  padding: 12px 16px 10px 14px;
+}
+.perf > header > .icon {
+  color: var(--yellow-l);
+}
+.perf > header b {
+  flex: 1;
+  font: 750 15px/1.2 var(--display);
+}
+.perf-now {
+  padding: 6px 12px 7px;
+  text-align: right;
+  font: 800 13px/1.1 var(--display);
+  color: var(--ink);
+  background: var(--yellow);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+.perf-now.custom {
+  color: #fff;
+  background: var(--blue);
+}
+.perf-presets {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  padding: 0 14px;
+}
+.perf-presets button {
+  --d: 5px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 4px calc(8px + var(--d));
+  font: 750 clamp(10px, 0.82vw, 12.5px) / 1.1 var(--display);
+  color: var(--paper-2);
+  background: linear-gradient(var(--ink-3) 0 calc(100% - var(--d)), #36151e 0);
+  clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+  transition: transform 0.16s var(--pop);
+}
+.perf-presets button:hover:not(.on) {
+  color: #fff;
+  background: linear-gradient(#6d2f3b 0 calc(100% - var(--d)), #431a25 0);
+}
+.perf-presets button:active {
+  --d: 2px;
+  transform: translateY(2px);
+}
+.perf-presets button.on {
+  color: var(--ink);
+  background: linear-gradient(var(--paper) 0 calc(100% - var(--d)), var(--paper-3) 0);
+}
+.perf-presets button:focus-visible,
+.perf-more:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--yellow-l);
+}
+.power path {
+  fill: rgb(255 247 232 / 0.2);
+}
+.power path[stroke] {
+  fill: none;
+}
+.power path[fill='currentColor'] {
+  fill: currentColor;
+}
+.on .power path:not([stroke], [fill]) {
+  fill: rgb(33 9 14 / 0.16);
+}
+.power path.lit.lit {
+  fill: var(--green-l);
+}
+.balanced .power path.lit.lit {
+  fill: var(--yellow);
+}
+.high .power path.lit.lit {
+  fill: var(--red-l);
+}
+.perf-presets .on .power path.lit.lit {
+  fill: var(--green);
+}
+.perf-presets .on.balanced .power path.lit.lit {
+  fill: #d69a00;
+}
+.perf-presets .on.high .power path.lit.lit {
+  fill: var(--red);
+}
+.perf > p {
+  min-height: 1.35em;
+  margin: 9px 16px 11px;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--paper-3);
+}
+.perf-more {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 16px 0 14px;
+  font: 750 13.5px/1.1 var(--display);
+  text-align: left;
+  color: var(--paper);
+  background: var(--ink-2);
+}
+.perf-more:hover {
+  background: var(--ink-3);
+}
+.perf-more span {
+  flex: 1;
+}
+.perf-more .icon:last-child {
+  transition: rotate 0.18s;
+}
+.perf-more.on .icon:last-child {
+  rotate: 180deg;
+}
+.perf-tune {
+  padding: 2px 16px 8px 14px;
+  background: var(--ink-2);
+}
+.perf-tune .set-row {
+  gap: 14px;
+  min-height: 60px;
+  padding: 7px 0;
+  border-bottom-color: rgb(255 247 232 / 0.1);
+}
+.perf-tune .set-row:last-child {
+  border-bottom: 0;
+}
+.perf-tune small {
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--paper-3);
+}
+.perf-tune .pips {
+  flex: none;
+}
+.perf-tune .pips button {
+  min-height: 38px;
+  color: var(--paper-2);
+  background: rgb(255 247 232 / 0.12);
+}
+.perf-tune .pips button:hover:not(:disabled, .on) {
+  background: rgb(255 247 232 / 0.22);
+}
+.perf-tune .pips button.on {
+  color: var(--ink);
+  background: var(--paper);
+}
+.perf-tune .pips button:focus-visible {
+  box-shadow: inset 0 0 0 3px var(--yellow-l);
+}
+
+/* The in-game menu is one column wide: Auto on top, the rest two by two, options under their names. */
+.slim .perf-presets {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.slim .perf-presets button,
+.slim .perf-presets .auto {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  justify-items: start;
+  gap: 9px;
+  padding: 7px 8px calc(5px + var(--d)) 11px;
+  font-size: 11.5px;
+  text-align: left;
+}
+.slim .perf-presets .auto {
+  grid-column: 1 / -1;
+}
+.slim .perf-tune .set-row:has(.pips) {
+  display: grid;
+  gap: 8px;
+}
+.slim .perf-tune .set-row .pips {
+  width: 100%;
+}
+@media (max-width: 760px) {
+  .perf-presets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .perf-presets button {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    justify-items: start;
+    gap: 9px;
+    padding: 7px 8px calc(5px + var(--d)) 11px;
+    font-size: 11.5px;
+    text-align: left;
+  }
+  .perf-presets .auto {
+    grid-column: 1 / -1;
+  }
+  .perf-tune .set-row:has(.pips) {
+    display: grid;
+    gap: 8px;
+  }
+  .perf-tune .set-row .pips {
+    width: 100%;
+  }
+  .perf-offer {
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    gap: 9px;
+    padding: 4px 8px 8px 11px;
+  }
+  /* The one free strip on an upright phone: between the last rivals and the player's own plate. */
+  .portrait .perf-offer {
+    top: auto;
+    bottom: calc(var(--bottom) + var(--hand) + 68px);
+  }
+  .perf-offer p {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+  }
+  .perf-offer b {
+    font-size: 12.5px;
+  }
+  .perf-offer .btn {
+    flex: none;
+    min-width: 42px;
+    min-height: 38px;
+    padding-inline: 14px;
+    font-size: 12.5px;
+  }
+  .perf-offer .btn.square {
+    padding-inline: 0;
+  }
+}
+/* Names such as "Збалансований" need the whole key on a phone. */
+@media (max-width: 420px) {
+  .perf-presets button,
+  .slim .perf-presets button {
+    gap: 6px;
+    padding-inline: 8px 5px;
+    font-size: 10.5px;
+    letter-spacing: -0.03em;
+  }
+  .slim .perf-presets button {
+    font-size: 9.8px;
+  }
+  .perf-presets .power {
+    width: 24px;
+  }
+  .perf-offer > .icon {
+    display: none;
+  }
+}
+/* Holding the glow slider clears the view, this desk included. */
+[data-peek] .perf {
+  opacity: 0;
+}
+
+/* ------------------------------------------------------------ FPS plate and the offer */
+
+.fps {
+  position: fixed;
+  z-index: 60;
+  left: 0;
+  bottom: 0;
+  padding: 3px 10px 3px 7px;
+  pointer-events: none;
+  font: 600 11px/1.25 var(--body);
+  font-variant-numeric: tabular-nums;
+  color: var(--paper-2);
+  background: rgb(20 5 9 / 0.86);
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+}
+/* On a phone lying down the player's plate reaches the very corner. */
+@media (max-height: 519px) {
+  .fps {
+    left: 116px;
+    clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%, 0 7px);
+  }
+}
+.fps b {
+  font: 800 12px/1.2 var(--display);
+  color: var(--green-l);
+}
+.fps.fair b {
+  color: var(--yellow-l);
+}
+.fps.bad b {
+  color: var(--red-l);
+}
+.perf-offer {
+  position: fixed;
+  z-index: 35;
+  left: calc(10px + env(safe-area-inset-left, 0px));
+  top: calc(66px + var(--safe-t));
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  max-width: calc(100vw - 20px);
+  padding: 9px 10px 11px 13px;
+  pointer-events: auto;
+  color: var(--ink);
+  background: linear-gradient(var(--paper) 0 calc(100% - 5px), var(--paper-3) 0);
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  animation: veil 0.25s;
+}
+.perf-offer > .icon {
+  color: var(--red);
+}
+.perf-offer p {
+  display: grid;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.perf-offer b {
+  font: 800 14px/1.2 var(--display);
+}
+.perf-offer .btn {
+  min-height: 42px;
+}
+.perf-offer .btn.square {
+  width: 42px;
+}
+
+/* ------------------------------------------------------------ glass */
+
+/* High only: plates let the lit table shine through. Every one of these is a blur pass per frame. */
+/* Settings and the in-game menu keep a clear view of the table: that is where its look is being judged. */
+[data-glass='on'][data-cover='dim'] .veil {
+  -webkit-backdrop-filter: blur(9px);
+  backdrop-filter: blur(9px);
+  background-color: rgb(33 9 14 / 0.58);
+}
+[data-glass='on'] .lobby {
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+[data-glass='on'] .hud :is(.btn.ink:not(.on, :disabled), .lang) {
+  -webkit-backdrop-filter: blur(10px) saturate(1.3);
+  backdrop-filter: blur(10px) saturate(1.3);
+}
+[data-glass='on'] .hud .btn.ink:not(.on, :disabled) {
+  --face: rgb(58 20 32 / 0.62);
+  --edge: rgb(20 5 10 / 0.85);
+}
+[data-glass='on'] .hud .lang {
+  background: linear-gradient(rgb(58 20 32 / 0.62) 0 calc(100% - 5px), rgb(20 5 10 / 0.85) 0);
+}
+
+/* ------------------------------------------------------------ nothing to see behind */
+
+/* The arena stops drawing here, so nothing may shine through. */
+[data-cover='covered'] .lobby {
+  background: linear-gradient(#2b0d14, var(--ink));
+}
+[data-cover='covered'] .veil {
+  background: #1a070b;
+}
+
+/* ------------------------------------------------------------ lighter presets */
+
+/* Blurred light around moving parts is repainted on every frame. Solid edges say the same for free. */
+:is([data-tier='lite'], [data-tier='low']) :is(.badge.active, .shout-box.ready, .frame, .frame *) {
+  filter: none;
+}
+:is([data-tier='lite'], [data-tier='low']) .badge.active .badge-name {
+  background: var(--yellow-l);
+}
+:is([data-tier='lite'], [data-tier='low']) .shout-box.ready {
+  padding: 4px;
+  background: var(--yellow-l);
+  clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px);
+}
+:is([data-tier='lite'], [data-tier='low']) :is(.panel, .fx-banner, .news) {
+  box-shadow: 0 0 0 4px var(--ink);
+}
+/* Ultra-Lite: decorations hold their finished pose. What moves is what the game is telling. */
+[data-tier='lite'] :is(.rule-art *, .start, .badge.active .badge-head) {
+  animation: none !important;
+}
+[data-tier='lite'] .frame * {
+  animation-play-state: paused !important;
+}

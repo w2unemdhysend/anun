@@ -57,6 +57,22 @@ Both controls are in **Settings** and in the in-game menu. They apply at once an
 - **Glow intensity (0-100%)** scales all light on the table and in the interface. At 0% there is none: playable cards keep a drawn outline and stay raised, and the turn arrows stay solid.
 - **Eye-Comfort Mode** dims the table and roughly halves the glow. It turns off shaking, flashes and fireworks, makes alerts steady, and shows emoji as one small picture near the sender. It starts switched on if the system asks for reduced motion and the player has not chosen yet.
 
+## Performance
+
+**Settings → Performance**, also in the in-game menu. Every change applies at once, without leaving the match, and is saved in the browser.
+
+| Preset | For | What is drawn |
+| --- | --- | --- |
+| **Auto** (default) | Everyone | Picks a level from the device's cores, memory and graphics chip. If a match stays below 24 FPS for several seconds it steps down one level. From Low it asks once before going to Ultra-Lite |
+| **Ultra-Lite** | Weak phones, saving battery | 0.75x resolution, 30 FPS, no reflections, shadows, particles or glass, 192-pixel cards, up to 8 flying emoji |
+| **Low** | Budget phones | 1x, 60 FPS, a painted sheen instead of reflections, few particles, up to 15 emoji |
+| **Balanced** | Most phones and laptops | Up to 1.5x, 60 FPS, half-rate soft reflections, shadows, up to 22 emoji |
+| **High** | Computers, flagship phones | Up to 2x, no frame limit, full reflections and particles, glass panels, up to 30 emoji |
+
+**Advanced tuning** overrides single options and turns the preset into **Custom**. The FPS counter is there too and does not change the preset. Nothing is drawn while the browser tab is hidden or an opaque screen covers the table. If the browser takes the graphics context away, the table rebuilds itself and the match goes on.
+
+Levels and their exact numbers are in `src/perf/tiers.ts`, the first guess in `src/perf/device.ts`, and the frame limiter and slowdown watch in `src/perf/pace.ts`. Glow and Eye-Comfort work the same on every level.
+
 ## Player profile
 
 The card in the corner of the home screen and the lobby opens the profile. There is no sign-up: everything is saved in the browser as you play.
@@ -121,6 +137,7 @@ The usual rules apply. These are the calls ANUN makes where house rules differ:
 | `src/net` | `HostGame` (the authority, knows no game's rules), message format, and transports |
 | `src/app` | Session, settings, and what is on the screen now |
 | `src/profile` | Levels, medals, statistics, unlocks, the `.anun` file, and `ProfileStorage`: the one interface a cloud save would have to implement |
+| `src/perf` | Performance levels, device guess, frame limiter and slowdown watch. Pure and tested; `src/app/perf.ts` connects them to the settings |
 | `src/scene` | Three.js arena, card artwork, table layout for 2 to 12 players |
 | `src/ui` | Shared menus: lobby, shelf, table frame, after-match buttons, icons, input |
 | `src/stickers`, `src/audio` | Emoji pack and throwing, synthesized sound |

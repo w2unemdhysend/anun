@@ -1,4 +1,6 @@
 import { sfx } from '../audio/sfx';
+import { FrameGate } from '../perf/pace';
+import type { Plan } from '../perf/tiers';
 
 /**
  * Sticker physics. A fixed pool of DOM nodes is reused forever, so mashing a key never allocates.
@@ -23,7 +25,8 @@ interface Bit {
   floor: number;
 }
 
-const POOL = 90;
+/** Nodes that exist. The performance plan decides how many of them may fly at once. */
+const POOL = 30;
 const GRAVITY = 1500;
 const COMBO_WINDOW = 900;
 
@@ -32,6 +35,8 @@ export class StickerSpam {
   private next = 0;
   private raf = 0;
   private last = 0;
+  private limit = POOL;
+  private readonly gate = new FrameGate();
   /** Eye-Comfort: one small picture by the sender's portrait instead of a flying swarm. */
   calm = false;
   private readonly minis = new Map<number, HTMLImageElement>();
@@ -50,14 +55,25 @@ export class StickerSpam {
     }
   }
 
-  /** Launches one sticker from a seat towards the middle of the table. */
+  /** A smaller limit takes effect at once: whatever flies above it lands right there. */
+  setLimits(limit: number, fps: Plan['fps']): void {
+    this.gate.limit = fps;
+    this.limit = Math.min(POOL, limit);
+    this.next %= this.limit;
+    for (const b of this.bits.slice(this.limit)) {
+      b.on = false;
+      b.el.style.display = 'none';
+    }
+  }
+
+  /** Launches one sticker from a seat towards the middle of the table. In a storm the newest replaces the oldest. */
   throw(url: string, from: { x: number; y: number }, seat: number): void {
     if (document.hidden) return;
     if (this.calm) return this.mini(url, from, seat);
     const W = innerWidth;
     const H = innerHeight;
     const b = this.bits[this.next]!;
-    this.next = (this.next + 1) % POOL;
+    this.next = (this.next + 1) % this.limit;
     if (b.url !== url) b.img.src = b.url = url;
     const flight = 0.55 + Math.random() * 0.25;
     const tx = W * (0.5 + (Math.random() - 0.5) * 0.42);
@@ -152,7 +168,11 @@ export class StickerSpam {
   }
 
   private readonly tick = (now: number): void => {
-    const dt = Math.min(0.04, (now - this.last) / 1000);
+    if (!this.gate.pass(now)) {
+      this.raf = requestAnimationFrame(this.tick);
+      return;
+    }
+    const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     let any = false;
     for (const b of this.bits) {

@@ -35,3 +35,22 @@ it('falls back to English when the saved language is unknown', async () => {
   const { settings } = await import('./settings');
   expect(settings.value).toMatchObject({ lang: 'en', name: 'Bora' });
 });
+
+it('remembers the performance preset, its overrides and the FPS counter', async () => {
+  const first = await import('./settings');
+  expect(first.settings.value.perf.preset).toBe('auto');
+  const { tune, pick } = await import('../perf/tiers');
+  const mix = { ...tune(pick(first.settings.value.perf, 'lite'), 'high', { fps: 60 }), meter: true };
+  first.patch({ perf: mix });
+
+  vi.resetModules();
+  const second = await import('./settings');
+  expect(second.settings.value.perf).toEqual(mix);
+});
+
+it('turns the old graphics switch into a preset', async () => {
+  store.set('anun.settings', JSON.stringify({ quality: 'low' }));
+  const { settings } = await import('./settings');
+  expect(settings.value.perf.preset).toBe('low');
+  expect(settings.value).not.toHaveProperty('quality');
+});

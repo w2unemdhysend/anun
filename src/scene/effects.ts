@@ -23,6 +23,7 @@ import {
   Vector3,
   type PerspectiveCamera,
 } from 'three';
+import { FULL_PARTICLES, FULL_SHARDS } from '../perf/tiers';
 import { light } from './light';
 import { MIRROR_LAYER } from './surface';
 import { SUITS } from './palette';
@@ -49,7 +50,7 @@ export interface Burst {
   radius?: number;
 }
 
-const MAX = 1100;
+const MAX = FULL_PARTICLES;
 
 /** Single instanced draw call; premultiplied blending lets light and solid particles share it. */
 export class Particles {
@@ -66,6 +67,8 @@ export class Particles {
   private readonly drag = new Float32Array(MAX);
   private head = 0;
   private alive = false;
+  /** How much of the pool may be used. Bursts shrink with it, so a small pool still shows whole bursts. */
+  private room = MAX;
   /** Eye-Comfort: big bursts are skipped and small ones shrink to a few slow specks. */
   calm = false;
   private readonly attrs: InstancedBufferAttribute[];
@@ -121,18 +124,28 @@ export class Particles {
       }),
     );
     this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
     this.mesh.renderOrder = 20;
   }
 
+  setRoom(n: number): void {
+    this.room = n;
+    this.head = 0;
+    this.mesh.geometry.instanceCount = n;
+    this.life.fill(0, n);
+    for (let i = n; i < MAX; i++) this.inf[i * 4] = 0;
+    if (!n) this.alive = this.mesh.visible = false;
+  }
+
   emit(b: Burst): void {
-    if (this.calm && b.count > 24) return;
-    const count = this.calm ? Math.ceil(b.count * 0.3) : b.count;
+    if (!this.room || (this.calm && b.count > 24)) return;
+    const count = Math.ceil(b.count * (this.calm ? 0.3 : 1) * Math.sqrt(this.room / MAX));
     const pace = this.calm ? 0.55 : 1;
     const { at, colors, sprite = 'dot', speed = 4, spread = 1, up = 0.5, gravity = 6, size = 0.12, life = 0.8, drag = 1.6, light = 1, radius = 0 } = b;
     const kind = SPRITES.indexOf(sprite);
     for (let k = 0; k < count; k++) {
       const i = this.head;
-      this.head = (this.head + 1) % MAX;
+      this.head = (this.head + 1) % this.room;
       const a = Math.random() * Math.PI * 2;
       const rad = Math.sqrt(Math.random());
       const sp = speed * pace * (0.35 + Math.random() * 0.85);
@@ -151,13 +164,13 @@ export class Particles {
       this.col.set([this.c.r, this.c.g, this.c.b, 1], i * 4);
       this.inf.set([this.size[i]!, sprite === 'streak' ? a + Math.PI / 2 : Math.random() * 6, kind, light], i * 4);
     }
-    this.alive = true;
+    this.alive = this.mesh.visible = true;
   }
 
   update(dt: number): void {
     if (!this.alive) return;
     let any = false;
-    for (let i = 0; i < MAX; i++) {
+    for (let i = 0; i < this.room; i++) {
       if (this.life[i]! <= 0) {
         this.inf[i * 4] = 0;
         continue;
@@ -181,8 +194,12 @@ export class Particles {
       this.inf[i * 4] = this.size[i]! * (0.5 + 0.5 * u);
       if (this.inf[i * 4 + 2] !== 2) this.inf[i * 4 + 1]! += this.turn[i]! * dt;
     }
-    this.alive = any;
-    this.attrs.forEach((a) => (a.needsUpdate = true));
+    this.alive = this.mesh.visible = any;
+    for (const a of this.attrs) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, this.room * a.itemSize);
+      a.needsUpdate = true;
+    }
   }
 }
 
@@ -320,7 +337,10 @@ export class Shards {
   readonly mesh: InstancedMesh;
   private readonly seeds: { p: Vector3; axis: Vector3; s: number; v: number }[] = [];
 
-  constructor(readonly count = 54) {
+  /** Most shards the current preset allows. */
+  limit = FULL_SHARDS;
+
+  constructor(readonly count = FULL_SHARDS) {
     const g = new BufferGeometry();
     g.setAttribute('position', new Float32BufferAttribute([-0.5, -0.4, 0, 0.6, -0.25, 0.06, 0.1, 0.6, -0.05, 0.6, -0.25, 0.06, 0.9, 0.5, 0.0, 0.1, 0.6, -0.05], 3));
     g.computeVertexNormals();
@@ -343,15 +363,17 @@ export class Shards {
     m.color.lerp(c, 1 - Math.exp(-dt * 4));
     m.emissive.copy(m.color).multiplyScalar(0.4 * light.uGlowK.value);
     m.opacity = 0.85 * amount;
-    this.mesh.count = Math.round(this.count * Math.min(1, 0.3 + amount * 0.7));
+    this.mesh.count = Math.round(this.limit * Math.min(1, 0.3 + amount * 0.7));
+    this.mesh.visible = this.mesh.count > 0;
   }
 
   update(time: number): void {
+    if (!this.mesh.visible) return;
     const m = new Matrix4();
     const q = new Quaternion();
     const p = new Vector3();
     const s = new Vector3();
-    this.seeds.forEach((d, i) => {
+    this.seeds.slice(0, this.mesh.count).forEach((d, i) => {
       p.copy(d.p);
       p.y += Math.sin(time * 0.25 * d.v + i) * 0.45;
       p.x += Math.sin(time * 0.11 * d.v + i * 2.1) * 0.6;
@@ -361,6 +383,51 @@ export class Shards {
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
+
+/* =============================================================== contact shade */
+
+/** Soft dark spots under piles and hands. They ground the cards where real shadows are switched off. */
+export class ContactShade {
+  readonly mesh: InstancedMesh;
+  private n = 0;
+  private readonly m = new Matrix4();
+  private readonly q = new Quaternion();
+  private readonly p = new Vector3();
+  private readonly s = new Vector3();
+
+  constructor(readonly capacity = 16) {
+    const g = new PlaneGeometry(1, 1);
+    g.rotateX(-Math.PI / 2);
+    this.mesh = new InstancedMesh(
+      g,
+      new ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        vertexShader: 'varying vec2 vQ; void main(){ vQ = uv * 2.0 - 1.0; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'varying vec2 vQ; void main(){ vec2 k = 1.0 - smoothstep(0.35, 1.0, abs(vQ)); gl_FragColor = vec4(0.0, 0.0, 0.0, k.x * k.y * 0.5); }',
+      }),
+      capacity,
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = -9;
+    this.mesh.count = 0;
+  }
+
+  begin(): void {
+    this.n = 0;
+  }
+  /** Centre on the table, size, and turn around the vertical axis. */
+  add(x: number, z: number, wide: number, deep: number, yaw: number): void {
+    if (this.n >= this.capacity) return;
+    this.m.compose(this.p.set(x, 0.004, z), this.q.setFromAxisAngle(UP, yaw), this.s.set(wide, 1, deep));
+    this.mesh.setMatrixAt(this.n++, this.m);
+  }
+  end(): void {
+    this.mesh.count = this.n;
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+const UP = new Vector3(0, 1, 0);
 
 /* =============================================================== 3D callout */
 

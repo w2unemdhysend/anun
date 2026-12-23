@@ -1,3 +1,4 @@
+import { plan } from '../app/perf';
 import { calm, glow } from '../app/settings';
 import { SUITS } from '../scene/palette';
 
@@ -8,6 +9,9 @@ export const mountFx = (el: HTMLElement | null): void => {
 };
 
 type Point = { x: number; y: number };
+
+/** Large see-through flashes repaint most of the screen: they go with Eye-Comfort, with the glow, and with light presets. */
+const noFlash = (): boolean => calm.value || glow.value === 0 || plan.value.detail < 2;
 
 function spawn(cls: string, html: string, at: Point, frames: Keyframe[], ms: number, easing = 'ease-out'): void {
   if (!root || document.hidden) return;
@@ -72,7 +76,7 @@ export function stamp(kind: 'skip' | 'caught', at: Point, size = 118): void {
     950,
     'cubic-bezier(.2,.9,.3,1)',
   );
-  if (calm.value || glow.value === 0) return;
+  if (noFlash()) return;
   spawn('fx-shock', '', at, [
     { transform: `${C} scale(.2)`, opacity: 0, offset: 0 },
     { transform: `${C} scale(.3)`, opacity: glow.value, offset: 0.18 },
@@ -119,7 +123,7 @@ export function wheel(color: number, at: Point, ms: number): void {
     ms * 1.2,
     'cubic-bezier(.25,.7,.3,1)',
   );
-  if (calm.value || glow.value === 0) return;
+  if (noFlash()) return;
   const tone = SUITS[color]!;
   spawn('fx-colorhit', '', at, [
     { transform: `${C} scale(0)`, opacity: 0, background: tone.light, offset: 0 },

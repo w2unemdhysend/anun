@@ -105,6 +105,9 @@ export class Reaction {
   private touched = 0;
   private left = false;
   private ticket = 0;
+  /** Longest side of a picture on the GPU, and whether light may shine behind it. */
+  private limit = Infinity;
+  private rich = true;
 
   constructor(
     scene: Scene,
@@ -155,7 +158,7 @@ export class Reaction {
       img.src = url;
       ready = img.decode().then(
         () => {
-          const tex = new Texture(img);
+          const tex = new Texture(this.fit(img));
           tex.colorSpace = SRGBColorSpace;
           tex.anisotropy = 4;
           tex.needsUpdate = true;
@@ -167,6 +170,31 @@ export class Reaction {
       this.textures.set(url, ready);
     }
     return ready;
+  }
+
+  private fit(img: HTMLImageElement): HTMLImageElement | HTMLCanvasElement {
+    const k = this.limit / Math.max(img.naturalWidth, img.naturalHeight);
+    if (k >= 1) return img;
+    const small = document.createElement('canvas');
+    small.width = Math.round(img.naturalWidth * k);
+    small.height = Math.round(img.naturalHeight * k);
+    small.getContext('2d')!.drawImage(img, 0, 0, small.width, small.height);
+    return small;
+  }
+
+  /** A new size drops every loaded picture; the ones that are still needed load again at the new size. */
+  setQuality(limit: number, rich: boolean): void {
+    this.rich = rich;
+    if (limit === this.limit) return;
+    this.limit = limit;
+    this.stop();
+    this.face.material.uniforms.uMap!.value = null;
+    const old = [...this.textures];
+    this.textures.clear();
+    for (const [url, ready] of old) {
+      void ready.then((tex) => tex?.dispose());
+      void this.load(url);
+    }
   }
 
   async play(plan: ReactionPlan): Promise<void> {
@@ -289,6 +317,7 @@ export class Reaction {
     this.pool.material.uniforms.uPower!.value = power * glow.uGlowK.value;
     this.pool.material.uniforms.uRing!.value = t < HOP ? 2 : (t - HOP) / 0.6;
     this.pool.material.uniforms.uShade!.value = t < HOP ? 0 : (0.42 * alpha * grow) / (1 + (Math.max(0, y) / p.size) * 3);
-    for (const m of [this.face, this.twin, this.rays, this.pool]) m.visible = true;
+    for (const m of [this.face, this.twin, this.pool]) m.visible = true;
+    this.rays.visible = this.rich;
   }
 }

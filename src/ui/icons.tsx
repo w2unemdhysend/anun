@@ -34,6 +34,19 @@ const P: Record<string, JSX.Element> = {
     </>
   ),
   calm: <path d="M2.800 9.500c2.300 3.700 5.600 5.600 9.200 5.600s6.900-1.900 9.200-5.600M5.300 12.900l-2.300 2.700M9.300 14.800l-1.100 3.500M14.700 14.800l1.100 3.500M18.700 12.900l2.300 2.700" />,
+  gauge: (
+    <>
+      <path d="M4.500 18.500a9 9 0 1 1 15 0" />
+      <path fill="currentColor" stroke="none" d="M10 16.500L17.500 8l-3.300 10.800a2.300 2.300 0 0 1-4.200-2.300z" />
+    </>
+  ),
+  sliders: (
+    <>
+      <path d="M3.500 7h17M3.500 17h17" />
+      <path fill="currentColor" stroke="none" d="M6 3h5v8H6zM13.500 13h5v8h-5z" />
+    </>
+  ),
+  down: <path d="M5 9l7 7 7-7" />,
   close: <path d="M5.5 5.500l13 13M18.5 5.500l-13 13" />,
   back: <path d="M14.5 5L7.5 12l7 7" />,
   plus: <path d="M12 4.500v15M4.5 12h15" />,

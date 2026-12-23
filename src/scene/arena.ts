@@ -22,18 +22,20 @@ import {
   CustomBlending,
   OneFactor,
   OneMinusSrcColorFactor,
+  type Texture,
 } from 'three';
 import { faceIndex } from '../games/anun/engine';
+import { FrameGate } from '../perf/pace';
+import { pixelRatio, type Plan } from '../perf/tiers';
 import { backCell, drawAtlas, fontsReady } from './cardArt';
-import { atlasTexture, Card3D, CardLayer, cardMaterial, cardUniforms, THICK, type Flight } from './cardMesh';
-import { Callout, Particles, Shards, TurnRing } from './effects';
+import { atlasTexture, Card3D, CardLayer, cardMaterial, cardUniforms, THICK, type CardMaterial, type Flight } from './cardMesh';
+import { Callout, ContactShade, Particles, Shards, TurnRing } from './effects';
 import { CARD_H, CARD_W, LEAN, pickHand, planHand, solveLayout, type HandPlan, type TableLayout } from './layout';
 import { light } from './light';
 import { THEME, type BackId, type SkinId, type ThemeId } from './palette';
 import { MOODS, Reaction, type Mood } from './reaction';
 import { MIRROR_LAYER, TableSurface } from './surface';
 
-export type Quality = 'high' | 'low';
 export interface Look {
   theme: ThemeId;
   skin: SkinId;
@@ -93,12 +95,17 @@ export class Arena {
   private readonly handCards: CardLayer;
   private readonly halo: InstancedMesh;
   private readonly handShade: InstancedMesh;
-  private readonly atlas = document.createElement('canvas');
+  private readonly contact = new ContactShade();
+  private cards: CardMaterial = cardMaterial(true);
+  private studio: Texture | null = null;
 
   layout!: TableLayout;
   handPlan: HandPlan = { slots: [], cardW: 0, cardH: 0, rows: 0, top: 0 };
   /** Called after every relayout so the DOM HUD can follow the seats. */
   onLayout: (l: TableLayout) => void = () => {};
+  /** Called with the time between two drawn frames. */
+  onFrame: (ms: number) => void = () => {};
+  onContextLost: () => void = () => {};
 
   /** Seat order: hands[0] is always the local player, then clockwise. */
   hands: Card3D[][] = [[]];
@@ -123,25 +130,28 @@ export class Arena {
   private time = 0;
   private last = 0;
   private seats = 3;
-  private quality: Quality = 'high';
-  private slow = 0;
-  private maxDpr = 2;
+  private plan: Plan | null = null;
+  private cover: 'open' | 'dim' | 'covered' = 'open';
+  private readonly gate = new FrameGate();
+  private lost = false;
+  private painting = 0;
   private raf = 0;
-  autoQuality = true;
   private glowTo = 1;
   private calm = false;
   private lightSet = false;
 
-  constructor(readonly canvas: HTMLCanvasElement) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    powerPreference: WebGLPowerPreference,
+  ) {
+    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference });
     this.renderer.toneMapping = NoToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.autoClear = true;
 
-    const material = cardMaterial();
-    this.tableCards = new CardLayer(material, 300);
-    this.handCards = new CardLayer(material, 230);
+    this.tableCards = new CardLayer(this.cards, 300);
+    this.handCards = new CardLayer(this.cards, 230);
     this.tableCards.mesh.castShadow = true;
     this.tableCards.mesh.receiveShadow = true;
     this.tableCards.mesh.layers.enable(MIRROR_LAYER);
@@ -150,7 +160,6 @@ export class Arena {
 
     this.key.position.set(-4.5, 11, 3.5);
     this.key.castShadow = true;
-    this.key.shadow.mapSize.set(2048, 2048);
     this.key.shadow.radius = 3;
     this.key.shadow.bias = -0.0006;
     this.key.shadow.normalBias = 0.012;
@@ -161,16 +170,34 @@ export class Arena {
     this.shards.mesh.layers.enable(MIRROR_LAYER);
     this.particles.mesh.layers.enable(MIRROR_LAYER);
     this.scene.add(this.surface.mesh, this.surface.shadow, this.ring.mesh, this.shards.mesh, this.tableCards.mesh, this.handCards.mesh, this.halo, this.handShade);
-    this.scene.add(this.particles.mesh, this.callout.group, this.key, this.key.target, fill, front);
+    this.scene.add(this.contact.mesh, this.particles.mesh, this.callout.group, this.key, this.key.target, fill, front);
     this.reaction = new Reaction(this.scene, this.renderer);
-    this.scene.environment = this.makeEnvironment();
     this.surface.setTheme(THEME.arena);
+    // three.js rebuilds its own state after a lost context, and it listens first. What was only ever on the GPU is up to us.
+    canvas.addEventListener('webglcontextlost', () => {
+      this.lost = true;
+      this.onContextLost();
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.lost = false;
+      this.setStudio(this.studio !== null, true);
+      void this.paintCards();
+      this.gate.reset();
+    });
+    document.addEventListener('visibilitychange', () => (document.hidden ? cancelAnimationFrame(this.raf) : this.start()));
     this.resize();
   }
 
   /* ------------------------------------------------------------ setup */
 
-  private makeEnvironment() {
+  /** The lights mirrored in the lacquer. Only the physical material needs them, so cheaper presets do not keep them. */
+  private setStudio(on: boolean, again = false): void {
+    if (on === (this.studio !== null) && !again) return;
+    this.studio?.dispose();
+    this.scene.environment = this.studio = on ? this.makeEnvironment() : null;
+  }
+
+  private makeEnvironment(): Texture {
     const env = new Scene();
     const add = (color: string, power: number, w: number, h: number, pos: [number, number, number]) => {
       const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(color).multiplyScalar(power), side: 2 }));
@@ -184,9 +211,16 @@ export class Arena {
     add('#bcd4ff', 3, 9, 2, [0, 5, -9]);
     add('#ffffff', 5, 6, 1.4, [2, 6, 9]);
     const gen = new PMREMGenerator(this.renderer);
-    const tex = gen.fromScene(env, 0.03).texture;
+    const target = gen.fromScene(env, 0.03);
     gen.dispose();
-    return tex;
+    env.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      o.geometry.dispose();
+      (o.material as MeshBasicMaterial).dispose();
+    });
+    // Whoever drops the texture drops the target it was drawn into.
+    target.texture.addEventListener('dispose', () => target.dispose());
+    return target.texture;
   }
 
   /**
@@ -203,7 +237,10 @@ export class Arena {
         'attribute float iPow; varying vec2 vP; varying float vA; void main(){ vP = position.xy; vA = iPow; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position,1.0); }',
       fragmentShader: `varying vec2 vP; varying float vA;
         void main(){ vec2 d = abs(vP) - vec2(${(CARD_W / 2 - 0.095).toFixed(3)}, ${(CARD_H / 2 - 0.095).toFixed(3)});
-        float gap = max(length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - 0.095, 0.0);
+        float edge = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - 0.095;
+        // Only around the outline: a card bent in flight would otherwise dip through its own flat shadow.
+        if (edge < -0.03) discard;
+        float gap = max(edge, 0.0);
         // A tight contact line and a soft falloff, faded out before the edge of the quad.
         float a = (0.4 * exp(-gap * 9.0) + 0.34 * exp(-gap * 48.0)) * (1.0 - smoothstep(0.24, 0.4, gap));
         gl_FragColor = vec4(0.0, 0.0, 0.0, (1.0 - pow(1.0 - a, 0.4545)) * vA); }`,
@@ -242,20 +279,35 @@ export class Arena {
     return mesh;
   }
 
-  async setLook(look: Look): Promise<void> {
+  setLook(look: Look): void {
     const repaint = look.skin !== this.look.skin || look.symbols !== this.look.symbols || !cardUniforms.uAtlas.value;
     this.look = { ...look };
     this.surface.setTheme(THEME[look.theme]);
     this.ring.pale = THEME[look.theme].pattern === 3;
     this.key.color.set(THEME[look.theme].key);
     this.shards.tint(this.surface.lineColor, 9, THEME[look.theme].shard);
-    if (!repaint) return;
+    if (repaint) void this.paintCards();
+  }
+
+  /**
+   * Paints all cards at the size the plan asks for and swaps the texture once it is complete. A newer call wins.
+   * The canvas is emptied after the upload: on a phone it would hold as much memory as the texture itself.
+   */
+  private async paintCards(): Promise<void> {
+    const ticket = ++this.painting;
+    const stale = (): boolean => ticket !== this.painting;
     await fontsReady();
-    const small = this.renderer.capabilities.maxTextureSize < 8192 || Math.min(innerWidth, innerHeight) < 500;
-    drawAtlas(this.atlas, this.look.skin, this.look.symbols, small ? 256 : 320);
-    cardUniforms.uAtlas.value?.dispose();
-    const tex: CanvasTexture = atlasTexture(this.atlas, Math.min(8, this.renderer.capabilities.getMaxAnisotropy()));
+    if (stale() || !this.plan) return;
+    const { cell } = this.plan;
+    const { maxTextureSize, getMaxAnisotropy } = this.renderer.capabilities;
+    const sheet = document.createElement('canvas');
+    await drawAtlas(sheet, this.look.skin, this.look.symbols, maxTextureSize < 8192 ? Math.min(cell, 256) : cell, stale);
+    if (stale() || this.lost) return;
+    const tex: CanvasTexture = atlasTexture(sheet, Math.min(cell > 256 ? 8 : 4, getMaxAnisotropy()));
     tex.colorSpace = SRGBColorSpace;
+    this.renderer.initTexture(tex);
+    sheet.width = sheet.height = 1;
+    cardUniforms.uAtlas.value?.dispose();
     cardUniforms.uAtlas.value = tex;
   }
 
@@ -279,32 +331,94 @@ export class Arena {
     this.key.intensity = 1.35 - 0.27 * light.uCalm.value;
   }
 
-  setQuality(q: Quality | 'auto'): void {
-    this.autoQuality = q === 'auto';
-    this.quality = q === 'low' ? 'low' : 'high';
-    this.maxDpr = q === 'low' ? 1.25 : 2;
-    this.renderer.shadowMap.enabled = this.quality === 'high';
-    this.surface.shadow.visible = this.quality === 'high';
-    this.resize();
+  /**
+   * Moves the running table to another performance plan. Only what differs is rebuilt, everything replaced leaves the
+   * GPU at once, and neither the cards nor their flights notice.
+   */
+  setPlan(plan: Plan): void {
+    const old = this.plan;
+    this.plan = plan;
+    const changed = (...keys: (keyof Plan)[]): boolean => !old || keys.some((k) => old[k] !== plan[k]);
+    this.pace();
+    if (changed('detail')) {
+      const { detail } = plan;
+      const lacquer = detail > 1;
+      if (!old || lacquer !== old.detail > 1) {
+        const before = this.cards;
+        this.cards = this.tableCards.mesh.material = this.handCards.mesh.material = cardMaterial(lacquer);
+        before.dispose();
+        this.setStudio(lacquer);
+      }
+      if (!old || detail > 0 !== old.detail > 0) for (const layer of [this.tableCards, this.handCards]) layer.setShape(detail > 0);
+      this.reaction.setQuality(lacquer ? Infinity : 256, lacquer);
+      cardUniforms.uSharp.value = lacquer ? 0 : -0.6;
+    }
+    if (changed('shadow')) this.setShadow(plan.shadow);
+    if (changed('particles')) this.particles.setRoom(plan.particles);
+    if (changed('shards')) this.shards.limit = plan.shards;
+    if (changed('cell')) void this.paintCards();
+    if (changed('mirror', 'detail')) this.surface.setQuality(plan.mirror, plan.detail);
+    if (changed('scale', 'mirror')) this.sizeCanvas();
+    if (changed('fan')) this.hands.forEach((_, i) => this.arrange(i));
+    this.gate.reset();
+  }
+
+  private setShadow(size: number): void {
+    const { shadow } = this.key;
+    // Without a caster the shaders are rebuilt with no shadow code in them.
+    this.key.castShadow = this.surface.shadow.visible = size > 0;
+    this.contact.mesh.visible = size === 0;
+    shadow.map?.depthTexture?.dispose();
+    shadow.map?.dispose();
+    shadow.map = null;
+    if (size) shadow.mapSize.set(size, size);
+  }
+
+  /** Tells the arena how much of it is in view: a dim backdrop needs fewer frames, a covered one is not drawn at all. */
+  setCover(cover: 'open' | 'dim' | 'covered'): void {
+    this.cover = cover;
+    this.pace();
+    this.gate.reset();
+  }
+
+  private pace(): void {
+    const cap = this.plan?.fps ?? 'max';
+    const most = this.cover === 'open' ? Infinity : this.cover === 'dim' ? 30 : 10;
+    const limit = Math.min(cap === 'max' ? Infinity : cap, most);
+    this.gate.limit = limit === Infinity ? 'max' : limit;
   }
 
   start(): void {
     cancelAnimationFrame(this.raf);
+    this.last = 0;
+    this.gate.reset();
     const loop = (now: number) => {
       this.raf = requestAnimationFrame(loop);
-      this.frame(now);
+      if (this.gate.pass(now)) this.frame(now);
     };
     this.raf = requestAnimationFrame(loop);
+  }
+
+  /** Canvas pixels per CSS pixel under the current plan. */
+  get pixelRatio(): number {
+    return pixelRatio(this.plan?.scale ?? 1);
+  }
+
+  private sizeCanvas(): void {
+    const { W, H } = this.layout;
+    const dpr = this.pixelRatio;
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(W, H, false);
+    this.surface.resize(W * dpr, H * dpr);
+    // Resizing wipes the canvas, so the very next frame has to be drawn whatever the frame limit says.
+    this.gate.reset();
   }
 
   resize(): void {
     const W = Math.max(280, this.canvas.clientWidth || innerWidth);
     const H = Math.max(240, this.canvas.clientHeight || innerHeight);
-    const dpr = Math.min(devicePixelRatio || 1, this.maxDpr);
-    this.renderer.setPixelRatio(dpr);
-    this.renderer.setSize(W, H, false);
-    this.surface.resize(W * dpr, H * dpr, this.quality === 'high' ? 0.75 : 0.45);
     this.layout = solveLayout(this.baseCam, W, H, Math.max(1, this.seats - 1));
+    this.sizeCanvas();
     const l = this.layout;
     this.camera.copy(this.baseCam);
     this.camera.layers.enable(0);
@@ -342,7 +456,7 @@ export class Arena {
     c.glow = c.dim = c.occ = c.flash = c.bend = c.tGlow = c.tDim = c.tOcc = 0;
     c.k = 13;
     c.thin = 1;
-    c.local = false;
+    c.local = c.spare = false;
     c.flight = null;
     return c;
   }
@@ -412,10 +526,10 @@ export class Arena {
     }
   }
 
+  /** Top cards first: the depth test then throws the covered ones away before any of their pixels is shaded. */
   private *everyCard(): Generator<Card3D> {
-    yield* this.pile;
-    yield* this.discard;
-    for (const h of this.hands) yield* h;
+    for (const heap of [this.pile, this.discard, this.hands[0]!]) for (let i = heap.length - 1; i >= 0; i--) yield heap[i]!;
+    for (let h = 1; h < this.hands.length; h++) yield* this.hands[h]!;
     yield* this.loose;
   }
 
@@ -438,9 +552,15 @@ export class Arena {
     const up = new Vector3(0, 1, 0).applyQuaternion(base);
     const out = new Vector3(0, 0, 1).applyQuaternion(base);
     const tilt = Math.min(0.028, 0.2 / Math.max(1, n));
+    // On the cheapest preset a long hand keeps its width but draws only some of its cards, spread evenly from end to end.
+    const shown = Math.min(n, this.plan?.fan ?? n);
+    const pitch = (n - 1) / Math.max(1, shown - 1);
+    const drawn = Array.from({ length: shown }, (_, k) => Math.round(k * pitch));
     hand.forEach((c, i) => {
-      const u = i - (n - 1) / 2;
       const front = spot.side < 0 ? n - 1 - i : i;
+      const rank = drawn.indexOf(front);
+      c.spare = rank < 0;
+      const u = ((c.spare ? front : rank * pitch) - (n - 1) / 2) * (spot.side < 0 ? -1 : 1);
       const lift = (CARD_H / 2 + 0.05) * s;
       c.tp
         .copy(spot.pos)
@@ -454,7 +574,8 @@ export class Arena {
       c.back = this.backs[seat] ?? 54;
       // Shadow on the part next to the overlapping neighbour (mirrored: we look at the back).
       const last = front === n - 1;
-      c.tOcc = last ? 0 : spot.side < 0 ? -Math.max(0.02, 1 - step) : Math.min(0.99, step);
+      const gap = step * pitch;
+      c.tOcc = last ? 0 : spot.side < 0 ? -Math.max(0.02, 1 - gap) : Math.min(0.99, gap);
       c.tGlow = 0;
       c.tDim = 0;
     });
@@ -505,6 +626,7 @@ export class Arena {
       c.tq.copy(this.baseCam.quaternion).multiply(new Quaternion().setFromAxisAngle(Z, angle));
       c.ts = (slot.w * grow * perPx * (1 - near * 0.09)) / CARD_W;
       c.thin = 1;
+      c.spare = false;
       c.back = this.backs[0] ?? 54;
       // drawHalo() gives this hand real shadows: a target could not keep up with cards that lift and part.
       c.tOcc = 0;
@@ -701,7 +823,7 @@ export class Arena {
 
   /** Any loose card onto the discard pile. */
   land(c: Card3D, id: number, o: FlightOptions = {}): Promise<void> {
-    c.local = false;
+    c.local = c.spare = false;
     c.id = id;
     c.face = faceIndex(id);
     c.tGlow = c.tDim = c.glow = c.dim = c.tOcc = c.occ = 0;
@@ -805,7 +927,7 @@ export class Arena {
     const state = cards.map((c) => ({ c, id: c.id, face: c.face, local: c.local }));
     await Promise.all(
       cards.map((c, i) => {
-        c.local = false;
+        c.local = c.spare = false;
         c.id = ids[i]!;
         c.face = faceIndex(ids[i]!);
         const u = i - (n - 1) / 2;
@@ -985,11 +1107,13 @@ export class Arena {
   }
 
   frame(now: number): void {
-    const real = Math.min(0.25, (now - this.last) / 1000 || 0.016);
+    const ms = this.last ? now - this.last : 16;
     this.last = now;
-    this.watchSpeed(real);
+    this.onFrame(ms);
+    const real = Math.min(0.25, ms / 1000);
     this.easeLight(real);
-    const dt = Math.min(real, 0.05) * this.timeScale;
+    // Down to ten frames a second the game keeps its real pace; only the picture gets coarser.
+    const dt = Math.min(real, 0.1) * this.timeScale;
     this.time += dt;
     cardUniforms.uTime.value = this.time;
 
@@ -1006,7 +1130,7 @@ export class Arena {
     this.handCards.begin();
     for (const c of this.everyCard()) {
       this.stepCard(c, dt);
-      (c.local ? this.handCards : this.tableCards).push(c);
+      if (!c.spare || c.flight) (c.local ? this.handCards : this.tableCards).push(c);
     }
     this.tableCards.end();
     this.handCards.end();
@@ -1053,8 +1177,23 @@ export class Arena {
     const { W, H, portrait } = this.layout;
     this.callout.update(dt, this.camera, W, H, Math.min(W * (portrait ? 0.86 : 0.46), 860), portrait ? 0.38 : 0.45);
 
+    // Behind an opaque screen, or without a context, the game's own clock runs on and nothing is drawn.
+    if (this.lost || this.cover === 'covered') return;
+    if (this.contact.mesh.visible) this.ground();
     this.surface.renderMirror(this.renderer, this.scene, this.camera);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  private ground(): void {
+    const { contact, layout: l } = this;
+    contact.begin();
+    if (this.pile.length) contact.add(l.drawPos.x + 0.05, l.drawPos.z + 0.08, 1.75, 2.2, l.seats.length > 7 || l.portrait ? 0.12 : 0.62);
+    if (this.discard.length) contact.add(l.discardPos.x + 0.05, l.discardPos.z + 0.08, 1.9, 2.3, 0);
+    l.seats.forEach((spot, i) => {
+      const n = this.hands[i + 1]?.length ?? 0;
+      if (n) contact.add(spot.pos.x, spot.pos.z, (Math.min(spot.row - 1, (n - 1) * 0.34) + 1.7) * spot.scale, 0.95 * spot.scale, spot.yaw);
+    });
+    contact.end();
   }
 
   /** Light and shadow around the big hand, placed from where the cards are right now. */
@@ -1089,23 +1228,6 @@ export class Arena {
     if (n) {
       this.halo.instanceMatrix.needsUpdate = true;
       pow.needsUpdate = true;
-    }
-  }
-
-  /** Steps down resolution and shadows on machines that cannot hold the frame rate. */
-  private watchSpeed(dt: number): void {
-    if (!this.autoQuality || document.hidden || dt > 0.2) return;
-    this.slow = this.slow * 0.985 + (dt > 1 / 38 ? 0.015 : 0);
-    if (this.slow > 0.55) {
-      this.slow = 0;
-      if (this.maxDpr > 1.3) this.maxDpr = 1.25;
-      else if (this.quality === 'high') {
-        this.quality = 'low';
-        this.renderer.shadowMap.enabled = false;
-        this.surface.shadow.visible = false;
-      } else if (this.maxDpr > 0.9) this.maxDpr = 0.85;
-      else return;
-      this.resize();
     }
   }
 

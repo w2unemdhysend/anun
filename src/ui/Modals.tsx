@@ -10,6 +10,7 @@ import { Btn, Drop, LangSwitch, Panel, Switch } from './bits';
 import { Icon } from './icons';
 import { LightControls } from './LightControls';
 import { LookPanel } from './Look';
+import { PerfControls } from './Performance';
 import { PlayerPanel, ProfilePanel } from './Profile';
 
 const SettingsPanel = () => {
@@ -17,6 +18,7 @@ const SettingsPanel = () => {
   const s = settings.value;
   return (
     <Panel title={tr.title} cls="wide">
+      <PerfControls />
       <LightControls />
       <div class="set">
         <div class="set-row">
@@ -45,16 +47,6 @@ const SettingsPanel = () => {
         <div class="set-row">
           <b>{tr.auto}</b>
           <Switch on={s.auto} label={tr.auto} onChange={(auto) => patch({ auto })} />
-        </div>
-        <div class="set-row">
-          <b>{tr.quality}</b>
-          <div class="pips" role="radiogroup" aria-label={tr.quality}>
-            {(['auto', 'high', 'low'] as const).map((q) => (
-              <button key={q} type="button" role="radio" aria-checked={s.quality === q} class={s.quality === q ? 'on' : ''} onClick={() => patch({ quality: q })}>
-                {tr.qualities[q]}
-              </button>
-            ))}
-          </div>
         </div>
         <Btn tone="blue" icon="sticker" onClick={() => (modal.value = 'stickers')}>
           {t.value.stickers.title}
@@ -163,6 +155,7 @@ const LeavePanel = () => {
   const hosting = !!host;
   return (
     <Panel title={tr.hud.menu} cls="slim">
+      <PerfControls />
       <LightControls />
       <div class="stack">
         <Btn tone="paper" icon="medal" onClick={() => openProfile()}>

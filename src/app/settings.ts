@@ -3,6 +3,7 @@ import { sfx } from '../audio/sfx';
 import { cleanAllRules, isGameId, type GameId } from '../games/cores';
 import { en } from '../i18n/en';
 import { uk, type Dict } from '../i18n/uk';
+import { cleanPerf, FRESH, type Perf } from '../perf/tiers';
 import { PORTRAIT_COUNT } from '../profile/cosmetics';
 import { isPicture } from '../profile/bundle';
 import { cleanIdentity, type Identity } from '../profile/identity';
@@ -22,7 +23,8 @@ export interface Settings extends Identity {
   glow: number;
   /** Eye-Comfort: softer light, no flashes, calm motion. */
   comfort: boolean;
-  quality: 'auto' | 'high' | 'low';
+  /** Performance preset and its overrides. What they come to on this device is in app/perf. */
+  perf: Perf;
   /** The game this player last put on the table as a host, and the rules they like, by game. */
   game: GameId;
   gameRules: Record<string, unknown>;
@@ -39,7 +41,7 @@ const DEFAULTS: Settings = {
   auto: true,
   glow: 1,
   comfort: false,
-  quality: 'auto',
+  perf: FRESH,
   game: 'anun',
   gameRules: cleanAllRules(null),
 };
@@ -56,8 +58,8 @@ const wantsCalm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').
 /** Saved values can come from an older version, so anything unknown falls back instead of breaking the table. */
 function load(): Settings {
   try {
-    // Before there were several games, ANUN's rules were saved on their own.
-    const { rules, ...raw } = (storage.cached('settings') ?? {}) as Partial<Settings> & { rules?: unknown };
+    // Before there were several games, ANUN's rules were saved on their own; before there were presets, graphics were one switch.
+    const { rules, quality, ...raw } = (storage.cached('settings') ?? {}) as Partial<Settings> & { rules?: unknown; quality?: unknown };
     if (isPicture(raw.avatar)) {
       oldPicture = raw.avatar;
       raw.avatar = 'img';
@@ -67,7 +69,7 @@ function load(): Settings {
       ...raw,
       ...cleanIdentity({ avatar: DEFAULTS.avatar, ...raw }),
       lang: oneOf(raw.lang, ['uk', 'en'], DEFAULTS.lang),
-      quality: oneOf(raw.quality, ['auto', 'high', 'low'], DEFAULTS.quality),
+      perf: cleanPerf(raw.perf, quality),
       volume: share(raw.volume, DEFAULTS.volume),
       glow: share(raw.glow, DEFAULTS.glow),
       comfort: typeof raw.comfort === 'boolean' ? raw.comfort : wantsCalm(),

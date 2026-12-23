@@ -2,15 +2,18 @@ import '@fontsource-variable/rubik';
 import '@fontsource-variable/unbounded';
 import './styles.css';
 import './profile.css';
+import './performance.css';
 import { effect } from '@preact/signals';
 import { render } from 'preact';
 import { live, showSticker } from './app/live';
+import * as perf from './app/perf';
 import * as profile from './app/profile';
 import * as session from './app/session';
 import { calm, glow, settings, t } from './app/settings';
 import * as state from './app/state';
 import { sfx } from './audio/sfx';
 import { gameOf } from './games';
+import { guessTier, readDevice } from './perf/device';
 import { Arena } from './scene/arena';
 import { loadCustomStickers } from './stickers/pack';
 import { StickerSpam } from './stickers/spam';
@@ -21,6 +24,7 @@ import { Menu } from './ui/Menu';
 import { Modals } from './ui/Modals';
 import { FrameDefs } from './ui/frames';
 import { NewsPlate } from './ui/News';
+import { FpsMeter } from './ui/Performance';
 import { Table } from './ui/Table';
 
 const { boot, table } = session;
@@ -35,18 +39,24 @@ const App = () => (
     {screen.value === 'game' && <Table />}
     <Modals />
     <NewsPlate />
+    <FpsMeter />
     <FrameDefs />
   </>
 );
 
 function start(): void {
-  const arena = new Arena($('stage') as HTMLCanvasElement);
+  // Laptops with two graphics chips: wake the strong one only for the presets that need it.
+  const wants = perf.tier.value;
+  const arena = new Arena($('stage') as HTMLCanvasElement, wants === 'high' ? 'high-performance' : wants === 'lite' ? 'low-power' : 'default');
+  perf.guess.value = guessTier(readDevice(arena.renderer.getContext()));
   const spam = new StickerSpam($('spam'));
   mountFx($('fx'));
   live.arena = arena;
   live.spam = spam;
 
   arena.onLayout = (l) => void (layout.value = l);
+  arena.onFrame = perf.onFrame;
+  arena.onContextLost = perf.onContextLost;
 
   let running = '';
   table.onGame = (game, m) => {
@@ -70,7 +80,7 @@ function start(): void {
   effect(() => {
     const { skin, symbols } = settings.value;
     const { theme } = profile.outfit.value;
-    void arena.setLook({ theme, skin, symbols });
+    arena.setLook({ theme, skin, symbols });
     document.documentElement.dataset.theme = theme;
   });
   effect(() => {
@@ -80,12 +90,17 @@ function start(): void {
     root.style.setProperty('--glow', String(glow.value));
     root.toggleAttribute('data-calm', calm.value);
   });
-  let quality = '';
   effect(() => {
-    const q = settings.value.quality;
-    if (q === quality) return;
-    quality = q;
-    arena.setQuality(q);
+    const p = perf.plan.value;
+    arena.setPlan(p);
+    spam.setLimits(p.stickers, p.fps);
+    const { dataset } = document.documentElement;
+    dataset.tier = p.tier;
+    dataset.glass = p.glass ? 'on' : 'off';
+  });
+  effect(() => {
+    arena.setCover(perf.cover.value);
+    document.documentElement.dataset.cover = perf.cover.value;
   });
 
   let pending = 0;
@@ -104,7 +119,7 @@ function start(): void {
   void profile.startProfile();
   void boot();
   // Console handle for development. Vite drops this from the production bundle.
-  if (import.meta.env.DEV) Object.assign(window, { anun: { live, session, state, settings, profile } });
+  if (import.meta.env.DEV) Object.assign(window, { anun: { live, session, state, settings, profile, perf } });
 }
 
 // Browsers only allow sound after a gesture.

@@ -728,13 +728,20 @@ export function drawBack(c: Ctx, back: BackId): void {
 
 /* ------------------------------------------------------------ outputs */
 
-export function drawAtlas(canvas: HTMLCanvasElement, skin: SkinId, symbols: boolean, cellW: number): void {
+/** Paints a few cards at a time. Between them the page gets to breathe, so a repaint in the middle of a match never freezes it. */
+export async function drawAtlas(canvas: HTMLCanvasElement, skin: SkinId, symbols: boolean, cellW: number, stale: () => boolean): Promise<void> {
   const cellH = (cellW * DH) / DW;
   canvas.width = cellW * ATLAS_COLS;
   canvas.height = cellH * ATLAS_ROWS;
   const c = canvas.getContext('2d')!;
   const cells = FACE_COUNT + BACKS.length;
+  let since = performance.now();
   for (let i = 0; i < cells; i++) {
+    if (performance.now() - since > 7) {
+      await new Promise((go) => setTimeout(go));
+      if (stale()) return;
+      since = performance.now();
+    }
     c.save();
     c.beginPath();
     c.rect((i % ATLAS_COLS) * cellW, Math.floor(i / ATLAS_COLS) * cellH, cellW, cellH);

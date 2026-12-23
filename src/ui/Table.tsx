@@ -8,6 +8,7 @@ import type { StickerRef } from '../stickers/custom';
 import { pinned } from '../stickers/gallery';
 import { stickers } from '../stickers/pack';
 import { Btn, LangSwitch, SoundButton } from './bits';
+import { PerfOffer } from './Performance';
 
 const Tray = () => {
   const tr = t.value.stickers;
@@ -78,6 +79,7 @@ export const Table = () => {
           <LangSwitch />
         </div>
         <game.Arena />
+        <PerfOffer />
         {trayOpen.value && <Tray />}
         <Toast errors={game.text(t.value).errors} />
       </div>
