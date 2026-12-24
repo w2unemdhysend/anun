@@ -1458,6 +1458,17 @@ em {
   width: max(7px, calc(var(--a) * 0.19));
   height: max(7px, calc(var(--a) * 0.19));
 }
+/* Turns that play themselves: a quiet word along the lower edge of the portrait. */
+.badge-auto {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 0.16em 0.5em 0.2em 0.38em;
+  color: #fff;
+  background: var(--green-d);
+  font: 800 max(7.5px, calc(var(--a) * 0.15)) / 1 var(--display);
+  clip-path: polygon(0 0, calc(100% - 0.35em) 0, 100% 100%, 0 100%);
+}
 .badge-count {
   position: absolute;
   right: calc(var(--a) * 0.02);
@@ -1642,9 +1653,9 @@ em {
 .acts {
   position: absolute;
   right: calc(10px + var(--safe-r));
-  top: var(--dock-y);
+  top: var(--acts-y);
   width: calc(var(--dock) - 12px);
-  height: var(--dock-h);
+  height: var(--acts-h);
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -1672,6 +1683,108 @@ em {
 }
 .acts .catch {
   animation: urge 0.32s ease-in-out infinite alternate;
+}
+.hands {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+/* Quick Play and the Lazy Mode switch: one control in two parts. */
+.lazy {
+  flex: none;
+  display: flex;
+  gap: 3px;
+  height: var(--lazy);
+}
+/* The table waits for a colour: Quick Play answers that as well, so it stays within reach. */
+.hud:has(.wheel-veil) .lazy {
+  position: relative;
+  z-index: 31;
+}
+.acts .lazy .btn {
+  height: 100%;
+  animation: none;
+}
+.acts .lazy-go {
+  flex: 1 1 0;
+  min-width: 0;
+  gap: 7px;
+  clip-path: polygon(var(--c) 0, 100% 0, 100% 100%, 0 100%, 0 var(--c));
+}
+.acts .lazy-auto {
+  flex: none;
+  flex-direction: column;
+  gap: 3px;
+  width: clamp(38px, calc(var(--dock) * 0.2), 58px);
+  padding-inline: 0;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%);
+}
+.lazy-auto .icon {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.lazy-auto i {
+  flex: none;
+  position: relative;
+  width: 24px;
+  height: 7px;
+  background: color-mix(in srgb, currentColor 34%, transparent);
+}
+.lazy-auto i::after {
+  content: '';
+  position: absolute;
+  inset: -1px auto -1px 0;
+  width: 11px;
+  background: currentColor;
+  transition: translate 0.18s var(--pop);
+}
+.lazy-auto[aria-checked='true'] i::after {
+  translate: 13px 0;
+}
+.lazy-set {
+  margin-bottom: 14px;
+}
+.lazy-pill {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: min(38px, 100cqh - 4px);
+  padding: 0 0 0 13px;
+  color: #fff;
+  background: var(--green-d);
+  font: 700 clamp(11px, 2.7cqw, 14px) / 1.1 var(--display);
+  clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+  animation: ask-in 0.26s var(--pop);
+}
+.lazy-pill .icon {
+  flex: none;
+}
+.lazy-pill span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lazy-pill b {
+  flex: none;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  padding: 0 14px;
+  color: var(--ink);
+  background: var(--paper);
+  font-weight: 800;
+}
+.lazy-pill:hover b {
+  background: var(--yellow-l);
+}
+.lazy-pill:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--yellow-l);
 }
 .shout-box {
   flex: none;
@@ -1930,8 +2043,10 @@ em {
   animation: toast 1.9s both;
 }
 .strip:has(.toast) :is(.ask-say, .hint, .perf-offer),
+.strip:has(.ask, .toast) .lazy-pill,
+.strip:has(.lazy-pill) .hint,
 .strip:has(.ask) :is(.hint, .perf-offer),
-.strip:has(.perf-offer) .hint {
+.strip:has(.perf-offer) :is(.hint, .lazy-pill) {
   display: none;
 }
 @keyframes toast {
@@ -2143,6 +2258,28 @@ em {
 .portrait .shout-box {
   flex: 0 0 auto;
 }
+/* Everything in one line: a picture with a small word under it takes the least of it. */
+.portrait .hands {
+  display: contents;
+}
+.portrait .lazy {
+  margin-left: auto;
+}
+.portrait .acts .lazy .btn {
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  padding-inline: 3px;
+}
+.portrait .acts .lazy-go {
+  width: clamp(44px, 14.5vw, 74px);
+  font-size: clamp(8.5px, 2.4vw, 11px);
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.portrait .acts .lazy-auto {
+  width: clamp(38px, 11.5vw, 56px);
+}
 .portrait .shout {
   min-width: clamp(72px, 22vw, 120px);
   padding: 4px 8px 10px;
@@ -2150,8 +2287,43 @@ em {
 }
 /* Three buttons next to the badge: words matter more than their pictures. */
 @media (max-width: 460px) {
-  .portrait .acts:has(.catch) .icon {
+  .portrait .acts :is(.take, .catch) .icon {
     display: none;
+  }
+  .portrait .acts .catch {
+    flex: 1 1 0;
+    min-width: min-content;
+    padding-inline: 4px;
+    font-size: clamp(9px, 2.75vw, 12px);
+  }
+  /* The rival to catch needs the words, so drawing goes back to its picture. */
+  .portrait .acts:has(.catch) .take {
+    flex: none;
+    width: 38px;
+    padding-inline: 0;
+  }
+  .portrait .acts:has(.catch) .take .icon {
+    display: block;
+  }
+  .portrait .acts:has(.catch) .take span {
+    display: none;
+  }
+  /* With a rival to catch there is room for one half of the pair: the way out while it is on, one press while it is off. */
+  .portrait .acts:has(.catch) .lazy:not(.on) .lazy-auto,
+  .portrait .acts:has(.catch) .lazy.on .lazy-go {
+    display: none;
+  }
+}
+@media (max-width: 374px) {
+  .portrait .acts:has(.catch) .lazy-go {
+    width: 36px;
+  }
+  .portrait .acts:has(.catch) .lazy-go span {
+    display: none;
+  }
+  .portrait .acts:has(.catch) .shout {
+    padding-inline: 6px;
+    font-size: 13px;
   }
 }
 .compact .corner {
@@ -2215,6 +2387,44 @@ em {
 .short .acts .btn {
   padding-inline: 7px;
   gap: 5px;
+}
+.short .acts .lazy .btn {
+  --c: 7px;
+  --d: 4px;
+}
+.short .acts .lazy-go {
+  gap: 3px;
+  padding-inline: 3px;
+  font-size: clamp(9px, calc(var(--dock) * 0.077), 11px);
+  letter-spacing: -0.03em;
+}
+.short .acts .lazy-go .icon {
+  width: 16px;
+}
+.short .acts .lazy-auto {
+  width: 34px;
+}
+.snug .in-row .ask-keys .btn {
+  min-width: min-content;
+  padding-inline: 6px;
+}
+/* The lowest screens have no line to spare: drawing and the pair share one, as pictures. */
+.snug .hands {
+  flex-direction: row;
+  gap: 3px;
+}
+.snug .take {
+  flex: 1 1 0;
+}
+.snug .hands:has(.take) .take span,
+.snug .lazy-go span {
+  display: none;
+}
+.snug .lazy {
+  flex: 1 1 auto;
+}
+.snug .hands:has(.take) .lazy {
+  flex: 2 1 0;
 }
 
 /* ------------------------------------------------------------ panels */
@@ -3542,7 +3752,7 @@ input[type='range']::-moz-range-thumb {
     opacity: 1;
   }
 }
-[data-calm] :is(.ask, .wheel, .score, .tray),
+[data-calm] :is(.ask, .lazy-pill, .wheel, .score, .tray),
 .panel.calm {
   animation: veil 0.2s;
 }

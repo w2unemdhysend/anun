@@ -106,8 +106,8 @@ export interface TableLayout {
   bars: [Rect, Rect];
   /** The player's own badge and buttons. One bar on an upright phone, two corners elsewhere. */
   docks: Rect[];
-  /** Heights of the player's buttons, so that the page draws exactly what was reserved. */
-  keys: { btn: number; shout: number; gap: number };
+  /** Heights of the player's buttons, so that the page draws exactly what was reserved. `lazy` is the pair that plays for them, 0 when it has to share a row. */
+  keys: { btn: number; shout: number; lazy: number; gap: number };
   /** The largest box around the piles without a badge or a control in it: colour wheel, big words, verdicts. */
   stage: Rect;
   /** Room for the sticker drawer that hides no badge and no hand card. */
@@ -361,16 +361,17 @@ export function solveLayout(cam: PerspectiveCamera, W: number, H: number, oppone
   ];
 
   const keys = portrait
-    ? { btn: 48, shout: 48, gap: 6 }
+    ? { btn: 48, shout: 48, lazy: 48, gap: 6 }
     : short
-      ? { btn: Math.round(MathUtils.clamp(H * 0.098, 34, 44)), shout: Math.round(MathUtils.clamp(H * 0.118, 40, 52)), gap: 5 }
-      : { btn: Math.round(MathUtils.clamp(H * 0.066, 40, 56)), shout: Math.round(MathUtils.clamp(H * 0.094, 54, 78)), gap: 8 };
+      ? { btn: Math.round(MathUtils.clamp(H * 0.098, 34, 44)), shout: Math.round(MathUtils.clamp(H * 0.118, 40, 52)), lazy: H < 340 ? 0 : Math.round(MathUtils.clamp(H * 0.09, 32, 40)), gap: 5 }
+      : { btn: Math.round(MathUtils.clamp(H * 0.066, 40, 56)), shout: Math.round(MathUtils.clamp(H * 0.094, 54, 78)), lazy: Math.round(MathUtils.clamp(H * 0.056, 38, 48)), gap: 8 };
   const dockH = keys.btn * 2 + keys.shout + keys.gap * 3 + 6;
+  const lazyH = keys.lazy && keys.lazy + keys.gap;
   const docks: Rect[] = portrait
     ? [{ x: 0, y: handTop - 61, w: W, h: 60 }]
     : [
         { x: left, y: bottom - dockH, w: sideW - 4, h: dockH },
-        { x: right - sideW + 4, y: bottom - dockH, w: sideW - 4, h: dockH },
+        { x: right - sideW + 4, y: bottom - dockH - lazyH, w: sideW - 4, h: dockH + lazyH },
       ];
 
   const roof = portrait ? docks[0]!.y : handTop;

@@ -320,6 +320,8 @@ export function sendSticker(s: StickerRef): void {
 }
 /** Suggests a game to the host, or takes the suggestion back. */
 export const vote = (game: string | null): void => send?.({ t: 'vote', game });
+/** Tells the others whether this player's turns play themselves. */
+export const tellAuto = (on: boolean): void => send?.({ t: 'auto', on });
 /** Picks a place on a team in the lobby, or gives it up with null. */
 export const takePlace = (role: string | null): void => send?.({ t: 'role', role });
 export const mySeat = (): number => S.lobby.value?.seats.findIndex((s) => s.id === S.myId.value) ?? -1;

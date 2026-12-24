@@ -240,6 +240,20 @@ export const P: Record<string, JSX.Element> = {
     </>
   ),
   play: <path fill="currentColor" d="M7 4.500l12 7.5-12 7.500z" />,
+  // A card on its way, with the spark as a real hole in it.
+  quick: (
+    <>
+      <path fill="currentColor" stroke="none" fill-rule="evenodd" d="M11 2l11.200 2.900-4.300 17.100-11.200-2.900zM16.200 6.200l-5.300 6.700h3l-1.300 5.100 5.500-6.900h-3.100z" />
+      <path d="M2 7.500h4.200M2 12h2.900M2 16.500h1.600" />
+    </>
+  ),
+  // Round and round without anybody pressing anything.
+  auto: (
+    <>
+      <path d="M20 12a8 8 0 1 1-2.700-6M20 2.800v4.700h-4.700" />
+      <path fill="currentColor" stroke="none" d="M9.600 7.900l6.600 4.100-6.600 4.100z" />
+    </>
+  ),
 };
 
 export const Icon = ({ name, size = 22 }: { name: keyof typeof P | string; size?: number }) => (

@@ -57,6 +57,8 @@ export interface LobbySeat extends Flair {
   vote: string | null;
   /** Place on a team, in games with free seating. null waits in the lounge. */
   role?: string | null;
+  /** This player's turns play themselves right now. Older tabs neither send nor read it. */
+  isLazyAuto?: boolean;
 }
 
 export interface LobbyState {
@@ -82,6 +84,8 @@ export type ToHost =
   | { t: 'vote'; game: string | null }
   /** Takes a place on a team, or leaves it with null. Lobby only. */
   | { t: 'role'; role: string | null }
+  /** "My turns play themselves": only a sign for the others, the moves arrive as any other move. An older host skips it. */
+  | { t: 'auto'; on: boolean }
   /** Picture of a custom sticker, sent once per connection before its first use. */
   | { t: 'art'; id: string; data: string }
   | { t: 'sticker'; s: StickerRef }

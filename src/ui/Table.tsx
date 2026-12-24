@@ -74,13 +74,16 @@ export const Table = () => {
   return (
     <>
       <div
-        class={`hud ${l.portrait ? 'portrait' : l.short ? 'short' : 'wide'} ${l.compact ? 'compact' : ''}`}
+        class={`hud ${l.portrait ? 'portrait' : l.short ? 'short' : 'wide'} ${l.compact ? 'compact' : ''} ${keys.lazy ? '' : 'snug'}`}
         style={{
           '--dock': px(docks[0]!.w),
           '--dock-h': px(docks[0]!.h),
           '--dock-y': px(docks[0]!.y),
           '--btn': px(keys.btn),
           '--shout': px(keys.shout),
+          '--lazy': px(keys.lazy || keys.btn),
+          '--acts-h': px(docks[docks.length - 1]!.h),
+          '--acts-y': px(docks[docks.length - 1]!.y),
           '--gap': px(keys.gap),
           '--stage-x': px(stage.x),
           '--stage-y': px(stage.y),

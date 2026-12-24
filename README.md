@@ -161,7 +161,9 @@ All 108 emoji from [bluemoji.io](https://bluemoji.io/) are included in `public/b
 | Look through the hand | Hover, or arrow keys | Slide a finger across the cards |
 | Play a card | Click, or `Enter` | Tap the raised card, or flick it up |
 | Draw | `D`, or click the pile | Draw button |
-| ANUN! | `Space` | ANUN! button |
+| ANUN! | `Space` with one or two cards | ANUN! button |
+| Quick Play: the game plays this turn for you | `A`, or `Space` with three or more cards | Quick Play button |
+| Lazy Mode: the game plays every turn for you | `L` | Switch next to Quick Play, or the pause menu |
 | Catch a player who forgot ANUN! | `C` | Button |
 | Challenge a +4 | Button | Button |
 | Pick a colour | `1` to `4` | Tap a sector |

@@ -20,11 +20,12 @@ const TEMPER: Record<BotLevel, Temper> = {
 
 type Rand = () => number;
 
-export function bestColor(hand: readonly number[], fallback: Color = 0): Color {
+/** The colour to go on with. `pull` is how much one point counts next to one card. */
+export function bestColor(hand: readonly number[], fallback: Color = 0, pull = 1 / 40): Color {
   const weight = [0, 0, 0, 0];
   for (const id of hand) {
     const c = colorOf(id);
-    if (c !== null) weight[c]! += 1 + pointsOf(id) / 40;
+    if (c !== null) weight[c]! += 1 + pointsOf(id) * pull;
   }
   const best = Math.max(...weight);
   return best === 0 ? fallback : (weight.indexOf(best) as Color);
@@ -35,13 +36,18 @@ const seatStep = (v: PlayerView, from: number): number => {
   return (from + v.dir + n) % n;
 };
 
+const rivals = (v: PlayerView): { count: number; seat: number }[] => v.counts.map((count, seat) => ({ count, seat })).filter((o) => o.seat !== v.me);
+/** The smallest hand at the table that is not this one. */
+const lightest = (v: PlayerView): number => rivals(v).sort((a, b) => a.count - b.count)[0]!.seat;
+
 function swapTarget(v: PlayerView, level: BotLevel, rand: Rand): number {
-  const others = v.counts.map((count, seat) => ({ count, seat })).filter((o) => o.seat !== v.me);
+  const others = rivals(v);
   if (level === 'chill' && rand() < 0.5) return others[Math.floor(rand() * others.length)]!.seat;
-  return others.sort((a, b) => a.count - b.count)[0]!.seat;
+  return lightest(v);
 }
 
-function score(v: PlayerView, card: number, rand: Rand, temper: Temper): number {
+/** How good it is to get rid of this card right now. Below zero it does more harm than good. */
+export function worth(v: PlayerView, card: number): number {
   const rest = v.hand.filter((id) => id !== card);
   const rank = rankOf(card);
   const next = v.counts[seatStep(v, v.me)]!;
@@ -67,19 +73,27 @@ function score(v: PlayerView, card: number, rand: Rand, temper: Temper): number 
       }
     }
   }
-  return value * temper.tactics + rand() * (1 - temper.tactics) * 14 + rand() * 0.5;
+  return value;
 }
 
-function playAction(v: PlayerView, card: number, level: BotLevel, rand: Rand): Action {
-  const rest = v.hand.filter((id) => id !== card);
+const score = (v: PlayerView, card: number, rand: Rand, temper: Temper): number =>
+  worth(v, card) * temper.tactics + rand() * (1 - temper.tactics) * 14 + rand() * 0.5;
+
+/** Puts a card down together with the answers it needs: a colour for a Wild, a hand to swap with for a 7. */
+export function dress(v: PlayerView, card: number, color: (rest: readonly number[]) => Color, target = lightest): Action {
   const action: Extract<Action, { type: 'play' }> = { type: 'play', seat: v.me, card };
-  if (isWild(card)) {
-    action.color =
-      level === 'chill' && rand() < 0.4 ? COLORS[Math.floor(rand() * 4)]! : bestColor(rest, COLORS[Math.floor(rand() * 4)]!);
-  }
-  if (needsTarget(v.rules, card, v.counts.length, v.hand.length)) action.target = swapTarget(v, level, rand);
+  if (isWild(card)) action.color = color(v.hand.filter((id) => id !== card));
+  if (needsTarget(v.rules, card, v.counts.length, v.hand.length)) action.target = target(v);
   return action;
 }
+
+const playAction = (v: PlayerView, card: number, level: BotLevel, rand: Rand): Action => {
+  const any = (): Color => COLORS[Math.floor(rand() * 4)]!;
+  return dress(v, card, (rest) => (level === 'chill' && rand() < 0.4 ? any() : bestColor(rest, any())), () => swapTarget(v, level, rand));
+};
+
+/** How likely the last +4 was a bluff. The more cards the offender still holds, the likelier one of them matched. */
+export const suspicion = (v: PlayerView): number => Math.min(0.75, v.counts[v.challengeable]! * 0.055);
 
 /** The move for a bot (or an absent human) whose turn it is. Always legal. */
 export function chooseAction(v: PlayerView, level: BotLevel, rand: Rand): Action {
@@ -101,9 +115,7 @@ export function chooseAction(v: PlayerView, level: BotLevel, rand: Rand): Action
       return playAction(v, counter, level, rand);
     }
     if (v.challengeable >= 0) {
-      // The more cards the offender still holds, the likelier one of them matched.
-      const suspicion = Math.min(0.75, v.counts[v.challengeable]! * 0.055) * (level === 'ruthless' ? 1.15 : level === 'smart' ? 0.9 : 0.5);
-      if (rand() < suspicion) return { type: 'challenge', seat };
+      if (rand() < suspicion(v) * (level === 'ruthless' ? 1.15 : level === 'smart' ? 0.9 : 0.5)) return { type: 'challenge', seat };
     }
     return { type: 'draw', seat };
   }

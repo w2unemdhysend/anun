@@ -565,3 +565,51 @@ describe('designs across versions', () => {
     }
   });
 });
+
+describe('the sign of somebody whose turns play themselves', () => {
+  const tag = (l: LobbyState, name: string) => l.seats.find((s) => s.name === name)!.isLazyAuto;
+  const playing = () => {
+    const r = room();
+    const ann = r.join('Ann');
+    const bob = r.join('Bob');
+    r.host.start();
+    return { ...r, ann, bob };
+  };
+
+  it('is shown to everybody and taken away again', () => {
+    const { me, ann, bob } = playing();
+    expect(tag(bob.lobby(), 'Ann')).toBeUndefined();
+    ann.say({ t: 'auto', on: true });
+    for (const box of [me, ann, bob]) expect(tag(box.lobby(), 'Ann')).toBe(true);
+    expect(tag(bob.lobby(), 'Bob')).toBeUndefined();
+    ann.say({ t: 'auto', on: false });
+    expect(tag(bob.lobby(), 'Ann')).toBeUndefined();
+  });
+
+  it('is only sent on when it changes, and ignored when it makes no sense', () => {
+    const { host, bob, ann } = playing();
+    const lobbies = () => bob.got.filter((m) => m.t === 'lobby').length;
+    const before = lobbies();
+    ann.say({ t: 'auto', on: false });
+    ann.say({ t: 'auto', on: 'yes' });
+    ann.say({ t: 'auto' });
+    expect(lobbies()).toBe(before);
+    host.backToLobby();
+    const idle = lobbies();
+    ann.say({ t: 'auto', on: true });
+    expect(lobbies()).toBe(idle);
+  });
+
+  it('does not outlive the match, the connection or the player', () => {
+    const { bob, ann } = playing();
+    ann.say({ t: 'auto', on: true });
+    ann.hangUp();
+    expect(tag(bob.lobby(), 'Ann')).toBeUndefined();
+    const back = room();
+    const cat = back.join('Cat');
+    back.host.start();
+    cat.say({ t: 'auto', on: true });
+    back.host.backToLobby();
+    expect(tag(cat.lobby(), 'Cat')).toBeUndefined();
+  });
+});

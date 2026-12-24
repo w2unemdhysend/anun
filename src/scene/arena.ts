@@ -962,6 +962,19 @@ export class Arena {
   wait(sec: number): Promise<void> {
     return this.tween(sec, () => {});
   }
+  /** Everything that is under way reaches its end now. */
+  finish(): void {
+    for (const c of [...this.everyCard()]) {
+      if (!c.flight) continue;
+      c.flight.delay = 0;
+      c.flight.t = c.flight.dur;
+      this.stepCard(c, 0);
+    }
+    for (const tw of this.tweens.splice(0)) {
+      tw.fn(1);
+      tw.done();
+    }
+  }
 
   /** Brings pile and hand sizes in line with the authoritative state without animating. */
   sync(counts: number[], hand: number[], drawCount: number, discard: number[]): void {

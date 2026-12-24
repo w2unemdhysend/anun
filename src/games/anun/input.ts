@@ -3,7 +3,8 @@ import { modal } from '../../app/state';
 import { sfx } from '../../audio/sfx';
 import type { Arena } from '../../scene/arena';
 import type { Color } from './engine';
-import { callAnun, catchThem, chooseColor, draw, isMyTurn, playable, tryPlay } from './play';
+import { lazy, pilot, setLazy } from './lazy';
+import { callAnun, catchThem, chooseColor, draw, isMyTurn, playable, quickPlay, tryPlay } from './play';
 import { hud, prompt } from './state';
 
 /**
@@ -42,6 +43,8 @@ export function mountHand(arena: Arena): { key(e: KeyboardEvent): boolean; dispo
   canvas.addEventListener('pointerdown', (e) => {
     if (!inPlay()) return;
     const at = arena.pick(e.clientX, e.clientY);
+    // Whoever reaches for a card wants to choose it: Lazy Mode waits.
+    if (at >= 0) pilot.hold();
     grip = { id: e.pointerId, x: e.clientX, y: e.clientY, held: arena.focus, moved: false };
     if (e.pointerType !== 'mouse') {
       canvas.setPointerCapture(e.pointerId);
@@ -96,6 +99,14 @@ export function mountHand(arena: Arena): { key(e: KeyboardEvent): boolean; dispo
         if (choosing && Number(digit) <= 4) chooseColor((Number(digit) - 1) as Color);
         return choosing;
       }
+      if (e.code === 'KeyA') {
+        if (!e.repeat) quickPlay();
+        return true;
+      }
+      if (e.code === 'KeyL') {
+        if (!e.repeat) setLazy(!lazy.value);
+        return true;
+      }
       if (prompt.value) return false;
       // Enter and Space still press whichever control is focused.
       const onControl = !!(e.target as HTMLElement).closest('button, [role=button]');
@@ -103,9 +114,11 @@ export function mountHand(arena: Arena): { key(e: KeyboardEvent): boolean; dispo
       switch (e.code) {
         case 'ArrowLeft':
           if (count) focus(arena.focus <= 0 ? count - 1 : arena.focus - 1);
+          pilot.hold();
           return true;
         case 'ArrowRight':
           if (count) focus((arena.focus + 1) % count);
+          pilot.hold();
           return true;
         case 'ArrowUp':
         case 'Enter':
@@ -120,7 +133,8 @@ export function mountHand(arena: Arena): { key(e: KeyboardEvent): boolean; dispo
           return true;
         case 'Space':
           if (onControl) return false;
-          if (!e.repeat) callAnun();
+          // With more than two cards there is nothing to shout yet, so on your turn it plays instead.
+          if (!e.repeat) (isMyTurn() && hud.value!.view.hand.length > 2 ? quickPlay : callAnun)();
           return true;
         default:
           return false;

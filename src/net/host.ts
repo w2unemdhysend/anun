@@ -186,7 +186,10 @@ export class HostGame {
       const place = this.kept.get(token);
       if (place && !this.state && this.isFree(place)) seat.role = place;
     }
-    if (seat.id !== own) this.owners.assign(seat.id, who, line);
+    if (seat.id !== own) {
+      this.owners.assign(seat.id, who, line);
+      delete seat.isLazyAuto;
+    }
     seat.token = token;
     seat.player = who.playerId;
     this.applyProfile(seat, p);
@@ -250,6 +253,7 @@ export class HostGame {
     const seat = this.seats.find((s) => s.id === id);
     if (!seat || seat.bot) return;
     seat.online = false;
+    delete seat.isLazyAuto;
     if (forGood) seat.seen = 0;
     if (!this.state) this.clear((s) => this.isLongGone(s));
     this.syncLobby();
@@ -464,6 +468,7 @@ export class HostGame {
 
   backToLobby(): void {
     this.endMatch();
+    for (const s of this.seats) delete s.isLazyAuto;
     this.clear((s) => this.isLongGone(s));
     this.syncLobby();
   }
@@ -517,6 +522,12 @@ export class HostGame {
       }
       case 'role':
         if ((typeof m.role === 'string' || m.role === null) && !this.sit(seat, m.role)) this.lines.get(id)?.send({ t: 'reject', error: 'placeTaken' });
+        break;
+      case 'auto':
+        if (!this.state || typeof m.on !== 'boolean' || m.on === !!seat.isLazyAuto) break;
+        if (m.on) seat.isLazyAuto = true;
+        else delete seat.isLazyAuto;
+        this.syncLobby();
         break;
       case 'act': {
         if (!this.state || !m.action || typeof m.action !== 'object') break;

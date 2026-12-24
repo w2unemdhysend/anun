@@ -3,9 +3,13 @@ import * as session from '../../app/session';
 import { toast } from '../../app/state';
 import { sfx } from '../../audio/sfx';
 import { canJumpIn, canPlay, isWild, needsTarget, type Action, type Color, type EngineError, type PlayerView } from './engine';
+import { pilot } from './lazy';
 import { hud, prompt } from './state';
 
-export const act = (action: Action): void => session.act(action);
+/** A move by hand. It takes the place of an automatic one, and is dropped when that has just been made for the same turn. */
+export function act(action: Action): void {
+  if (action.type === 'anun' || action.type === 'catch' || pilot.claim()) session.act(action);
+}
 
 const view = (): PlayerView | null => hud.value?.view ?? null;
 
@@ -65,6 +69,12 @@ export function draw(): void {
   if (v.phase !== 'play') return deny('wrongPhase');
   prompt.value = null;
   act({ type: 'draw', seat: v.me });
+}
+
+/** Quick Play: the whole turn at one press, with a colour, a rival and ANUN! where they are needed. */
+export function quickPlay(): void {
+  if (!isMyTurn()) return deny('notYourTurn');
+  pilot.once();
 }
 
 export function keep(): void {

@@ -1,5 +1,6 @@
 import { effect } from '@preact/signals';
-import { layout } from '../../app/state';
+import { tellAuto } from '../../app/session';
+import { connecting, layout, lobby, myId } from '../../app/state';
 import { sfx } from '../../audio/sfx';
 import type { GameModule } from '../types';
 import { anun as core } from './core';
@@ -7,9 +8,11 @@ import { DeedReader } from './deeds';
 import { Director } from './director';
 import { DECK_SIZE, decksFor, type Action, type GameEvent, type GameState, type PlayerView, type Rules } from './engine';
 import { mountHand } from './input';
+import { lazy, pilot } from './lazy';
 import { clock, hud, pileAt, prompt, scoreboard } from './state';
 import { AnunArt } from './ui/Cartridge';
 import { Hud, Prompt, RoundTag } from './ui/Hud';
+import { LazySwitch } from './ui/Lazy';
 import { RuleCards } from './ui/RuleCards';
 import { Score } from './ui/Score';
 
@@ -24,6 +27,7 @@ export const anun: GameModule<GameState, Action, GameEvent, PlayerView, Rules> =
   Arena: Hud,
   Prompt,
   Corner: RoundTag,
+  Pause: LazySwitch,
   Result: Score,
 
   mount: (arena) => {
@@ -42,12 +46,33 @@ export const anun: GameModule<GameState, Action, GameEvent, PlayerView, Rules> =
       const ids = [5, 4, 3, 2, 1].filter((s) => left > s * 1000).map((s) => setTimeout(() => sfx.tick(s <= 2), left - s * 1000));
       return () => ids.forEach(clearTimeout);
     });
+    const lazyMode = [
+      effect(() => pilot.set(lazy.value)),
+      // Everything that can start, stop or outdate an automatic move.
+      effect(() => {
+        void [hud.value, connecting.value];
+        pilot.look();
+      }),
+      // A question on the screen, or one that has just been waved away: the player is choosing.
+      effect(() => {
+        void prompt.value;
+        pilot.hold();
+      }),
+      // The others get to know. Asked and answered through the room, so it is also put right after a lost connection.
+      effect(() => {
+        const me = lobby.value?.seats.find((s) => s.id === myId.value);
+        if (me && !!me.isLazyAuto !== lazy.value) tellAuto(lazy.value);
+      }),
+    ];
     return {
       push: (m) => director.push(m),
       deeds: (m) => reader.read(m),
       seatPx: (seat) => director.seatPx(seat),
       key: hand.key,
       dispose: () => {
+        for (const off of lazyMode) off();
+        pilot.dispose();
+        lazy.value = false;
         director.dispose();
         hand.dispose();
         pile();

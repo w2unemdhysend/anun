@@ -154,8 +154,10 @@ const HelpPanel = () => {
 const LeavePanel = () => {
   const tr = t.value;
   const hosting = !!host;
+  const { Pause } = gameOf(lobby.value?.game ?? '');
   return (
     <Panel title={tr.hud.menu} cls="slim">
+      {Pause && <Pause />}
       <PerfControls />
       <LightControls />
       <SoundControls />

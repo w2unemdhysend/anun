@@ -52,7 +52,18 @@ export class Director {
 
   constructor(private readonly arena: Arena) {
     if (settings.value.auto) for (const m of Object.values(MOMENTS)) for (const id of m.faces) void arena.reaction.load(this.picture(id));
+    document.addEventListener('visibilitychange', this.away);
   }
+
+  /**
+   * A hidden page draws no frames, and the table's time runs on frames. Whatever was in the air comes down at once,
+   * so that a turn reaches the player (and Lazy Mode) wherever they are looking.
+   */
+  private readonly away = (): void => {
+    if (!document.hidden || !this.running || this.dead) return;
+    this.arena.finish();
+    setTimeout(this.away, 50);
+  };
 
   private picture(id: string): string {
     return stickers.value.find((s) => s.id === id)?.url ?? '';
@@ -60,6 +71,7 @@ export class Director {
 
   dispose(): void {
     this.dead = true;
+    document.removeEventListener('visibilitychange', this.away);
     this.queue = [];
     fx.clearFx();
   }

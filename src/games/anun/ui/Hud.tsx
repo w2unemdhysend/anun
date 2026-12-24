@@ -10,6 +10,7 @@ import { Icon } from '../../../ui/icons';
 import { canStack, colorOf, mustPlayDrawn, type Color } from '../engine';
 import { callAnun, canCall, catchable, catchThem, challenge, chooseColor, chooseTarget, draw, isMyTurn, keep, playable, tryPlay } from '../play';
 import { clock, hud, pileAt, prompt, tx } from '../state';
+import { LazyKeys, LazyPill } from './Lazy';
 
 const px = (n: number): string => `${n.toFixed(1)}px`;
 
@@ -55,13 +56,14 @@ const Badge = ({ seat, self }: { seat: number; self?: boolean }) => {
   const place = (seat - view.me + view.counts.length) % view.counts.length;
   const spot = self ? null : l.seats[place - 1];
   if (!self && !spot) return null;
+  const auto = !self && !over && s.isLazyAuto === true && !s.bot && s.online;
   const Tag = aiming || exposed ? 'button' : 'div';
   return (
     <Tag
       type={Tag === 'button' ? 'button' : undefined}
       class={`badge ${self ? 'self' : 'rival'} ${active ? 'active' : ''} ${aiming ? 'aim' : ''} ${exposed ? 'exposed' : ''} ${s.online ? '' : 'away'}`}
       style={spot ? { left: px(spot.badge.x), top: px(spot.badge.y), width: px(spot.badge.w), height: px(spot.badge.h), '--a': px(l.avatar), '--head': px(headOf(spot.badge, l.avatar).h) } : undefined}
-      aria-label={`${s.name}, ${t.value.common.cards(n)}${s.online ? '' : `, ${tr.waiting}`}`}
+      aria-label={`${s.name}, ${t.value.common.cards(n)}${s.online ? '' : `, ${tr.waiting}`}${auto ? `, ${tx.value.lazy.mode}` : ''}`}
       onClick={aiming ? () => chooseTarget(seat) : exposed ? () => catchThem(seat) : undefined}
     >
       <span class="badge-name">{s.name}</span>
@@ -75,6 +77,7 @@ const Badge = ({ seat, self }: { seat: number; self?: boolean }) => {
               <Icon name="robot" size={12} />
             </i>
           )}
+          {auto && <i class="badge-auto">{tx.value.lazy.tag}</i>}
         </span>
         <Frame id={s.frame} />
         {active && <TurnFrame />}
@@ -217,6 +220,7 @@ export const Prompt = () =>
   hud.value && lobby.value ? (
     <>
       <Ask />
+      <LazyPill />
       <Hint />
     </>
   ) : null;
@@ -286,11 +290,14 @@ export const Hud = () => {
             {tr.catch}
           </Btn>
         )}
-        {mine && v.phase === 'play' && v.stack === 0 && (
-          <Btn tone={stuck ? 'green' : 'paper'} cls={`take ${stuck ? 'urge' : ''}`} icon="draw" onClick={draw}>
-            {tr.draw}
-          </Btn>
-        )}
+        <div class="hands">
+          {mine && v.phase === 'play' && v.stack === 0 && (
+            <Btn tone={stuck ? 'green' : 'paper'} cls={`take ${stuck ? 'urge' : ''}`} icon="draw" label={tr.draw} onClick={draw}>
+              {tr.draw}
+            </Btn>
+          )}
+          {!over && <LazyKeys />}
+        </div>
         {!over && (
           <div class={`shout-box ${call ? 'ready' : ''}`}>
             <button type="button" class={`shout ${call ? 'ready' : ''} ${v.called[v.me] && v.hand.length <= 2 ? 'said' : ''}`} disabled={!call} onClick={callAnun}>

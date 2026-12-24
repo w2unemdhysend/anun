@@ -172,6 +172,8 @@ export interface GameFace<View = unknown, Event = unknown, Rules = unknown> {
   Prompt?(): ComponentChildren;
   /** A line of small print under the menu button. */
   Corner?(): ComponentChildren;
+  /** The game's own switches at the top of the pause menu. */
+  Pause?(): ComponentChildren;
   /** Round and match results. Ends with <AfterMatch /> once the match is over. */
   Result(): ComponentChildren;
   mount(arena: Arena): Stage<View, Event>;
