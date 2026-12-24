@@ -36,6 +36,7 @@ import { atlasTexture, Card3D, CardLayer, cardMaterial, cardUniforms, THICK, typ
 import { Diorama } from './diorama';
 import { FORM_ID } from './outline';
 import { Callout, ContactShade, Particles, TurnRing } from './effects';
+import { DeckGlow } from './deckGlow';
 import { Emblem, type Token } from './emblem';
 import { hold, sliceOf, splayOf } from './fan';
 import { Film } from './film';
@@ -173,6 +174,7 @@ export class Arena {
   private readonly trails = new Trails();
   private readonly signature = new Signature(this.scene);
   private readonly emblem = new Emblem();
+  private readonly deckGlow = new DeckGlow();
   private readonly comet = new Comet();
   private film: Film | null = null;
   private readonly tableCards: CardLayer;
@@ -199,6 +201,9 @@ export class Arena {
   inset: () => Inset = () => NO_INSET;
   /** Called after every relayout so the DOM HUD can follow the seats. */
   onLayout: (l: TableLayout) => void = () => {};
+  /** A sign has risen over the played cards, or the place over them is free again. */
+  onAbove: (up: boolean) => void = () => {};
+  private above = false;
   /** Called with the time between two drawn frames. */
   onFrame: (ms: number) => void = () => {};
   onContextLost: () => void = () => {};
@@ -287,7 +292,7 @@ export class Arena {
     this.particles.mesh.layers.enable(MIRROR_LAYER);
     this.trails.mesh.layers.enable(MIRROR_LAYER);
     this.scene.add(this.surface.mesh, this.ring.mesh, this.tableCards.mesh, this.handCards.mesh, this.halo, this.handShade, this.handGround);
-    this.scene.add(this.contact.mesh, this.particles.mesh, this.trails.mesh, this.callout.group, this.emblem.group, this.comet.mesh);
+    this.scene.add(this.contact.mesh, this.particles.mesh, this.trails.mesh, this.callout.group, this.emblem.group, this.comet.mesh, this.deckGlow.group);
     this.reaction = new Reaction(this.scene, this.renderer);
     // three.js rebuilds its own state after a lost context, and it listens first. What was only ever on the GPU is up to us.
     canvas.addEventListener('webglcontextlost', () => {
@@ -1469,7 +1474,9 @@ export class Arena {
 
   /** The sign of the card just played rises out of it. False on the preset that has to do without. */
   sign(token: Token, suit: number): boolean {
-    return this.emblem.show(token, this.layout.discardPos, suit);
+    const up = this.emblem.show(token, this.layout.discardPos, suit);
+    this.watchSigns();
+    return up;
   }
 
   /** The sign over the pile flies to a player. False if there is none, and then nothing has to be waited for. */
@@ -1480,7 +1487,19 @@ export class Arena {
 
   /** The colour wheel of a wild card, as a thing on the table. False on the preset that has to do without. */
   wheel(suit: number, seconds: number): boolean {
-    return this.emblem.wheel(this.layout.discardPos, suit, seconds);
+    const up = this.emblem.wheel(this.layout.discardPos, suit, seconds);
+    this.watchSigns();
+    return up;
+  }
+
+  private watchSigns(): void {
+    if (this.above === this.emblem.above) return;
+    this.onAbove((this.above = !this.above));
+  }
+
+  /** Light under the deck: there is nothing to play, so a card has to be taken. */
+  beckon(on: boolean): void {
+    this.deckGlow.want = on;
   }
 
   /** The turn goes over: a spark runs along the rim, the way the game runs, from one player to the next. */
@@ -1794,6 +1813,8 @@ export class Arena {
     this.vfx.update(dt);
     this.signature.update(dt, this.camera, this.danger, this.layout.ringR, light.uCalm.value);
     this.emblem.update(dt, this.camera, light.uCalm.value);
+    this.watchSigns();
+    this.deckGlow.update(dt, this.layout, this.away ? 0 : this.pile.length * this.pileGap(), light.uCalm.value);
     this.trails.update(dt);
     this.particles.update(dt);
     this.reaction.update(dt, this.time, this.camera);

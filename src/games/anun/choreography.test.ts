@@ -162,6 +162,19 @@ describe('what a move looks like', () => {
     expect(seen('sign').map((c) => c.with)).toEqual([['+6', 3]]);
   });
 
+  it('the deck calls only for somebody who has nothing to play', async () => {
+    const asked = (): unknown => seen('beckon').at(-2)?.with[0];
+    const red5 = cardId(0, 5);
+    await play([{ t: 'turn', seat: 0 }], { turn: 0, me: 0, phase: 'play', stack: 0, color: 0, discard: [red5], hand: [cardId(1, 3), cardId(2, 7)] }, 3);
+    expect(asked()).toBe(true);
+    calls.length = 0;
+    await play([{ t: 'turn', seat: 0 }], { turn: 0, me: 0, phase: 'play', stack: 0, color: 0, discard: [red5], hand: [cardId(0, 3), cardId(2, 7)] }, 3);
+    expect(asked()).toBe(false);
+    calls.length = 0;
+    await play([{ t: 'turn', seat: 1 }], { turn: 1, me: 0, phase: 'play', stack: 0, color: 0, discard: [red5], hand: [cardId(1, 3)] }, 0);
+    expect(asked()).toBe(false);
+  });
+
   it('the spark runs from the last player to the next, the way the game runs, and not when the turn stays', async () => {
     await play([{ t: 'turn', seat: 1 }], { dir: 1 }, 0);
     expect(seen('pass')[0]!.with.slice(0, 3)).toEqual([0, 1, 1]);

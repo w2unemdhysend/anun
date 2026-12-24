@@ -9,7 +9,7 @@ import { Frame } from '../../../ui/frames';
 import { Icon } from '../../../ui/icons';
 import { canStack, colorOf, mustPlayDrawn, type Color } from '../engine';
 import { callAnun, canCall, catchable, catchThem, challenge, chooseColor, chooseTarget, draw, isMyTurn, keep, playable, tryPlay } from '../play';
-import { clock, hud, pileAt, prompt, tx } from '../state';
+import { clock, hud, pileAt, prompt, signAbove, tx } from '../state';
 import { LazyKeys, LazyPill } from './Lazy';
 import { Intro, Note } from './Rules';
 
@@ -269,7 +269,7 @@ export const Hud = () => {
       {v.counts.map((_, i) => i !== v.me && <Badge key={room.seats[i]?.id ?? i} seat={i} />)}
 
       {/* Pile, active colour, danger counter: anchored to the 3D table. */}
-      <button type="button" class={`pile-hit ${stuck && l.deck ? 'urge' : ''}`} style={{ left: px(p.x), top: px(p.y), width: px(l.ppu * 1.15), height: px(l.ppu * 1.1) }} disabled={!mine || v.phase !== 'play'} onClick={draw} aria-label={`${tr.draw}. ${tr.pile(h.pile)}`}>
+      <button type="button" class="pile-hit" style={{ left: px(p.x), top: px(p.y), width: px(l.ppu * 1.15), height: px(l.ppu * 1.1) }} disabled={!mine || v.phase !== 'play'} onClick={draw} aria-label={`${tr.draw}. ${tr.pile(h.pile)}`}>
         {/* Without a deck there is nothing to count. A tap on the middle still draws a card. */}
         {l.deck && <i>{h.pile}</i>}
       </button>
@@ -278,7 +278,7 @@ export const Hud = () => {
           <SuitMark c={h.color} size={chip * 0.54} />
         </span>
       )}
-      {h.stack > 0 && (
+      {h.stack > 0 && !signAbove.value && (
         <span key={h.stack} class="danger" style={{ left: px(Math.min(l.centre.x + l.ppu * 0.72, l.zone.x + l.zone.w - alarmHalf)), top: px(l.centre.y - l.ppu * 0.5), fontSize: px(alarm) }}>
           +{h.stack}
         </span>

@@ -1844,24 +1844,6 @@ em {
   background: var(--ink);
   clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
 }
-.pile-hit.urge::after {
-  content: '';
-  position: absolute;
-  inset: 6% 2% 16%;
-  border: 4px solid var(--yellow-l);
-  border-radius: 12px;
-  animation: ping 0.95s ease-out infinite;
-}
-@keyframes ping {
-  from {
-    transform: scale(0.8);
-    opacity: 1;
-  }
-  to {
-    transform: scale(1.3);
-    opacity: 0;
-  }
-}
 .suit-chip {
   position: absolute;
   translate: -50% -50%;
@@ -3841,10 +3823,6 @@ input[type='range']::-moz-range-thumb {
 }
 [data-calm] .btn:hover:not(:disabled) {
   filter: none;
-}
-[data-calm] .pile-hit.urge::after {
-  inset: -4% -8% 4%;
-  animation: none;
 }
 [data-calm] .badge:is(.aim, .exposed) .badge-face {
   outline: 3px solid var(--ink);

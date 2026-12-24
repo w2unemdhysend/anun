@@ -33,12 +33,12 @@ describe('the recordings of voices that shout ANUN', () => {
       const bytes = readFileSync(file);
       expect(bytes.length).toBeGreaterThan(4_000);
       // Good stereo costs more, and still a whole voice weighs less than one picture.
-      expect(bytes.length).toBeLessThan(64_000);
+      expect(bytes.length).toBeLessThan(88_000);
       const { seconds, channels, whole } = mp3(bytes);
       expect(whole).toBe(true);
       expect(seconds).toBeGreaterThan(0.6);
-      // The last bit of it may be the room dying away.
-      expect(seconds).toBeLessThan(2.7);
+      // The last second of it may be the hall and the applause dying away.
+      expect(seconds).toBeLessThan(3.7);
       expect([1, 2]).toContain(channels);
     }
   });

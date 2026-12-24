@@ -21,6 +21,8 @@ export const patchHud = (p: Partial<Hud>): void => {
 export const clock = signal<{ end: number; total: number } | null>(null);
 export const prompt = signal<{ kind: 'color' | 'target'; card: number } | null>(null);
 export const scoreboard = signal(false);
+/** A sign stands over the played cards. It says the sum itself, so the small counter beside them waits until it is gone. */
+export const signAbove = signal(false);
 /** Where the draw pile is on screen. */
 export const pileAt = signal({ x: 0, y: 0 });
 

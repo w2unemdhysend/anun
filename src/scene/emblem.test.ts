@@ -1,4 +1,4 @@
-import { Box3, type BufferGeometry, PerspectiveCamera, Vector3, type Mesh, type MeshStandardMaterial } from 'three';
+import { Box3, type BufferGeometry, PerspectiveCamera, ShaderLib, Vector3, type Mesh, type MeshStandardMaterial } from 'three';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Emblem, type Token } from './emblem';
 import { SUITS } from './palette';
@@ -92,6 +92,43 @@ describe('the sign of a card', () => {
     expect(middle(seen()[0]!).distanceTo(VICTIM)).toBeLessThan(1);
     run(0.04);
     expect(seen()).toEqual([]);
+  });
+
+  it('says as long as it stands over the pile, so that nothing else is written there', () => {
+    expect(e.above).toBe(false);
+    e.show('+6', CARD, 0);
+    expect(e.above).toBe(true);
+    run(1.1);
+    expect(e.above).toBe(true);
+    run(0.4);
+    expect(e.above).toBe(false);
+    e.wheel(CARD, 1, 0.7);
+    expect(e.above).toBe(true);
+    run(0.8);
+    expect(e.above).toBe(false);
+  });
+
+  it('leaves the pile free as soon as it flies to somebody', () => {
+    e.show('+6', CARD, 0);
+    run(0.4);
+    e.send('+6', VICTIM, 0.6, 0.4);
+    run(0.1);
+    expect(e.above).toBe(false);
+    expect(seen()).toHaveLength(1);
+  });
+
+  it('is never cut by the cards it flies to: all of it is drawn in front of them, and still in its own order', () => {
+    e.show('skip', CARD, 0);
+    run(0.3);
+    const parts: Mesh[] = [];
+    e.group.traverse((o) => (o as Mesh).isMesh && parts.push(o as Mesh));
+    expect(parts.length).toBeGreaterThan(2);
+    for (const { material } of parts) {
+      const shader = { vertexShader: ShaderLib.standard.vertexShader, fragmentShader: '', uniforms: {} };
+      (material as MeshStandardMaterial).onBeforeCompile(shader as never, undefined as never);
+      // Depth is squeezed towards the eye, the same for every part. Nothing on the table comes that near.
+      expect(shader.vertexShader).toMatch(/gl_Position\.z = mix\(-gl_Position\.w, gl_Position\.z, 0\.\d+\)/);
+    }
   });
 
   it('cannot be sent when it is not there', () => {

@@ -131,6 +131,10 @@ const paint = (power: number): MeshStandardMaterial => {
   const m = new MeshStandardMaterial({ roughness: 0.62, envMapIntensity: 0.35, emissiveIntensity: power });
   m.fog = false;
   m.userData.power = power;
+  // A sign flies right into somebody's cards. Its depth is squeezed towards the eye: they never cut it, and its own parts keep their order.
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n gl_Position.z = mix(-gl_Position.w, gl_Position.z, 0.08);');
+  };
   return m;
 };
 /** Under the lamps over the table the full colour would bleach: most of it has to come from the thing itself. */
@@ -145,6 +149,11 @@ export class Emblem {
   private readonly cut = new Map<string, BufferGeometry>();
   private paper: MeshStandardMaterial | null = null;
   private readonly hue = new Color();
+
+  /** Something stands over the pile right now. What is flying to somebody has left it. */
+  get above(): boolean {
+    return this.pieces.some((p) => p.token !== null && !(p.flight && p.flight.t >= 0));
+  }
 
   /** The cheapest preset does without. */
   set(on: boolean): void {

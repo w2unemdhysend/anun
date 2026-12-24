@@ -22,7 +22,7 @@ import {
   type PlayerView,
 } from './engine';
 import { charged, landed, raised, repainted, reversed, shouted, skipped, stacked } from './moments';
-import { clock, hud, patchHud, prompt, scoreboard, tx } from './state';
+import { clock, hud, patchHud, prompt, scoreboard, signAbove, tx } from './state';
 import { T } from './timing';
 
 /** The only moments worth an emoji of their own, and the faces that fit them. */
@@ -57,6 +57,7 @@ export class Director {
   constructor(private readonly arena: Arena) {
     if (settings.value.auto) for (const m of Object.values(MOMENTS)) for (const id of m.faces) void arena.reaction.load(this.picture(id));
     document.addEventListener('visibilitychange', this.away);
+    arena.onAbove = (up) => void (signAbove.value = up);
   }
 
   /**
@@ -77,6 +78,9 @@ export class Director {
     this.dead = true;
     document.removeEventListener('visibilitychange', this.away);
     this.queue = [];
+    this.arena.beckon(false);
+    this.arena.onAbove = () => {};
+    signAbove.value = false;
     fx.clearFx();
   }
 
@@ -188,6 +192,7 @@ export class Director {
     const my = v.turn === v.me;
     const set = new Set(v.hand.filter((id) => (my && canPlay(v, v.hand, id)) || canJumpIn(v, id)));
     this.arena.mark(set, my && (v.phase === 'play' || v.phase === 'drawn'));
+    this.arena.beckon(my && v.phase === 'play' && v.stack === 0 && !set.size);
   }
 
   private backs() {
@@ -202,6 +207,7 @@ export class Director {
     this.n = m.view.counts.length;
     if (hud.value) patchHud({ settled: false });
     this.arena.mark(new Set(), false);
+    this.arena.beckon(false);
     for (const e of m.events) {
       if (this.dead || document.hidden) return;
       await this.step(e, m);
