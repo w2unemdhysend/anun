@@ -14,7 +14,7 @@ export function dissolve(stage: HTMLCanvasElement): void {
   const g = sheet.getContext('2d', { alpha: false });
   if (!g || !sheet.animate) return;
   g.drawImage(stage, 0, 0, sheet.width, sheet.height);
-  sheet.className = 'veil';
+  sheet.className = 'afterimage';
   sheet.setAttribute('aria-hidden', 'true');
   stage.after(sheet);
   const fade = sheet.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE * 1000, easing: 'ease-in-out', fill: 'forwards' });

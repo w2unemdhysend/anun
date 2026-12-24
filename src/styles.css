@@ -92,7 +92,7 @@ em {
   touch-action: none;
 }
 /* The last picture of an arena, dissolving into the next one. */
-.veil {
+.afterimage {
   position: fixed;
   inset: 0;
   width: 100%;
