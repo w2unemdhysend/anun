@@ -1,4 +1,5 @@
 import { Color, Vector2, Vector3, Vector4, type Texture } from 'three';
+import { OUTLINE } from './outline';
 
 /**
  * What everything wet on the terrace shares: where and when each drop lands, where the puddles are, and which lamps are
@@ -39,6 +40,7 @@ float hollow(vec2 p) { return wNoise(p * 0.42 + 3.1) * 0.62 + wNoise(p * 1.05 + 
 
 /** Vertex shader: the life of one drop. `iSeed` holds its four random numbers. */
 export const FALL = /* glsl */ `
+${OUTLINE}
 attribute vec4 iSeed;
 uniform float uT, uRain; uniform vec2 uWind, uExtent; uniform vec4 uPool; uniform vec3 uDeck;
 ${NOISE}
@@ -53,8 +55,8 @@ vec4 landing(float n) {
   float edge = drip(); n = mod(n, 977.0);
   vec2 p = uPool.xy + (vec2(roll(n, 1.0), roll(n, 2.0)) * 2.0 - 1.0) * uPool.zw;
   float a = -3.3 + 3.46 * iSeed.x;
-  p = mix(p, vec2(cos(a), sin(a)) * (uExtent * 1.12 + 1.0) + (roll(n, 6.0) - 0.5) * 0.08, edge);
-  float glass = length(p / uExtent), rail = length(p / (uExtent + uDeck.y)), table = step(rail, 1.0);
+  p = mix(p, vec2(cos(a), sin(a)) / rimOf(vec2(cos(a), sin(a))) * (uExtent * 1.12 + 1.0) + (roll(n, 6.0) - 0.5) * 0.08, edge);
+  float glass = rimOf(p / uExtent), rail = rimOf(p / (uExtent + uDeck.y)), table = step(rail, 1.0);
   // The awning keeps the table and the player dry. Only at the far edge of the table some rain gets in.
   float keep = mix(1.0, step(0.9, glass) * step(p.y, -0.2 * uExtent.y) * step(roll(n, 3.0), 0.7), table);
   keep *= 1.0 - step(uExtent.y * 0.98, p.y);
@@ -114,7 +116,7 @@ export function soak(s: { uniforms: Record<string, { value: unknown }>; fragment
     '#include <map_fragment>',
     /* glsl */ `
     // Under the awning the stone is only damp.
-    float rim = length(vAt / (uExtent + uDeck.y));
+    float rim = rimOf(vAt / (uExtent + uDeck.y));
     float damp = smoothstep(1.0, 1.24, rim + (wNoise(vAt * 1.6) - 0.5) * 0.24) * (1.0 - 0.8 * smoothstep(0.7, 1.15, vAt.y / uExtent.y));
     ${plain ? 'float low = 0.0;' : 'float low = 1.0 - smoothstep(0.35, 0.8, texture2D(aoMap, vAoMapUv).r);'}
     float water = smoothstep(0.47, 0.54, hollow(vAt) + low * 0.12) * damp;

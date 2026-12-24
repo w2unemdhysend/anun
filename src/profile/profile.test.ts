@@ -114,7 +114,7 @@ describe('unlocks', () => {
 const PIC = 'data:image/webp;base64,UklGRg==';
 const sticker = { id: stickerId(PIC), name: 'cat', data: PIC };
 const bundle = (): Bundle => ({
-  identity: { name: 'Mavka', avatar: 'img', frame: 'neon', title: 'stackSurvivor', medal: 'stack', designs: [{ ...PACKS.solar, theme: 'neon', skin: 'noir', back: 'tide' }, PACKS.sakura, PACKS.tavern, { ...PACKS.rain, call: 'drop' }], slot: 2, symbols: true, sandbox: false, pins: [sticker.id, 'laugh', null, null, null, null, null, null, null] },
+  identity: { name: 'Mavka', avatar: 'img', frame: 'neon', title: 'stackSurvivor', medal: 'stack', designs: [{ ...PACKS.solar, world: 'pixel', piles: 'farLeft', theme: 'neon', skin: 'noir', back: 'tide' }, { ...PACKS.sakura, world: 'plain', piles: 'pair' }, { ...PACKS.tavern, world: 'plain', piles: 'pair' }, { ...PACKS.rain, world: 'pixel', piles: 'farLeft', call: 'drop' }], slot: 2, symbols: true, sandbox: false, pins: [sticker.id, 'laugh', null, null, null, null, null, null, null] },
   progress: earn(freshProgress(), { add: { points: 320 }, peak: { stack: 12 }, match: { won: true, rules: ['jumpIn'] } }, friends).next,
   owned: [FRAMES.at(-1)!.key, 'theme:sakura', 'call:horn'],
   picture: PIC,

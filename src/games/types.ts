@@ -176,6 +176,8 @@ export interface GameFace<View = unknown, Event = unknown, Rules = unknown> {
   Pause?(): ComponentChildren;
   /** Round and match results. Ends with <AfterMatch /> once the match is over. */
   Result(): ComponentChildren;
+  /** The match waits for this player. Reads signals: somebody in another tab is called back by its title. */
+  waiting?(): boolean;
   mount(arena: Arena): Stage<View, Event>;
 }
 

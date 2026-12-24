@@ -85,11 +85,14 @@ const profile = (): Profile => {
   return { name: s.name.trim() || t.value.menu.defaultName, avatar, back: wireBack(back), style: { back, call }, frame, title, medal, level: rank.value.level };
 };
 
+/** The address this page should have. The browser's Back button can bring up an older one for a moment. */
+export const here = { url: globalThis.location?.href ?? '' };
 function setUrl(code: string | null): void {
-  const url = new URL(location.href);
+  const url = new URL(here.url);
   if (code) url.searchParams.set('room', code);
   else url.searchParams.delete('room');
-  history.replaceState(null, '', url);
+  here.url = url.href;
+  history.replaceState(history.state, '', url);
 }
 
 const problemOf = (e: unknown): S.Problem => (e instanceof NetError ? e.code : 'network');

@@ -51,7 +51,7 @@ export function openProfile(tab: ProfileTab = 'overview', part: ProfilePart = 'a
 export const trayOpen = signal(false);
 
 /** The MyDesign studio opens on top of the menu or a lobby. */
-export type StudioTab = 'packs' | 'boards' | 'cards' | 'vfx' | 'music' | 'calls';
+export type StudioTab = 'packs' | 'boards' | 'piles' | 'cards' | 'vfx' | 'music' | 'calls';
 export const studio = signal<StudioTab | null>(null);
 /** The studio's full-screen look at the table. */
 export const showcase = signal(false);

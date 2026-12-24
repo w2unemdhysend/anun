@@ -1,5 +1,7 @@
 import { FACE_COUNT, FACE_WILD } from '../games/anun/engine';
-import { BACK_RIM, bevel, blend, centre, corner, DH, DW, emblem, hex, INK_WHITE, lettering, linear, miniCard, plate, poly, shards, shell, suitPath, suitShell, wildGem, type Ctx } from './cardInk';
+import { BACK_RIM, bevel, blend, centre, corner, DH, DW, emblem, FOUR, hex, INK_WHITE, lettering, linear, miniCard, plate, poly, shards, shell, suitPath, suitShell, wildGem, wildRim, type Ctx } from './cardInk';
+import { arenaBacks, isArenaBack } from './arenaDecks';
+import { twice } from './brushes';
 import { DECKS, isDeck } from './decks';
 import { BACKS, SUITS, type BackId, type SkinId } from './palette';
 
@@ -13,10 +15,15 @@ export const backCell = (back: BackId): number => FACE_COUNT + BACKS.indexOf(bac
 
 /* ------------------------------------------------------------ faces */
 
-function facePrism(c: Ctx, suit: number, rank: number, symbols: boolean): void {
+function groundPrism(c: Ctx, suit: number, rank: number): void {
   const tone = SUITS[suit]!;
   suitShell(c, tone, linear(c, 0, 0, DW, DH, blend(tone.base, tone.light, 0.45), tone.base, tone.dark));
   shards(c, suit * 100 + rank * 7, tone.light, tone.deep, 0.42);
+}
+
+function facePrism(c: Ctx, suit: number, rank: number, symbols: boolean): void {
+  const tone = SUITS[suit]!;
+  groundPrism(c, suit, rank);
   bevel(c, tone.deep);
   // Brilliant-cut gem behind the numeral.
   const outer = hex(DW / 2, DH / 2, 84, 98);
@@ -44,18 +51,20 @@ function facePrism(c: Ctx, suit: number, rank: number, symbols: boolean): void {
 function blocks(c: Ctx, suit: number, shades: readonly string[]): void {
   const shade = (i: number): string => shades[((i % 4) + 4) % 4]!;
   if (suit === 0) {
-    // Red: stacked peaks.
-    for (let i = 0; i < 12; i++) {
-      const y = -96 + i * 38;
-      poly(c, [[0, y + 96], [DW / 2, y], [DW, y + 96], [DW, DH + 60], [0, DH + 60]]);
-      c.fillStyle = shade(i);
-      c.fill();
-    }
+    // Red: peaks that climb to both ends.
+    twice(c, () => {
+      for (let i = 0; i < 7; i++) {
+        const y = -96 + i * 36;
+        poly(c, [[0, y + 96], [DW / 2, y], [DW, y + 96], [DW, DH / 2], [0, DH / 2]]);
+        c.fillStyle = shade(i);
+        c.fill();
+      }
+    });
   } else if (suit === 1) {
-    // Blue: rings spreading from the corner.
-    for (let i = 9; i >= 0; i--) {
+    // Blue: rings spreading from the middle.
+    for (let i = 6; i >= 0; i--) {
       c.beginPath();
-      c.arc(DW, DH, 44 + i * 37, 0, Math.PI * 2);
+      c.arc(DW / 2, DH / 2, 40 + i * 26, 0, Math.PI * 2);
       c.fillStyle = shade(i);
       c.fill();
     }
@@ -63,27 +72,30 @@ function blocks(c: Ctx, suit: number, shades: readonly string[]): void {
     // Green: a staircase of square tiles.
     for (let j = 0; j < 8; j++) {
       for (let i = 0; i < 5; i++) {
-        c.fillStyle = shade(i + j);
+        c.fillStyle = shade(Math.min(i + j, 11 - i - j));
         c.fillRect(i * 40, j * 38 - 2, 40.5, 38.5);
       }
     }
   } else {
-    // Yellow: rays from the corner.
-    for (let i = 0; i < 11; i++) {
-      const a = Math.PI + (i * Math.PI) / 20 - 0.05;
-      c.beginPath();
-      c.moveTo(DW, DH);
-      c.arc(DW, DH, 380, a, a + Math.PI / 20 + 0.004);
+    // Yellow: rays from the middle.
+    for (let i = 0; i < 24; i++) {
+      const [a, b] = [((i - 0.5) / 24) * Math.PI * 2, ((i + 0.52) / 24) * Math.PI * 2];
+      poly(c, [[DW / 2, DH / 2], [DW / 2 + Math.cos(a) * 260, DH / 2 + Math.sin(a) * 260], [DW / 2 + Math.cos(b) * 260, DH / 2 + Math.sin(b) * 260]]);
       c.fillStyle = shade(i);
       c.fill();
     }
   }
 }
 
-function faceBloc(c: Ctx, suit: number, rank: number, symbols: boolean): void {
+function groundBloc(c: Ctx, suit: number): void {
   const tone = SUITS[suit]!;
   suitShell(c, tone, tone.base);
   blocks(c, suit, [blend(tone.base, tone.light, 0.24), tone.base, blend(tone.base, tone.dark, 0.6), blend(tone.base, tone.dark, 0.2)]);
+}
+
+function faceBloc(c: Ctx, suit: number, rank: number, symbols: boolean): void {
+  const tone = SUITS[suit]!;
+  groundBloc(c, suit);
   bevel(c, tone.deep);
   // Compact dark medallion: the numeral is the only light thing on the card.
   const mid = [DW / 2, DH / 2] as const;
@@ -123,20 +135,34 @@ function faceBloc(c: Ctx, suit: number, rank: number, symbols: boolean): void {
   corner(c, rank, suit, INK_WHITE, pit, symbols);
 }
 
+const nightOf = (suit: number): string => blend(SUITS[suit]!.deep, '#000000', 0.5);
+
+function groundNoir(c: Ctx, suit: number): void {
+  const tone = SUITS[suit]!;
+  suitShell(c, tone, linear(c, 0, 0, DW, DH, blend(tone.dark, tone.base, 0.55), tone.dark, blend(tone.dark, tone.deep, 0.75)));
+  // Echoes of the suit mark running off the card, upright in the upper half and turned around in the lower one.
+  twice(c, () => {
+    c.save();
+    c.beginPath();
+    c.rect(0, 0, DW, DH / 2);
+    c.clip();
+    for (let i = 8; i >= 1; i--) {
+      c.globalAlpha = 0.62 - i * 0.05;
+      c.strokeStyle = i % 2 ? tone.light : nightOf(suit);
+      c.lineWidth = i % 2 ? 2.5 : 7;
+      suitPath(c, suit, DW / 2, DH / 2, 82 + i * 16);
+      c.stroke();
+    }
+    c.restore();
+  });
+}
+
 function faceNoir(c: Ctx, suit: number, rank: number, symbols: boolean): void {
   const tone = SUITS[suit]!;
-  const night = blend(tone.deep, '#000000', 0.5);
-  suitShell(c, tone, linear(c, 0, 0, DW, DH, blend(tone.dark, tone.base, 0.55), tone.dark, blend(tone.dark, tone.deep, 0.75)));
+  const night = nightOf(suit);
+  groundNoir(c, suit);
+  // The middle of a triangle lies lower than the middle of its box.
   const drop = suit === 0 ? 10 : 0;
-  // Echoes of the suit mark running off the card.
-  for (let i = 8; i >= 1; i--) {
-    c.globalAlpha = 0.62 - i * 0.05;
-    c.strokeStyle = i % 2 ? tone.light : night;
-    c.lineWidth = i % 2 ? 2.5 : 7;
-    suitPath(c, suit, DW / 2, DH / 2 + drop, 82 + i * 16);
-    c.stroke();
-  }
-  c.globalAlpha = 1;
   bevel(c, tone.deep);
   suitPath(c, suit, DW / 2, DH / 2 + drop, 80);
   c.fillStyle = linear(c, 60, 80, 140, 220, blend(tone.deep, '#000000', 0.2), night);
@@ -151,38 +177,21 @@ function faceNoir(c: Ctx, suit: number, rank: number, symbols: boolean): void {
 
 function faceWild(c: Ctx, skin: SkinId, four: boolean, symbols: boolean): void {
   // The rim runs through all four suits, so a Wild is recognisable even when only its edge shows.
-  const rim = c.createConicGradient(-Math.PI / 2 - 0.6, DW / 2, DH / 2);
-  [1, 3, 2, 0, 1].forEach((suit, i) => rim.addColorStop(i / 4, SUITS[suit]!.light));
-  shell(c, '#08060a', rim, linear(c, 0, 0, DW, DH, '#3b3442', '#231e29', '#131017'));
+  shell(c, '#08060a', wildRim(c), linear(c, 0, 0, DW, DH, '#3b3442', '#231e29', '#131017'));
   if (skin !== 'bloc') shards(c, 900 + (four ? 1 : 0), '#7a7084', '#000000', skin === 'noir' ? 0.18 : 0.35);
   bevel(c, '#000000');
-  const quads: [number, number][][] = [
-    [[0, 0], [DW / 2, 0], [DW / 2, DH / 2], [0, DH / 2]],
-    [[DW / 2, 0], [DW, 0], [DW, DH / 2], [DW / 2, DH / 2]],
-    [[0, DH / 2], [DW / 2, DH / 2], [DW / 2, DH], [0, DH]],
-    [[DW / 2, DH / 2], [DW, DH / 2], [DW, DH], [DW / 2, DH]],
-  ];
   const outer = hex(DW / 2, DH / 2, 86, 102);
   c.save();
   poly(c, outer);
   c.clip();
-  [0, 1, 3, 2].forEach((suit, q) => {
-    const tone = SUITS[suit]!;
-    poly(c, quads[q]!);
-    c.fillStyle = tone.base;
-    c.fill();
-    const [cx, cy] = [q % 2 ? DW : 0, q > 1 ? DH : 0];
-    poly(c, [[DW / 2, DH / 2], [cx, DH / 2], [cx, cy]]);
-    c.fillStyle = tone.dark;
-    c.globalAlpha = 0.55;
-    c.fill();
-    c.globalAlpha = 1;
-    if (symbols) {
+  wildGem(c, DW / 2, DH / 2, 86, 102);
+  if (symbols) {
+    FOUR.forEach((suit, q) => {
       suitPath(c, suit, DW / 2 + (q % 2 ? 44 : -44), DH / 2 + (q > 1 ? 58 : -58), 12);
       c.fillStyle = 'rgba(255,255,255,.92)';
       c.fill();
-    }
-  });
+    });
+  }
   c.strokeStyle = '#17141a';
   c.lineWidth = 5;
   c.beginPath();
@@ -211,16 +220,21 @@ function faceWild(c: Ctx, skin: SkinId, four: boolean, symbols: boolean): void {
     c.restore();
     lettering(c, '+4', DW / 2, DH / 2 + 34, 52, '#ffffff', '#17141a', 6, '#17141a');
   } else {
-    const core = hex(DW / 2, DH / 2, 33, 39);
-    poly(c, core);
+    // A dark stone in the middle holds the four fields together.
+    poly(c, hex(DW / 2, DH / 2, 20, 24));
     c.fillStyle = '#17141a';
     c.fill();
     c.strokeStyle = INK_WHITE;
     c.lineWidth = 3.5;
     c.stroke();
-    wildGem(c, DW / 2, DH / 2, 23, 28);
   }
   corner(c, four ? 14 : 13, -1, INK_WHITE, '#000000', false);
+}
+
+/** The coloured part of a face alone, without its sign. */
+export function drawGround(c: Ctx, skin: SkinId, suit: number, rank: number): void {
+  if (isDeck(skin)) DECKS[skin].picture(c, suit, rank);
+  else (skin === 'prism' ? groundPrism : skin === 'bloc' ? groundBloc : groundNoir)(c, suit, rank);
 }
 
 export function drawFace(c: Ctx, face: number, skin: SkinId, symbols: boolean): void {
@@ -241,6 +255,7 @@ export function drawBack(c: Ctx, back: BackId): void {
   const cx = DW / 2;
   const cy = DH / 2;
   if (isDeck(back)) DECKS[back].back(c);
+  else if (isArenaBack(back)) arenaBacks[back](c);
   else if (back === 'ember') {
     plate(c, BACK_RIM, linear(c, 0, 0, DW, DH, '#2a1216', '#14080b'));
     for (let i = 0; i < 24; i++) {
@@ -259,27 +274,29 @@ export function drawBack(c: Ctx, back: BackId): void {
     emblem(c, cx, cy, 58, '#ffd27a', '#f77f2a', '#a3121f');
   } else if (back === 'orbit') {
     plate(c, BACK_RIM, linear(c, 0, 0, DW, DH, '#10225c', '#060b26'));
-    for (let i = 0; i < 9; i++) {
-      c.beginPath();
-      c.ellipse(cx, cy, 46 + i * 20, 46 + i * 20, 0, i * 0.7, i * 0.7 + Math.PI * 1.55);
-      c.strokeStyle = i % 3 === 0 ? '#6fd3ff' : '#2b55c4';
-      c.lineWidth = i % 3 === 0 ? 4 : 7;
-      c.stroke();
-      const a = i * 0.7;
-      c.beginPath();
-      c.arc(cx + Math.cos(a) * (46 + i * 20), cy + Math.sin(a) * (46 + i * 20), 6, 0, 7);
-      c.fillStyle = i % 2 ? '#ffe15a' : '#ffffff';
-      c.fill();
-    }
+    twice(c, () => {
+      for (let i = 0; i < 8; i++) {
+        const [a, r] = [0.5 + i * 0.7, 46 + i * 19];
+        c.beginPath();
+        c.ellipse(cx, cy, r, r, 0, a, a + Math.PI * 0.8);
+        c.strokeStyle = i % 3 === 0 ? '#6fd3ff' : '#2b55c4';
+        c.lineWidth = i % 3 === 0 ? 4 : 7;
+        c.stroke();
+        c.beginPath();
+        c.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 6, 0, 7);
+        c.fillStyle = i % 2 ? '#ffe15a' : '#ffffff';
+        c.fill();
+      }
+    });
     emblem(c, cx, cy, 36, '#c8f1ff', '#4aa5ff', '#173a9e');
   } else if (back === 'lattice') {
     plate(c, BACK_RIM, '#06402c');
-    for (let y = -1; y < 9; y++) {
-      for (let x = -1; x < 6; x++) {
-        const px = x * 40 + (y % 2 ? 20 : 0);
-        const py = y * 38;
+    for (let y = -4; y <= 4; y++) {
+      for (let x = -3; x <= 3 - Math.abs(y % 2); x++) {
+        const px = cx + x * 40 + (y % 2 ? 20 : 0);
+        const py = cy + y * 38;
         poly(c, [[px, py - 34], [px + 20, py], [px, py + 34], [px - 20, py]]);
-        c.fillStyle = (x + y) % 2 ? '#0b6243' : '#094d36';
+        c.fillStyle = y % 2 ? '#0b6243' : '#094d36';
         c.fill();
         c.strokeStyle = '#d9b15a';
         c.lineWidth = 1.8;
@@ -300,7 +317,7 @@ export function drawBack(c: Ctx, back: BackId): void {
     emblem(c, cx, cy, 42, '#fff0b8', '#dfae4b', '#8a5a14');
   } else if (back === 'petals') {
     plate(c, BACK_RIM, linear(c, 0, 0, DW, DH, '#7a1f45', '#3a0b2a'));
-    // Five-petal blossoms on a loose diagonal, the big one behind the mark.
+    // Five-petal blossoms at both ends, the big one behind the mark.
     const bloom = (x: number, y: number, r: number, turn: number, fill: string, heart: string): void => {
       for (let i = 0; i < 5; i++) {
         c.save();
@@ -321,8 +338,10 @@ export function drawBack(c: Ctx, back: BackId): void {
       c.fillStyle = heart;
       c.fill();
     };
-    const small: [number, number, number, number][] = [[42, 50, 27, 0.2], [158, 74, 21, 0.9], [92, 26, 15, 0.5], [30, 142, 17, 0.4], [172, 168, 23, 0.1], [48, 238, 23, 0.7], [152, 254, 29, 0.3], [100, 278, 14, 1.1]];
-    for (const [x, y, r, turn] of small) bloom(x, y, r, turn, r > 20 ? '#ff9fb8' : '#d9587f', '#ffe3a1');
+    const small: [number, number, number, number][] = [[42, 48, 27, 0.2], [158, 62, 22, 0.9], [98, 24, 15, 0.5], [18, 112, 16, 0.4], [184, 118, 14, 0.1]];
+    twice(c, () => {
+      for (const [x, y, r, turn] of small) bloom(x, y, r, turn, r > 20 ? '#ff9fb8' : '#d9587f', '#ffe3a1');
+    });
     bloom(cx, cy, 78, 0, '#ffc9d4', '#ffe3a1');
     emblem(c, cx, cy, 34, '#fff3d6', '#ff8f6b', '#a81f4c');
   } else if (back === 'signal') {
@@ -360,24 +379,29 @@ export function drawBack(c: Ctx, back: BackId): void {
     c.strokeRect(cx - 42, cy - 46, 84, 92);
     emblem(c, cx, cy, 34, '#d8fff2', '#2fd6b4', '#0b6f66');
   } else {
-    plate(c, BACK_RIM, linear(c, 0, 0, 0, DH, '#fff0dc', '#ffd9c0'));
-    const bands = ['#ffb48a', '#ff7f66', '#e8455a', '#a82a5e', '#5b2160'];
-    bands.forEach((fill, i) => {
-      c.beginPath();
-      c.moveTo(0, DH);
-      const y = 96 + i * 42;
-      c.lineTo(0, y);
-      for (let x = 0; x <= DW; x += 8) c.lineTo(x, y + Math.sin(x * 0.032 + i * 1.3) * 17);
-      c.lineTo(DW, DH);
-      c.closePath();
-      c.fillStyle = fill;
-      c.fill();
-    });
+    // Sea and sky at both ends, one sun between them.
+    plate(c, BACK_RIM, '#ffdcbf');
     c.beginPath();
-    c.arc(cx, 84, 38, 0, 7);
+    c.arc(cx, cy, 72, 0, 7);
+    c.fillStyle = '#ffb48a';
+    c.fill();
+    c.beginPath();
+    c.arc(cx, cy, 58, 0, 7);
     c.fillStyle = '#ff6a4d';
     c.fill();
-    emblem(c, cx, cy + 40, 40, '#fff6e6', '#ffb35c', '#c4304f');
+    twice(c, () =>
+      ['#ff7f66', '#e8455a', '#a82a5e', '#5b2160'].forEach((fill, i) => {
+        c.beginPath();
+        c.moveTo(0, DH);
+        const y = 198 + i * 27;
+        for (let x = 0; x <= DW; x += 8) c.lineTo(x, y + Math.sin(x * 0.0314 + i * 1.4) * 12);
+        c.lineTo(DW, DH);
+        c.closePath();
+        c.fillStyle = fill;
+        c.fill();
+      }),
+    );
+    emblem(c, cx, cy, 42, '#fff6e6', '#ffb35c', '#c4304f');
   }
   c.restore();
 }

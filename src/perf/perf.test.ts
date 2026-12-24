@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { guessTier, type Device } from './device';
 import { FrameGate } from './pace';
-import { cleanPerf, FRESH, pick, planOf, stepDown, stepUp, tierOf, TIERS, tune, type Tier } from './tiers';
+import { cleanPerf, FRESH, pick, pixelRatio, planOf, stepDown, stepUp, tierOf, TIERS, tune, type Tier } from './tiers';
 
 describe('presets', () => {
   const plan = (tier: Tier) => planOf(pick(FRESH, tier), 'high');
@@ -38,6 +38,21 @@ describe('presets', () => {
 
   it('draws Balanced physically but without post-processing or a shadow map', () => {
     expect(plan('balanced')).toMatchObject({ scale: 1.25, bloom: 'off', mirror: 'off', shadow: 0, detail: 2, tex: 512, props: 1, particles: 550 });
+  });
+
+  it('smooths edges more the better the computer, and draws larger than the screen only when asked to', () => {
+    expect(TIERS.map((t) => plan(t).smooth)).toEqual(['basic', 'basic', 'basic', 'fine', 'fine']);
+    vi.stubGlobal('devicePixelRatio', 1);
+    expect(pixelRatio('native', 'fine')).toBe(1);
+    expect(pixelRatio('native', 'super')).toBe(1.5);
+    // A television with a lot of pixels has enough of them already.
+    expect(pixelRatio('native', 'super', 3840 * 2160)).toBeLessThan(1.1);
+    expect(pixelRatio('native', 'super', 3840 * 2160)).toBeGreaterThanOrEqual(1);
+    vi.stubGlobal('devicePixelRatio', 2);
+    expect(pixelRatio('native', 'super')).toBe(2);
+    vi.unstubAllGlobals();
+    expect(cleanPerf({ preset: 'custom', base: 'low', over: { smooth: 'super' } }).over).toEqual({ smooth: 'super' });
+    expect(cleanPerf({ preset: 'custom', base: 'low', over: { smooth: 'butter' } }).over).toEqual({});
   });
 
   it('leaves Low a clean table and nothing around it', () => {

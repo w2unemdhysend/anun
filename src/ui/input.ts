@@ -4,6 +4,7 @@ import { mine } from '../app/profile';
 import { leave } from '../app/session';
 import { settings, toggleSound } from '../app/settings';
 import { askPack, connecting, lobby, modal, problem, screen, showcase, studio, trayOpen } from '../app/state';
+import { sfx } from '../audio/sfx';
 import type { Arena } from '../scene/arena';
 import { pinned } from '../stickers/gallery';
 import { wearSlot } from './Look';
@@ -32,14 +33,22 @@ function walk(dir: Dir): void {
 function escape(): void {
   if (problem.value) problem.value = null;
   else if (connecting.value) leave();
-  // An open room is not closed on everybody by a stray key.
-  else if (screen.value === 'lobby' && lobby.value?.open && !modal.value && !studio.value) return;
+  // Nobody leaves an open room by a stray key.
+  else if (screen.value === 'lobby' && lobby.value?.open && !modal.value && !studio.value) modal.value = 'leave';
   else back(leave);
 }
+
+/** The Back button of a phone does what Esc does, wherever that is. */
+export const pressEsc = (): void => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
 
 /** Shortcuts that work the same in every game. The game on the table sees each key first. */
 export function mountInput(arena: Arena): void {
   window.addEventListener('pointermove', (e) => arena.setPointer((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1));
+
+  // Somebody in the crowd was tapped, and nothing on the table.
+  arena.canvas.addEventListener('pointerdown', (e) => {
+    if (!modal.value && arena.pick(e.clientX, e.clientY) < 0 && arena.greet(e.clientX, e.clientY)) sfx.pop(2, (e.clientX / innerWidth) * 2 - 1);
+  });
 
   window.addEventListener('keydown', (e) => {
     // On the way through the television there is nothing to press.

@@ -1,3 +1,4 @@
+import type { Form } from './outline';
 import type { ThemeId } from './palette';
 import type { ArtId, SetId } from './synth';
 
@@ -23,11 +24,13 @@ export interface Finish {
 export type Panel = readonly [color: string, power: number, wide: number, high: number, at: readonly [number, number, number]];
 
 /** What is drawn into the playing surface. Each has its own block in tabletop.ts. */
-export type TopArt = 'sun' | 'grid' | 'diamond' | 'ice' | 'facet' | 'forge' | 'blossom' | 'circuit' | 'rune' | 'glass' | 'desk';
-export type PropKind = 'sconces' | 'pylons' | 'crystals' | 'lanterns' | 'candles' | 'prisms' | 'planet' | 'lamp';
+export type TopArt = 'sun' | 'grid' | 'diamond' | 'ice' | 'facet' | 'forge' | 'blossom' | 'circuit' | 'rune' | 'glass' | 'desk' | 'plaid' | 'rings' | 'planks' | 'rug';
+export type PropKind = 'sconces' | 'pylons' | 'crystals' | 'lanterns' | 'candles' | 'prisms' | 'planet' | 'lamp' | 'grove' | 'campfire' | 'afloat' | 'clouds';
 
 export interface Board {
   art: TopArt;
+  /** Its shape, see outline.ts. An oval where nothing is said. */
+  form?: Form;
   top: Finish & {
     /** How much of the colour in play soaks into the surface. */
     dye: number;
@@ -36,14 +39,14 @@ export interface Board {
   };
   /** A second surface laid into the middle. */
   mat?: Finish;
-  rail: Finish & { shape: 'bolster' | 'bevel' | 'slab'; wide: number; high: number };
+  rail: Finish & { shape: 'bolster' | 'bevel' | 'slab' | 'hem' | 'bark'; wide: number; high: number };
   trim: { color: string; rough: number; set?: SetId };
   /** A strip of light set into the rail. */
   neon?: number;
   brackets: number;
   studs?: boolean;
-  /** `wet` lies in the rain: it brings puddles, and the rain itself. */
-  floor: (Finish & { drop: number; art?: 'grid' | 'wet' }) | null;
+  /** `wet` lies in the rain: it brings puddles, and the rain itself. `grass` grows, see meadow.ts, and `lake` is water, see lake.ts. */
+  floor: (Finish & { drop: number; art?: 'grid' | 'wet' | 'grass' | 'lake' }) | null;
   /** The air far away. */
   fog: string;
   /** The lit air behind the table, where the floor fades away: the picture never ends in black. */
@@ -75,6 +78,7 @@ export const BOARD: Record<ThemeId, Board> = {
   },
   neon: {
     art: 'grid',
+    form: 'octagon',
     top: { set: 'carbon', tile: 1.6, tint: '#aebbdc', gain: 1.5, bump: 1, rough: -0.05, coat: 0.7, dye: 0.5, gloss: 0.8, env: 0.45 },
     rail: { shape: 'bevel', wide: 0.56, high: 0.24, set: 'titanium', tile: 1.8, tint: '#7884a4', bump: 1, env: 1.2 },
     trim: { color: '#9fb4d8', rough: 0.22 },
@@ -129,6 +133,7 @@ export const BOARD: Record<ThemeId, Board> = {
   },
   foundry: {
     art: 'forge',
+    form: 'octagon',
     top: { set: 'hull', tile: 3.4, tint: '#a08c80', gain: 0.9, bump: 1.1, rough: 0.12, dye: 0.45, gloss: 0.45, env: 0.5 },
     rail: { shape: 'bevel', wide: 0.62, high: 0.28, set: 'titanium', tile: 1.8, tint: '#77665c', bump: 1.4, rough: 0.05, env: 1 },
     trim: { color: '#e08a4c', rough: 0.3 },
@@ -200,6 +205,7 @@ export const BOARD: Record<ThemeId, Board> = {
   },
   rain: {
     art: 'desk',
+    form: 'square',
     top: { set: 'walnut', tile: 5.6, tint: '#d8c4b4', gain: 0.95, bump: 0.8, rough: -0.02, coat: 0.3, dye: 0.25, gloss: 0.4, env: 0.45 },
     mat: { set: 'felt', tile: 2.2, tint: '#ffffff', gain: 2.2, bump: 1.4, rough: 0.05 },
     rail: { shape: 'slab', wide: 0.6, high: 0.16, set: 'titanium', tile: 3, tint: '#5a6c7c', bump: 0.3, rough: -0.22, coat: 1, env: 1.3 },
@@ -211,6 +217,70 @@ export const BOARD: Record<ThemeId, Board> = {
     room: { sky: 'studio', tint: '#a8c0dc', power: 0.5, panels: [['#ffcf96', 9, 4, 3, [-6, 7, -3]], ['#9cc0e8', 4, 8, 4, [2, 5, -9]], ['#6f93bc', 2.6, 7, 3.4, [-8, 5, -7]], ['#ffb870', 16, 0.7, 2, [-3.4, 6.4, -9]]] },
     sky: ['#cfe0f4', '#141a22', 0.4],
     props: 'lamp',
+  },
+  /** No table at all: a picnic blanket on the grass of a clearing, in the morning sun. */
+  glade: {
+    art: 'plaid',
+    form: 'square',
+    top: { set: 'baize', tile: 1.5, tint: '#ffffff', gain: 1.5, bump: 2.2, rough: 0.2, dye: 0, gloss: 0, env: 0.3 },
+    rail: { shape: 'hem', wide: 0.2, high: 0.05, set: 'baize', tile: 1.4, tint: '#ffe9bc', gain: 1.9, bump: 1.6, rough: 0.2, env: 0.3 },
+    trim: { color: '#e8d8b0', rough: 0.8 },
+    brackets: 0,
+    floor: { set: 'felt', tile: 3, tint: '#4a6a28', drop: 0.16, rough: 0.2, env: 0.1, art: 'grass' },
+    fog: '#0c1608',
+    haze: '#86a868',
+    room: { sky: 'studio', tint: '#eaf4d8', power: 1.1, panels: [['#fff2c4', 11, 5, 4, [-6, 8, -2]], ['#b8e0a0', 4, 9, 5, [9, 4, 0]], ['#cfe8ff', 4, 9, 4, [0, 8, 8]]] },
+    sky: ['#e6f4ff', '#4c6a2c', 0.8],
+    props: 'grove',
+    rims: ['#fff0a8', '#a8e078'],
+  },
+  /** Around the stump of a giant tree, at night, by the fire. */
+  camp: {
+    art: 'rings',
+    form: 'stump',
+    top: { set: 'cedar', tile: 6.5, tint: '#ffd9a8', gain: 1.1, bump: 0.25, rough: 0.12, dye: 0.16, gloss: 0.06, env: 0.3 },
+    rail: { shape: 'bark', wide: 0.44, high: 0.1, set: 'timber', tile: 2.2, tint: '#7a5a44', gain: 1.1, bump: 2.6, rough: 0.2, env: 0.25 },
+    trim: { color: '#c89858', rough: 0.6 },
+    brackets: 0,
+    floor: { set: 'felt', tile: 3, tint: '#26331c', drop: 1.35, rough: 0.2, env: 0.1, art: 'grass' },
+    fog: '#04070c',
+    haze: '#16243a',
+    room: { sky: 'sunset', tint: '#ffc08a', power: 0.55, panels: [['#ffd2a0', 6, 5, 3, [-5, 6, -1]], ['#ff8a3c', 8, 3, 3, [-7, 2, -5]], ['#7ea4e8', 3, 8, 4, [8, 7, -4]]] },
+    sky: ['#9cb4e0', '#2c1a0c', 0.36],
+    props: 'campfire',
+    rims: ['#ff9440', '#86acf4'],
+  },
+  /** A raft of planks on a still lake, just before the sun is gone. */
+  raft: {
+    art: 'planks',
+    form: 'square',
+    top: { set: 'timber', tile: 4.2, tint: '#ffd8b0', gain: 1.6, bump: 1.4, rough: 0.05, dye: 0.4, gloss: 0.12, env: 0.35 },
+    rail: { shape: 'bolster', wide: 0.5, high: 0.2, set: 'cedar', tile: 2.6, tint: '#a8785a', gain: 1.2, bump: 1.6, rough: 0.1, env: 0.4 },
+    trim: { color: '#e4c896', rough: 0.9, set: 'baize' },
+    brackets: 16,
+    floor: { set: 'felt', tile: 3, tint: '#1c4448', drop: 0.55, rough: 0.2, env: 0.1, art: 'lake' },
+    fog: '#0c1a24',
+    haze: '#c87a5c',
+    room: { sky: 'sunset', tint: '#ffd2b0', power: 0.9, panels: [['#ffe0b8', 8, 6, 3, [-5, 7, 1]], ['#ff9a58', 8, 9, 2.4, [-1, 2.4, -9]], ['#8c7ad8', 4, 7, 4, [9, 5, 2]]] },
+    sky: ['#ffd8c4', '#1c3a44', 0.55],
+    props: 'afloat',
+    rims: ['#ffb070', '#9c8cf0'],
+  },
+  /** Up in the night on a flying carpet, clouds and the lights of a city far below. */
+  carpet: {
+    art: 'rug',
+    form: 'square',
+    top: { set: 'baize', tile: 1.7, tint: '#ffffff', gain: 1.6, bump: 2, rough: 0.2, dye: 0, gloss: 0, env: 0.3 },
+    rail: { shape: 'hem', wide: 0.26, high: 0.07, set: 'brass', tile: 0.7, tint: '#ffd890', gain: 1, bump: 1.6, rough: 0.12, env: 1 },
+    trim: { color: '#ffd27c', rough: 0.3 },
+    brackets: 0,
+    floor: null,
+    fog: '#060818',
+    haze: '#2a3468',
+    room: { sky: 'studio', tint: '#c4c8ff', power: 0.8, panels: [['#f0ecff', 9, 5, 4, [-5, 8, -1]], ['#8c9cff', 5, 3, 9, [9, 3, 0]], ['#ffc47c', 4, 9, 2, [0, -4, -8]]] },
+    sky: ['#e0e0ff', '#2c2c68', 0.55],
+    props: 'clouds',
+    rims: ['#c0c8ff', '#ffc888'],
   },
 };
 

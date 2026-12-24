@@ -7,8 +7,10 @@ import './profile.css';
 import './performance.css';
 import './console.css';
 import './games/spygrid/spygrid.css';
-import { effect } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { render } from 'preact';
+import { Awake, tabTitle } from './app/attention';
+import { Backstop } from './app/backstop';
 import { live, showSticker } from './app/live';
 import * as perf from './app/perf';
 import * as profile from './app/profile';
@@ -27,13 +29,14 @@ import { loadCustomStickers } from './stickers/pack';
 import { StickerSpam } from './stickers/spam';
 import { mountFx } from './ui/fx';
 import { Hub } from './ui/Hub';
-import { mountInput } from './ui/input';
+import { mountInput, pressEsc } from './ui/input';
 import { Lobby } from './ui/Lobby';
 import { Menu, Online } from './ui/Menu';
 import { Modals } from './ui/Modals';
 import { FrameDefs } from './ui/frames';
 import { NewsPlate } from './ui/News';
 import { FpsMeter } from './ui/Performance';
+import { Snow } from './ui/Snow';
 import { Studio } from './ui/Studio';
 import { Table } from './ui/Table';
 import { mountTube } from './ui/tube';
@@ -50,6 +53,7 @@ const App = () => (
     {screen.value === 'online' && <Online />}
     {screen.value === 'lobby' && <Lobby />}
     {screen.value === 'game' && <Table />}
+    {['hub', 'menu', 'online'].includes(screen.value) && !studio.value && <Snow />}
     {studio.value && <Studio />}
     <Modals />
     <NewsPlate />
@@ -103,10 +107,10 @@ function start(): void {
   };
 
   effect(() => {
-    const { theme: world, skin, vfx, back } = profile.shown.value;
-    arena.setLook({ theme: world, skin, vfx, symbols: settings.value.symbols });
+    const { theme: place, world, piles, skin, vfx, back } = profile.shown.value;
+    arena.setLook({ theme: place, world, piles, skin, vfx, symbols: settings.value.symbols });
     if (arena.menu) arena.dress(back);
-    document.documentElement.dataset.arena = world;
+    document.documentElement.dataset.arena = place;
   });
   effect(() => {
     const root = document.documentElement;
@@ -154,12 +158,38 @@ function start(): void {
   window.visualViewport?.addEventListener('resize', resize);
   window.addEventListener('orientationchange', resize);
 
+  // Somebody who looks elsewhere is called back by the title of the tab. During a match the screen of a phone stays on.
+  const away = signal(document.hidden);
+  document.addEventListener('visibilitychange', () => (away.value = document.hidden));
+  effect(() => {
+    const waited = screen.value === 'game' && !!gameOf(state.lobby.value?.game ?? '').waiting?.();
+    document.title = tabTitle(away.value, waited, t.value.hud.yourTurn);
+  });
+  // A phone somebody has put away in the middle of a match may go to sleep all the same.
+  const asleep = signal(false);
+  let nap = 0;
+  const touched = (): void => {
+    asleep.value = false;
+    clearTimeout(nap);
+    nap = window.setTimeout(() => (asleep.value = true), 5 * 60_000);
+  };
+  for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, touched, { capture: true, passive: true });
+  const awake = new Awake(navigator.wakeLock);
+  effect(() => awake.set(screen.value === 'game' && !away.value && !asleep.value));
+
   mountInput(arena);
   mountTube();
   live.demo.open();
   if (FRAME) void import('./kit/scenes').then((kit) => kit.open(arena));
   else {
     arena.start();
+    const deeper = (): boolean => screen.value !== 'hub' || !!modal.value || !!studio.value || !!state.connecting.value || !!state.problem.value;
+    const backstop = new Backstop({ push: () => history.pushState({ guard: true }, '', session.here.url), pop: () => history.back() }, deeper, pressEsc, history.state?.guard === true);
+    window.addEventListener('popstate', () => {
+      history.replaceState(history.state, '', session.here.url);
+      backstop.popped();
+    });
+    effect(() => backstop.sync());
     void loadCustomStickers();
     void profile.startProfile();
     void boot();

@@ -15,6 +15,8 @@ const nav = new Navigator(
     get: () => screen.peek(),
     set: (s) => {
       closeStudio();
+      // Nor does an open panel stay in the way when the match begins.
+      modal.value = null;
       screen.value = s;
     },
   },

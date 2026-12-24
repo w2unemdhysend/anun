@@ -11,13 +11,15 @@ import { CardThumb } from './art';
 import { Btn, Panel, Volume } from './bits';
 import { Icon } from './icons';
 import { CALL_ART, TUNE_ART, VFX_ART } from './layerArt';
-import { choose, Picker, SlotBar, Symbols, ThemeArt } from './Look';
+import { choose, Picker, SlotBar, Symbols, ThemeArt, Worlds } from './Look';
+import { Spreads } from './PilesArt';
 import { Coin, Coins, LockTag } from './Profile';
 import { TableWindow } from './TableWindow';
 
 export const TABS: { id: StudioTab; icon: string }[] = [
   { id: 'packs', icon: 'pack' },
   { id: 'boards', icon: 'arena' },
+  { id: 'piles', icon: 'piles' },
   { id: 'cards', icon: 'cards' },
   { id: 'vfx', icon: 'spark' },
   { id: 'music', icon: 'music' },
@@ -36,7 +38,7 @@ const testCall = (): void => live.demo?.testCall();
 /** What a layer's choice is called. */
 const nameOf = <L extends Layer>(layer: L, id: Design[L]): string => {
   const { look, design: d } = t.value;
-  const names: Record<Layer, Record<string, string>> = { theme: look.themes, skin: look.skins, back: look.backs, vfx: d.vfx, music: d.music, call: d.calls };
+  const names: Record<Layer, Record<string, string>> = { theme: look.themes, world: look.worlds, piles: d.piles, skin: look.skins, back: look.backs, vfx: d.vfx, music: d.music, call: d.calls };
   return names[layer][id]!;
 };
 
@@ -44,7 +46,7 @@ const nameOf = <L extends Layer>(layer: L, id: Design[L]): string => {
 
 const PackTile = ({ id }: { id: PackId }) => {
   const tr = t.value.design;
-  const pack: Design = PACKS[id];
+  const pack = PACKS[id];
   const locked = missing(pack, wallet.value).length > 0;
   const on = packOf(design.value) === id && !locked;
   return (
@@ -81,13 +83,15 @@ const PackTile = ({ id }: { id: PackId }) => {
 /** What a pack changes, layer by layer, before anything is put on. */
 const PackPanel = ({ id }: { id: PackId }) => {
   const tr = t.value.design;
-  const pack: Design = PACKS[id];
+  const pack = PACKS[id];
+  /** What it speaks of: the world around the table stays as it is. */
+  const layers = LAYERS.filter((l): l is keyof typeof pack => l in pack);
   const now = design.value;
   const fresh = changes(now, pack);
   const locks = locksOf(pack);
   const price = locks.reduce((sum, g) => sum + g.price, 0);
   const poor = progress.value.coins < price;
-  const wear = (d: Design): void => {
+  const wear = (d: Partial<Design>): void => {
     setDesign(d);
     trial.value = askPack.value = null;
     sfx.swap();
@@ -97,7 +101,7 @@ const PackPanel = ({ id }: { id: PackId }) => {
     <Panel title={tr.packs[id].name} cls="slim ask-pack" onClose={cancel}>
       <p>{fresh.length ? tr.pack.changes : tr.pack.worn}</p>
       <dl class="diff">
-        {LAYERS.map((l) => {
+        {layers.map((l) => {
           const open = isOpen(gateOf(l, pack[l]), wallet.value);
           return (
             <div key={l} class={fresh.includes(l) ? '' : 'same'}>
@@ -137,8 +141,8 @@ const PackPanel = ({ id }: { id: PackId }) => {
             <Btn tone="paper" icon="eye" onClick={() => (askPack.value = null)}>
               {tr.pack.tryOn}
             </Btn>
-            {locks.length < LAYERS.length && (
-              <Btn tone="paper" onClick={() => wear({ ...now, ...Object.fromEntries(Object.entries(wearable(pack, wallet.value)).filter(([l, v]) => v === pack[l as Layer])) })}>
+            {locks.length < layers.length && (
+              <Btn tone="paper" onClick={() => wear({ ...now, ...Object.fromEntries(Object.entries(wearable({ ...now, ...pack }, wallet.value)).filter(([l, v]) => l in pack && v === pack[l as keyof typeof pack])) })}>
                 {tr.pack.wearOpen}
               </Btn>
             )}
@@ -194,7 +198,15 @@ const Section = ({ tab }: { tab: StudioTab }) => {
         </div>
       );
     case 'boards':
-      return <Picker layer="theme" tryOn />;
+      return (
+        <>
+          <Worlds />
+          <h3>{d.layers.theme}</h3>
+          <Picker layer="theme" tryOn />
+        </>
+      );
+    case 'piles':
+      return <Spreads />;
     case 'cards':
       return (
         <>

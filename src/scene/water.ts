@@ -1,4 +1,6 @@
 import { Camera, CustomBlending, HalfFloatType, LinearFilter, Mesh, OneFactor, PlaneGeometry, Points, RGFormat, Scene, ShaderMaterial, Vector2, WebGLRenderTarget, type BufferGeometry, type WebGLRenderer } from 'three';
+import { light } from './light';
+import { OUTLINE } from './outline';
 import { FALL, wet } from './wet';
 
 /** How fast a ring runs, in table units per second, and how much of that one step on the grid covers. Above 0.7 it would explode. */
@@ -38,17 +40,17 @@ export class Water {
       new ShaderMaterial({
         depthTest: false,
         depthWrite: false,
-        uniforms: { tOld: { value: null }, uGrid: wet.uGrid, uFade: { value: Math.exp(-6 * this.beat) }, uKick: { value: 0 }, uPool: wet.uPool, uExtent: extent as { value: Vector2 } },
+        uniforms: { tOld: { value: null }, uGrid: wet.uGrid, uFade: { value: Math.exp(-6 * this.beat) }, uKick: { value: 0 }, uPool: wet.uPool, uForm: light.uForm, uExtent: extent as { value: Vector2 } },
         vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
         fragmentShader: /* glsl */ `
-          varying vec2 vUv; uniform sampler2D tOld; uniform vec2 uGrid, uExtent; uniform vec4 uPool; uniform float uFade, uKick;
+          varying vec2 vUv; uniform sampler2D tOld; uniform vec2 uGrid, uExtent; uniform vec4 uPool; uniform float uFade, uKick; ${OUTLINE}
           float at(float x, float y) { return texture2D(tOld, vUv + uGrid * vec2(x, y)).r; }
           void main() {
             vec2 now = texture2D(tOld, vUv).rg;
             float sides = at(1.0, 0.0) + at(-1.0, 0.0) + at(0.0, 1.0) + at(0.0, -1.0), corners = at(1.0, 1.0) + at(-1.0, 1.0) + at(1.0, -1.0) + at(-1.0, -1.0);
             float h = now.r + (now.r - now.g) * uFade + ${(STEP * STEP).toFixed(4)} * (4.0 * sides + corners - 20.0 * now.r) / 6.0;
             // The table was hit: water jumps along its outline.
-            float r = length(((vUv * 2.0 - 1.0) * uPool.zw + uPool.xy) / (uExtent + 0.6));
+            float r = rimOf(((vUv * 2.0 - 1.0) * uPool.zw + uPool.xy) / (uExtent + 0.6));
             h += uKick * exp(-pow((r - 1.06) * 22.0, 2.0));
             // Nothing comes back from the edge of the grid.
             vec2 e = min(vUv, 1.0 - vUv); h *= 0.9985 * smoothstep(0.0, 0.02, min(e.x, e.y));
@@ -65,7 +67,7 @@ export class Water {
         blending: CustomBlending,
         blendSrc: OneFactor,
         blendDst: OneFactor,
-        uniforms: { ...wet, uExtent: extent as { value: Vector2 }, uSince: { value: 0 }, uCell: { value: cell } },
+        uniforms: { ...wet, uForm: light.uForm, uExtent: extent as { value: Vector2 }, uSince: { value: 0 }, uCell: { value: cell } },
         vertexShader: `${FALL}
           uniform float uSince, uCell; varying float vA;
           void main() {

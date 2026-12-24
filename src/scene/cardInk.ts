@@ -64,13 +64,18 @@ export const noise = (n: number): number => {
   return s - Math.floor(s);
 };
 
+/** Cut glass. The lower half is the upper one turned around. */
 export function shards(c: Ctx, seed: number, light: string, dark: string, alpha: number): void {
   const cols = 4;
   const rows = 6;
-  const at = (i: number, j: number): [number, number] => [
-    (i / cols) * DW + (i % cols ? (noise(seed + i * 7 + j * 13) - 0.5) * 34 : 0),
-    (j / rows) * DH + (j % rows ? (noise(seed + i * 17 + j * 5 + 40) - 0.5) * 34 : 0),
-  ];
+  const at = (i: number, j: number): [number, number] => {
+    if (j * 2 === rows && i * 2 === cols) return [DW / 2, DH / 2];
+    if (j * 2 > rows || (j * 2 === rows && i * 2 > cols)) {
+      const [x, y] = at(cols - i, rows - j);
+      return [DW - x, DH - y];
+    }
+    return [(i / cols) * DW + (i % cols ? (noise(seed + i * 7 + j * 13) - 0.5) * 34 : 0), (j / rows) * DH + (j % rows ? (noise(seed + i * 17 + j * 5 + 40) - 0.5) * 34 : 0)];
+  };
   for (let i = 0; i < cols; i++) {
     for (let j = 0; j < rows; j++) {
       const a = at(i, j);
@@ -81,7 +86,7 @@ export function shards(c: Ctx, seed: number, light: string, dark: string, alpha:
         [a, b, d],
         [b, e, d],
       ].forEach((tri, k) => {
-        const v = noise(seed + i * 31 + j * 71 + k * 11);
+        const v = j * 2 < rows ? noise(seed + i * 31 + j * 71 + k * 11) : noise(seed + (cols - 1 - i) * 31 + (rows - 1 - j) * 71 + (1 - k) * 11);
         c.globalAlpha = alpha * Math.abs(v - 0.5) * 2;
         c.fillStyle = v > 0.5 ? light : dark;
         poly(c, tri);
@@ -216,23 +221,35 @@ export function corner(c: Ctx, rank: number, suit: number, ink: string, shadow: 
   c.restore();
 }
 
+/** Which suit lies where on everything that shows all four: top left, top right, bottom left, bottom right. */
+export const FOUR = [0, 1, 3, 2] as const;
+
+/** A hexagon in the four colours of the game, one flat field each: no shades, or it looks as if there were more of them. */
 export function wildGem(c: Ctx, x: number, y: number, rx: number, ry: number): void {
-  const pts = hex(x, y, rx, ry);
-  const mid: [number, number] = [x, y];
-  // Four suits over six facets: two facets are split into light and dark halves of their neighbours.
-  const plan = [
-    [0, 'base'],
-    [1, 'light'],
-    [1, 'base'],
-    [2, 'base'],
-    [3, 'light'],
-    [3, 'base'],
-  ] as const;
-  plan.forEach(([suit, tone], i) => {
-    poly(c, [mid, pts[i]!, pts[(i + 1) % 6]!]);
-    c.fillStyle = SUITS[suit]![tone];
+  const p = hex(x, y, rx, ry);
+  const [top, right, low, foot, left, high] = p as [number, number][];
+  const [w, e]: [number, number][] = [[x - (Math.sqrt(3) / 2) * rx, y], [x + (Math.sqrt(3) / 2) * rx, y]];
+  const fields: [number, number][][] = [
+    [top!, high!, w!, [x, y]],
+    [top!, right!, e!, [x, y]],
+    [foot!, left!, w!, [x, y]],
+    [foot!, low!, e!, [x, y]],
+  ];
+  FOUR.forEach((suit, i) => {
+    poly(c, fields[i]!);
+    c.fillStyle = SUITS[suit]!.base;
     c.fill();
   });
+}
+
+/** The lit edge of a Wild: a quarter for every colour, cut hard, because a gradient would mix new ones. */
+export function wildRim(c: Ctx): CanvasGradient {
+  const rim = c.createConicGradient(0, DW / 2, DH / 2);
+  [FOUR[3], FOUR[2], FOUR[0], FOUR[1]].forEach((suit, i) => {
+    rim.addColorStop(i / 4, SUITS[suit]!.base);
+    rim.addColorStop((i + 1) / 4, SUITS[suit]!.base);
+  });
+  return rim;
 }
 
 export function plate(c: Ctx, border: string, body: string | CanvasGradient, inset = 6): void {
@@ -286,7 +303,8 @@ export function bevel(c: Ctx, deep: string): void {
 export function centre(c: Ctx, rank: number, tone: SuitTone, ink: string | CanvasGradient, side: string, outline: string): void {
   if (rank === SKIP || rank === REVERSE) {
     c.save();
-    c.translate(DW / 2, DH / 2);
+    // Letter and foot together sit in the middle, not the letter alone.
+    c.translate(DW / 2 - 3, DH / 2 - 4.5);
     c.scale(1.18, 1.18);
     c.lineJoin = 'round';
     const paint = (color: string | CanvasGradient) => {
@@ -303,21 +321,22 @@ export function centre(c: Ctx, rank: number, tone: SuitTone, ink: string | Canva
     paint(ink);
     c.restore();
   } else if (rank === DRAW2) {
-    miniCard(c, DW / 2 + 17, DH / 2 - 19, 0.2, tone.light, 62, 88);
+    miniCard(c, DW / 2 + 17, DH / 2 - 17, 0.16, tone.light, 62, 88);
     c.save();
     c.shadowColor = 'rgba(0,0,0,.4)';
     c.shadowBlur = 10;
     c.shadowOffsetY = 4;
-    miniCard(c, DW / 2 - 17, DH / 2 + 17, -0.12, tone.dark, 62, 88);
+    miniCard(c, DW / 2 - 17, DH / 2 + 17, 0.16, tone.dark, 62, 88);
     c.restore();
-    lettering(c, '+2', DW / 2, DH / 2 + 6, 56, ink, side, 7, outline);
+    lettering(c, '+2', DW / 2 - 2.5, DH / 2 - 3.5, 56, ink, side, 7, outline);
   } else {
-    lettering(c, String(rank), DW / 2, DH / 2 - 2, 118, ink, side, 9, outline);
-    if (needsBar(rank)) {
+    const up = needsBar(rank) ? 9 : 0;
+    lettering(c, String(rank), DW / 2 - 3, DH / 2 - 4.5 - up, 118, ink, side, 9, outline);
+    if (up) {
       c.fillStyle = side;
-      c.fillRect(DW / 2 - 29 + 3, DH / 2 + 56 + 5, 58, 11);
+      c.fillRect(DW / 2 - 29, DH / 2 + 49, 58, 11);
       c.fillStyle = ink;
-      c.fillRect(DW / 2 - 29, DH / 2 + 56, 58, 11);
+      c.fillRect(DW / 2 - 32, DH / 2 + 45, 58, 11);
     }
   }
 }

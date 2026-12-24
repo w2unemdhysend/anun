@@ -64,15 +64,17 @@ export const TITLES: readonly (Gate & { id: TitleId })[] = [
 
 /**
  * Level and price of every locked layer of a design. Whatever is not listed is free, which includes
- * everything that was free before a layer existed. The parts of one pack open at the same level.
+ * everything that was free before a layer existed, the pixel world, which is an extra anybody may switch on, and every place for the piles.
  */
 const DESIGN_GATES: { readonly [L in Layer]: Partial<Record<Design[L], readonly [level: number, price: number]>> } = {
-  theme: { reef: [8, 200], foundry: [16, 350], rain: [3, 90], sakura: [5, 160], arcade: [9, 220], tavern: [13, 300], orbital: [18, 380] },
-  skin: { pop: [4, 110], manga: [5, 140], pixel: [9, 190], tarot: [13, 250], hud: [18, 320] },
-  back: { petals: [6, 150], signal: [12, 250], pop: [4, 50], manga: [5, 60], pixel: [9, 80], tarot: [13, 110], hud: [18, 140] },
-  vfx: { ribbons: [3, 60], fireworks: [5, 90], vortex: [9, 130], sparks: [13, 170], spotlight: [18, 210] },
+  theme: { camp: [4, 120], raft: [6, 170], carpet: [11, 260], reef: [8, 200], foundry: [16, 350], rain: [3, 90], sakura: [5, 160], arcade: [9, 220], tavern: [13, 300], orbital: [18, 380] },
+  world: {},
+  piles: {},
+  skin: { pop: [4, 110], manga: [5, 140], pixel: [9, 190], tarot: [13, 250], hud: [18, 320], ice: [6, 150], glow: [7, 170], ink: [11, 220], bolt: [16, 290] },
+  back: { petals: [6, 150], signal: [12, 250], pop: [4, 50], manga: [5, 60], pixel: [9, 80], tarot: [13, 110], hud: [18, 140], velvet: [3, 40], ice: [6, 65], glow: [7, 70], hearth: [10, 85], ink: [11, 90], cosmos: [15, 120], bolt: [16, 125] },
+  vfx: { ribbons: [3, 60], fireworks: [5, 90], vortex: [9, 130], sparks: [13, 170], spotlight: [18, 210], splash: [4, 80], pixels: [7, 110], ink: [8, 120], frost: [10, 140], storm: [12, 160], nova: [16, 200] },
   music: { rain: [3, 40], sakura: [5, 50], arcade: [9, 70], tavern: [13, 90], orbital: [18, 110] },
-  call: { chime: [3, 30], hype: [5, 40], chip: [9, 60], horn: [13, 80], drop: [18, 100] },
+  call: { chime: [3, 30], hype: [5, 40], chip: [9, 60], horn: [13, 80], drop: [18, 100], kid: [2, 20], pal: [4, 35], granny: [6, 50], sport: [8, 55], giant: [10, 65], diva: [12, 75] },
 };
 const DESIGN_GATE_LIST: readonly Gate[] = Object.entries(DESIGN_GATES).flatMap(([layer, gates]) => Object.entries(gates).map(([id, [level, price]]) => ({ key: `${layer}:${id}`, level, price })));
 const byKey = new Map(DESIGN_GATE_LIST.map((g) => [g.key, g]));

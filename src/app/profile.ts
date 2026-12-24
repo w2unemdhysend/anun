@@ -137,7 +137,7 @@ export function buyAll(gates: readonly Gate[]): boolean {
 }
 
 /** What a whole mix would still cost this player. */
-export const locksOf = (d: Design): Gate[] => missing(d, wallet.value);
+export const locksOf = (d: Partial<Design>): Gate[] => missing(d, wallet.value);
 
 export function setPicture(data: string): void {
   picture.value = data;

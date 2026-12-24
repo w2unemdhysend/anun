@@ -91,6 +91,9 @@ export interface TableLayout {
   felt: Pt[];
   drawPos: Vector3;
   discardPos: Vector3;
+  /** How the deck is turned, and whether there is one to be seen at all. */
+  drawTwist: number;
+  deck: boolean;
   centre: Pt;
   seats: SeatSpot[];
   hand: HandBox;
@@ -190,7 +193,7 @@ const boxOf = (pts: Pt[]): Rect => {
 };
 
 /** The convex outline of a cloud of points. */
-function hull(pts: Pt[]): Pt[] {
+export function hull(pts: Pt[]): Pt[] {
   const p = [...pts].sort((a, b) => a.x - b.x || a.y - b.y);
   const half = (list: Pt[]): Pt[] => {
     const out: Pt[] = [];
@@ -617,7 +620,7 @@ export function solveLayout(cam: PerspectiveCamera, W: number, H: number, oppone
     overlap += Math.max(0, piles.y + piles.h - strip.y) + Math.max(0, 1 - plan.room) * 40;
 
     return {
-      W, H, safe, portrait, short, compact, ppu, avatar, ringR, table, rail, felt, drawPos, discardPos, centre, seats, hand,
+      W, H, safe, portrait, short, compact, ppu, avatar, ringR, table, rail, felt, drawPos, discardPos, drawTwist: portrait || opponents > 7 ? 0.12 : 0.62, deck: true, centre, seats, hand,
       zone, ring, piles, strip, bars, docks, keys, stage: zone, drawer: field, overlap, value: overlap ? -1e3 - overlap : value - mixed * 0.4, view: v,
     } as Tried;
   };

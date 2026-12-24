@@ -9,11 +9,12 @@ import { Director } from './director';
 import { DECK_SIZE, decksFor, type Action, type GameEvent, type GameState, type PlayerView, type Rules } from './engine';
 import { mountHand } from './input';
 import { lazy, pilot } from './lazy';
+import { isMyTurn } from './play';
 import { clock, hud, pileAt, prompt, scoreboard } from './state';
 import { AnunArt } from './ui/Cartridge';
 import { Hud, Prompt, RoundTag } from './ui/Hud';
-import { LazySwitch } from './ui/Lazy';
 import { RuleCards } from './ui/RuleCards';
+import { Pause } from './ui/Rules';
 import { Score } from './ui/Score';
 
 export const anun: GameModule<GameState, Action, GameEvent, PlayerView, Rules> = {
@@ -27,7 +28,8 @@ export const anun: GameModule<GameState, Action, GameEvent, PlayerView, Rules> =
   Arena: Hud,
   Prompt,
   Corner: RoundTag,
-  Pause: LazySwitch,
+  Pause,
+  waiting: () => isMyTurn() && !lazy.value,
   Result: Score,
 
   mount: (arena) => {

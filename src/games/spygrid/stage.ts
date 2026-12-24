@@ -26,7 +26,7 @@ const FACES = {
 /** When the tile lies face up, in ms after the event. The sounds count the same way. */
 const LANDED = 240;
 
-const mayAct = (v: PlayerView): boolean => canGuess(v) || (v.phase === 'clue' && isCaptain(v.role) && teamOf(v.role) === v.team);
+export const mayAct = (v: PlayerView): boolean => canGuess(v) || (v.phase === 'clue' && isCaptain(v.role) && teamOf(v.role) === v.team);
 
 /** Turns what the host reports into flips, rings, sounds and words. */
 export function mountSpy(arena: Arena): Stage<PlayerView, GameEvent> {

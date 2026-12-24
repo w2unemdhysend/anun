@@ -244,6 +244,7 @@
 .badge,
 .fps,
 .ask-say,
+.card-note,
 .lights-glow,
 .perf > :is(header, p),
 .perf-presets button:not(.on),

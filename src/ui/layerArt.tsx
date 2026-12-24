@@ -85,6 +85,64 @@ export const VFX_ART: Record<VfxId, () => JSX.Element> = {
       <path d="M12 18h9v9h-9zM80 26h7v7h-7zM22 52h6v6h-6zM70 56h9v9h-9zM40 8h6v6h-6z" fill="#ff4fd8" />
     </Tile>
   ),
+  blaze: () => (
+    <Tile back="#3d0f0a">
+      <path d="M8 66C2 48 16 42 14 24c10 8 10 16 9 22 6-10 4-24 14-38 2 14 14 18 12 32 5-5 5-12 4-18 12 9 14 20 10 27 6-3 8-9 8-15 12 14 14 24 13 32z" fill="#e2391c" />
+      <path d="M20 66c-3-10 6-14 6-24 8 7 7 13 6 17 6-6 6-16 12-25 2 12 10 14 8 24 5-3 6-8 6-12 8 8 9 14 8 20z" fill="#ff9a2e" />
+      <path d="M32 66c-1-7 5-9 6-16 6 5 7 9 12 5 3 4 4 7 3 11z" fill="#ffe28a" />
+    </Tile>
+  ),
+  splash: () => (
+    <Tile back="#0b4a63">
+      <g fill="none" stroke="#7fe8ff">
+        <ellipse cx="48" cy="54" rx="42" ry="13" stroke-width="3" opacity=".6" />
+        <ellipse cx="48" cy="54" rx="28" ry="9" stroke-width="4" />
+      </g>
+      <path d="M26 54c-2-14-8-20-12-26 10 4 16 10 19 18 0-12-2-20-5-28 9 7 13 16 14 26 2-12 6-20 6-34 6 12 6 24 5 34 4-10 8-18 17-24-3 9-5 16-5 26 4-8 10-12 18-16-6 8-10 14-12 24-12 8-33 8-45 0z" fill="#b9f4ff" />
+      <path d="M12 12a4 5 0 1 0 .1 0zM84 14a4 5 0 1 0 .1 0zM66 6a3 4 0 1 0 .1 0z" fill="#e8fcff" />
+    </Tile>
+  ),
+  frost: () => (
+    <Tile back="#1c4f8c">
+      {rays(6, 'M46.500 38V8h3v30zM48 22l-9-8 2-2 7 6 7-6 2 2zM48 31l-6-5 1.500-2 4.500 4 4.500-4 1.500 2z', () => '#dff6ff')}
+      <path d="M8 72l7-18 5 18zM78 72l6-22 7 22zM22 72l4-10 4 10z" fill="#9fdcf7" />
+    </Tile>
+  ),
+  ink: () => (
+    <Tile back="#e9dcc2">
+      <path d="M74 20C60 6 30 6 18 26 8 44 22 62 46 63c20 1 34-10 36-24" fill="none" stroke="#17121c" stroke-width="8" />
+      <path d="M78 32c-2-6-6-11-11-14M84 38l-1 7" fill="none" stroke="#17121c" stroke-width="3" />
+      <path d="M42 28c8-4 16 2 15 10s-9 12-16 8-7-14 1-18zM66 48a3 3 0 1 0 .1 0zM30 20a2 2 0 1 0 .1 0z" fill={RED.base} />
+    </Tile>
+  ),
+  pixels: () => (
+    <Tile back="#14283f">
+      <path d="M14 16h6v-4h8v4h6v-4h8v4h4v12h-4v5h-5v5h-5v5h-4v-5h-5v-5h-5v-5h-4z" fill={RED.base} />
+      <path d="M18 18h6v5h-6z" fill={PAPER} />
+      <path d="M60 10h16v4h5v18h-5v4H60v-4h-5V14h5z" fill={YELLOW.base} />
+      <path d="M65 16h6v14h-6z" fill={YELLOW.dark} />
+      <path d="M34 48h5v4h16v-4h5v4h4v5h5v9h-5v-4h-4v6h-6v-4H40v4h-6v-6h-4v4h-5v-9h5v-5h4z" fill={GREEN.light} />
+      <path d="M40 55h4v4h-4zM50 55h4v4h-4z" fill={INK} />
+    </Tile>
+  ),
+  storm: () => (
+    <Tile back="#1b2140">
+      <path d="M16 22c-2-10 10-15 17-9C38 3 56 3 60 13c10-4 21 3 18 13 0 0-60 3-62-4z" fill="#6f7fb0" />
+      <path d="M50 24L34 46h11l-8 24 24-32H49l9-14z" fill="#fff3a8" />
+      <path d="M22 30l-6 14h6l-4 12M76 30l5 11h-6l5 11" fill="none" stroke="#a9c4ff" stroke-width="2.500" />
+    </Tile>
+  ),
+  nova: () => (
+    <Tile back="#0c0a24">
+      <g fill="none">
+        <path d="M48 37c22-16 40-2 34 12M48 37c-22 16-40 2-34-12" stroke="#8f7bff" stroke-width="8" />
+        <path d="M48 37c12-22 34-18 36-6M48 37C36 59 14 55 12 43" stroke="#ff8fc6" stroke-width="4" />
+        <circle cx="48" cy="37" r="13" stroke="#ffe0a8" stroke-width="3" />
+      </g>
+      <circle cx="48" cy="37" r="10" fill="#05040f" />
+      <path d="M14 10h2v2h-2zM80 62h2v2h-2zM30 62h3v3h-3zM66 8h3v3h-3z" fill="#fff" />
+    </Tile>
+  ),
 };
 
 export const TUNE_ART: Record<TuneId, () => JSX.Element> = {
@@ -187,6 +245,104 @@ export const CALL_ART: Record<CallId, () => JSX.Element> = {
       <path d="M10 16c4 34 34 50 70 46l6-18C62 48 34 38 26 10z" fill="#e9c48c" />
       <path d="M10 16l16-6 2 7-16 7zM76 63l7-19 6 2-6 19z" fill={YELLOW.base} />
       <path d="M26 44l12-9 5 5-11 10z" fill="#8a5a24" />
+    </Tile>
+  ),
+  ring: () => (
+    <Tile back="#7a1220">
+      <path d="M0 24h96M0 38h96M0 52h96" stroke={PAPER} stroke-width="3" opacity=".5" />
+      <path d="M42 8h12v14H42z" fill="#d7dbe6" />
+      <path d="M40 20h16l-3 30H43zM47 50h2v22h-2z" fill={INK} />
+      <path d="M42 11h12M42 15h12M42 19h12" stroke="#7c8496" stroke-width="1.500" />
+      <path d="M28 14l-10-6M26 26H12M68 14l10-6M70 26h14" stroke={YELLOW.light} stroke-width="4" />
+    </Tile>
+  ),
+  crowd: () => (
+    <Tile back={BLUE.dark}>
+      {[[16, 30], [40, 24], [64, 30], [84, 26]].map(([x, y]) => (
+        <path key={x} d="M-8 0a8 8 0 1 1 16 0 8 8 0 0 1-16 0zM-13 34V18c0-6 5-8 13-8s13 2 13 8v16z" transform={`translate(${x} ${y})`} fill={BLUE.light} />
+      ))}
+      {([[4, 50, RED.base], [28, 46, YELLOW.base], [52, 48, PAPER], [76, 46, GREEN.base]] as const).map(([x, y, fill]) => (
+        <path key={x} d="M0 0a8 8 0 1 1 16 0 8 8 0 0 1-16 0zM-5 34V18c0-6 5-8 13-8s13 2 13 8v16zM-4 14l-6-16 5-2 6 14zM20 14l6-16-5-2-6 14z" transform={`translate(${x} ${y})`} fill={fill} />
+      ))}
+    </Tile>
+  ),
+  kid: () => (
+    <Tile back={YELLOW.base}>
+      <circle cx="48" cy="38" r="24" fill="#ffd9b0" />
+      <path d="M24 34C24 12 72 12 72 34c-8-8-14-4-22-10-6 6-16 4-26 10z" fill="#8a4a1c" />
+      <path d="M46 6c8 0 10 6 6 10z" fill="#8a4a1c" />
+      <path d="M36 34h6v7h-6zM54 34h6v7h-6z" fill={INK} />
+      <path d="M36 46h24c0 16-24 16-24 0z" fill={RED.dark} />
+      <path d="M38 46h20v3.500H38z" fill={PAPER} />
+    </Tile>
+  ),
+  granny: () => (
+    <Tile back="#6b3a63">
+      <path d="M22 72c0-12 12-16 26-16s26 4 26 16z" fill={YELLOW.base} />
+      <circle cx="48" cy="9" r="8" fill="#c9ccd8" />
+      <path d="M24 36c-4-32 52-32 48 0 0 6-3 9-6 10H30c-3-1-6-4-6-10z" fill="#e6e8f0" />
+      <path d="M31 34c0-7 8-10 17-10s17 3 17 10c0 14-7 23-17 23S31 48 31 34z" fill="#ffd9b0" />
+      <g fill="none" stroke={INK} stroke-width="2">
+        <circle cx="40" cy="35" r="7" fill={PAPER} fill-opacity=".5" />
+        <circle cx="56" cy="35" r="7" fill={PAPER} fill-opacity=".5" />
+        <path d="M36 36c1-3 7-3 8 0M52 36c1-3 7-3 8 0" stroke-width="2.500" />
+      </g>
+      <path d="M40 46h16c0 10-16 10-16 0z" fill={RED.dark} />
+      <path d="M42 46h12v2.500H42z" fill={PAPER} />
+    </Tile>
+  ),
+  sport: () => (
+    <Tile back="#1d6b3a">
+      <path d="M0 56h96M20 72l8-16M76 72l-8-16" stroke={PAPER} stroke-width="2.500" opacity=".5" />
+      <path d="M26 72c0-10 9-14 22-14s22 4 22 14z" fill={BLUE.base} />
+      <circle cx="48" cy="36" r="20" fill="#ffd9b0" />
+      <path d="M28 32c0-22 40-22 40 0-10-8-30-8-40 0z" fill="#3a2418" />
+      <path d="M27 36C25 6 71 6 69 36" fill="none" stroke={INK} stroke-width="4" />
+      <path d="M22 30h8v14h-8zM66 30h8v14h-8z" fill={INK} />
+      <path d="M26 44c0 10 6 13 12 13" fill="none" stroke={INK} stroke-width="3" />
+      <path d="M36 53h9v7h-9z" fill={RED.base} />
+      <path d="M36 34l7-3M60 34l-7-3" stroke={INK} stroke-width="3" />
+      <ellipse cx="50" cy="45" rx="7" ry="7.500" fill={RED.dark} />
+      <path d="M44.500 41h11v2.500h-11z" fill={PAPER} />
+      <circle cx="84" cy="14" r="8" fill={PAPER} />
+      <path d="M84 10l4 3-1.500 4.500h-5L80 13z" fill={INK} />
+    </Tile>
+  ),
+  diva: () => (
+    <Tile back="#5b1238">
+      <path d="M0 0h20c-2 30-8 52-20 72zM96 0H76c2 30 8 52 20 72z" fill="#a3203f" />
+      <circle cx="42" cy="34" r="17" fill="#ffd9b0" />
+      <path d="M24 36C18 8 62 4 60 26c-14-6-22 0-26 8-2 14 0 24-8 30-4-8-2-18-2-28z" fill="#5a2a14" />
+      <ellipse cx="50" cy="42" rx="5" ry="7" fill={RED.dark} />
+      <path d="M66 18l12-4v18a5 5 0 1 1-3-4v-8l-6 2v12a5 5 0 1 1-3-4z" fill={YELLOW.light} />
+    </Tile>
+  ),
+  giant: () => (
+    <Tile back="#8a3d1a">
+      <path d="M4 72c0-16 14-22 44-22s44 6 44 22z" fill={GREEN.dark} />
+      <path d="M22 30C22 0 74 0 74 30v10H22z" fill="#c4602a" />
+      <path d="M28 26c4-10 36-10 40 0v14H28z" fill="#ffcf9e" />
+      <path d="M20 34c6 4 14 0 28 0s22 4 28 0c2 22-10 36-28 36S18 56 20 34z" fill="#d9743a" />
+      <path d="M34 27c1.500-4 7-4 8 0M54 27c1.500-4 7-4 8 0" fill="none" stroke={INK} stroke-width="3" />
+      <path d="M43 28h10v8H43z" fill="#f2a878" />
+      <path d="M34 42h28c0 18-28 18-28 0z" fill={RED.dark} />
+      <path d="M37 42h22v4H37z" fill={PAPER} />
+    </Tile>
+  ),
+  pal: () => (
+    <Tile back="#1f5f8b">
+      <path d="M14 72c0-12 9-17 24-17s24 5 24 17z" fill={YELLOW.base} />
+      <circle cx="38" cy="37" r="19" fill="#f0c090" />
+      <path d="M18 34c-2-24 36-28 40-6l14 2v5H34z" fill={RED.base} />
+      <path d="M28 40c1-3 6-3 7 0M43 40c1-3 6-3 7 0" fill="none" stroke={INK} stroke-width="3" />
+      <path d="M30 45h18c0 11-18 11-18 0z" fill={RED.dark} />
+      <path d="M32 45h14v2.500H32z" fill={PAPER} />
+      <path d="M66 72V52c0-4 4-6 8-6s8 2 8 6v20z" fill="#f0c090" />
+      <g transform="translate(76 30) rotate(12)">
+        <path d="M-8-13h20v30H-8z" fill={INK} />
+        <path d="M-10-15h20v30h-20z" fill={PAPER} />
+        <path d="M-7.500-12.500h15v25h-15z" fill={GREEN.base} />
+      </g>
     </Tile>
   ),
 };

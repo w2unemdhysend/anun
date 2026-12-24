@@ -8,7 +8,16 @@ export type Preset = (typeof PRESETS)[number] | 'custom';
 
 /** Canvas pixels per CSS pixel, never more than the screen has. 'native' stops at 2: beyond that only the heat grows. */
 export const SCALES = [0.6, 0.75, 1, 1.25, 1.5, 'native'] as const;
-export const pixelRatio = (scale: (typeof SCALES)[number]): number => Math.min(devicePixelRatio || 1, scale === 'native' ? 2 : scale);
+/** basic: what the graphics card does by itself. fine: edges are found in the finished picture and smoothed. super: drawn larger, too. */
+export const SMOOTHS = ['basic', 'fine', 'super'] as const;
+/** More pixels than this are not worth their heat. */
+const ENOUGH = 9e6;
+/** `area` is the size of the picture in CSS pixels. */
+export function pixelRatio(scale: (typeof SCALES)[number], smooth: (typeof SMOOTHS)[number] = 'basic', area = 0): number {
+  const own = Math.min(devicePixelRatio || 1, scale === 'native' ? 2 : scale);
+  if (smooth !== 'super') return own;
+  return Math.max(own, Math.min(own * 1.5, 2, area ? Math.sqrt(ENOUGH / area) : 2));
+}
 export const RATES = [30, 60, 'max'] as const;
 /** off: no reflection pass. simple: small, every other frame. full: crisp, every frame. */
 export const MIRRORS = ['off', 'simple', 'full'] as const;
@@ -20,6 +29,7 @@ export interface Knobs {
   fps: (typeof RATES)[number];
   mirror: (typeof MIRRORS)[number];
   ambience: (typeof AMBIENCES)[number];
+  smooth: (typeof SMOOTHS)[number];
   /** backdrop-filter blur behind HUD plates. */
   glass: boolean;
 }
@@ -36,6 +46,8 @@ interface Grade {
   bloom: 'off' | 'half' | 'full';
   /** Things that stand around the table. 1: the few that make the place recognisable. */
   props: 0 | 1 | 2;
+  /** What a computer can afford of the pixel world (see scenery.ts), for players who picked it. 0: none of it. 2: more rays, beams of light. */
+  scenery: 0 | 1 | 2;
   /** Real lamps on top of the fixed studio light: first the one that follows the colour in play, then candles and lanterns. */
   lamps: 0 | 1 | 2 | 4;
   /** Longest side of the grid on which rain makes waves in the puddles of the terrace. 0 draws painted rings instead. */
@@ -63,11 +75,11 @@ export interface Plan extends Knobs, Grade {
 }
 
 const TABLE: Record<Tier, Knobs & Grade> = {
-  lite: { scale: 0.75, fps: 30, mirror: 'off', ambience: 'off', glass: false, detail: 0, tex: 0, coat: false, bloom: 'off', props: 0, lamps: 0, waves: 0, trails: 0, shadow: 0, cell: 192, stickers: 8, fan: 12, pool: 10, solid: true },
-  low: { scale: 1, fps: 60, mirror: 'off', ambience: 'reduced', glass: false, detail: 1, tex: 0, coat: false, bloom: 'off', props: 0, lamps: 0, waves: 0, trails: 2, shadow: 0, cell: 256, stickers: 15, fan: 99, pool: 275, solid: true },
-  balanced: { scale: 1.25, fps: 60, mirror: 'off', ambience: 'reduced', glass: false, detail: 2, tex: 512, coat: false, bloom: 'off', props: 1, lamps: 1, waves: 0, trails: 4, shadow: 0, cell: 256, stickers: 22, fan: 99, pool: 550, solid: false },
-  high: { scale: 1.5, fps: 'max', mirror: 'simple', ambience: 'full', glass: true, detail: 2, tex: 1024, coat: true, bloom: 'half', props: 2, lamps: 2, waves: 512, trails: 8, shadow: 2048, cell: 384, stickers: 26, fan: 99, pool: 825, solid: false },
-  ultra: { scale: 'native', fps: 'max', mirror: 'full', ambience: 'full', glass: true, detail: 2, tex: 1024, coat: true, bloom: 'full', props: 2, lamps: 4, waves: 1024, trails: 14, shadow: 2048, cell: 512, stickers: 30, fan: 99, pool: 1100, solid: false },
+  lite: { scale: 0.75, fps: 30, mirror: 'off', ambience: 'off', smooth: 'basic', glass: false, detail: 0, tex: 0, coat: false, bloom: 'off', props: 0, scenery: 0, lamps: 0, waves: 0, trails: 0, shadow: 0, cell: 192, stickers: 8, fan: 12, pool: 10, solid: true },
+  low: { scale: 1, fps: 60, mirror: 'off', ambience: 'reduced', smooth: 'basic', glass: false, detail: 1, tex: 0, coat: false, bloom: 'off', props: 0, scenery: 0, lamps: 0, waves: 0, trails: 2, shadow: 0, cell: 256, stickers: 15, fan: 99, pool: 275, solid: true },
+  balanced: { scale: 1.25, fps: 60, mirror: 'off', ambience: 'reduced', smooth: 'basic', glass: false, detail: 2, tex: 512, coat: false, bloom: 'off', props: 1, scenery: 0, lamps: 1, waves: 0, trails: 4, shadow: 0, cell: 256, stickers: 22, fan: 99, pool: 550, solid: false },
+  high: { scale: 1.5, fps: 'max', mirror: 'simple', ambience: 'full', smooth: 'fine', glass: true, detail: 2, tex: 1024, coat: true, bloom: 'half', props: 2, scenery: 1, lamps: 2, waves: 512, trails: 8, shadow: 2048, cell: 384, stickers: 26, fan: 99, pool: 825, solid: false },
+  ultra: { scale: 'native', fps: 'max', mirror: 'full', ambience: 'full', smooth: 'fine', glass: true, detail: 2, tex: 1024, coat: true, bloom: 'full', props: 2, scenery: 2, lamps: 4, waves: 1024, trails: 14, shadow: 2048, cell: 512, stickers: 30, fan: 99, pool: 1100, solid: false },
 };
 
 /** Size of every pool at full ambience. */
@@ -135,6 +147,7 @@ export function cleanPerf(raw: unknown, old?: unknown): Perf {
   if (known(o.fps, RATES)) over.fps = o.fps;
   if (known(o.mirror, MIRRORS)) over.mirror = o.mirror;
   if (known(o.ambience, AMBIENCES)) over.ambience = o.ambience;
+  if (known(o.smooth, SMOOTHS)) over.smooth = o.smooth;
   if (typeof o.glass === 'boolean') over.glass = o.glass;
   return {
     preset: known(r.preset, [...PRESETS, 'custom'] as const) ? r.preset : FRESH.preset,

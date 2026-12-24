@@ -1,14 +1,16 @@
 import { useId } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
 import { shown, wallet } from '../app/profile';
+import { plan, setPreset } from '../app/perf';
 import { patch, setDesign, settings, t } from '../app/settings';
 import { modal, screen, studio, trial } from '../app/state';
 import { gateOf, isOpen } from '../profile/cosmetics';
-import { packOf, type Design, type Layer } from '../profile/design';
+import { packOf, WORLDS, type Design, type Layer } from '../profile/design';
 import { BACKS, SKINS, THEME, THEMES, type ThemeId } from '../scene/palette';
 import { CardThumb } from './art';
 import { Btn, Switch } from './bits';
 import { LockTag } from './Profile';
+import { WorldArt } from './WorldArt';
 
 /** What is drawn on each kind of table, seen from above. */
 const PATTERNS = [
@@ -35,6 +37,36 @@ const PATTERNS = [
     <path fill="#fff" stroke="none" d="M20 14h2v2h-2zM48 26h1.500v1.500H48zM12 54h1.500v1.500H12zM34 80h2v2h-2zM92 10h1.500v1.500H92zM66 14h2v2h-2zM150 62h2v2h-2zM118 84h1.500v1.500H118zM140 80h2v2h-2z" />
   </>,
   <path d="M14 26a14 6 0 1 0 28 0 14 6 0 1 0-28 0zM22 26a6 2.500 0 1 0 12 0 6 2.500 0 1 0-12 0zM120 18a18 8 0 1 0 36 0 18 8 0 1 0-36 0zM129 18a9 4 0 1 0 18 0 9 4 0 1 0-18 0zM112 80a16 7 0 1 0 32 0 16 7 0 1 0-32 0zM26 82a10 4 0 1 0 20 0 10 4 0 1 0-20 0z" />,
+  // A checked blanket on the grass.
+  <>
+    <path fill="#4e8a26" stroke="none" d="M0 0H160V96H0z" />
+    <path stroke="#7cbc3e" stroke-width="1.500" d="M6 12l2-6 2 6M22 88l2-6 2 6M140 14l2-6 2 6M150 74l2-6 2 6M8 60l2-6 2 6M118 94l2-6 2 6" />
+    <rect x="24" y="14" width="112" height="70" rx="7" fill="#fff6ea" stroke="#f2dfb8" stroke-width="3" />
+    <path stroke="#e23b34" stroke-width="9" opacity=".62" d="M26 25H134M26 49H134M26 73H134M40 16V82M66 16V82M94 16V82M120 16V82" />
+  </>,
+  // The rings of a tree stump.
+  <>
+    <path fill="#1c2a16" stroke="none" d="M0 0H160V96H0z" />
+    <path fill="#c98d50" stroke="#3a2314" stroke-width="5" d="M80 8c26-3 50 6 58 22 7 14 5 34-10 46-14 11-34 13-52 12-22-1-42-7-51-22-7-14-4-34 8-45C44 11 62 10 80 8z" />
+    <path stroke="#7c4a24" d="M80 18c20-2 40 5 46 17 6 12 3 26-9 34-11 8-28 10-43 9-17-1-32-6-39-17-5-11-3-26 7-33 10-8 24-9 38-10zM80 30c14-1 27 3 31 11 4 9 1 18-7 23-8 5-19 6-29 5-12-1-22-4-26-11-3-8-1-17 6-22 7-5 16-6 25-6zM80 41c8 0 14 3 14 8s-6 9-15 9-15-3-15-8 7-9 16-9M80 50L132 30M80 50L30 74M80 50L96 86" />
+  </>,
+  // Planks on the water.
+  <>
+    <path fill="#2f6a78" stroke="none" d="M0 0H160V96H0z" />
+    <path stroke="#ffd2a0" opacity=".7" d="M4 10h14M140 8h16M2 70h12M146 60h12M10 90h20M124 92h18" />
+    <rect x="22" y="13" width="116" height="72" rx="9" fill="#7a4a30" stroke="#a65c34" stroke-width="6" />
+    <path stroke="#3c2216" d="M26 27H134M26 41H134M26 55H134M26 69H134M62 13V27M98 27V41M54 41V55M104 55V69M70 69V84" />
+    <path stroke="#efe2c4" stroke-width="3" d="M38 15V83M122 15V83" />
+  </>,
+  // A carpet over the clouds.
+  <>
+    <path fill="#2c3a78" stroke="none" d="M0 0H160V96H0z" />
+    <path fill="#8f9fd4" stroke="none" opacity=".8" d="M0 22c8-10 18-6 20 0 6-6 14-2 14 4H0zM126 88c4-12 16-12 20-4 6-6 14-2 14 3v9h-34zM0 92c6-10 18-8 20 4H0z" />
+    <rect x="22" y="14" width="116" height="70" rx="5" fill="#a82638" stroke="#e8b04a" stroke-width="3" />
+    <path stroke="#e8d8a8" stroke-width="1.500" d="M29 21H131V77H29z" />
+    <path fill="#2a1a22" stroke="#e8d8a8" d="M80 24c6 8 14 6 26 10 0 8 8 10 12 15-4 5-12 7-12 15-12 4-20 2-26 10-6-8-14-6-26-10 0-8-8-10-12-15 4-5 12-7 12-15 12-4 20-2 26-10z" />
+    <path stroke="#c8ccd8" stroke-width="1.200" d="M20 20h-7M20 28h-7M20 36h-7M20 44h-7M20 52h-7M20 60h-7M20 68h-7M20 76h-7M140 20h7M140 28h7M140 36h7M140 44h7M140 52h7M140 60h7M140 68h7M140 76h7" />
+  </>,
 ];
 
 /** The table seen from above in a theme's own light. */
@@ -115,6 +147,37 @@ export const Picker = <L extends 'theme' | 'skin' | 'back'>({ layer, tryOn = fal
         );
       })}
     </div>
+  );
+};
+
+/** The upgrade for the arena: what stands around the table. */
+export const Worlds = () => {
+  const tr = t.value.look;
+  const { world, theme } = shown.value;
+  const { presets } = t.value.perf;
+  return (
+    <section class="worlds">
+      <h3>{tr.world}</h3>
+      <div class="look-row" role="radiogroup" aria-label={tr.world}>
+        {WORLDS.map((id) => (
+          <button key={id} type="button" role="radio" aria-checked={world === id} class={`swatch ${world === id ? 'on' : ''}`} onClick={() => choose('world', id)}>
+            {id === 'pixel' ? <WorldArt id={theme} /> : <ThemeArt id={theme} />}
+            <span>{tr.worlds[id]}</span>
+            <small>{tr.worldText[id]}</small>
+          </button>
+        ))}
+      </div>
+      {world === 'pixel' && !plan.value.scenery ? (
+        <p class="note">
+          {tr.worldWeak(presets.high)}
+          <Btn tone="yellow" icon="gauge" onClick={() => setPreset('high')}>
+            {tr.worldRaise(presets.high)}
+          </Btn>
+        </p>
+      ) : (
+        <p>{tr.worldHint}</p>
+      )}
+    </section>
   );
 };
 

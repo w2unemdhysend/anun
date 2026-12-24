@@ -27,8 +27,16 @@ export const ART_FILES: Record<ArtId, string> = {
 /** Colours for the eye. The rest are masks and directions, which must not be bent by a colour curve. */
 const COLOURED: readonly ArtId[] = ['petal', 'planet', 'nebula'];
 const ENDLESS: readonly ArtId[] = ['foil', 'linen', 'planet', 'nebula'];
-/** Side of what is drawn in place of a missing file. */
+/** Side of what is drawn in place of a missing file. The rings of a table are seen large. */
 const DRAWN = 256;
+const RINGS: readonly ArtId[] = ['rune', 'circuit'];
+
+/** What stands there while a picture is on its way. A rough copy of a fine pattern would only look broken: better none at all. */
+function firstOf(id: ArtId): Pixels {
+  const one = (r: number, g: number, b: number): Pixels => ({ data: new Uint8ClampedArray([r, g, b, 255]), width: 1, height: 1 });
+  if (COLOURED.includes(id)) return artPixels(id, id === 'petal' ? 32 : 16);
+  return id === 'linen' ? one(128, 128, 255) : id === 'spark' ? artPixels(id, 32) : one(0, 0, 0);
+}
 
 type Image = HTMLImageElement | HTMLCanvasElement;
 
@@ -90,6 +98,7 @@ export class Shelf {
       tex.dispose();
       tex.image = img;
       tex.needsUpdate = true;
+      tex.userData.here = true;
     };
     this.tools.load(url, size).then(show, () => show(this.tools.paint(drawn())));
     return tex;
@@ -109,7 +118,7 @@ export class Shelf {
 
   /** Pictures keep their own size: there are few of them, and most are small. */
   art(id: ArtId, size = 2048): Texture {
-    return this.take(`art/${id}`, ART_FILES[id], size, () => artPixels(id, id === 'planet' || id === 'nebula' ? 16 : 32), () => artPixels(id, DRAWN), (t) => {
+    return this.take(`art/${id}`, ART_FILES[id], size, () => firstOf(id), () => artPixels(id, RINGS.includes(id) ? DRAWN * 2 : DRAWN), (t) => {
       const wrap = ENDLESS.includes(id) ? RepeatWrapping : ClampToEdgeWrapping;
       t.wrapS = wrap;
       t.wrapT = id === 'foil' || id === 'linen' ? wrap : ClampToEdgeWrapping;

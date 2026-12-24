@@ -115,3 +115,14 @@ it('moves a look saved before there were slots into slot 1', async () => {
   expect(design.value).toMatchObject({ theme: 'club', skin: 'noir', back: 'tide', vfx: 'shockwave', music: 'solar', call: 'fanfare' });
   expect(settings.value).not.toHaveProperty('theme');
 });
+
+it('lets it snow in winter for everybody who has not said no, also with settings from before there was snow', async () => {
+  store.set('anun.settings', JSON.stringify({ name: 'Bora' }));
+  const first = await import('./settings');
+  expect(first.settings.value.festive).toBe(true);
+  first.patch({ festive: false });
+
+  vi.resetModules();
+  const second = await import('./settings');
+  expect(second.settings.value.festive).toBe(false);
+});

@@ -1,7 +1,8 @@
 import type { CallId } from '../profile/design';
 import { mixer } from './mixer';
+import { isVoice, paceOf, Voices, type VoiceId } from './voice';
 
-/** Every sound effect in the game is synthesised here with Web Audio: no samples, no downloads. */
+/** Every sound effect in the game is synthesised here with Web Audio, without samples. Only the people who shout are recordings. */
 
 type Wave = OscillatorType;
 
@@ -31,6 +32,9 @@ interface NoiseOptions {
 /** Major pentatonic steps, so rising sequences always sound musical. */
 const SCALE = [0, 2, 4, 7, 9];
 const step = (n: number): number => 2 ** ((Math.floor(n / 5) * 12 + SCALE[((n % 5) + 5) % 5]!) / 12);
+
+/** How long a shout may wait for its recording, in ms. Later than this it would no longer belong to what is on screen. */
+const PATIENCE = 700;
 
 class Sfx {
   private lastRustle = 0;
@@ -108,6 +112,12 @@ class Sfx {
     this.tone({ f: 170, to: 62, dur: 0.13, gain: 0.42 * power, pan });
   }
 
+  /** A pack bent and let go: one dry run of edges. */
+  riffle(): void {
+    if (!this.ready) return;
+    for (let i = 0; i < 9; i++) this.noise({ dur: 0.022, f: 1700 + i * 210, to: 3600, q: 1.2, gain: 0.05 + i * 0.008, at: 0.02 * i + 0.0009 * i * i });
+  }
+
   deal(i: number): void {
     if (!this.ready) return;
     this.noise({ dur: 0.05, f: 2300 + (i % 7) * 190, to: 4300, q: 1, gain: 0.13, pan: Math.sin(i * 1.3) * 0.5 });
@@ -178,10 +188,47 @@ class Sfx {
   /** Somebody is down to one card. Each player picks how that sounds; the music steps back to let it through. */
   call(id: CallId): void {
     mixer.duck(1.2);
-    if (this.ready) this.calls[id]();
+    if (!this.ready) return;
+    if (isVoice(id)) this.shout(id);
+    else this.calls[id]();
   }
 
-  private readonly calls: Record<CallId, () => void> = {
+  private readonly voices = new Voices<AudioBuffer>(async (url) => {
+    const reply = await fetch(url);
+    if (!reply.ok) throw new Error(`${url}: ${reply.status}`);
+    return mixer.ctx!.decodeAudioData(await reply.arrayBuffer());
+  });
+
+  /** Fetches the voices of these players while nobody is waiting for them. */
+  rehearse(calls: readonly CallId[]): void {
+    const cast = [...new Set(calls)].filter(isVoice);
+    if (cast.length) mixer.whenReady(() => cast.forEach((id) => void this.voices.prepare(id)));
+  }
+
+  /** A voice that is here speaks at once. One that is not gets a moment to arrive, and if it does not make it, the brass steps in. */
+  private shout(id: VoiceId): void {
+    const here = this.voices.next(id);
+    if (here) return this.play(here);
+    void this.voices.soon(id, PATIENCE).then((late) => {
+      if (!this.ready) return;
+      if (late) this.play(late);
+      else this.calls.fanfare();
+    });
+  }
+
+  private play(voice: AudioBuffer): void {
+    const s = mixer.ctx!.createBufferSource();
+    s.buffer = voice;
+    s.playbackRate.value = paceOf();
+    // All recordings are equally loud and each comes with a place of its own around it, so neither a level nor the shared room is needed.
+    s.connect(mixer.sfx);
+    s.start();
+    // The music waits until the last note is over.
+    mixer.duck(Math.max(1.2, voice.duration / s.playbackRate.value));
+  }
+
+  /** The calls without a person in them. */
+  private readonly calls: Record<Exclude<CallId, VoiceId>, () => void> = {
     // A robot announcer: a buzz pushed through the shapes a mouth makes for "a-nun".
     hype: () => {
       const ctx = mixer.ctx!;

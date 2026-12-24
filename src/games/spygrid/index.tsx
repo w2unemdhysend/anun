@@ -2,7 +2,8 @@ import type { GameModule } from '../types';
 import { spygrid as core } from './core';
 import type { Action, GameEvent, GameState, PlayerView, Rules } from './engine';
 import { seating } from './seats';
-import { mountSpy } from './stage';
+import { mayAct, mountSpy } from './stage';
+import { view } from './state';
 import { FriendsArt, SoloArt, SpyArt, SpyLogo } from './ui/Cartridge';
 import { Crew } from './ui/Crew';
 import { Over } from './ui/Over';
@@ -34,5 +35,6 @@ export const spygrid: GameModule<GameState, Action, GameEvent, PlayerView, Rules
   ownScreen: true,
   Arena: Screen,
   Result: Over,
+  waiting: () => !!view.value && mayAct(view.value),
   mount: mountSpy,
 };

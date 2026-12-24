@@ -25,7 +25,7 @@ export interface ActiveSceneLightingContext {
 }
 
 /** Tables lit by fire. */
-const FLAME: Partial<Record<PropKind, number>> = { candles: 1, lanterns: 0.25, lamp: 0.2 };
+const FLAME: Partial<Record<PropKind, number>> = { candles: 1, campfire: 0.8, lanterns: 0.25, afloat: 0.15, lamp: 0.2 };
 
 const chroma = (hex: string): number => {
   const c = new Color(hex).getHex();

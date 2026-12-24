@@ -19,7 +19,7 @@ function nameOf(key: string): string {
   const { profile, look, design } = t.value;
   if (kind === 'frame') return profile.frames[id as FrameId];
   if (kind === 'title') return profile.titles[id as TitleId];
-  const names: Partial<Record<string, Record<string, string>>> = { theme: look.themes, skin: look.skins, back: look.backs, vfx: design.vfx, music: design.music, call: design.calls };
+  const names: Partial<Record<string, Record<string, string>>> = { theme: look.themes, piles: design.piles, skin: look.skins, back: look.backs, vfx: design.vfx, music: design.music, call: design.calls };
   const name = names[kind]?.[id] ?? id;
   // An arena, its deck and its music often share a name.
   return kind === 'theme' ? name : `${design.layers[kind as Layer]}: ${name}`;

@@ -166,6 +166,12 @@ export const P: Record<string, JSX.Element> = {
     </>
   ),
   spark: <path fill="currentColor" d="M13.500 2L5 13.500h5.500L9 22l9.500-12.500H13z" />,
+  piles: (
+    <>
+      <rect x="2" y="3" width="20" height="18" rx="5" />
+      <path fill="currentColor" stroke="none" d="M5.600 7.500a1 1 0 0 1 1-1h2.800a1 1 0 0 1 1 1v4.400a1 1 0 0 1-1 1H6.600a1 1 0 0 1-1-1zM13.200 11.600l3.600-1.300a1 1 0 0 1 1.300.6l1.700 4.600a1 1 0 0 1-.6 1.300l-3.600 1.300a1 1 0 0 1-1.300-.6l-1.700-4.600a1 1 0 0 1 .6-1.300z" />
+    </>
+  ),
   arena: (
     <>
       <path fill="currentColor" stroke="none" d="M12 5L22 10.500 12 16 2 10.500z" />

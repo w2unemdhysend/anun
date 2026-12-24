@@ -51,6 +51,7 @@ export const TableWindow = () => {
       onClick={(e) => {
         const at = over(e);
         if (at >= 0) void live.demo?.play(at);
+        else if (live.arena?.greet(e.clientX, e.clientY)) sfx.pop(2, (e.clientX / innerWidth) * 2 - 1);
       }}
     />
   );

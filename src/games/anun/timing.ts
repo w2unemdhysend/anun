@@ -2,8 +2,11 @@ import type { GameEvent } from './engine';
 
 /** Animation lengths in seconds. The host uses the same numbers to pace bots and turn timers. */
 export const T = {
-  dealTotal: 2.1,
+  /** The pile stirs, the cards fly out one by one, and the player's hand closes and opens again in order. */
+  riffle: 0.24,
+  dealTotal: 1.62,
   dealCard: 0.42,
+  gather: 0.42,
   open: 0.62,
   throw: 0.42,
   jump: 0.3,
@@ -12,7 +15,11 @@ export const T = {
   draw: 0.42,
   drawGap: 0.11,
   shotGap: 0.075,
-  skip: 0.42,
+  /** From the moment a sign rises out of its card until it reaches the player it is meant for. */
+  send: 0.46,
+  skip: 0.24,
+  /** How long the hand of a skipped player stays grey. Nothing waits for that. */
+  numb: 1.3,
   reverse: 0.5,
   hands: 1.15,
   call: 0.3,
@@ -22,10 +29,11 @@ export const T = {
   finale: 2.4,
 };
 
-export function eventSeconds(e: GameEvent): number {
+/** `before` is what happened just before it in the same move, apart from the colour. */
+export function eventSeconds(e: GameEvent, before?: GameEvent): number {
   switch (e.t) {
     case 'deal':
-      return T.dealTotal + T.dealCard + 0.2;
+      return T.riffle + T.dealTotal + T.dealCard + T.gather;
     case 'open':
       return T.open;
     case 'play':
@@ -35,7 +43,8 @@ export function eventSeconds(e: GameEvent): number {
     case 'draw':
       return T.draw + Math.min(e.count - 1, 24) * (e.reason === 'turn' ? T.drawGap : T.shotGap);
     case 'skip':
-      return T.skip;
+      // The sign flies over from its card. Whoever has just taken a penalty is stopped on the spot.
+      return before?.t === 'play' || before?.t === 'open' ? T.send + T.skip : T.skip;
     case 'reverse':
       return T.reverse;
     case 'swap':
@@ -56,4 +65,4 @@ export function eventSeconds(e: GameEvent): number {
   }
 }
 
-export const eventsSeconds = (events: GameEvent[]): number => events.reduce((s, e) => s + eventSeconds(e), 0);
+export const eventsSeconds = (events: GameEvent[]): number => events.reduce((s, e, i) => s + eventSeconds(e, events.slice(0, i).filter((b) => b.t !== 'color').at(-1)), 0);

@@ -4,6 +4,7 @@ import { sfx } from '../../audio/sfx';
 import type { Arena } from '../../scene/arena';
 import { cardId, COLORS, colorOf, DRAW2, rankOf, REVERSE, SKIP, WILD, WILD4, type Color } from './engine';
 import { landed, repainted, reversed, shouted, skipped, stacked } from './moments';
+import { T } from './timing';
 
 /** One of everything, so a deck shows all it can do. */
 const HAND = [cardId(0, 7), cardId(1, SKIP), cardId(2, 3), cardId(null, WILD), cardId(3, REVERSE), cardId(0, DRAW2), cardId(null, WILD4)];
@@ -21,6 +22,7 @@ export class Demo {
   private dir: 1 | -1 = 1;
   private mood = 0;
   private bare = false;
+  private shows = 0;
 
   constructor(private readonly arena: Arena) {}
 
@@ -64,6 +66,7 @@ export class Demo {
     if (color === null) this.show('color');
     else {
       a.recolor(color, 0.5);
+      this.color = color;
       if (rank === DRAW2) this.show('stack');
       else if (rank === SKIP) this.show('skip');
       else if (rank === REVERSE) this.show('reverse');
@@ -72,6 +75,19 @@ export class Demo {
     const held = new Set([...a.hands[0]!, ...a.discard].map((c) => c.id));
     for (let k = 0; k < NEXT.length && held.has(NEXT[this.drawn % NEXT.length]!); k++) this.drawn++;
     void a.drawTo(0, NEXT[this.drawn++ % NEXT.length]!);
+  }
+
+  /** The piles have just moved: a card is played and another one drawn, so that both ways can be seen. */
+  async showPiles(): Promise<void> {
+    const { deal } = this;
+    const turn = ++this.shows;
+    await this.arena.wait(0.6);
+    if (deal !== this.deal || turn !== this.shows || this.bare) return;
+    // A plain number, so that no effect covers what this is about.
+    const hand = this.arena.hands[0] ?? [];
+    const plain = hand.findIndex((c) => colorOf(c.id) !== null && rankOf(c.id) < 10);
+    await this.play(Math.max(0, plain));
+    if (deal === this.deal && turn === this.shows) void this.arena.drawTo(2, -1);
   }
 
   /** Every press shows the chosen effect at another special moment. */
@@ -85,11 +101,22 @@ export class Demo {
 
   private show(moment: (typeof TESTS)[number]): void {
     const a = this.arena;
-    if (moment === 'color') repainted(a, (this.color = COLORS[(this.color + 1) % 4]!));
-    else if (moment === 'stack') stacked(a, 6);
-    else if (moment === 'skip') skipped(a, 2);
-    else reversed(a, (this.dir = this.dir === 1 ? -1 : 1));
+    if (moment === 'color') void this.wild();
+    else if (moment === 'stack') stacked(a, 6, this.color);
+    else if (moment === 'skip') {
+      a.sign('skip', this.color);
+      void skipped(a, 2);
+    } else reversed(a, (this.dir = this.dir === 1 ? -1 : 1));
     this.settle();
+  }
+
+  /** The wheel of a wild card, and the new colour when it has come down. */
+  private async wild(): Promise<void> {
+    const a = this.arena;
+    const { deal } = this;
+    this.color = COLORS[(this.color + 1) % 4]!;
+    if (a.wheel(this.color, T.wheel)) await a.wait(T.wheel);
+    if (deal === this.deal) repainted(a, this.color);
   }
 
   /** The table goes back to its own colour once things have been quiet for a while. */

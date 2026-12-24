@@ -2,6 +2,7 @@ import { CustomBlending, DstAlphaFactor, HalfFloatType, OneFactor, ShaderMateria
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { FILM } from './light';
 
@@ -38,7 +39,7 @@ class SelectiveBloom extends UnrealBloomPass {
   }
 }
 
-/** Post-processing for High and Ultra: high dynamic range, selective bloom, ACES, a light vignette. */
+/** Post-processing for High and Ultra: high dynamic range, selective bloom, ACES, a light vignette, smooth edges. */
 export class Film {
   private readonly composer: EffectComposer;
   private readonly bloom = new SelectiveBloom();
@@ -52,6 +53,8 @@ export class Film {
     private readonly half: boolean,
     /** What lies behind everything. The arena may change it at any time. */
     back: Color,
+    /** Edges are looked for in the finished picture, as an eye would see them, and smoothed. */
+    smooth: boolean,
   ) {
     this.composer = new EffectComposer(renderer, new WebGLRenderTarget(16, 16, { type: HalfFloatType }));
     this.composer.setPixelRatio(1);
@@ -69,13 +72,15 @@ export class Film {
             // The vignette leaves print alone, like the bloom does.
             vec3 c = film(t.rgb * (1.0 - uFade * smoothstep(0.12, 0.6, dot(d, d)) * smoothstep(0.3, 1.0, t.a)));
             gl_FragColor = vec4(c, 1.0);
-            #include <colorspace_fragment>
+            // Written for the screen here, whether or not another pass follows.
+            gl_FragColor = sRGBTransferOETF(gl_FragColor);
             // One step of noise: dark gradients would show bands without it.
             gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
           }`,
       }),
     );
     this.composer.addPass(this.print);
+    if (smooth) this.composer.addPass(new SMAAPass());
   }
 
   /** What the scene is drawn into. */

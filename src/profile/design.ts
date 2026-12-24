@@ -1,17 +1,25 @@
 import { BACKS, SKINS, THEMES, type BackId, type SkinId, type ThemeId } from '../scene/palette';
+import { SPREADS, type SpreadId } from '../scene/piles';
+import { VOICE_IDS } from '../audio/voice';
 import { gateOf, isOpen, type Gate, type Wallet } from './cosmetics';
 
-/** MyDesign: six layers a player mixes, four saved mixes, and six ready-made ones. Pure data, nothing here draws or sounds. */
+/** MyDesign: eight layers a player mixes, four saved mixes, and a ready-made one for every arena. Pure data, nothing here draws or sounds. */
 
-export const VFX_STYLES = ['shockwave', 'spotlight', 'fireworks', 'sparks', 'ribbons', 'vortex'] as const;
+export const VFX_STYLES = ['shockwave', 'spotlight', 'fireworks', 'sparks', 'ribbons', 'vortex', 'blaze', 'splash', 'frost', 'ink', 'pixels', 'storm', 'nova'] as const;
 export type VfxId = (typeof VFX_STYLES)[number];
 export const TUNES = ['solar', 'sakura', 'arcade', 'tavern', 'orbital', 'rain'] as const;
 export type TuneId = (typeof TUNES)[number];
-export const CALLS = ['hype', 'fanfare', 'chip', 'drop', 'chime', 'horn'] as const;
+export const CALLS = ['hype', 'fanfare', 'chip', 'drop', 'chime', 'horn', ...VOICE_IDS] as const;
 export type CallId = (typeof CALLS)[number];
+
+/** What is around the table: the plain dark there always was, or a place in pixels with people in it. */
+export const WORLDS = ['plain', 'pixel'] as const;
+export type WorldId = (typeof WORLDS)[number];
 
 export interface Design {
   theme: ThemeId;
+  world: WorldId;
+  piles: SpreadId;
   skin: SkinId;
   back: BackId;
   vfx: VfxId;
@@ -23,6 +31,8 @@ export type Layer = keyof Design;
 /** Every layer with everything it offers, in the order it is listed on screen. */
 export const CHOICES: { readonly [L in Layer]: readonly Design[L][] } = {
   theme: THEMES,
+  world: WORLDS,
+  piles: SPREADS,
   skin: SKINS,
   back: BACKS,
   vfx: VFX_STYLES,
@@ -31,6 +41,8 @@ export const CHOICES: { readonly [L in Layer]: readonly Design[L][] } = {
 };
 export const LAYERS = Object.keys(CHOICES) as readonly Layer[];
 
+/** A pack dresses the table. Whether there is a world around it, and where the cards lie, stays the player's own choice. */
+type Pack = Omit<Design, 'world' | 'piles'>;
 export const PACKS = {
   solar: { theme: 'arena', skin: 'prism', back: 'ember', vfx: 'shockwave', music: 'solar', call: 'fanfare' },
   sakura: { theme: 'sakura', skin: 'manga', back: 'manga', vfx: 'fireworks', music: 'sakura', call: 'hype' },
@@ -38,17 +50,28 @@ export const PACKS = {
   tavern: { theme: 'tavern', skin: 'tarot', back: 'tarot', vfx: 'sparks', music: 'tavern', call: 'horn' },
   orbital: { theme: 'orbital', skin: 'hud', back: 'hud', vfx: 'spotlight', music: 'orbital', call: 'drop' },
   rain: { theme: 'rain', skin: 'bloc', back: 'tide', vfx: 'ribbons', music: 'rain', call: 'chime' },
-} as const satisfies Record<string, Design>;
+  neon: { theme: 'neon', skin: 'glow', back: 'glow', vfx: 'storm', music: 'arcade', call: 'ring' },
+  club: { theme: 'club', skin: 'noir', back: 'velvet', vfx: 'spotlight', music: 'rain', call: 'diva' },
+  frost: { theme: 'frost', skin: 'ice', back: 'ice', vfx: 'frost', music: 'orbital', call: 'kid' },
+  reef: { theme: 'reef', skin: 'prism', back: 'tide', vfx: 'splash', music: 'rain', call: 'sport' },
+  foundry: { theme: 'foundry', skin: 'bolt', back: 'bolt', vfx: 'blaze', music: 'solar', call: 'giant' },
+  glade: { theme: 'glade', skin: 'bloc', back: 'petals', vfx: 'ribbons', music: 'sakura', call: 'kid' },
+  camp: { theme: 'camp', skin: 'tarot', back: 'hearth', vfx: 'blaze', music: 'tavern', call: 'crowd' },
+  raft: { theme: 'raft', skin: 'pop', back: 'tide', vfx: 'splash', music: 'rain', call: 'chime' },
+  carpet: { theme: 'carpet', skin: 'prism', back: 'cosmos', vfx: 'nova', music: 'orbital', call: 'diva' },
+  ink: { theme: 'sakura', skin: 'ink', back: 'ink', vfx: 'ink', music: 'sakura', call: 'chime' },
+} as const satisfies Record<string, Pack>;
 export type PackId = keyof typeof PACKS;
 export const PACK_IDS = Object.keys(PACKS) as readonly PackId[];
 
 export const SLOT_COUNT = 4;
 /** What the four slots hold before anybody has touched them. All of it is free, so every slot works on day one. */
+const PLAIN: Design = { ...PACKS.solar, world: 'plain', piles: 'pair' };
 export const STARTERS: readonly Design[] = [
-  PACKS.solar,
-  { ...PACKS.solar, theme: 'neon', skin: 'noir', back: 'orbit' },
-  { ...PACKS.solar, theme: 'club', skin: 'bloc', back: 'lattice' },
-  { ...PACKS.solar, theme: 'frost', back: 'tide' },
+  PLAIN,
+  { ...PLAIN, theme: 'neon', skin: 'noir', back: 'orbit' },
+  { ...PLAIN, theme: 'club', skin: 'bloc', back: 'lattice' },
+  { ...PLAIN, theme: 'frost', back: 'tide' },
 ];
 
 /** Unknown layers fall back one by one, so a mix from a newer version keeps everything this one knows. */
@@ -63,17 +86,19 @@ export function cleanDesigns(raw: unknown, old?: unknown): Design[] {
   return STARTERS.map((plain, i) => cleanDesign(saved[i], plain));
 }
 
-export const changes = (from: Design, to: Design): Layer[] => LAYERS.filter((l) => from[l] !== to[l]);
+/** What would look or sound different. A layer that `to` does not speak of stays as it is. */
+export const changes = (from: Design, to: Partial<Design>): Layer[] => LAYERS.filter((l) => to[l] !== undefined && from[l] !== to[l]);
 /** The pack a mix is identical to, if any. */
 export const packOf = (d: Design): PackId | null => PACK_IDS.find((id) => !changes(d, PACKS[id]).length) ?? null;
 
 /** What still has to be earned or bought before all of a mix can be worn. */
-export const missing = (d: Design, w: Wallet): Gate[] =>
+export const missing = (d: Partial<Design>, w: Wallet): Gate[] =>
   LAYERS.flatMap((l) => {
-    const gate = gateOf(l, d[l]);
+    const id = d[l];
+    const gate = id && gateOf(l, id);
     return gate && !isOpen(gate, w) ? [gate] : [];
   });
 
 /** The mix with a free stand-in for every layer that is locked. The choice itself stays saved. */
 export const wearable = (d: Design, w: Wallet): Design =>
-  Object.fromEntries(LAYERS.map((l) => [l, isOpen(gateOf(l, d[l]), w) ? d[l] : PACKS.solar[l]])) as unknown as Design;
+  Object.fromEntries(LAYERS.map((l) => [l, isOpen(gateOf(l, d[l]), w) ? d[l] : PLAIN[l]])) as unknown as Design;

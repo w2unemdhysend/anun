@@ -1,8 +1,9 @@
 import { useState } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
 import { host, joinRoom, leave } from '../app/session';
+import { winter } from '../app/season';
 import { patch, settings, t } from '../app/settings';
-import { connecting, internet, lobby, modal, openProfile, problem, screen, wayBack, type Problem } from '../app/state';
+import { connecting, internet, lobby, modal, myId, openProfile, problem, screen, wayBack, type Problem } from '../app/state';
 import { gameOf } from '../games';
 import { importFiles, resetAll, resetSticker, setSticker, stickers, type Sticker } from '../stickers/pack';
 import { SwitchGame } from './AfterMatch';
@@ -49,6 +50,12 @@ const SettingsPanel = () => {
           <b>{tr.auto}</b>
           <Switch on={s.auto} label={tr.auto} onChange={(auto) => patch({ auto })} />
         </div>
+        {winter() && (
+          <div class="set-row">
+            <b>{tr.festive}</b>
+            <Switch on={s.festive} label={tr.festive} onChange={(festive) => patch({ festive })} />
+          </div>
+        )}
         <Btn tone="blue" icon="sticker" onClick={() => (modal.value = 'stickers')}>
           {t.value.stickers.title}
         </Btn>
@@ -187,6 +194,25 @@ const LeavePanel = () => {
   );
 };
 
+/** Leaving an open room by Esc or the Back button asks first: everybody would notice. */
+const LeaveRoom = () => {
+  const tr = t.value;
+  const others = lobby.value?.seats.some((s) => !s.bot && s.id !== myId.value);
+  return (
+    <Panel title={tr.lobby.title} cls="slim">
+      <div class="stack">
+        <p class="big-note">{others ? tr.hud.leaveRoom : tr.hud.leaveRoomLast}</p>
+        <Btn tone="green" onClick={() => (modal.value = null)}>
+          {tr.hud.stay}
+        </Btn>
+        <Btn tone="red" icon="exit" onClick={() => leave()}>
+          {tr.lobby.leave}
+        </Btn>
+      </div>
+    </Panel>
+  );
+};
+
 /** Troubles with the connection itself, not with the room. */
 const OFFLINE: Problem[] = ['network', 'lost', 'hostLeft', 'unsupported'];
 
@@ -242,6 +268,7 @@ export const Modals = () => {
       {m === 'stickers' && <StickerPanel />}
       {m === 'help' && <HelpPanel />}
       {m === 'leave' && screen.value === 'game' && <LeavePanel />}
+      {m === 'leave' && screen.value === 'lobby' && <LeaveRoom />}
       <Net />
     </>
   );

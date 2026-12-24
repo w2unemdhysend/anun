@@ -17,6 +17,7 @@ import {
 } from 'three';
 import { cardUniforms } from './cardMesh';
 import { light } from './light';
+import { OUTLINE } from './outline';
 import type { Mood, Theme } from './palette';
 import type { Plan } from '../perf/tiers';
 import { topGeometry, topMaterial, type TopLook, type TopMaterial } from './tabletop';
@@ -99,6 +100,7 @@ uniform vec3 aEdge, aMid, aHot, aLine, bEdge, bMid, bHot, bLine;
 uniform float uWave; uniform float uPower; uniform vec2 uOrigin; uniform vec2 uExtent;
 uniform float uDanger; uniform float uPulse; uniform vec4 uSpot; uniform vec2 uRes;
 uniform float uGlowK; uniform float uCalm;
+${OUTLINE}
 varying vec3 vFacet; varying vec3 vBary; varying vec2 vP;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -142,7 +144,7 @@ float stars(vec2 q, float n) {
 
 void main() {
   vec2 p = vP;
-  float r = length(p / uExtent);
+  float r = rimOf(p / uExtent);
   // The rail covers the edge; what lies outside it is the floor.
   if (r > 1.03) discard;
   float ang = atan(p.y, p.x);
@@ -261,7 +263,7 @@ void main() {
     float band = (len - uRing - 0.56) / 0.36;
     if (abs(band) < 0.62) {
       float n = 22.0;
-      float cell = (ang + uTurn) / 6.2832 * n;
+      float cell = (ang - uTurn) / 6.2832 * n;
       float wide = 6.2832 * (uRing + 0.56) / n / 0.36;
       float d = rune(vec2((fract(cell) - 0.5) * wide, -band), mod(floor(cell), n)) * 0.36;
       vec3 fire = mix(gold, hot + vec3(0.5, 0.25, 0.05), 0.45 * uGlowK);
@@ -291,6 +293,28 @@ void main() {
     frame = max(frame, (1.0 - smoothstep(0.012, 0.03, spoke)) * step(0.8, r) * pane * 0.55);
     col += lin * frame * (0.5 + 0.4 * uGlowK);
     col += lin * exp(-abs(r - 0.985) * 30.0) * 0.3 * uGlowK;
+  #elif PATTERN == 9
+    // Gingham in the colour in play.
+    vec2 cloth = step(0.5, fract(p * 0.92 + 0.25));
+    col = mix(vec3(0.86, 0.78, 0.64), mix(mid, hot, 0.32), (cloth.x + cloth.y) * 0.5) * (1.0 - 0.12 * r);
+    col = mix(col, mid * 0.8, smoothstep(0.945, 0.95, r));
+  #elif PATTERN == 10
+    // Year rings that follow the shape of the trunk.
+    float year = (r + (noise(p * 0.9) - 0.5) * 0.05) * 22.0;
+    col = mix(col, vec3(0.42, 0.24, 0.11), 0.6) * (1.1 - 0.42 * smoothstep(0.3, 0.95, fract(year)));
+    col *= 1.0 - 0.6 * line(fract(ang * 2.2282) - 0.5, 0.012) * smoothstep(0.55, 0.9, r);
+  #elif PATTERN == 11
+    // Boards side by side.
+    float board = p.y / 0.86 + 0.5;
+    col = mix(col, vec3(0.42, 0.24, 0.13), 0.55) * (0.78 + 0.4 * hash(vec2(floor(board), 5.0))) * (1.0 - 0.8 * line(fract(board + 0.5) - 0.5, 0.02));
+  #elif PATTERN == 12
+    // A border of gems around a plain field.
+    vec2 q = p / uExtent; float s = (abs(q.x) > abs(q.y) ? p.y : p.x) * 1.55;
+    vec3 gold = vec3(0.86, 0.6, 0.24);
+    col = mix(mid, hot, 0.3) * (1.0 - 0.1 * r);
+    col = mix(col, edge, smoothstep(0.76, 0.765, r));
+    col = mix(col, gold, max(line(r - 0.76, 0.006), line(r - 0.945, 0.006)));
+    col = mix(col, vec3(0.88, 0.8, 0.66), 1.0 - smoothstep(0.3, 0.36, abs(fract(s) - 0.5) + abs(r - 0.855) * 6.6));
   #else
     // A dry table under an awning at night: matte, dark, one warm lamp. The rain stays outside.
     vec2 lampAt = (p - vec2(-0.72, -0.66) * uExtent) / uExtent;
@@ -301,7 +325,7 @@ void main() {
   #endif
 
   // Light well under the pile.
-  #if PATTERN == 3 || PATTERN == 8
+  #if PATTERN == 3 || PATTERN == 8 || PATTERN == 9
   const float WELL = 0.12;
   #else
   const float WELL = 0.42;
@@ -386,7 +410,6 @@ export class TableSurface {
       uMirror: { value: 0.6 },
       uTime: { value: 0 },
       uFlow: { value: 0 },
-      uTurn: { value: 0 },
       uRing: { value: 2.15 },
       aEdge: { value: a.edge },
       aMid: { value: a.mid },
@@ -401,6 +424,8 @@ export class TableSurface {
       uOrigin: { value: new Vector2() },
       uExtent: { value: new Vector2(6, 4) },
       uReach: { value: 4 },
+      /** How much of the picture laid into the table has drawn itself. */
+      uInk: { value: 0 },
       uDanger: { value: 0 },
       uPulse: { value: 0 },
       uSpot: { value: new Vector4(0, 0, 2, 0) },
@@ -433,6 +458,8 @@ export class TableSurface {
       this.mesh.geometry.dispose();
       this.mesh.geometry = look ? topGeometry() : facetGeometry();
     }
+    // A new picture draws itself; the same one in a new light stays as it is.
+    if (look?.inlay !== this.look?.inlay) this.uniforms.uInk!.value = 0;
     this.look = look;
     const old = this.mesh.material;
     this.mesh.material = look
@@ -492,6 +519,7 @@ export class TableSurface {
     u.uFlow!.value += dt * (1 - 0.7 * light.uCalm.value);
     if (u.uWave!.value < 40) u.uWave!.value += dt * (this.speed + u.uWave!.value * 0.9);
     u.uPulse!.value *= Math.exp(-dt * 5);
+    if (this.look?.inlay?.userData.here) u.uInk!.value = Math.min(1.1, u.uInk!.value + dt * 1.1);
   }
 
   /**

@@ -29,13 +29,13 @@ The workflow in `.github/workflows/deploy.yml` tests, builds and publishes. All 
 
 ## Finding your way around
 
-The site opens on the shelf of cartridges. Putting one in switches an old television off and on again, and the game's own main menu appears. An invite link (`?room=CODE`) skips all of this and leads straight into the room.
+The site opens on the shelf of cartridges. Putting one in switches an old television off and on again, and the game's own main menu appears. An invite link skips all of this and leads straight into the room.
 
 ANUN's menu has six ways to go: **Play with bots** (1 to 11 rivals, three levels), **Play with friends**, **MyDesign**, **Profile and medals**, **How to play** and **Settings**, and **Eject cartridge** back to the shelf. SpyGrid's menu has the same ways to go. Arrow keys choose, `Enter` opens, `Esc` goes back.
 
 ## How a game with friends works
 
-- **Create a room** gives you a 6-character code and an invite link, `?room=CODE`.
+- **Create a room** gives you a 6-character code and an invite link, `join#CODE`. The older form, `?room=CODE`, works too.
 - The host picks a cartridge on the shelf in the lobby. Everyone else sees the choice and its rules, and can vote for another game.
 - After a match the host chooses **Play again** or **Switch game**, which takes everybody back to the lobby. Friends, bots and votes stay. **Switch game** is also in the in-game menu.
 - The host's browser runs the game. Each guest receives only what that seat may see: in ANUN, their own hand; in SpyGrid, the colours of closed words go to captains only. The host's browser holds everything, so a curious host could look.
@@ -72,16 +72,18 @@ All colours are variables in `src/theme.css`: one set per theme, and no other st
 
 ## MyDesign
 
-The studio saves four designs. Each one is a mix of six layers, and the lobby switches between them with one press.
+The studio saves four designs. Each one is a mix of eight layers, and the lobby switches between them with one press.
 
 | Layer | What there is |
 | --- | --- |
-| **Packs** | Solar Classic, Sakura Twilight, Cyber Arcade, Arcane Tavern, Orbital Deck, Lo-Fi Rain. A pack sets all the other layers after showing what will change |
-| **Arenas** | Eleven tables, five of them with something moving around them: petals, voxels, embers, stars, rain |
-| **Cards** | Eight decks and eleven backs, with optional symbols for colour-blind players |
-| **Effects** | Six styles for special cards. Everybody sees their own choice |
+| **Packs** | Sixteen ready-made looks, one for every arena and one in ink. A pack dresses the table after showing what will change |
+| **Arenas** | Fifteen places, each with something moving around it. Four are not tables at all: a blanket in a forest glade, a stump by a campfire, a raft on a lake and a flying carpet |
+| **Surroundings** | The plain dark, or an optional pixel world with people in it |
+| **Piles** | Seven places for the deck and the played cards, or no deck at all. Only your own screen changes |
+| **Cards** | Twelve decks and eighteen backs, with optional symbols for colour-blind players |
+| **Effects** | Thirteen styles for special cards. Everybody sees their own choice |
 | **Music** | Six tunes, played by the browser from notes. There are no audio files |
-| **Calls** | Six sounds for `ANUN!`. The whole table hears the caller's choice |
+| **Calls** | Six sounds and eight voices for `ANUN!`, with three takes of every voice. The whole table hears the caller's choice. [Where the voices come from](public/voices/CREDITS.md) |
 
 `Q` and `E` switch layers, `Z` opens the full-screen preview, `1` to `4` pick a saved design. The table in the preview is real: click a card to throw it. Locked things can be tried on before they are bought.
 
@@ -217,7 +219,7 @@ Keys: arrows walk over the board, `Enter` votes, `R` reveals, `K` shows or hides
 | `src/scene` | Three.js arena, tables and their rooms, effects, card artwork, table layout for 2 to 12 players: `layout.ts` shares the window between corners, rivals, piles, prompts and hand, so nothing overlaps |
 | `src/ui` | Shared menus: shelf, main menu, MyDesign studio, lobby, table frame, after-match buttons, icons, input |
 | `src/kit` | The `?figma-kit=1` page and everything that writes `figma-export/`. Loaded only when asked for |
-| `src/stickers`, `src/audio` | Emoji pack and throwing, synthesized sound and music |
+| `src/stickers`, `src/audio` | Emoji pack and throwing, synthesized sound and music, and the player of the recorded voices in `public/voices` |
 | `src/i18n` | `uk.ts` defines the shape; `en.ts` must match it or the build fails |
 
 **Adding a game.** A game is a `GameModule` (see `src/games/types.ts`), in two halves:

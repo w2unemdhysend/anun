@@ -2029,6 +2029,35 @@ em {
   font-size: clamp(12.5px, 2.6cqw, 15px);
   text-shadow: 0 1px 0 var(--ink), 0 0 8px var(--ink), 0 0 14px var(--ink);
 }
+/* What the card under the pointer does. On a plate, because it is there to be read. */
+.card-note {
+  padding: 6px 18px 7px;
+  color: var(--text-primary);
+  background: var(--bg-hud);
+  text-shadow: none;
+  line-height: 1.25;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  animation: ask-in 0.2s var(--pop);
+}
+/* The house rules of the match, while its first cards are dealt. */
+.rule-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px 7px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rule-chips li {
+  padding: 5px 13px 6px;
+  font: 700 clamp(11px, 2.4cqw, 14px) / 1.15 var(--display);
+  color: var(--ink);
+  background: var(--yellow);
+  clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+  animation: ask-in 0.3s calc(var(--i) * 70ms) var(--pop) backwards;
+}
 .toast {
   order: 1;
   min-width: 0;
@@ -2042,9 +2071,11 @@ em {
   clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
   animation: toast 1.9s both;
 }
-.strip:has(.toast) :is(.ask-say, .hint, .perf-offer),
+.strip:has(.toast) :is(.ask-say, .hint, .perf-offer, .rule-chips),
+.strip:has(.perf-offer) .rule-chips,
+.strip:has(.card-note) :is(.hint:not(.card-note), .lazy-pill),
 .strip:has(.ask, .toast) .lazy-pill,
-.strip:has(.lazy-pill) .hint,
+.strip:has(.lazy-pill) .hint:not(.card-note),
 .strip:has(.ask) :is(.hint, .perf-offer),
 .strip:has(.perf-offer) :is(.hint, .lazy-pill) {
   display: none;
@@ -2711,6 +2742,58 @@ input[type='range'].cells:focus-visible {
 [data-peek] .lights-card,
 [data-peek] .lights-calm {
   opacity: 0;
+}
+
+/* The rules of the match in the pause menu, folded away. */
+.match-rules {
+  margin-bottom: 14px;
+  background: var(--bg-sunken);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+}
+.match-rules summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  padding: 8px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+.match-rules summary::-webkit-details-marker {
+  display: none;
+}
+.match-rules summary::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  margin: -4px 4px 0 auto;
+  border: solid currentColor;
+  border-width: 0 3px 3px 0;
+  rotate: 45deg;
+  transition: rotate 0.16s, margin 0.16s;
+}
+.match-rules[open] summary::after {
+  margin-top: 5px;
+  rotate: 225deg;
+}
+.match-rules summary:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--yellow-l);
+}
+.match-rules dl {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 2px 16px 16px;
+}
+.match-rules dt {
+  font-weight: 800;
+}
+.match-rules dd {
+  margin: 1px 0 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.3;
 }
 
 .set {

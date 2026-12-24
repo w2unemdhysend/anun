@@ -52,6 +52,31 @@ describe('texture shelf', () => {
     expect(albedo.image).toBe(picture);
   });
 
+  it('shows no rough copy of a drawn pattern while its picture is on the way', async () => {
+    let arrive = (_: unknown): void => {};
+    const s = shelf(() => new Promise((r) => (arrive = r)));
+    for (const id of ['rune', 'circuit', 'ripple', 'shock', 'foil'] as const) {
+      const t = s.art(id);
+      const first = t.image as unknown as Pixels;
+      expect([...first.data].filter((_, i) => i % 4 < 3).every((v) => v === 0), id).toBe(true);
+      expect(t.userData.here, id).toBeFalsy();
+    }
+    // Paper without a weave is flat, not black.
+    expect([...(s.art('linen').image as unknown as Pixels).data]).toEqual([128, 128, 255, 255]);
+    const t = s.art('spark');
+    arrive({ width: 64, height: 64 });
+    await settled();
+    expect(t.userData.here).toBe(true);
+  });
+
+  it('draws the ring of a table finely enough when its file never comes', async () => {
+    const s = shelf(async () => Promise.reject(new Error('offline')));
+    const t = s.art('circuit');
+    await settled();
+    expect((t.image as unknown as Pixels).width).toBeGreaterThanOrEqual(512);
+    expect(t.userData.here).toBe(true);
+  });
+
   it('draws a material by itself when its file does not arrive', async () => {
     const s = shelf(async (url) => {
       if (url.includes('flagstone')) throw new Error('offline');

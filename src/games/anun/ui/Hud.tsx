@@ -11,6 +11,7 @@ import { canStack, colorOf, mustPlayDrawn, type Color } from '../engine';
 import { callAnun, canCall, catchable, catchThem, challenge, chooseColor, chooseTarget, draw, isMyTurn, keep, playable, tryPlay } from '../play';
 import { clock, hud, pileAt, prompt, tx } from '../state';
 import { LazyKeys, LazyPill } from './Lazy';
+import { Intro, Note } from './Rules';
 
 const px = (n: number): string => `${n.toFixed(1)}px`;
 
@@ -82,7 +83,8 @@ const Badge = ({ seat, self }: { seat: number; self?: boolean }) => {
         <Frame id={s.frame} />
         {active && <TurnFrame />}
       </span>
-      <span class={`badge-count ${n === 1 ? 'one' : n > 9 ? 'many' : ''}`}>
+      {/* The first card of a deal is no alarm. */}
+      <span class={`badge-count ${n === 1 && h.turn >= 0 ? 'one' : n > 9 ? 'many' : ''}`}>
         <b key={n}>{n}</b>
         {view.rules.format === 'classic' && <small>{view.scores[seat]}</small>}
       </span>
@@ -221,7 +223,9 @@ export const Prompt = () =>
     <>
       <Ask />
       <LazyPill />
+      <Note />
       <Hint />
+      <Intro />
     </>
   ) : null;
 
@@ -265,8 +269,9 @@ export const Hud = () => {
       {v.counts.map((_, i) => i !== v.me && <Badge key={room.seats[i]?.id ?? i} seat={i} />)}
 
       {/* Pile, active colour, danger counter: anchored to the 3D table. */}
-      <button type="button" class={`pile-hit ${stuck ? 'urge' : ''}`} style={{ left: px(p.x), top: px(p.y), width: px(l.ppu * 1.15), height: px(l.ppu * 1.1) }} disabled={!mine || v.phase !== 'play'} onClick={draw} aria-label={`${tr.draw}. ${tr.pile(h.pile)}`}>
-        <i>{h.pile}</i>
+      <button type="button" class={`pile-hit ${stuck && l.deck ? 'urge' : ''}`} style={{ left: px(p.x), top: px(p.y), width: px(l.ppu * 1.15), height: px(l.ppu * 1.1) }} disabled={!mine || v.phase !== 'play'} onClick={draw} aria-label={`${tr.draw}. ${tr.pile(h.pile)}`}>
+        {/* Without a deck there is nothing to count. A tap on the middle still draws a card. */}
+        {l.deck && <i>{h.pile}</i>}
       </button>
       {!over && h.turn >= 0 && v.phase !== 'openingColor' && (
         <span key={h.color} class={`suit-chip ${wildTop ? 'loud' : ''}`} style={{ left: px(l.centre.x), top: px(l.centre.y + l.ppu * 0.72), width: px(chip), height: px(chip), background: suit.base, color: '#fffaf0', '--deep': suit.deep }} aria-label={tx.value.colors[h.color]}>

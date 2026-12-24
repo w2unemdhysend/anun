@@ -21,7 +21,7 @@ import {
   type GameEvent,
   type PlayerView,
 } from './engine';
-import { landed, repainted, reversed, shouted, skipped, stacked } from './moments';
+import { charged, landed, raised, repainted, reversed, shouted, skipped, stacked } from './moments';
 import { clock, hud, patchHud, prompt, scoreboard, tx } from './state';
 import { T } from './timing';
 
@@ -49,6 +49,10 @@ export class Director {
   private n = 2;
   private mine: number[] = [];
   private quietUntil = 0;
+  /** Who has just played. The turn goes on from there, whoever's it was. */
+  private actor = -1;
+  /** The card just played has raised its sign, so it needs no words. */
+  private shown = false;
 
   constructor(private readonly arena: Arena) {
     if (settings.value.auto) for (const m of Object.values(MOMENTS)) for (const id of m.faces) void arena.reaction.load(this.picture(id));
@@ -218,12 +222,14 @@ export class Director {
         a.impact(0.25);
         const c = colorOf(e.card);
         if (c !== null) a.recolor(c, 0.5);
+        this.shown = raised(a, e.card);
         return;
       }
 
       case 'play': {
         const rank = rankOf(e.card);
         const rel = this.rel(e.seat);
+        this.actor = e.seat;
         if (e.jump) {
           fx.bolt(this.handPx(e.seat), a.toScreen(a.layout.discardPos));
           fx.banner(tr.call.jumpIn, 'yellow', 900);
@@ -236,11 +242,11 @@ export class Director {
         counts[e.seat] = e.left;
         patchHud({ counts });
         this.mine = rel === 0 ? this.mine.filter((id) => id !== e.card) : this.mine;
-        await a.throwCard(rel, e.card, { dur: e.jump ? 0.28 : T.throw, arc: e.jump ? 0.7 : 1.5 });
-        landed(a, e.card, e.jump);
+        await a.throwCard(rel, e.card, e.jump ? { dur: 0.28, arc: 0.7, hand: 'slap' } : { dur: T.throw, arc: 1.5 });
+        this.shown = landed(a, e.card, e.jump);
         if (e.stack > 0 && (rank === DRAW2 || colorOf(e.card) === null)) {
           patchHud({ stack: e.stack });
-          stacked(a, e.stack);
+          stacked(a, e.stack, colorOf(e.card));
         }
         return;
       }
@@ -252,12 +258,14 @@ export class Director {
           patchHud({ color: e.color });
           return;
         }
-        fx.wheel(e.color, at, T.wheel * 1000);
+        const solid = a.wheel(e.color, T.wheel);
+        if (!solid) fx.wheel(e.color, at, T.wheel * 1000);
         for (let i = 0; i < 6; i++) void a.wait(i * 0.09).then(() => sfx.colorTick(i));
         await a.wait(T.wheel);
         patchHud({ color: e.color });
         repainted(a, e.color);
-        fx.banner(tr.call.color(tr.colors[e.color]!), (['red', 'blue', 'green', 'yellow'] as const)[e.color], 900);
+        if (hud.value?.stack) a.sign(`+${hud.value.stack}`, e.color);
+        if (!solid) fx.banner(tr.call.color(tr.colors[e.color]!), (['red', 'blue', 'green', 'yellow'] as const)[e.color], 900);
         await a.wait(T.shock);
         return;
       }
@@ -272,16 +280,17 @@ export class Director {
         return;
 
       case 'skip': {
-        const at = this.handPx(e.seat);
-        fx.stamp('skip', at, this.rel(e.seat) === 0 ? Math.min(150, layout.value!.hand.budget * 0.9) : Math.max(44, layout.value!.avatar * 1.4));
-        skipped(a, this.rel(e.seat));
+        const rel = this.rel(e.seat);
+        await skipped(a, rel, () => {
+          if (!this.dead) fx.stamp('skip', this.handPx(e.seat), rel === 0 ? Math.min(150, layout.value!.hand.budget * 0.9) : Math.max(44, layout.value!.avatar * 1.4));
+        });
         await a.wait(T.skip);
         return;
       }
 
       case 'reverse':
         reversed(a, e.dir);
-        fx.banner(tr.call.reverse, 'blue', 900);
+        if (!this.shown) fx.banner(tr.call.reverse, 'blue', 900);
         await a.wait(T.reverse);
         return;
 
@@ -345,12 +354,16 @@ export class Director {
         return;
       }
 
-      case 'turn':
+      case 'turn': {
+        const from = this.actor < 0 ? hud.value!.turn : this.actor;
+        this.actor = -1;
+        if (from >= 0 && from !== e.seat) void a.pass(this.rel(from), this.rel(e.seat), m.view.dir, '#ffe08a');
         patchHud({ turn: e.seat });
         a.ring.visible(true);
         a.spotlight(this.rel(e.seat));
         if (e.seat === this.me) sfx.myTurn();
         return;
+      }
 
       case 'roundEnd': {
         a.ring.visible(false);
@@ -387,15 +400,20 @@ export class Director {
     scoreboard.value = false;
     prompt.value = null;
     clock.value = null;
-    // My opening hand is what I hold now minus anything the opening card made me draw.
+    // My opening hand is what I hold now minus anything the opening card made me draw. It comes in the order it was dealt.
     const later = new Set(m.events.flatMap((e) => (e.t === 'draw' && e.seat === this.me ? (e.cards ?? []) : [])));
-    const start = sortHand(v.hand.filter((id) => !later.has(id)));
+    const start = v.hand.filter((id) => !later.has(id));
     this.mine = start;
+    sfx.rehearse((lobby.peek()?.seats ?? []).map(callOf));
     const total = decksFor(this.n) * DECK_SIZE;
     a.reset(this.n, this.backs());
     a.recolor(-1, 0.4);
     a.setPile(total);
     hud.value = { view: { ...v, hand: [], discard: [], phase: 'play', stack: 0, challengeable: -1, turn: -1, result: null }, counts: v.counts.map(() => 0), turn: -1, stack: 0, pile: total, color: 0, settled: false };
+    this.actor = -1;
+    sfx.riffle();
+    await a.riffle(T.riffle);
+    if (this.dead) return;
     const cards = this.n * each;
     const gap = Math.min(0.07, T.dealTotal / cards);
     const flights: Promise<void>[] = [];
@@ -403,15 +421,19 @@ export class Director {
     for (let i = 0; i < cards; i++) {
       const seat = (dealer + 1 + (i % this.n)) % this.n;
       const rel = this.rel(seat);
-      const delay = i * gap;
+      // Nobody deals like a clock.
+      const delay = Math.max(0, i * gap + Math.sin(i * 12.9) * gap * 0.3);
       void a.wait(delay).then(() => {
         sfx.deal(i);
         this.pileDelta(-1);
       });
-      flights.push(a.drawTo(rel, rel === 0 ? start[mine++]! : -1, { delay, dur: T.dealCard, arc: 1.5, onLand: () => this.count(seat, 1) }));
+      flights.push(a.drawTo(rel, rel === 0 ? start[mine++]! : -1, { delay, dur: T.dealCard, arc: 1.5, hand: 'deal', onLand: () => this.count(seat, 1) }));
     }
     await Promise.all(flights);
-    if (!this.dead) a.syncLocal(start);
+    if (this.dead) return;
+    this.mine = sortHand(start);
+    sfx.rustle(0);
+    await a.gather(this.mine, T.gather);
   }
 
   private async draw(e: Extract<GameEvent, { t: 'draw' }>): Promise<void> {
@@ -424,6 +446,8 @@ export class Director {
       patchHud({ stack: 0 });
       a.setDanger(0);
       fx.floatText(`+${e.count}`, this.handPx(e.seat), '#ff5a4d', true);
+      // Being caught has nothing to do with the colour in play.
+      charged(a, rel, e.count, e.reason === 'caught' ? 3 : hud.value!.color);
       if (e.count >= BURIED) this.react(e.seat, 'buried');
     }
     const flights: Promise<void>[] = [];
@@ -439,6 +463,7 @@ export class Director {
           delay,
           dur: penalty ? 0.34 : T.draw,
           arc: penalty ? 0.9 : undefined,
+          hand: penalty ? 'deal' : 'pull',
           // Penalty cards fan out on their way and come down on the hand from both sides.
           bow: penalty ? ((i % 3) - 1) * 0.8 : undefined,
           trail: penalty ? '#ff6a3c' : undefined,

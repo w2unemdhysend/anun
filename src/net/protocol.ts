@@ -20,7 +20,7 @@ export const MAX_NAME = 14;
  * wrong card for any other name, so `back` only ever carries one of these; the real choice travels in `style`.
  */
 export const OLD_BACKS = BACKS.slice(0, 6) as readonly BackId[];
-const STAND_IN: Partial<Record<BackId, BackId>> = { manga: 'petals', pixel: 'lattice', hud: 'signal', tarot: 'orbit', pop: 'ember' };
+const STAND_IN: Partial<Record<BackId, BackId>> = { manga: 'petals', pixel: 'lattice', hud: 'signal', tarot: 'orbit', pop: 'ember', ink: 'tide', ice: 'orbit', bolt: 'ember', glow: 'signal', velvet: 'lattice', hearth: 'ember', cosmos: 'orbit' };
 export const wireBack = (id: BackId): BackId => STAND_IN[id] ?? id;
 
 /** Added after the first release and never required: older tabs neither send nor read it. */

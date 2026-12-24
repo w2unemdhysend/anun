@@ -23,7 +23,8 @@ import {
   type Texture,
 } from 'three';
 import { FULL_PARTICLES } from '../perf/tiers';
-import { COVER, light } from './light';
+import { COVER, light, PACE } from './light';
+import { OUTLINE } from './outline';
 import { MIRROR_LAYER } from './surface';
 import { SUITS } from './palette';
 
@@ -235,9 +236,10 @@ export class Particles {
 /** Two comet-shaped arrows chasing each other around the pile. */
 export class TurnRing {
   readonly mesh: Mesh<PlaneGeometry, ShaderMaterial>;
-  private speed = 0.55;
+  private speed = PACE;
   private phase = 0;
-  private dir = 1;
+  private gone = 0;
+  private dir: 1 | -1 = 1;
   private mix = 1;
   private burst = 0;
   private show = 0;
@@ -331,9 +333,17 @@ export class TurnRing {
   visible(on: boolean): void {
     this.target = on ? 1 : 0;
   }
-  /** Where the arrows are right now, for tables with a ring of their own. */
-  get angle(): number {
-    return this.phase;
+  /** How far they have gone round in all, for everything else that turns with the game (see light.ts). */
+  get turned(): number {
+    return this.gone;
+  }
+  /** How they go right now: 1 is at full pace clockwise, -1 the other way, and anything between while they swing round. */
+  get heading(): number {
+    return Math.max(-1, Math.min(1, this.speed / PACE));
+  }
+  /** Which way the game goes. */
+  get way(): 1 | -1 {
+    return this.dir;
   }
   setDir(dir: 1 | -1, whip: boolean): void {
     if (dir === this.dir) return;
@@ -349,8 +359,9 @@ export class TurnRing {
   }
   update(dt: number, time: number): void {
     const u = this.mesh.material.uniforms;
-    this.speed += (this.dir * 0.55 - this.speed) * (1 - Math.exp(-dt * 3.4));
+    this.speed += (this.dir * PACE - this.speed) * (1 - Math.exp(-dt * 3.4));
     this.phase = (this.phase + this.speed * dt) % (Math.PI * 2);
+    this.gone = (this.gone + this.speed * dt) % (Math.PI * 2000);
     this.mix += ((this.dir > 0 ? 1 : 0) - this.mix) * (1 - Math.exp(-dt * 11));
     this.burst *= Math.exp(-dt * 3.2);
     this.show += (this.target - this.show) * (1 - Math.exp(-dt * 4));
@@ -391,12 +402,12 @@ export class ContactShade {
           void main(){ vQ = uv * 2.0 - 1.0; vSoft = aSoft; vec4 w = instanceMatrix * vec4(position, 1.0); vAt = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }`,
         uniforms: { uPower: { value: 0.5 }, uExtent: extent, ...light },
         // Something lying on the table has a firm shadow in its own shape, something up in the air a round and gentle one.
-        fragmentShader: `varying vec2 vQ, vAt; varying float vSoft; uniform float uPower, uFilm; uniform vec2 uExtent; ${COVER}
+        fragmentShader: `varying vec2 vQ, vAt; varying float vSoft; uniform float uPower, uFilm; uniform vec2 uExtent; ${OUTLINE} ${COVER}
           void main(){
             vec2 k = 1.0 - smoothstep(0.3, 1.0, abs(vQ));
             float far = max(1.0 - dot(vQ, vQ), 0.0);
             float a = vSoft > 0.0 ? far * far * vSoft : k.x * k.y * uPower;
-            gl_FragColor = vec4(0.0, 0.0, 0.0, cover(a * (1.0 - smoothstep(0.97, 1.0, length(vAt / uExtent)))));
+            gl_FragColor = vec4(0.0, 0.0, 0.0, cover(a * (1.0 - smoothstep(0.97, 1.0, rimOf(vAt / uExtent)))));
           }`,
       }),
       capacity,

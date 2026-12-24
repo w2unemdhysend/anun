@@ -3,7 +3,7 @@ import { sfx } from '../audio/sfx';
 import { answerOffer, cover, offer, pace, plan, setDynamic, setKnob, setMeter, setPreset, share } from '../app/perf';
 import { settings, t } from '../app/settings';
 import { layout } from '../app/state';
-import { AMBIENCES, MIRRORS, pixelRatio, PRESETS, RATES, SCALES, TIERS, type Preset } from '../perf/tiers';
+import { AMBIENCES, MIRRORS, pixelRatio, PRESETS, RATES, SCALES, SMOOTHS, TIERS, type Preset } from '../perf/tiers';
 import { Btn, Switch } from './bits';
 import { Icon } from './icons';
 
@@ -47,7 +47,7 @@ export const PerfControls = () => {
   const p = plan.value;
   const [open, setOpen] = useState(preset === 'custom');
   const l = layout.value;
-  const k = pixelRatio(p.scale) * share.value;
+  const k = pixelRatio(p.scale, p.smooth, l ? l.W * l.H : 0) * share.value;
   const size = l ? `${Math.floor(l.W * k)} × ${Math.floor(l.H * k)}` : '';
   return (
     <section class="perf" aria-label={tr.title}>
@@ -81,6 +81,7 @@ export const PerfControls = () => {
             <Switch on={dynamic} label={tr.dynamic} onChange={setDynamic} />
           </div>
           <Choice label={tr.fps} hint={tr.fpsHint} options={RATES} names={{ 30: '30', 60: '60', max: tr.max }} value={p.fps} onPick={(fps) => setKnob({ fps })} />
+          <Choice label={tr.smooth} hint={tr.smoothHint} options={SMOOTHS} names={tr.smooths} value={p.smooth} onPick={(smooth) => setKnob({ smooth })} />
           <Choice label={tr.mirror} hint={tr.mirrorHint} options={MIRRORS} names={tr.mirrors} value={p.mirror} onPick={(mirror) => setKnob({ mirror })} />
           <Choice label={tr.ambience} hint={tr.ambienceHint} options={AMBIENCES} names={tr.ambiences} value={p.ambience} onPick={(ambience) => setKnob({ ambience })} />
           <div class="set-row">

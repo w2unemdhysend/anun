@@ -114,6 +114,22 @@ describe.each([['Ultra-Lite and Low', false, false], ['Balanced', true, false], 
     expect(hand).toMatch(/unfilm\(gl_FragColor\.rgb\), 0\.0\)/);
   });
 
+  it('lay no white over the print of the own hand', () => {
+    const hand = shaderOf(coat, lacquer, true).split('\n');
+    // Whatever shines on the face makes the print itself brighter. Light of its own colour stays on the rounded edge.
+    for (const l of hand.filter((x) => x.includes('totalEmissiveRadiance +='))) expect(l).toMatch(/\bart\b|bevel|inset/);
+    for (const l of hand.filter((x) => /^\s*art = /.test(x))) expect(l).not.toMatch(/\+ uBounce/);
+    if (!lacquer) return;
+    for (const part of ['directSpecular', 'indirectSpecular']) expect(hand.find((x) => x.includes(`reflectedLight.${part} *=`)), part).toContain('bevel');
+  });
+
+  it('keep their full colours in the shade', () => {
+    const hand = shaderOf(coat, lacquer, true).split('\n');
+    const shaded = hand.filter((x) => /art = .*\bshade\)/.test(x));
+    expect(shaded).toHaveLength(1);
+    expect(shaded[0]!.slice(0, shaded[0]!.indexOf('shade)'))).not.toContain('grey');
+  });
+
   it('keep following the glow on the table', () => {
     const table = shaderOf(coat, lacquer, false);
     expect(table).toContain('uGlowK');

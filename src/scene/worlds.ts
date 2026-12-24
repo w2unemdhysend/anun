@@ -17,7 +17,9 @@ import {
   type Texture,
 } from 'three';
 import { light } from './light';
+import { OUTLINE } from './outline';
 import type { Theme } from './palette';
+import { rock, toys, TOY_KINDS } from './shapes';
 import { MIRROR_LAYER } from './surface';
 
 /**
@@ -59,9 +61,12 @@ interface Kind {
   blend?: 'light';
   /** The same piece where the preset has pictures. `uMap` is the picture. */
   rich?: { shape?: () => BufferGeometry; paint: string };
+  /** The same piece for good computers: a shape with colours of its own, `vC`. */
+  fine?: { shape: () => BufferGeometry; move?: string; paint: string };
 }
 
-const AROUND = 'float a = s.x * 6.2832; float r = 6.0 + s.y * 7.5; vec3 home = vec3(cos(a) * r * 1.2, 0.0, sin(a) * r * 0.75 - 2.0);';
+/** They go round the table together, with the game. */
+const AROUND = 'float a = s.x * 6.2832 + uTurn * 0.04; float r = 6.0 + s.y * 7.5; vec3 home = vec3(cos(a) * r * 1.2, 0.0, sin(a) * r * 0.75 - 2.0);';
 
 const KINDS: Record<Air, Kind> = {
   petals: {
@@ -99,13 +104,21 @@ const KINDS: Record<Air, Kind> = {
       vec3 neon = mix(uTint, uA, step(0.5, fract(vS.w * 7.0)));
       vec3 c = mix(uB * (0.5 + 0.7 * max(n.y, 0.0) + 0.3 * abs(n.x)), neon * (0.7 + 0.5 * uGlowK), wire); float alpha = 1.0;`,
     colors: ['#ff4fb4', '#241a52'],
+    fine: {
+      shape: toys,
+      // Every piece carries all toys and shows one of them. It never turns its back for long.
+      move: `turn = vec3(sin(t * 0.5 + s.x * 9.0) * 0.3, sin(t * 0.42 + s.w * 20.0) * 1.1, sin(t * 0.33 + s.z * 12.0) * 0.18);
+      size = 0.34 + s.w * s.w * 0.5;
+      if (abs(aToy - floor(fract(s.x * 13.0) * ${TOY_KINDS}.0)) > 0.5) size = 0.0;`,
+      paint: 'vec3 c = vC * (0.42 + 0.5 * max(n.z, 0.0) + 0.45 * max(n.y, 0.0) + 0.12 * abs(n.x)) * (0.75 + 0.35 * uGlowK); c += uTint * pow(1.0 - abs(n.z), 2.0) * 0.16 * uGlowK; float alpha = 1.0;',
+    },
   },
   motes: {
     shape: () => new PlaneGeometry(1, 1),
     many: 1.3,
     blend: 'light',
     // Around the rim, never over the piles: low above the rail and a little beyond it.
-    move: `float a = s.x * 6.2832; float ring = 1.12 + s.y * s.y * 0.9;
+    move: `float a = s.x * 6.2832 + uTurn * 0.06; float ring = 1.12 + s.y * s.y * 0.9;
       vec3 at = vec3(cos(a) * uExtent.x * ring, 0.1 + s.z * 1.9 + sin(t * 0.4 + s.w * 20.0) * 0.35, sin(a) * uExtent.y * ring);
       at.xz += vec2(sin(t * 0.16 + s.z * 30.0), cos(t * 0.13 + s.x * 30.0)) * 0.45;
       vec3 turn = vec3(0.0);
@@ -113,6 +126,19 @@ const KINDS: Record<Air, Kind> = {
     paint: 'float d = max(1.0 - length(q.xy) * 2.0, 0.0); d *= d; vec3 c = mix(uTint, uA, 0.35 + 0.4 * d); float alpha = d * (0.2 + 0.1 * sin(uT * 1.3 + vS.x * 60.0));',
     colors: ['#ffe2b0', '#ffffff'],
     rich: { paint: 'float d = texture2D(uMap, vUv).r; vec3 c = mix(uTint, uA, 0.35 + 0.4 * d); float alpha = d * (0.26 + 0.12 * sin(uT * 1.3 + vS.x * 60.0));' },
+  },
+  fireflies: {
+    shape: () => new PlaneGeometry(1, 1),
+    many: 1.5,
+    blend: 'light',
+    // Low over the grass around the table. Every one blinks in its own time.
+    move: `float a = s.x * 6.2832 + uTurn * 0.03; float ring = 1.14 + s.y * 0.85;
+      vec3 at = vec3(cos(a) * uExtent.x * ring, -0.75 + s.z * 1.5 + sin(t * 0.5 + s.w * 20.0) * 0.3, sin(a) * uExtent.y * ring);
+      at.xz += vec2(sin(t * 0.43 + s.z * 30.0) + 0.5 * sin(t * 0.9 + s.x * 40.0), cos(t * 0.37 + s.x * 30.0)) * 0.55;
+      vec3 turn = vec3(0.0);
+      float size = 0.2 + s.w * 0.16;`,
+    paint: 'float d = max(1.0 - length(q.xy) * 2.0, 0.0), on = smoothstep(0.1, 0.75, sin(uT * (0.7 + vS.w * 0.7) + vS.x * 60.0)); vec3 c = mix(uA, uB, pow(d, 3.0)); float alpha = (pow(d, 8.0) * 1.6 + d * d * 0.22) * on;',
+    colors: ['#a8e83c', '#fbffd0'],
   },
   embers: {
     shape: () => new PlaneGeometry(1, 1),
@@ -136,6 +162,14 @@ const KINDS: Record<Air, Kind> = {
       float size = 0.1 + s.w * s.w * 0.46;`,
     paint: 'float rim = pow(1.0 - abs(n.z), 1.6); vec3 c = mix(uB, uTint, 0.25) * (0.35 + 0.7 * max(n.y, 0.0)) + mix(uA, uTint, 0.5) * rim * (0.3 + 0.6 * uGlowK); float alpha = 1.0;',
     colors: ['#a7e8ff', '#5b5f8a'],
+    fine: {
+      shape: rock,
+      move: 'size = 0.16 + s.w * s.w * 0.62;',
+      paint: `float grain = 0.86 + 0.14 * sin(q.x * 37.0) * sin(q.y * 41.0) * sin(q.z * 35.0);
+        float sun = max(dot(n, normalize(vec3(-0.62, 0.6, 0.5))), 0.0);
+        vec3 c = mix(vec3(0.21, 0.19, 0.24), vec3(0.42, 0.37, 0.36), fract(vS.y * 9.0)) * vC * grain * (0.1 + 1.25 * sun);
+        c += uTint * pow(1.0 - abs(n.z), 2.6) * (0.1 + 0.35 * uGlowK); float alpha = 1.0;`,
+    },
   },
 };
 
@@ -144,7 +178,7 @@ function instanced(shape: BufferGeometry, seeds: Float32Array): InstancedBufferG
   g.index = shape.index;
   g.setAttribute('position', shape.getAttribute('position'));
   g.setAttribute('normal', shape.getAttribute('normal'));
-  if (shape.hasAttribute('uv')) g.setAttribute('uv', shape.getAttribute('uv'));
+  for (const own of ['uv', 'color', 'aToy']) if (shape.hasAttribute(own)) g.setAttribute(own, shape.getAttribute(own));
   g.setAttribute('iSeed', new InstancedBufferAttribute(seeds, 4));
   g.instanceCount = seeds.length / 4;
   return g;
@@ -161,6 +195,7 @@ export class World {
   private air: Air | undefined;
   private room = 0;
   private map: Texture | null = null;
+  private fine = false;
   private readonly tint = new Color('#ffffff');
   private readonly clock = { value: 0 };
 
@@ -174,14 +209,15 @@ export class World {
 
   /**
    * Builds the air of a table, or clears it. `room` is how many splinters the preset would allow: 0 means none at all.
-   * `map` is the picture of one piece, where there is one and the preset has pictures.
+   * `map` is the picture of one piece, where there is one and the preset has pictures; `fine` asks for shapes with detail.
    */
-  set(air: Air | undefined, room: number, map: Texture | null): void {
-    if (air === this.air && room === this.room && map === this.map) return;
+  set(air: Air | undefined, room: number, map: Texture | null, fine = false): void {
+    if (air === this.air && room === this.room && map === this.map && fine === this.fine) return;
     this.dispose();
     this.air = air;
     this.room = room;
     this.map = map;
+    this.fine = fine;
     if (!air || !room) return;
     const kind = KINDS[air];
     const n = Math.round(room * kind.many);
@@ -195,8 +231,9 @@ export class World {
   private pieces(kind: Kind, seeds: Float32Array): Mesh {
     const flat = kind.blend === 'light';
     const rich = this.map ? kind.rich : undefined;
+    const fine = this.fine ? kind.fine : undefined;
     return new Mesh(
-      instanced((rich?.shape ?? kind.shape)(), seeds),
+      instanced((fine?.shape ?? rich?.shape ?? kind.shape)(), seeds),
       new ShaderMaterial({
         side: DoubleSide,
         transparent: flat,
@@ -205,22 +242,22 @@ export class World {
         // Light only: colour goes in already multiplied, and nothing behind it is covered.
         ...(flat && { blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor }),
         uniforms: { uT: this.clock, uExtent: this.extent, uTint: { value: this.tint }, uMap: { value: this.map }, uA: { value: new Color(kind.colors[0]) }, uB: { value: new Color(kind.colors[1]) }, ...light },
-        vertexShader: `attribute vec4 iSeed; uniform float uT; uniform vec2 uExtent; varying vec3 n; varying vec3 q; varying vec4 vS; ${rich ? 'varying vec2 vUv;' : ''} ${SPIN}
+        vertexShader: `attribute vec4 iSeed; uniform float uT, uTurn; uniform vec2 uExtent; ${OUTLINE} varying vec3 n; varying vec3 q; varying vec4 vS; ${rich ? 'varying vec2 vUv;' : ''} ${fine ? 'attribute vec3 color; varying vec3 vC;' : ''} ${fine?.shape === toys ? 'attribute float aToy;' : ''} ${SPIN}
           void main() {
-            vec4 s = iSeed; float t = uT; vS = s; q = position; ${rich ? 'vUv = uv;' : ''}
-            ${kind.move}
+            vec4 s = iSeed; float t = uT; vS = s; q = position; ${rich ? 'vUv = uv;' : ''} ${fine ? 'vC = color;' : ''}
+            ${kind.move} ${fine?.move ?? ''}
             // Everything makes room for the cards: what would be seen in front of the field or a rival's hand shrinks away.
             // Hands stand up behind the rail, so the higher a solid piece floats, the farther out it has to keep. Light may come nearer.
             vec2 seen = cameraPosition.xz + (at.xz - cameraPosition.xz) * cameraPosition.y / (abs(cameraPosition.y - at.y) < 0.5 ? 0.5 : cameraPosition.y - at.y);
             float keep = ${flat ? '0.86' : 'clamp(0.8 + at.y * 0.5, 1.24, 2.2)'};
-            size *= smoothstep(keep, keep + 0.26, length(seen / uExtent));
+            size *= smoothstep(keep, keep + 0.26, rimOf(seen / uExtent));
             ${flat ? 'vec4 mv = viewMatrix * vec4(at, 1.0); mv.xy += position.xy * size; n = vec3(0.0, 0.0, 1.0);' : 'mat3 m = spin(turn); n = normalize(m * normal); vec4 mv = viewMatrix * vec4(at + m * position * size, 1.0);'}
             gl_Position = projectionMatrix * mv;
           }`,
         fragmentShader: `varying vec3 n; varying vec3 q; varying vec4 vS; uniform vec3 uA, uB, uTint; uniform float uT, uGlowK, uCalm, uHdr;
-          ${rich ? 'varying vec2 vUv; uniform sampler2D uMap;' : ''}
+          ${rich ? 'varying vec2 vUv; uniform sampler2D uMap;' : ''} ${fine ? 'varying vec3 vC;' : ''}
           void main() {
-            ${rich?.paint ?? kind.paint}
+            ${fine?.paint ?? rich?.paint ?? kind.paint}
             c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), 0.2 * uCalm) * (1.0 - 0.22 * uCalm);
             gl_FragColor = vec4(c${flat ? ' * alpha * (0.35 + 0.65 * uGlowK)' : ''}, ${flat ? '0.0' : 'alpha'});
             #include <colorspace_fragment>

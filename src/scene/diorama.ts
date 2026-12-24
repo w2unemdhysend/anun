@@ -1,35 +1,31 @@
 import {
   BackSide,
   BoxGeometry,
-  BufferGeometry,
   Color,
   ConeGeometry,
-  CustomBlending,
   CylinderGeometry,
   DoubleSide,
-  Euler,
   Group,
   InstancedMesh,
   LatheGeometry,
-  Matrix4,
   Mesh,
   MeshStandardMaterial,
   OctahedronGeometry,
-  OneFactor,
-  PlaneGeometry,
   Quaternion,
   RingGeometry,
   ShaderMaterial,
   SphereGeometry,
   Vector2,
   Vector3,
-  ZeroFactor,
-  type Material,
   type Scene,
 } from 'three';
 import type { Board, PropKind } from './boards';
 import { clear, finish, furniture, lit, metal, sconces, type Kit, type Oval } from './furniture';
+import { flames, glow, halo, many, pools } from './lamps';
 import { light } from './light';
+import type { Shared } from './meadow';
+import { airOf, groundOf, OUTDOORS } from './outdoors';
+import { crystal } from './shapes';
 import type { Show } from './show';
 import { MIRROR_LAYER } from './surface';
 import { place, SPOTS } from './yard';
@@ -45,94 +41,16 @@ export interface Lamp {
   flicker: number;
 }
 
-const Q = new Quaternion();
-const E = new Euler();
-
-/** Copies of one shape. */
-function many(g: BufferGeometry, m: Material, at: readonly { p: Vector3; s?: Vector3 | number; turn?: number }[]): InstancedMesh {
-  const mesh = new InstancedMesh(g, m, at.length);
-  const [t, one] = [new Matrix4(), new Vector3()];
-  at.forEach(({ p, s = 1, turn = 0 }, i) => mesh.setMatrixAt(i, t.compose(p, Q.setFromEuler(E.set(0, turn, 0)), typeof s === 'number' ? one.setScalar(s) : s)));
-  mesh.frustumCulled = false;
-  return mesh;
-}
-
-const glow = { transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor } as const;
-
-/** Soft light in the air around a lamp: faces the camera, adds nothing without glow. */
-function halo(at: readonly Vector3[], color: string | { value: Color }, size: number, power: number, clock: { value: number }, flicker: number): InstancedMesh {
-  const m = new ShaderMaterial({
-    ...glow,
-    uniforms: { uTone: typeof color === 'string' ? { value: new Color(color) } : color, uPow: { value: power }, uT: clock, ...light },
-    vertexShader: `varying vec2 q; varying float vI; void main() { q = position.xy * 2.0; vI = instanceMatrix[3].x * 7.3 + instanceMatrix[3].z * 3.1;
-      vec4 mv = viewMatrix * vec4(instanceMatrix[3].xyz, 1.0); mv.xy += position.xy * ${size.toFixed(2)}; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `varying vec2 q; varying float vI; uniform vec3 uTone; uniform float uPow, uT, uGlowK, uCalm, uHdr;
-      void main() { float d = max(1.0 - length(q), 0.0);
-        float f = 1.0 - ${flicker.toFixed(2)} * (0.5 + 0.5 * sin(uT * 9.0 + vI) * sin(uT * 5.3 + vI * 2.0)) * 0.4 * (1.0 - uCalm);
-        gl_FragColor = vec4(uTone * (d * d * d * 0.5 + d * d * 0.1) * uPow * f * uGlowK * (1.0 - 0.5 * uCalm) * mix(1.0, 1.5, step(1.01, uHdr)), 0.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-  const mesh = many(new PlaneGeometry(1, 1), m, at.map((p) => ({ p })));
-  mesh.renderOrder = 4;
-  return mesh;
-}
-
-/** Light that lies on the floor: a soft round patch, nothing without glow. */
-function pools(at: readonly Vector3[], color: string, size: number, power: number): InstancedMesh {
-  const g = new PlaneGeometry(1, 1);
-  g.rotateX(-Math.PI / 2);
-  const m = new ShaderMaterial({
-    ...glow,
-    uniforms: { uTone: { value: new Color(color) }, uPow: { value: power }, ...light },
-    vertexShader: 'varying vec2 q; void main() { q = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec2 q; uniform vec3 uTone; uniform float uPow, uGlowK, uCalm;
-      void main() { float d = max(1.0 - dot(q, q), 0.0); gl_FragColor = vec4(uTone * d * d * uPow * (0.25 + 0.75 * uGlowK) * (1.0 - 0.3 * uCalm), 0.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-  const mesh = many(g, m, at.map((p) => ({ p, s: size })));
-  mesh.renderOrder = 3;
-  return mesh;
-}
-
-/** A tongue of fire that leans and shivers. */
-function flames(at: readonly Vector3[], size: number, clock: { value: number }): InstancedMesh {
-  const m = new ShaderMaterial({
-    ...glow,
-    uniforms: { uT: clock, ...light },
-    vertexShader: `varying vec2 q; varying float vI; uniform float uT, uCalm;
-      void main() { q = position.xy * 2.0; vI = instanceMatrix[3].x * 7.3 + instanceMatrix[3].z * 3.1;
-        vec4 mv = viewMatrix * vec4(instanceMatrix[3].xyz, 1.0);
-        float lean = (sin(uT * 6.1 + vI) * 0.5 + sin(uT * 10.7 + vI * 1.7) * 0.3) * (position.y + 0.5) * 0.16 * (1.0 - 0.7 * uCalm);
-        mv.xy += (vec2(position.x * 0.55, position.y + 0.42) + vec2(lean, 0.0)) * ${size.toFixed(3)};
-        gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `varying vec2 q; varying float vI; uniform float uT, uGlowK, uHdr, uCalm;
-      void main() {
-        float y = q.y * 0.5 + 0.5;
-        float wide = 0.72 * pow(max(y, 0.0), 0.42) * pow(max(1.0 - y, 0.0), 0.75) * (1.0 + 0.08 * sin(uT * 17.0 + vI + y * 9.0) * (1.0 - uCalm));
-        float in1 = 1.0 - smoothstep(wide * 0.45, wide, abs(q.x));
-        vec3 c = mix(vec3(1.0, 0.36, 0.06), vec3(1.0, 0.86, 0.5), in1 * smoothstep(1.0, 0.25, y));
-        c = mix(c, vec3(0.2, 0.35, 1.0), 0.6 * smoothstep(0.2, 0.0, y));
-        gl_FragColor = vec4(c * in1 * (0.75 + (uHdr - 0.4) * 0.9 * uGlowK) * (1.0 - 0.3 * uCalm), 0.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-  const mesh = many(new PlaneGeometry(1, 1), m, at.map((p) => ({ p })));
-  mesh.renderOrder = 5;
-  return mesh;
-}
-
 /** See-through things with light on their edges: ice, crystal, holograms. */
-function gem(a: string | { value: Color }, b: string, clock: { value: number }, holo: boolean): ShaderMaterial {
+function gem(a: string | { value: Color }, b: string, clock: { value: number }, holo: boolean, grown = false): ShaderMaterial {
   return new ShaderMaterial({
     side: DoubleSide,
     ...(holo && glow),
     uniforms: { uA: typeof a === 'string' ? { value: new Color(a) } : a, uB: { value: new Color(b) }, uT: clock, ...light },
-    vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vW; uniform float uT;
+    vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vW; uniform float uT, uTurn;
       void main() {
         vec4 w = vec4(position, 1.0);
-        ${holo ? 'float i = instanceMatrix[3].x; float s = sin(uT * 0.35 + i), c = cos(uT * 0.35 + i); w.xz = mat2(c, s, -s, c) * w.xz;' : ''}
+        ${holo ? 'float i = instanceMatrix[3].x; float s = sin(uTurn * 0.7 + i), c = cos(uTurn * 0.7 + i); w.xz = mat2(c, s, -s, c) * w.xz;' : ''}
         vec3 n = normal; ${holo ? 'n.xz = mat2(c, s, -s, c) * n.xz;' : ''}
         w = instanceMatrix * w;
         ${holo ? 'w.y += sin(uT * 0.6 + i * 3.0) * 0.14;' : ''}
@@ -148,7 +66,17 @@ function gem(a: string | { value: Color }, b: string, clock: { value: number }, 
             ? `float scan = 0.72 + 0.28 * sin(vW.y * 46.0 - uT * 4.0 * (1.0 - uCalm));
         vec3 rainbow = 0.5 + 0.5 * cos(6.2832 * (f * 1.3 + vec3(0.0, 0.33, 0.67)) + uT * 0.4);
         gl_FragColor = vec4((mix(uA, rainbow, 0.45) * (0.1 + rim * 0.9) + uB * 0.06) * scan * (0.3 + 0.55 * uGlowK * mix(1.0, 1.7, step(1.01, uHdr))) * (1.0 - 0.3 * uCalm), 0.0);`
-            : `vec3 c = uB * (0.1 + 0.5 * max(n.y, 0.0) + 0.3 * f) + uA * rim * (0.35 + 0.9 * uGlowK) + uA * pow(f, 14.0) * 0.6;
+            : grown
+              ? `// Grown stone keeps its own colour: every facet has its own light, the foot is deep, the tip is clear, and veins run up inside.
+        float up = clamp(vW.y / 2.2 + 0.1, 0.0, 1.0);
+        float facet = fract(sin(dot(floor(n * 5.0 + 0.5), vec3(12.99, 78.23, 37.72))) * 43758.5);
+        float vein = smoothstep(0.72, 1.0, sin(vW.x * 9.0 + vW.z * 7.0 + vW.y * 3.4 + facet * 6.0)) * (1.0 - f) * 0.6;
+        float key = max(dot(n, normalize(vec3(-0.45, 0.75, 0.5))), 0.0);
+        vec3 body = mix(uB * uB * 0.5, uB * 1.05, up) * (0.34 + 0.62 * facet * 0.5 + 0.75 * key);
+        vec3 c = body + (uB * 0.5 + 0.5) * (vein * up * 0.5 + pow(key, 18.0) * 0.8) + uA * rim * (0.12 + 0.42 * uGlowK) + uA * 0.1 * (1.0 - up);
+        c += (uB * 0.4 + 0.6) * step(0.985, fract(facet * 7.0 + uT * 0.06 * (1.0 - uCalm))) * f * 0.7;
+        gl_FragColor = vec4(c * (1.0 - 0.25 * uCalm), 1.0);`
+              : `vec3 c = uB * (0.1 + 0.5 * max(n.y, 0.0) + 0.3 * f) + uA * rim * (0.35 + 0.9 * uGlowK) + uA * pow(f, 14.0) * 0.6;
         gl_FragColor = vec4(c * (1.0 - 0.25 * uCalm), 1.0);`
         }
         #include <colorspace_fragment>
@@ -156,22 +84,25 @@ function gem(a: string | { value: Color }, b: string, clock: { value: number }, 
   });
 }
 
-interface Built {
+export interface Built {
   parts: (Mesh | InstancedMesh)[];
   lamps: Lamp[];
 }
-interface Yard {
+export interface Yard {
   board: Board;
   oval: Oval;
   kit: Kit;
   clock: { value: number };
   /** The places that are furnished, see yard.ts. */
   spots: readonly number[];
+  /** Sun and wind, where there is no room around the table. */
+  open: Shared | null;
 }
 
 const line = (kit: Kit): { value: Color } => kit.uniforms.bLine as { value: Color };
 
 const PROPS: Record<PropKind, (y: Yard) => Built> = {
+  ...OUTDOORS,
   /** Lights let into the rail. They wash over the floor around the table. */
   sconces({ board, oval, kit, clock }) {
     const drop = board.floor?.drop ?? 2.6;
@@ -194,10 +125,25 @@ const PROPS: Record<PropKind, (y: Yard) => Built> = {
     const high = drop * 0.45;
     const mid = high / 2 - drop;
     const slit = at.map(({ p, turn }) => ({ p: p.clone().setY(mid).add(new Vector3(Math.sin(turn), 0, Math.cos(turn)).multiplyScalar(-0.17)), turn }));
+    // Good computers get a post somebody built: a foot, a body that narrows, bands around it, a cap and a housing for the light.
+    const band = (y: number, w: number, h: number, d: number) => many(new BoxGeometry(w, h, d), finish({ set: 'brass', tile: 1, tint: board.trim.color }, kit), at.map(({ p, turn }) => ({ p: p.clone().setY(y - drop), turn })));
+    const body = new CylinderGeometry(0.25, 0.34, high - 0.1, 4, 1);
+    body.rotateY(Math.PI / 4);
+    body.scale(1, 1, 0.78);
+    const built = kit.plan.scenery
+      ? [
+          many(body, finish({ ...board.rail, coat: 0 }, kit), at.map(({ p, turn }) => ({ p: p.clone().setY(mid), turn }))),
+          many(new BoxGeometry(0.62, 0.1, 0.5), finish({ ...board.rail, coat: 0 }, kit), at.map(({ p, turn }) => ({ p: p.clone().setY(0.05 - drop), turn }))),
+          band(0.13, 0.52, 0.04, 0.42),
+          band(high * 0.34, 0.47, 0.035, 0.37),
+          band(high * 0.72, 0.42, 0.035, 0.33),
+          band(high - 0.02, 0.44, 0.07, 0.36),
+        ]
+      : null;
     return {
       parts: [
-        many(new BoxGeometry(0.42, high, 0.3), finish({ ...board.rail, coat: 0 }, kit), at.map(({ p, turn }) => ({ p: p.clone().setY(mid), turn }))),
-        many(new BoxGeometry(0.09, high * 0.92, 0.05), lit(line(kit), 1), slit),
+        ...(built ?? [many(new BoxGeometry(0.42, high, 0.3), finish({ ...board.rail, coat: 0 }, kit), at.map(({ p, turn }) => ({ p: p.clone().setY(mid), turn })))]),
+        many(new BoxGeometry(0.09, high * (built ? 0.8 : 0.92), 0.05), lit(line(kit), 1), slit),
         halo(slit.map(({ p }) => p.clone()), line(kit), 2.2, 0.3, clock, 0),
       ],
       lamps: slit.map(({ p }) => ({ at: p.clone().setY(-0.6), color: '', power: 9, flicker: 0 })),
@@ -205,20 +151,29 @@ const PROPS: Record<PropKind, (y: Yard) => Built> = {
   },
   crystals({ board, oval, kit, clock, spots }) {
     const drop = board.floor?.drop ?? 2.6;
-    const g = new ConeGeometry(0.34, 1, 6, 1);
-    g.translate(0, 0.5, 0);
-    const pieces: { p: Vector3; s: Vector3; turn: number }[] = [];
+    const grown = kit.plan.scenery > 0;
+    const g = grown ? crystal() : new ConeGeometry(0.34, 1, 6, 1).translate(0, 0.5, 0);
+    const pieces: { p: Vector3; s: Vector3; turn: number; tilt?: number }[] = [];
     const tops: Vector3[] = [];
     for (const i of spots) {
       const c = place(oval, i, -drop);
-      for (let k = 0; k < 5; k++) {
+      // A cluster that leans apart, with small ones around its foot.
+      if (grown) for (let k = 0; k < 11; k++) {
+        const a = k * 2.4 + i;
+        const small = k > 5;
+        const own = Math.abs(Math.sin(i * 3 + k * 5));
+        const tall = (k ? (small ? 0.14 + 0.14 * own : 0.42 + 0.34 * own) : 1) * (drop + 0.9);
+        const wide = k ? (small ? 0.6 : 1 + 0.4 * own) : 1.6;
+        pieces.push({ p: c.clone().add(new Vector3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(k ? (small ? 0.95 : 0.42) : 0)), s: new Vector3(wide, tall, wide), turn: -a, tilt: k ? -(small ? 0.5 : 0.2 + 0.12 * own) : 0 });
+      }
+      else for (let k = 0; k < 5; k++) {
         const a = k * 1.32 + i;
         const tall = (k ? 0.5 + 0.35 * Math.abs(Math.sin(i * 3 + k * 5)) : 1) * (drop + 0.9);
         pieces.push({ p: c.clone().add(new Vector3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(k ? 0.62 : 0)), s: new Vector3(1.5, tall, 1.5), turn: a });
       }
       tops.push(c.clone().setY(0));
     }
-    return { parts: [many(g, gem(line(kit), board.art === 'ice' ? '#b8d8f4' : '#0c6a70', clock, false), pieces), halo(tops, line(kit), 3.2, 0.22, clock, 0)], lamps: tops.map((at) => ({ at: at.clone().setY(0.6), color: '', power: 8, flicker: 0 })) };
+    return { parts: [many(g, gem(line(kit), board.art === 'ice' ? '#b8d8f4' : '#0c6a70', clock, false, grown), pieces), halo(tops, line(kit), 3.2, 0.22, clock, 0)], lamps: tops.map((at) => ({ at: at.clone().setY(0.6), color: '', power: 8, flicker: 0 })) };
   },
   /** Paper lanterns on cords. They sway, so they are one shader and not a stack of meshes. */
   lanterns({ oval, clock, spots }) {
@@ -274,7 +229,11 @@ const PROPS: Record<PropKind, (y: Yard) => Built> = {
           #include <colorspace_fragment>
         }`,
     });
-    const post = new CylinderGeometry(0.42, 0.56, drop + top - 0.06, 9);
+    const h = drop + top - 0.06;
+    // A turned pillar with a foot, rings and a head, or a plain one.
+    const post = kit.plan.scenery
+      ? new LatheGeometry([[0, -h / 2], [0.7, -h / 2], [0.7, 0.14 - h / 2], [0.6, 0.18 - h / 2], [0.6, 0.27 - h / 2], [0.47, 0.36 - h / 2], [0.42, 0], [0.4, h / 2 - 0.38], [0.48, h / 2 - 0.33], [0.48, h / 2 - 0.26], [0.42, h / 2 - 0.2], [0.58, h / 2 - 0.08], [0.58, h / 2], [0, h / 2]].map(([x, y]) => new Vector2(x, y)), 20)
+      : new CylinderGeometry(0.42, 0.56, h, 9);
     const plate = new LatheGeometry([[0, 0], [0.5, 0], [0.56, 0.05], [0.52, 0.06], [0.46, 0.025], [0, 0.025]].map(([x, y]) => new Vector2(x, y)), 24);
     return {
       parts: [
@@ -322,10 +281,10 @@ const PROPS: Record<PropKind, (y: Yard) => Built> = {
         uniforms: { uMap: { value: kit.shelf.art('nebula') }, uT: clock, ...light },
         // Pinned to the back of the view, so it cannot be cut off by the far plane, which moves with the size of the table.
         vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w * 0.999999; }',
-        fragmentShader: `varying vec2 vUv; uniform sampler2D uMap; uniform float uT, uGlowK, uCalm;
+        fragmentShader: `varying vec2 vUv; uniform sampler2D uMap; uniform float uT, uTurn, uGlowK, uCalm;
           float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
           void main() {
-            vec3 c = texture2D(uMap, vec2(vUv.x + uT * 0.0006, vUv.y)).rgb * (1.3 + 0.9 * uGlowK);
+            vec3 c = texture2D(uMap, vec2(vUv.x + uTurn / 6.28318531 * 0.01, vUv.y)).rgb * (1.3 + 0.9 * uGlowK);
             // The picture is painted low-key; a few sharp stars of our own give it depth.
             vec2 g = vUv * vec2(260.0, 130.0), i = floor(g); float h = hash(i);
             vec2 o = (vec2(hash(i + 3.1), hash(i + 8.7)) - 0.5) * 0.7;
@@ -343,10 +302,10 @@ const PROPS: Record<PropKind, (y: Yard) => Built> = {
       new ShaderMaterial({
         uniforms: { uMap: { value: kit.shelf.art('planet') }, uT: clock, ...light },
         vertexShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vW; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-        fragmentShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vW; uniform sampler2D uMap; uniform float uT, uGlowK, uCalm;
+        fragmentShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vW; uniform sampler2D uMap; uniform float uTurn, uGlowK, uCalm;
           void main() {
             vec3 n = normalize(vN), v = normalize(cameraPosition - vW), sun = normalize(vec3(-0.62, 0.52, 0.12));
-            vec3 map = texture2D(uMap, vec2(vUv.x + uT * 0.0032, vUv.y)).rgb;
+            vec3 map = texture2D(uMap, vec2(vUv.x + uTurn / 6.28318531 * 0.04, vUv.y)).rgb;
             float day = smoothstep(-0.12, 0.75, dot(n, sun)), f = pow(1.0 - max(dot(n, v), 0.0), 3.2);
             vec3 c = map * (day * 0.95 + 0.012);
             // Sun on the seas, night at the edge, and the air catching light along the limb.
@@ -389,10 +348,10 @@ const PROPS: Record<PropKind, (y: Yard) => Built> = {
         side: DoubleSide,
         uniforms: { uTone: line(kit), uT: clock, uExtent: kit.uniforms.uExtent!, ...light },
         vertexShader: 'varying vec2 vP; uniform vec2 uExtent; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x * uExtent.x, position.y, position.z * uExtent.y, 1.0); }',
-        fragmentShader: `varying vec2 vP; uniform vec3 uTone; uniform float uT, uGlowK, uCalm;
+        fragmentShader: `varying vec2 vP; uniform vec3 uTone; uniform float uTurn, uGlowK, uCalm;
           void main() { float r = length(vP), a = atan(vP.y, vP.x); float w = fwidth(r);
             float l = 1.0 - smoothstep(0.001, 0.001 + w, abs(r - 1.21)); l += (1.0 - smoothstep(0.0006, 0.0006 + w, abs(r - 1.345))) * 0.6;
-            float dash = step(0.42, fract(a * 15.915 + uT * 0.12)) * step(abs(r - 1.28), 0.012); float tick = step(0.86, fract(a * 38.2 - uT * 0.2)) * step(abs(r - 1.32), 0.012);
+            float dash = step(0.42, fract((a - uTurn * 0.04) * 15.9154943)) * step(abs(r - 1.28), 0.012); float tick = step(0.86, fract((a - uTurn * 0.09) * 38.1971863)) * step(abs(r - 1.32), 0.012);
             gl_FragColor = vec4(uTone * (l * 0.5 + dash * 0.22 + tick * 0.5) * (0.12 + 0.6 * uGlowK) * (1.0 - 0.4 * uCalm), 0.0);
             #include <colorspace_fragment>
           }`,
@@ -497,18 +456,21 @@ export class Diorama {
   build(board: Board, id: string, oval: Oval, kit: Kit, free: readonly number[]): void {
     const { plan } = kit;
     const spots = free.slice(0, plan.props > 1 ? 8 : 4);
-    const key = [id, spots.join('.'), oval.x.toFixed(2), oval.z.toFixed(2), plan.detail, plan.tex, plan.coat, plan.props, plan.shadow > 0, plan.waves > 0, kit.room?.uuid].join();
+    const key = [id, spots.join('.'), oval.x.toFixed(2), oval.z.toFixed(2), plan.detail, plan.tex, plan.coat, plan.props, plan.scenery > 0, plan.shadow > 0, plan.waves > 0, plan.tier, kit.room?.uuid].join();
     this.free = free.join('.');
     if (key === this.key) return;
     this.dispose();
     this.key = key;
     this.body = furniture(board, oval, kit);
+    const open = airOf({ board, oval, kit, clock: this.clock });
+    const yard: Yard = { board, oval, kit, clock: this.clock, spots, open };
+    if (open) this.body.add(...groundOf(yard, open));
     this.scene.add(this.body);
     this.lamps = [];
     this.stretch(1, 1);
     if (this.gloss < 1) this.polish();
     if (!plan.props) return;
-    const { parts, lamps } = PROPS[board.props]({ board, oval, kit, clock: this.clock, spots });
+    const { parts, lamps } = PROPS[board.props](yard);
     this.lamps = lamps;
     for (const m of parts) {
       m.frustumCulled = false;

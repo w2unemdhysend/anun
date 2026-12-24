@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { BACKS, SKINS, THEMES } from '../scene/palette';
+import { SPREADS } from '../scene/piles';
 import { gateOf, type Wallet } from './cosmetics';
-import { CALLS, changes, cleanDesigns, LAYERS, missing, packOf, PACK_IDS, PACKS, SLOT_COUNT, STARTERS, TUNES, VFX_STYLES, wearable, type Design } from './design';
+import { CALLS, changes, cleanDesigns, LAYERS, missing, packOf, PACK_IDS, PACKS, SLOT_COUNT, STARTERS, TUNES, VFX_STYLES, wearable, WORLDS, type Design } from './design';
 
 const newcomer: Wallet = { level: 1, owned: [], medals: {}, sandbox: false };
-const lists: Record<string, readonly string[]> = { theme: THEMES, skin: SKINS, back: BACKS, vfx: VFX_STYLES, music: TUNES, call: CALLS };
+const lists: Record<string, readonly string[]> = { world: WORLDS, piles: SPREADS, theme: THEMES, skin: SKINS, back: BACKS, vfx: VFX_STYLES, music: TUNES, call: CALLS };
 
 describe('design slots', () => {
   it('turns the look saved before there were slots into slot 1 and keeps the other three ready to use', () => {
@@ -16,8 +17,8 @@ describe('design slots', () => {
 
   it('repairs a damaged slot layer by layer and leaves its neighbours alone', () => {
     const slots = cleanDesigns([{ ...PACKS.tavern, call: 'airhorn', vfx: 7 }, PACKS.rain, null]);
-    expect(slots[0]).toEqual({ ...PACKS.tavern, call: STARTERS[0]!.call, vfx: STARTERS[0]!.vfx });
-    expect(slots[1]).toEqual(PACKS.rain);
+    expect(slots[0]).toEqual({ ...PACKS.tavern, world: 'plain', piles: 'pair', call: STARTERS[0]!.call, vfx: STARTERS[0]!.vfx });
+    expect(slots[1]).toEqual({ ...PACKS.rain, world: 'plain', piles: 'pair' });
     expect(slots.slice(2)).toEqual(STARTERS.slice(2));
   });
 
@@ -28,17 +29,52 @@ describe('design slots', () => {
 });
 
 describe('packs', () => {
-  it('has six, each a complete mix of things that exist', () => {
-    expect(PACK_IDS).toHaveLength(6);
-    for (const id of PACK_IDS) for (const layer of LAYERS) expect(lists[layer]).toContain(PACKS[id][layer]);
+  it('has one for every arena, each a complete mix of things that exist', () => {
+    expect(new Set(PACK_IDS.map((id) => PACKS[id].theme)).size).toBe(THEMES.length);
+    for (const id of PACK_IDS) for (const layer of LAYERS) if (layer !== 'world' && layer !== 'piles') expect(lists[layer]).toContain(PACKS[id][layer]);
+  });
+
+  it('shows every deck and every effect that belongs to an arena in at least one of them', () => {
+    const inPacks = new Set(PACK_IDS.flatMap((id) => [PACKS[id].skin, PACKS[id].vfx] as string[]));
+    for (const id of ['ice', 'bolt', 'glow', 'ink', 'blaze', 'frost', 'splash', 'storm']) expect(inPacks).toContain(id);
   });
 
   it('tells exactly which layers a pack would change', () => {
-    const mine: Design = { ...PACKS.solar, music: 'rain', call: 'horn' };
+    const mine: Design = { ...STARTERS[0]!, music: 'rain', call: 'horn' };
     expect(changes(mine, PACKS.solar)).toEqual(['music', 'call']);
-    expect(changes(PACKS.solar, PACKS.solar)).toEqual([]);
+    expect(changes(STARTERS[0]!, PACKS.solar)).toEqual([]);
     expect(packOf(mine)).toBeNull();
-    expect(packOf({ ...PACKS.sakura })).toBe('sakura');
+    expect(packOf({ ...PACKS.sakura, world: 'plain', piles: 'left' })).toBe('sakura');
+  });
+});
+
+describe('the pixel world', () => {
+  it('is an extra: nobody has it until they pick it, and picking it costs nothing', () => {
+    for (const d of [...STARTERS, ...cleanDesigns([PACKS.tavern, { theme: 'rain' }])]) expect(d.world).toBe('plain');
+    expect(cleanDesigns([{ ...STARTERS[0], world: 'pixel' }])[0]!.world).toBe('pixel');
+    expect(cleanDesigns([{ ...STARTERS[0], world: 'voxel' }])[0]!.world).toBe('plain');
+    expect(gateOf('world', 'pixel')).toBeUndefined();
+    expect(wearable({ ...STARTERS[0]!, world: 'pixel' }, newcomer).world).toBe('pixel');
+  });
+  it('stays as it was when a pack is put on, and does not change what a mix is called', () => {
+    const mine: Design = { ...PACKS.sakura, world: 'pixel', piles: 'pair' };
+    expect(changes(mine, PACKS.sakura)).toEqual([]);
+    expect(changes(mine, PACKS.rain)).not.toContain('world');
+    expect(packOf(mine)).toBe('sakura');
+    expect(changes(mine, { ...mine, world: 'plain' })).toEqual(['world']);
+  });
+});
+
+describe('where the cards lie', () => {
+  it('is as it always was until somebody picks another place, and every place is free', () => {
+    for (const d of [...STARTERS, ...cleanDesigns([{ ...PACKS.tavern, piles: 'ceiling' }])]) expect(d.piles).toBe('pair');
+    for (const id of SPREADS) {
+      expect(cleanDesigns([{ ...STARTERS[0], piles: id }])[0]!.piles).toBe(id);
+      expect(gateOf('piles', id)).toBeUndefined();
+    }
+  });
+  it('stays when a pack is put on: it is a habit of the player, not a costume', () => {
+    expect(changes({ ...STARTERS[0]!, piles: 'farRight' }, PACKS.rain)).not.toContain('piles');
   });
 });
 
@@ -54,9 +90,10 @@ describe('locked layers', () => {
 
   it('shows a free look in place of whatever is locked, layer by layer', () => {
     const owned = [gateOf('skin', 'manga')!.key];
-    const worn = wearable(PACKS.sakura, { ...newcomer, owned });
-    expect(worn).toEqual({ ...PACKS.solar, skin: 'manga' });
-    expect(wearable(PACKS.sakura, { ...newcomer, sandbox: true })).toEqual(PACKS.sakura);
+    const sakura: Design = { ...PACKS.sakura, world: 'plain', piles: 'pair' };
+    const worn = wearable(sakura, { ...newcomer, owned });
+    expect(worn).toEqual({ ...STARTERS[0], skin: 'manga' });
+    expect(wearable(sakura, { ...newcomer, sandbox: true })).toEqual(sakura);
   });
 
   it('keeps everything free that was free before', () => {

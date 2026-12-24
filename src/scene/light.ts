@@ -1,4 +1,7 @@
-import { CustomBlending, DoubleSide, OneFactor, OneMinusSrcAlphaFactor } from 'three';
+import { CustomBlending, DoubleSide, OneFactor, OneMinusSrcAlphaFactor, Vector3 } from 'three';
+
+/** How fast the arrows on the table go round, in radians a second. */
+export const PACE = 0.55;
 
 /**
  * Numbers every shader shares by reference. Changing them never rebuilds a material:
@@ -13,6 +16,18 @@ export const light = {
   uFilm: { value: 0 },
   /** How much brighter than white a light is. Only film can hold more than 1. */
   uHdr: { value: 1 },
+  /**
+   * How far the arrows have gone round, in radians: it grows while the game goes clockwise and shrinks while it goes the other
+   * way. Whatever goes round something follows this and not the clock, so the whole place shows whose turn comes next.
+   * Factors on it have no more than three decimals: then nothing jumps when it starts over after hours of play.
+   */
+  uTurn: { value: 0 },
+  /** Which way they go right now: 1, -1, and everything between while they swing round. Fish and birds steer by it. */
+  uHeading: { value: 1 },
+  /** The shape of the table, see outline.ts. */
+  uForm: { value: 0 },
+  /** Where the pointer touches the ground around the table, and how much of a touch it is. */
+  uTouch: { value: new Vector3() },
 };
 
 /** Exposure of the whole scene, the same with and without film. */

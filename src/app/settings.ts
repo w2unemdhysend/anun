@@ -29,6 +29,8 @@ export interface Settings extends Identity {
   /** Stickers that other players uploaded are replaced by a neutral Bluemoji. */
   hideCustom: boolean;
   auto: boolean;
+  /** Snow in the menus during the winter holidays. */
+  festive: boolean;
   /** Glow strength the player chose, 0..1. */
   glow: number;
   /** Light around the cards one can play. It has nothing to do with the glow of the table. */
@@ -57,6 +59,7 @@ const DEFAULTS: Settings = {
   spam: true,
   hideCustom: false,
   auto: true,
+  festive: true,
   glow: 1,
   cardGlow: 'subtle',
   comfort: false,
@@ -107,6 +110,7 @@ function load(): Settings {
       glow: share(raw.glow, DEFAULTS.glow),
       cardGlow: oneOf(raw.cardGlow, HIGHLIGHTS, DEFAULTS.cardGlow),
       comfort: typeof raw.comfort === 'boolean' ? raw.comfort : wantsCalm(),
+      festive: raw.festive !== false,
       game: isGameId(raw.game) ? raw.game : DEFAULTS.game,
       gameRules: cleanAllRules(raw.gameRules ?? { anun: rules }),
       bots: Number.isInteger(raw.bots) ? Math.min(ROOM_SEATS - 1, Math.max(1, raw.bots!)) : DEFAULTS.bots,

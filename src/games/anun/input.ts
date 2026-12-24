@@ -4,6 +4,7 @@ import { sfx } from '../../audio/sfx';
 import type { Arena } from '../../scene/arena';
 import type { Color } from './engine';
 import { lazy, pilot, setLazy } from './lazy';
+import { linger } from './notes';
 import { callAnun, catchThem, chooseColor, draw, isMyTurn, playable, quickPlay, tryPlay } from './play';
 import { hud, prompt } from './state';
 
@@ -21,6 +22,8 @@ export function mountHand(arena: Arena): { key(e: KeyboardEvent): boolean; dispo
   const focus = (i: number): void => {
     if (i === arena.focus) return;
     arena.setFocus(i);
+    // A finger has already chosen its card. A mouse passes over many.
+    linger(i >= 0 ? idAt(i) : -1, grip ? 280 : 650);
     if (i >= 0) sfx.hover();
     canvas.style.cursor = i >= 0 && playable(idAt(i)) ? 'pointer' : 'default';
   };
@@ -84,6 +87,7 @@ export function mountHand(arena: Arena): { key(e: KeyboardEvent): boolean; dispo
   return {
     dispose: () => {
       life.abort();
+      linger(-1, 0);
       present();
       canvas.style.cursor = 'default';
     },

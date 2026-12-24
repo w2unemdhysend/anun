@@ -1,9 +1,9 @@
 /** Suit colours and arena themes. Everything visual that needs a colour reads it from here. */
 
 /** New names go to the end of a list: a card back's place in it is also its place in the card texture. */
-export const SKINS = ['prism', 'bloc', 'noir', 'manga', 'pixel', 'hud', 'tarot', 'pop'] as const;
-export const BACKS = ['ember', 'orbit', 'lattice', 'tide', 'petals', 'signal', 'manga', 'pixel', 'hud', 'tarot', 'pop'] as const;
-export const THEMES = ['arena', 'neon', 'club', 'frost', 'reef', 'foundry', 'sakura', 'arcade', 'tavern', 'orbital', 'rain'] as const;
+export const SKINS = ['prism', 'bloc', 'noir', 'manga', 'pixel', 'hud', 'tarot', 'pop', 'ink', 'ice', 'bolt', 'glow'] as const;
+export const BACKS = ['ember', 'orbit', 'lattice', 'tide', 'petals', 'signal', 'manga', 'pixel', 'hud', 'tarot', 'pop', 'ink', 'ice', 'bolt', 'glow', 'velvet', 'hearth', 'cosmos'] as const;
+export const THEMES = ['arena', 'neon', 'club', 'frost', 'reef', 'foundry', 'sakura', 'arcade', 'tavern', 'orbital', 'rain', 'glade', 'camp', 'raft', 'carpet'] as const;
 export type SkinId = (typeof SKINS)[number];
 export type BackId = (typeof BACKS)[number];
 export type ThemeId = (typeof THEMES)[number];
@@ -33,15 +33,15 @@ export interface Mood {
 
 export interface Theme {
   id: ThemeId;
-  /** Shader pattern: 0 facets, 1 neon grid, 2 club inlay, 3 frosted panes, 4 lacquer, 5 synthwave, 6 planks and runes, 7 glass over space, 8 wet desk. */
-  pattern: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+  /** Shader pattern: 0 facets, 1 neon grid, 2 club inlay, 3 frosted panes, 4 lacquer, 5 synthwave, 6 planks and runes, 7 glass over space, 8 wet desk, 9 picnic blanket, 10 cut trunk, 11 raft, 12 rug. */
+  pattern: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
   idle: Mood;
   suits: readonly [Mood, Mood, Mood, Mood];
   /** Key light tint and how strongly cards mirror in the surface. */
   key: string;
   mirror: number;
   /** What drifts around the table. */
-  air?: 'motes' | 'petals' | 'voxels' | 'embers' | 'stars';
+  air?: 'motes' | 'petals' | 'voxels' | 'embers' | 'stars' | 'fireflies';
 }
 
 export const THEME: Record<ThemeId, Theme> = {
@@ -197,5 +197,61 @@ export const THEME: Record<ThemeId, Theme> = {
     ],
     key: '#ffeedb',
     mirror: 0.66,
+  },
+  glade: {
+    id: 'glade',
+    pattern: 9,
+    idle: { edge: '#7c2a14', mid: '#cf5a2c', hot: '#ee8248', line: '#c8481c' },
+    suits: [
+      { edge: '#6c1016', mid: '#c4242c', hot: '#e6484a', line: '#c01c28' },
+      { edge: '#102a6c', mid: '#2458b8', hot: '#4a86e0', line: '#1c50c0' },
+      { edge: '#14501c', mid: '#2c8c3c', hot: '#56b45c', line: '#1c7c2c' },
+      { edge: '#7c5404', mid: '#dca018', hot: '#f6c840', line: '#b87c00' },
+    ],
+    key: '#fff2cc',
+    mirror: 0.1,
+    air: 'motes',
+  },
+  camp: {
+    id: 'camp',
+    pattern: 10,
+    idle: { edge: '#120a06', mid: '#5c3a20', hot: '#d08a44', line: '#ffb858' },
+    suits: [
+      { edge: '#140606', mid: '#6a2c1c', hot: '#d85a34', line: '#ff7c54' },
+      { edge: '#080c16', mid: '#38465e', hot: '#6a94c8', line: '#84c0ff' },
+      { edge: '#081006', mid: '#40502c', hot: '#84a84c', line: '#a8ec70' },
+      { edge: '#141006', mid: '#6a5420', hot: '#dcb040', line: '#ffe068' },
+    ],
+    key: '#ffd0a0',
+    mirror: 0.2,
+    air: 'fireflies',
+  },
+  raft: {
+    id: 'raft',
+    pattern: 11,
+    idle: { edge: '#24140e', mid: '#7a4c30', hot: '#e89a5c', line: '#ffc88c' },
+    suits: [
+      { edge: '#240e0c', mid: '#8a3c2c', hot: '#f07858', line: '#ff9c80' },
+      { edge: '#0e1624', mid: '#3c5474', hot: '#74a4d4', line: '#a0d0ff' },
+      { edge: '#101c10', mid: '#48663c', hot: '#94bc6c', line: '#bcf090' },
+      { edge: '#241a0a', mid: '#8a6a2c', hot: '#f0c45c', line: '#ffe48c' },
+    ],
+    key: '#ffd8b4',
+    mirror: 0.3,
+    air: 'motes',
+  },
+  carpet: {
+    id: 'carpet',
+    pattern: 12,
+    idle: { edge: '#1c0a30', mid: '#5c1c74', hot: '#b8449c', line: '#ffce74' },
+    suits: [
+      { edge: '#2a0612', mid: '#8a1428', hot: '#d83c44', line: '#ffa080' },
+      { edge: '#080e34', mid: '#1c3890', hot: '#4478dc', line: '#9ccaff' },
+      { edge: '#04200f', mid: '#14643a', hot: '#40a860', line: '#aef2a0' },
+      { edge: '#2a1a04', mid: '#94640c', hot: '#e0ac34', line: '#ffe88c' },
+    ],
+    key: '#e4dcff',
+    mirror: 0.1,
+    air: 'motes',
   },
 };

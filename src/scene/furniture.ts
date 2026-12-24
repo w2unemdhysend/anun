@@ -21,6 +21,7 @@ import {
 import type { Plan } from '../perf/tiers';
 import type { Board, Finish } from './boards';
 import { light } from './light';
+import { OUTLINE, reach, type Form } from './outline';
 import { toneOf } from './synth';
 import type { Shelf } from './textures';
 import { soak } from './wet';
@@ -30,18 +31,35 @@ import { soak } from './wet';
 export interface Oval {
   x: number;
   z: number;
+  /** Which shape stands around that oval. Without one it is the oval itself. */
+  form?: Form;
+}
+
+/** A point of the edge, which way is straight out of it there, and how much farther out a corner has to go to stay as far away as its sides. */
+function edgeAt({ x, z, form = 'oval' }: Oval, a: number): [x: number, z: number, nx: number, nz: number, k: number] {
+  const at = (t: number): [number, number] => {
+    const k = reach(form, t);
+    return [Math.cos(t) * k * x, Math.sin(t) * k * z];
+  };
+  const [p, q, r] = [at(a - 0.004), at(a), at(a + 0.004)];
+  const side = (u: readonly number[], v: readonly number[]): [number, number] => {
+    const l = Math.hypot(v[0]! - u[0]!, v[1]! - u[1]!);
+    return [(v[1]! - u[1]!) / l, -(v[0]! - u[0]!) / l];
+  };
+  const [m, n] = [side(p, q), side(q, r)];
+  const l = Math.hypot(m[0] + n[0], m[1] + n[1]);
+  const [nx, nz] = [(m[0] + n[0]) / l, (m[1] + n[1]) / l];
+  return [q[0], q[1], nx, nz, 1 / Math.max(0.8, nx * m[0] + nz * m[1])];
 }
 
 /** A cross-section: how far outside the edge of the table, how high. */
 type Profile = readonly (readonly [off: number, high: number])[];
 
-/** Runs a cross-section around the oval, or along a few short arcs of it. Neighbouring faces that nearly line up are smoothed. */
-function sweep(profile: Profile, oval: Oval, parts: number, tile: number, arcs?: readonly (readonly [number, number])[]): BufferGeometry {
-  const at = (a: number): [number, number, number, number] => {
-    const [c, s] = [Math.cos(a), Math.sin(a)];
-    const l = Math.hypot(c * oval.z, s * oval.x);
-    return [c * oval.x, s * oval.z, (c * oval.z) / l, (s * oval.x) / l];
-  };
+/**
+ * Runs a cross-section around the table, or along a few short arcs of its edge. Neighbouring faces that nearly line up are
+ * smoothed. `gnarl` moves points in and out, for what has grown and was not made.
+ */
+function sweep(profile: Profile, oval: Oval, parts: number, tile: number, arcs?: readonly (readonly [number, number])[], gnarl?: (turn: number, off: number, high: number) => number): BufferGeometry {
   const faces = profile.slice(1).map(([o, h], i) => {
     const [p, q] = profile[i]!;
     const l = Math.hypot(o - p, h - q) || 1;
@@ -65,14 +83,15 @@ function sweep(profile: Profile, oval: Oval, parts: number, tile: number, arcs?:
   for (const [from, to] of arcs ?? [[0, Math.PI * 2]]) {
     const n = arcs ? 3 : parts;
     let run = 0;
-    const steps = Array.from({ length: n + 1 }, (_, i) => at(from + ((to - from) * i) / n));
+    const steps = Array.from({ length: n + 1 }, (_, i) => edgeAt(oval, from + ((to - from) * i) / n));
     const dist = steps.map((s, i) => (run += i ? Math.hypot(s[0] - steps[i - 1]![0], s[1] - steps[i - 1]![1]) : 0));
     // A whole number of pictures around the table, so the last one meets the first.
     const k = arcs ? 1 / tile : Math.max(1, Math.round(run / tile)) / run;
     const base = pos!.length / 3;
-    steps.forEach(([x, z, nx, nz], i) => {
+    steps.forEach(([x, z, nx, nz, corner], i) => {
       for (const r of rows) {
-        pos!.push(x + nx * r.off, r.high, z + nz * r.off);
+        const out = (r.off + (gnarl ? gnarl(i / n, r.off, r.high) : 0)) * corner;
+        pos!.push(x + nx * out, r.high, z + nz * out);
         nor!.push(nx * r.n[0], r.n[1], nz * r.n[0]);
         uv!.push(dist[i]! * k, r.v / tile);
       }
@@ -93,9 +112,15 @@ function sweep(profile: Profile, oval: Oval, parts: number, tile: number, arcs?:
   return g;
 }
 
+const TURN = Math.PI * 2;
+
 const arch = (from: number, wide: number, base: number, high: number, n: number): Profile => Array.from({ length: n + 1 }, (_, i) => [from + (wide * (1 - Math.cos((i / n) * Math.PI))) / 2, base + high * Math.sin((i / n) * Math.PI) ** 0.85] as const);
 
 function railProfile({ shape, wide: w, high: h }: Board['rail'], fine: boolean): Profile {
+  // The hem of a cloth that lies on the ground, folded over once.
+  if (shape === 'hem') return [[-0.02, -0.01], [0.015, h * 0.8], [0.06, h], [w - 0.08, h * 0.94], [w - 0.015, h * 0.5], [w, -0.02], [w, -0.18]];
+  // Bark: a dark lip where the saw went through, then ridges down to the roots.
+  if (shape === 'bark') return [[-0.03, -0.02], [0.02, h * 0.5], [w * 0.3, h], [w * 0.72, h * 0.72], [w, -0.05], [w + 0.03, -0.4]];
   if (shape === 'bolster') return [...arch(-0.03, w + 0.03, -0.01, h, fine ? 14 : 5), [w - 0.03, -0.3]];
   if (shape === 'slab') return [[-0.02, -0.02], [-0.02, h * 0.72], [0.012, h * 0.92], [0.05, h], [w - 0.06, h], [w - 0.015, h * 0.9], [w, h * 0.66], [w, -0.26]];
   return [[-0.02, -0.02], [-0.02, h * 0.34], [0.09, h * 0.9], [0.13, h], [w - 0.17, h], [w - 0.12, h * 0.95], [w, h * 0.4], [w, -0.34]];
@@ -112,9 +137,8 @@ function around(profile: Profile, by: number): Profile {
 
 /** Where a point of the rail's top is, for things that sit on it. */
 export function onRail(oval: Oval, a: number, off: number): [number, number] {
-  const [c, s] = [Math.cos(a), Math.sin(a)];
-  const l = Math.hypot(c * oval.z, s * oval.x);
-  return [c * oval.x + ((c * oval.z) / l) * off, s * oval.z + ((s * oval.x) / l) * off];
+  const [x, z, nx, nz, corner] = edgeAt(oval, a);
+  return [x + nx * off * corner, z + nz * off * corner];
 }
 
 export interface Kit {
@@ -182,7 +206,8 @@ export function lit(color: { value: Color }, power: number, dull = 0.22): Shader
 /** The ground: material of the board, dark towards the edges of the picture and under the table. */
 function ground(board: Board, kit: Kit): Mesh | null {
   const f = board.floor;
-  if (!f) return null;
+  // Grass and water are files of their own, see meadow.ts and lake.ts.
+  if (!f || f.art === 'grass' || f.art === 'lake') return null;
   const g = new CircleGeometry(34, 48);
   g.rotateX(-Math.PI / 2);
   const p = g.getAttribute('position');
@@ -193,13 +218,13 @@ function ground(board: Board, kit: Kit): Mesh | null {
   const before = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => {
     before.call(m, s, r);
-    Object.assign(s.uniforms, { uHaze: { value: new Color(board.haze) }, uExtent: kit.uniforms.uExtent, uFlow: kit.uniforms.uFlow, bLine: kit.uniforms.bLine }, { uGlowK: light.uGlowK, uHdr: light.uHdr });
+    Object.assign(s.uniforms, { uHaze: { value: new Color(board.haze) }, uExtent: kit.uniforms.uExtent, uFlow: kit.uniforms.uFlow, bLine: kit.uniforms.bLine }, { uGlowK: light.uGlowK, uHdr: light.uHdr, uForm: light.uForm });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position.xz;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vAt; uniform vec2 uExtent; uniform vec3 bLine, uHaze; uniform float uFlow, uGlowK, uHdr;')
+      .replace('#include <common>', `#include <common>\nvarying vec2 vAt; uniform vec2 uExtent; uniform vec3 bLine, uHaze; uniform float uFlow, uGlowK, uHdr;\n${OUTLINE}`)
       .replace(
         '#include <opaque_fragment>',
-        `float away = length(vAt / (uExtent + vec2(0.7)));
+        `float away = rimOf(vAt / (uExtent + vec2(0.7)));
         float pool = exp(-pow(max(away - 1.0, 0.0) * ${wetGround ? 0.62 : 1.05}, 1.5)) * (0.12 + 0.88 * smoothstep(0.72, ${wetGround ? 1.12 : 1.3}, away));
         // The floor itself goes on into the dark behind the table and never ends in plain black.
         outgoingLight *= max(pool, 0.1);
@@ -257,11 +282,13 @@ export function sconces(board: Board, oval: Oval, kit: Kit, n: number): { parts:
 }
 
 /** Builds everything for one size of table. The caller disposes of the group with `clear`. */
-export function furniture(board: Board, oval: Oval, kit: Kit): Group {
+export function furniture(board: Board, size: Oval, kit: Kit): Group {
   const { plan, uniforms } = kit;
+  const oval: Oval = { ...size, form: board.form };
   const group = new Group();
   const fine = plan.detail > 0;
-  const round = plan.detail > 1 ? 144 : fine ? 72 : 40;
+  // A multiple of 16, so that every corner of an octagon gets a point of its own.
+  const round = plan.detail > 1 ? 144 : fine ? 80 : 48;
   const { rail, trim } = board;
   const [w, h] = [rail.wide, rail.high];
   const shadows = plan.shadow > 0;
@@ -273,16 +300,26 @@ export function furniture(board: Board, oval: Oval, kit: Kit): Group {
     return mesh;
   };
   const outline = railProfile(rail, plan.detail > 1);
-  add(sweep(outline, oval, round, rail.tile), finish(rail, kit), true);
+  const grown = rail.shape === 'bark';
+  const ridges = (turn: number, off: number, high: number): number => (off < 0.1 ? 0 : 0.045 * Math.sin(turn * TURN * 23 + high) + 0.035 * Math.sin(turn * TURN * 41 + 1.7) + 0.02 * Math.sin(turn * TURN * 67 + off * 9));
+  add(sweep(outline, oval, round, rail.tile, undefined, grown && fine ? ridges : undefined), finish(rail, kit), true);
+  if (grown) {
+    // The trunk goes on down and spreads into its roots.
+    const drop = board.floor?.drop ?? 1.4;
+    const foot = (turn: number, off: number, high: number): number => ridges(turn, off, high) + Math.max(0, off - w - 0.1) * 0.9 * Math.sin(turn * TURN * 7 + 0.6);
+    add(sweep([[w, -0.04], [w + 0.04, -0.4], [w + 0.1, -drop * 0.6], [w + 0.32, -drop * 0.86], [w + 0.75, -drop - 0.05]], oval, round, rail.tile, undefined, fine ? foot : undefined), finish(rail, kit), true);
+  }
+  // What lies on the ground or has grown there has no metal on it, and nothing underneath.
+  const made = rail.shape !== 'hem' && !grown;
   const gold = trim.set && plan.tex ? finish({ set: trim.set, tile: 1, tint: trim.color, gain: 1.2, rough: trim.rough - 0.3, env: 1.3 }, kit) : metal(trim.color, trim.rough, kit);
   // Two rings of metal: a bead where the cloth meets the rail, and a band under its outer edge.
-  add(sweep(arch(-0.085, 0.085, -0.004, 0.05, fine ? 6 : 3), oval, round, 1), gold);
-  if (fine) {
+  if (made) add(sweep(arch(-0.085, 0.085, -0.004, 0.05, fine ? 6 : 3), oval, round, 1), gold);
+  if (fine && made) {
     const out = board.rail.shape === 'bolster' ? w - 0.05 : w - 0.005;
     add(sweep([[out - 0.02, 0.02], [out + 0.05, 0.005], [out + 0.05, -0.07], [out - 0.02, -0.09]], oval, round, 1), gold);
     const body = finish({ ...rail, tint: '#5a5656', gain: 0.8, coat: 0 }, kit);
     add(sweep([[w - 0.02, -0.1], [w - 0.08, -0.42], [w * 0.2, -0.86], [-1.1, -1.12], [-Math.min(oval.x, oval.z) + 0.9, -1.2]], oval, Math.round(round / 2), 1.4), body);
-    if (board.floor) {
+    if (board.floor && board.floor.art !== 'lake') {
       const drop = board.floor.drop;
       const post = new CylinderGeometry(1.1, 1.7, Math.max(0.3, drop - 1.1), 20);
       add(post, body).position.y = -1.1 - (drop - 1.1) / 2;

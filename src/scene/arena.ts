@@ -26,7 +26,7 @@ import {
   ZeroFactor,
   type Texture,
 } from 'three';
-import { faceIndex } from '../games/anun/engine';
+import { DRAW2, faceIndex, FACE_WILD } from '../games/anun/engine';
 import { FrameGate } from '../perf/pace';
 import { pixelRatio, type Plan } from '../perf/tiers';
 import { BOARD, picturesOf, setsOf, SHARED, type Finish } from './boards';
@@ -34,17 +34,22 @@ import { backCell, drawAtlas } from './cardArt';
 import { fontsReady } from './cardInk';
 import { atlasTexture, Card3D, CardLayer, cardMaterial, cardUniforms, THICK, type CardMaterial, type Flight } from './cardMesh';
 import { Diorama } from './diorama';
+import { FORM_ID } from './outline';
 import { Callout, ContactShade, Particles, TurnRing } from './effects';
+import { Emblem, type Token } from './emblem';
 import { hold, sliceOf, splayOf } from './fan';
 import { Film } from './film';
 import { HandLight, handUniforms, sceneLight } from './handLight';
 import type { Highlight } from './highlight';
+import { gesture, ponder, touchOf, type GestureId, type Pose } from './gesture';
 import { CARD_H, CARD_W, NO_INSET, pickHand, planHand, solveLayout, type HandPlan, type HandSlot, type Inset, type TableLayout } from './layout';
 import { COVER, EXPOSURE, HDR, light } from './light';
 import { SUITS, THEME, type BackId, type SkinId, type ThemeId } from './palette';
 import { Rain } from './rain';
 import { MOODS, Reaction, type Mood } from './reaction';
+import { BEFORE, Comet, HEAD } from './rim';
 import { Rig } from './rig';
+import { dressed, Scenery } from './scenery';
 import { showOf, type Show } from './show';
 import { Signature } from './signature';
 import { buildRoom, cardRoom, skyNow, skyOf } from './studio';
@@ -53,14 +58,17 @@ import { Shelf } from './textures';
 import { Trails } from './trails';
 import { Vfx, type Moment } from './vfx';
 import { World } from './worlds';
+import { placePiles, type SpreadId } from './piles';
 import { freeSpots } from './yard';
-import type { VfxId } from '../profile/design';
+import type { VfxId, WorldId } from '../profile/design';
 
 export interface Look {
   theme: ThemeId;
   skin: SkinId;
   symbols: boolean;
   vfx: VfxId;
+  world: WorldId;
+  piles: SpreadId;
 }
 
 /** A part of the window, in CSS pixels. */
@@ -81,7 +89,10 @@ const TILT = new Quaternion();
 const POSE = new Quaternion();
 const BACK = new Quaternion();
 const AXIS = new Vector3();
+const WAY = new Vector3();
 const EYE = new Vector3();
+/** How much the audience likes what happened. */
+const GLAD: Record<Exclude<Moment, 'play'>, number> = { color: 0.6, stack: 0.8, skip: 0.5, reverse: 0.6, call: 1 };
 const CENTRE = new Vector3();
 
 /** Shadow painted over the picture. It leaves the mark of print alone, by which the film knows cards (see cardMesh.ts). */
@@ -117,6 +128,8 @@ export interface FlightOptions {
   /** How far a dealt card swings out sideways. */
   bow?: number;
   spin?: number;
+  /** The movement of a hand. Without it the card flies an even arc. */
+  hand?: GestureId;
   side?: Vector3;
   ease?: (u: number) => number;
   /** Colour of the ribbon behind it; false flies without one. */
@@ -135,6 +148,8 @@ const NEAR_STEP = 0.0011;
 const CUP = 0.3;
 /** The own hand leans back a little, like cards somebody really holds. The chosen card stands up straighter. */
 const PITCH = 0.2;
+const TOUCH = new Vector3();
+
 /** How far the hand turns after the pointer. */
 const SWING = 0.045;
 
@@ -153,9 +168,12 @@ export class Arena {
   private readonly baseCam = new PerspectiveCamera();
   private readonly rig = new Rig(this.scene);
   private readonly diorama = new Diorama(this.scene);
+  private readonly scenery = new Scenery(this.scene);
   private readonly shelf = new Shelf();
   private readonly trails = new Trails();
   private readonly signature = new Signature(this.scene);
+  private readonly emblem = new Emblem();
+  private readonly comet = new Comet();
   private film: Film | null = null;
   private readonly tableCards: CardLayer;
   private readonly handCards: CardLayer;
@@ -195,11 +213,22 @@ export class Arena {
   private backs: number[] = [54];
   private readonly recycled: Card3D[] = [];
 
+  /** Seats whose cards are grey right now, each with the mark of whoever greyed them last. */
+  private readonly stunned = new Map<number, object>();
+  /** What the own hand was told to stand out, for when it is itself again. */
+  private marked: { playable: ReadonlySet<number>; dimRest: boolean } = { playable: new Set(), dimRest: false };
+  /** The own hand is held together as one packet. */
+  private closed = false;
+
   focus = -1;
   selected = -1;
   timeScale = 1;
   menu = true;
-  private look: Look = { theme: 'arena', skin: 'prism', symbols: false, vfx: 'shockwave' };
+  private look: Look = { theme: 'arena', skin: 'prism', symbols: false, vfx: 'shockwave', world: 'plain', piles: 'pair' };
+  /** The table before the player's own wish where the cards should lie. */
+  private plainLayout!: TableLayout;
+  /** The camera that layout was made for. Under a window onto the table the real one looks past the middle. */
+  private readonly plainCam = new PerspectiveCamera();
   private view: View | null = null;
   /** The window in CSS pixels, and layout pixels per one of those: the layout may cover only a part of it. */
   private screen = { w: 1, h: 1, k: 1 };
@@ -211,6 +240,10 @@ export class Arena {
   private dangerTo = 0;
   private pointer = { x: 0, y: 0, sx: 0, sy: 0 };
   private time = 0;
+  /** Counts what hands have done, so that no movement repeats another. */
+  private moves = 0;
+  /** The rival whose turn it is. */
+  private thinker = -1;
   private last = 0;
   private seats = 3;
   private plan: Plan | null = null;
@@ -254,7 +287,7 @@ export class Arena {
     this.particles.mesh.layers.enable(MIRROR_LAYER);
     this.trails.mesh.layers.enable(MIRROR_LAYER);
     this.scene.add(this.surface.mesh, this.ring.mesh, this.tableCards.mesh, this.handCards.mesh, this.halo, this.handShade, this.handGround);
-    this.scene.add(this.contact.mesh, this.particles.mesh, this.trails.mesh, this.callout.group);
+    this.scene.add(this.contact.mesh, this.particles.mesh, this.trails.mesh, this.callout.group, this.emblem.group, this.comet.mesh);
     this.reaction = new Reaction(this.scene, this.renderer);
     // three.js rebuilds its own state after a lost context, and it listens first. What was only ever on the GPU is up to us.
     canvas.addEventListener('webglcontextlost', () => {
@@ -379,8 +412,10 @@ export class Arena {
 
   setLook(look: Look): void {
     const repaint = look.skin !== this.look.skin || look.symbols !== this.look.symbols || !cardUniforms.uAtlas.value;
+    const moved = look.piles !== this.look.piles && !!this.layout;
     this.look = { ...look };
     this.furnish();
+    if (moved) this.movePiles();
     if (repaint) void this.paintCards();
   }
 
@@ -389,10 +424,12 @@ export class Arena {
    * room it reflects and its lamps. Every part keeps what still fits, and what is replaced leaves the GPU at once.
    */
   private furnish(): void {
-    const { plan, look } = this;
+    const { look } = this;
+    const plan = this.plan && dressed(this.plan, look.world);
     if (!plan || !this.layout || this.lost) return;
     const board = BOARD[look.theme];
     const theme = THEME[look.theme];
+    light.uForm.value = FORM_ID[board.form ?? 'oval'];
     const { shelf } = this;
     shelf.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
     const pictures = plan.tex ? [...SHARED, ...picturesOf(board), ...(plan.coat ? (['linen', 'foil'] as const) : [])] : [];
@@ -401,20 +438,22 @@ export class Arena {
     const set = (f: Finish) => shelf.set(f.set, plan.tex);
     const inlay = has(board.art === 'rune' ? 'rune' : 'circuit');
     this.surface.setTheme(theme, plan.detail, plan.tex ? { board, set: set(board.top), mat: board.mat ? set(board.mat) : null, inlay, room } : null, plan.coat);
+    this.scenery.build(look.theme, this.built, plan.scenery, plan.mirror === 'full', board.fog, board.haze);
     this.diorama.build(board, look.theme, this.built, { plan, shelf, room, uniforms: this.surface.uniforms }, this.spots());
     this.rig.setBoard(board, theme.key, this.diorama.lamps);
     const { floor, rail } = board;
     this.rain.set(floor?.art === 'wet' ? { oval: this.built, drop: floor.drop, rail, lamps: this.diorama.lamps, eye: this.baseCam.position, ring: has('ripple') } : null, plan);
     this.relight();
     if (this.held instanceof MeshStandardMaterial) this.held.envMap = room;
-    this.ring.pale = theme.pattern === 3;
+    this.ring.pale = this.comet.pale = theme.pattern === 3;
     this.dark.set(board.fog);
     this.scene.fog = plan.tex ? (this.mist ??= new Fog(0)) : null;
     this.mist?.color.copy(this.dark);
     this.haze();
-    this.world.set(theme.air, plan.shards, has(theme.air === 'petals' ? 'petal' : 'spark'));
+    this.world.set(theme.air, plan.shards, has(theme.air === 'petals' ? 'petal' : 'spark'), plan.scenery > 0);
     this.vfx.set(look.vfx, plan.detail);
     this.signature.set(plan.detail > 0, has('shock'));
+    this.emblem.set(plan.detail > 0);
     this.particles.setSpark(has('spark'));
     cardUniforms.uLinen.value = has('linen');
     cardUniforms.uFoil.value = has('foil');
@@ -496,9 +535,9 @@ export class Arena {
       this.renderer.toneMapping = lacquer ? ACESFilmicToneMapping : NoToneMapping;
       this.renderer.toneMappingExposure = EXPOSURE;
     }
-    if (changed('bloom')) {
+    if (changed('bloom', 'smooth', 'detail')) {
       this.film?.dispose();
-      this.film = plan.bloom === 'off' ? null : new Film(this.renderer, this.scene, this.camera, plan.bloom === 'half', this.dark);
+      this.film = plan.bloom === 'off' && (plan.smooth === 'basic' || plan.detail < 2) ? null : new Film(this.renderer, this.scene, this.camera, plan.bloom !== 'full', this.dark, plan.smooth !== 'basic');
       light.uFilm.value = this.film ? 1 : 0;
       light.uHdr.value = this.film ? HDR : 1;
     }
@@ -511,8 +550,8 @@ export class Arena {
     if (changed('particles')) this.particles.setRoom(plan.particles);
     if (changed('cell')) void this.paintCards();
     if (changed('mirror')) this.surface.setMirror(plan.mirror);
-    if (changed('shards', 'detail', 'tex', 'coat', 'props', 'shadow', 'mirror')) this.furnish();
-    if (changed('scale', 'mirror', 'bloom')) this.sizeCanvas();
+    if (changed('shards', 'detail', 'tex', 'coat', 'props', 'scenery', 'shadow', 'mirror')) this.furnish();
+    if (changed('scale', 'mirror', 'bloom', 'smooth', 'detail')) this.sizeCanvas();
     if (changed('fan')) this.hands.forEach((_, i) => this.arrange(i));
     this.gate.reset();
   }
@@ -551,7 +590,8 @@ export class Arena {
 
   /** Canvas pixels per CSS pixel under the current plan. */
   get pixelRatio(): number {
-    return pixelRatio(this.plan?.scale ?? 1) * this.share;
+    const { w, h } = this.screen;
+    return pixelRatio(this.plan?.scale ?? 1, this.plan?.smooth, w * h) * this.share;
   }
 
   private sizeCanvas(): void {
@@ -575,7 +615,9 @@ export class Arena {
     const [W, H] = this.view ? [v.w * k, v.h * k] : [Math.max(280, w), Math.max(240, h)];
     this.screen = { w: this.view ? w : W, h: this.view ? h : H, k };
     this.baseCam.clearViewOffset();
-    this.layout = solveLayout(this.baseCam, W, H, Math.max(1, this.seats - 1), this.view ? NO_INSET : this.inset());
+    this.plainLayout = solveLayout(this.baseCam, W, H, Math.max(1, this.seats - 1), this.view ? NO_INSET : this.inset());
+    this.plainCam.copy(this.baseCam);
+    this.layout = placePiles(this.plainLayout, this.look.piles, this.plainCam);
     // The ends of the fan hang low. In a game they run off the screen; under a window onto the table there are buttons.
     if (this.view) this.layout.hand.bottom -= Math.round(this.layout.hand.cardH * 0.17);
     // The table is centred in its part of the window and simply carries on behind whatever covers the rest.
@@ -601,7 +643,10 @@ export class Arena {
     const { built } = this;
     this.want = { x, z };
     if (this.diorama.empty) this.built = this.want;
-    else this.diorama.stretch(x / built.x, z / built.z);
+    else {
+      this.diorama.stretch(x / built.x, z / built.z);
+      this.scenery.stretch(x / built.x, z / built.z);
+    }
     const fits = Math.abs(built.x - x) + Math.abs(built.z - z) < 0.01 && this.diorama.fits(this.spots());
     this.restless = fits ? 0 : REST;
   }
@@ -643,6 +688,7 @@ export class Arena {
     c.glow = c.dim = c.occ = c.flash = c.bend = c.tGlow = c.tDim = c.tOcc = c.splay = 0;
     c.k = 13;
     c.thin = 1;
+    c.dye = -1;
     c.local = c.spare = false;
     c.flight = null;
     return c;
@@ -672,6 +718,9 @@ export class Arena {
     this.tweens.forEach((t) => t.done());
     this.tweens = [];
     this.reaction.stop();
+    this.emblem.clear();
+    this.stunned.clear();
+    this.closed = false;
     this.focus = this.selected = -1;
     this.menu = false;
     this.danger = this.dangerTo = 0;
@@ -684,13 +733,44 @@ export class Arena {
 
   private pileSlot(c: Card3D, i: number): void {
     const jitter = Math.sin(i * 91.7) * 0.5 + Math.sin(i * 13.3) * 0.5;
-    const { drawPos, portrait } = this.layout;
-    c.tp.set(drawPos.x + jitter * 0.022, (i + 0.5) * this.pileGap() + 0.004, drawPos.z + Math.sin(i * 47.1) * 0.018);
-    const twist = (this.layout.seats.length > 7 || portrait ? 0.12 : 0.62) + jitter * 0.045;
-    c.tq.setFromAxisAngle(Y, twist).multiply(FACE_DOWN);
+    const { drawPos, drawTwist } = this.layout;
+    // A table without a deck still counts its cards. They are out of sight under the first one that was played.
+    const { away } = this;
+    c.tp.set(drawPos.x + jitter * 0.022, away ? 0.002 : (i + 0.5) * this.pileGap() + 0.004, drawPos.z + Math.sin(i * 47.1) * 0.018);
+    c.tq.setFromAxisAngle(Y, drawTwist + jitter * 0.045).multiply(FACE_DOWN);
     c.ts = 1;
     c.thin = this.pileGap() / THICK;
     c.tOcc = 0;
+    c.spare = away;
+  }
+
+  /** The player wants no deck on the table. For the deal there is one all the same, or the cards would come from nowhere. */
+  private get away(): boolean {
+    return !this.layout.deck && this.discard.length > 0;
+  }
+
+  /** The deck sinks under the played cards, and only then it is gone. */
+  private tuck(): void {
+    this.pile.forEach((c, i) => {
+      this.pileSlot(c, i);
+      c.spare = false;
+    });
+    void this.wait(0.4).then(() => this.pile.forEach((c) => (c.spare = this.away)));
+  }
+
+  /** The player has picked another place for the piles: the deck is lifted over there in one piece, the played cards slide. */
+  private movePiles(): void {
+    const { deck } = this.layout;
+    this.layout = placePiles(this.plainLayout, this.look.piles, this.plainCam);
+    this.discard.forEach((c, i) => this.discardSlot(c, i));
+    if (!this.layout.deck) this.tuck();
+    else {
+      this.pile.forEach((c, i) => {
+        this.pileSlot(c, i);
+        if (!c.flight) void this.fly(c, { dur: 0.5, arc: deck ? 0.9 : 0.5, trail: false });
+      });
+    }
+    this.onLayout(this.layout);
   }
 
   private discardSlot(c: Card3D, i: number): void {
@@ -761,12 +841,13 @@ export class Arena {
       c.ts = spot.scale;
       c.thin = 1;
       c.back = this.backs[seat] ?? 54;
+      c.k = 13;
       // Shadow on the part next to the overlapping neighbour (mirrored: we look at the back).
       const last = front === n - 1 || !!hand[way < 0 ? i - 1 : i + 1]?.flight;
       c.tOcc = last ? 0 : way < 0 ? -Math.max(0.02, 1 - apart) : Math.min(0.99, apart);
       c.splay = last ? 0 : splay;
       c.tGlow = 0;
-      c.tDim = 0;
+      c.tDim = this.stunned.has(seat) ? 2 : 0;
     });
   }
 
@@ -813,12 +894,17 @@ export class Arena {
     const fr = f >= 0 ? plan.slots[f]?.row : undefined;
     // Cards that can be played stand out by a few pixels on any screen.
     const raise = Math.max(8, Math.min(12, plan.cardH * 0.065));
+    const mid = plan.slots[(hand.length - 1) >> 1];
     hand.forEach((c, i) => {
       const slot = plan.slots[i]!;
       let { x, y, angle } = slot;
       let grow = 1;
       let pitch = PITCH;
       let near = this.nearOf(i);
+      if (this.closed) {
+        ({ x, y } = mid!);
+        angle = (i - (hand.length - 1) / 2) * 0.012;
+      }
       // Along the card's own spoke of the fan, away from the grip.
       const rise = (by: number): void => {
         x -= Math.sin(slot.angle) * by;
@@ -915,18 +1001,34 @@ export class Arena {
 
   /** Marks playable cards: lit and slightly raised; the rest are dimmed when `dimRest`. */
   mark(playable: ReadonlySet<number>, dimRest: boolean): void {
+    this.marked = { playable, dimRest };
+    const stunned = this.stunned.has(0);
     this.hands[0]!.forEach((c) => {
-      c.tGlow = playable.has(c.id) ? 1 : 0;
-      c.tDim = dimRest && !playable.has(c.id) ? 1 : 0;
+      c.tGlow = !stunned && playable.has(c.id) ? 1 : 0;
+      c.tDim = stunned ? 2 : dimRest && !playable.has(c.id) ? 1 : 0;
     });
     this.arrange(0);
+  }
+
+  /** The hand of somebody who misses a turn goes grey for a moment. */
+  numb(seat: number, seconds: number): void {
+    const mark = {};
+    const show = (): void => (seat ? this.arrange(seat) : this.mark(this.marked.playable, this.marked.dimRest));
+    this.stunned.set(seat, mark);
+    show();
+    void this.wait(seconds).then(() => {
+      // Skipped again in the meantime, or the table was cleared.
+      if (this.stunned.get(seat) !== mark) return;
+      this.stunned.delete(seat);
+      show();
+    });
   }
 
   /* ------------------------------------------------------------ flights */
 
   fly(c: Card3D, o: FlightOptions = {}): Promise<void> {
     // Eye-Comfort: same timing, but a low, level glide.
-    if (this.calm) o = { ...o, arc: (o.arc ?? 1.2) * 0.5, spin: 0, ease: ease.inOut };
+    if (this.calm) o = { ...o, arc: (o.arc ?? 1.2) * 0.5, spin: 0, hand: undefined, ease: ease.inOut };
     // The timer guarantees progress even if the card is recycled mid-air by a resync.
     const timeout = this.wait((o.delay ?? 0) + (o.dur ?? 0.45) + 0.2);
     const landed = new Promise<void>((resolve) => {
@@ -940,6 +1042,8 @@ export class Arena {
         arc: o.arc ?? 1.2,
         side: o.side ?? null,
         spin: o.spin ?? 0,
+        hand: o.hand ?? null,
+        touch: touchOf(++this.moves),
         ease: o.ease ?? ease.inOut,
         still: o.still,
         onLand: () => {
@@ -956,6 +1060,20 @@ export class Arena {
   /** A sideways bow for a flight, always to the right of its way. */
   private sweep(from: Vector3, to: Vector3, wide: number): Vector3 {
     return new Vector3().subVectors(to, from).setY(0).cross(Y).normalize().multiplyScalar(wide);
+  }
+
+  /** The way from the deck to a hand: a bow like any other, but where the deck lies at the edge it goes round by the middle of the table. */
+  private outOf(c: Card3D, seat: number, wide: number): Vector3 {
+    const side = this.sweep(c.p, c.tp, wide);
+    if (!seat || Math.hypot(c.p.x, c.p.z) < 1.4) return side;
+    const [x, z] = [c.p.x + c.tp.x, c.p.z + c.tp.z];
+    return x * side.x + z * side.z > 0 ? side.negate() : side;
+  }
+
+  /** A card that has to cross the whole table needs a moment longer than one that goes next door. */
+  private unhurried(c: Card3D, seat: number, dur: number): number {
+    if (!seat) return dur;
+    return dur * Math.min(1.28, Math.max(1, (Math.hypot(c.tp.x - c.p.x, c.tp.z - c.p.z) / 4.2) ** 0.5));
   }
 
   tween(dur: number, fn: (u: number) => void): Promise<void> {
@@ -995,6 +1113,7 @@ export class Arena {
       while (cards.length < want) cards.push(this.spawnAt(seat));
       cards.forEach((c) => (c.id = -1));
     });
+    const { away } = this;
     this.syncLocal(hand);
     const top = discard[discard.length - 1];
     if (top !== undefined && this.discard[this.discard.length - 1]?.id !== top) {
@@ -1006,6 +1125,7 @@ export class Arena {
         return c;
       });
     }
+    if (away !== this.away) this.pile.forEach((c, i) => this.pileSlot(c, i));
     this.hands.forEach((_, i) => this.arrange(i));
   }
 
@@ -1038,6 +1158,32 @@ export class Arena {
     this.arrange(0);
   }
 
+  /** The own hand closes, is put in order while nobody can look, and opens again. */
+  async gather(ids: number[], seconds: number): Promise<void> {
+    const { hands } = this;
+    this.closed = true;
+    this.arrange(0);
+    await this.wait(seconds * 0.45);
+    // The table was cleared, or the hands have moved on.
+    if (this.hands !== hands) return;
+    this.syncLocal(ids);
+    this.closed = false;
+    this.arrange(0);
+    await this.wait(seconds * 0.55);
+  }
+
+  /** A ripple runs up through the pile: the cards are about to be dealt. */
+  riffle(seconds: number): Promise<void> {
+    const { pile } = this;
+    const high = this.calm ? 0.1 : 0.32;
+    return this.tween(seconds, (u) => {
+      pile.forEach((c, i) => {
+        const up = i / pile.length;
+        c.p.y = c.tp.y + Math.sin(Math.PI * Math.min(1, Math.max(0, u * 1.4 - up * 0.4))) * up * high;
+      });
+    });
+  }
+
   setPile(count: number): void {
     this.pile = [];
     for (let i = 0; i < count; i++) {
@@ -1052,6 +1198,11 @@ export class Arena {
   /** Takes the top card of the pile and sends it to a hand. */
   drawTo(seat: number, id: number, o: FlightOptions = {}): Promise<void> {
     const c = this.pile.pop() ?? this.spawnPile();
+    if (this.away) {
+      // Nobody can pull it off a deck: it grows out of the middle, over the cards that lie there.
+      c.p.set(this.layout.discardPos.x, this.discard.length * THICK + 0.06, this.layout.discardPos.z);
+      c.s = 0.01;
+    }
     const still = { back: c.back, thin: c.thin };
     c.thin = 1;
     c.id = id;
@@ -1062,12 +1213,12 @@ export class Arena {
     c.back = this.backs[seat] ?? 54;
     this.arrange(seat);
     const landing = this.fly(c, {
-      dur: 0.42,
-      side: this.sweep(c.p, c.tp, o.bow ?? 0.35),
+      side: this.outOf(c, seat, o.bow ?? 0.35),
       arc: seat === 0 ? 0.6 : 1.3,
-      spin: seat === 0 ? 0 : 0.5,
+      hand: 'pull',
       still,
       ...o,
+      dur: this.unhurried(c, seat, o.dur ?? 0.42),
       onLand: () => {
         if (seat === 0) c.local = true;
         this.stir(seat, 0.6);
@@ -1099,7 +1250,8 @@ export class Arena {
   /** Throws a card from a hand onto the discard pile. */
   throwCard(seat: number, id: number, o: FlightOptions = {}): Promise<void> {
     const hand = this.hands[seat]!;
-    let at = seat === 0 ? hand.findIndex((c) => c.id === id) : Math.floor(hand.length / 2);
+    // A rival plays the card it was toying with, or any other: nobody sees which one it is.
+    let at = seat === 0 ? hand.findIndex((c) => c.id === id) : ponder(this.time, seat, hand.length).card;
     if (at < 0) at = hand.length - 1;
     const c = hand.splice(at, 1)[0] ?? this.spawnAt(seat);
     if (seat === 0) this.focus = this.selected = -1;
@@ -1108,7 +1260,11 @@ export class Arena {
     c.q.copy(c.aq);
     this.stir(seat, 1);
     this.arrange(seat);
-    return this.land(c, id, { spin: seat === 0 ? 0 : 1, side: this.sweep(c.p, this.layout.discardPos, 0.55), ...o });
+    // The gap closes from both sides, the nearest cards first.
+    hand.forEach((d, i) => (d.k -= Math.min(8, Math.abs(i + 0.5 - at) * 1.3)));
+    // Cards that hurt are brought down hard, the others are tossed.
+    const face = faceIndex(id);
+    return this.land(c, id, { hand: face >= 52 || face % 13 === DRAW2 ? 'slap' : 'toss', side: this.sweep(c.p, this.layout.discardPos, 0.55), ...o });
   }
 
   /** Any loose card onto the discard pile. */
@@ -1117,6 +1273,7 @@ export class Arena {
     c.id = id;
     c.face = faceIndex(id);
     c.tGlow = c.tDim = c.glow = c.dim = c.tOcc = c.occ = 0;
+    c.dye = -1;
     this.discard.push(c);
     this.discard.forEach((d, i) => {
       // Sink older cards instead of growing the heap forever.
@@ -1144,7 +1301,10 @@ export class Arena {
   openCard(id: number): Promise<void> {
     const c = this.pile.pop() ?? this.spawnPile();
     c.thin = 1;
-    return this.land(c, id, { dur: 0.62, arc: 1.7, ease: ease.inOut });
+    const first = !this.layout.deck && !this.discard.length;
+    const landing = this.land(c, id, { dur: 0.62, arc: 1.7, ease: ease.inOut });
+    if (first) this.tuck();
+    return landing;
   }
 
   /** Discards slide back under the pile. */
@@ -1157,7 +1317,7 @@ export class Arena {
       moving.map((c, i) => {
         this.pileSlot(c, i);
         c.thin = 1;
-        return this.fly(c, { delay: i * 0.025, dur: 0.4, arc: 0.9 });
+        return this.fly(c, { delay: i * 0.025, dur: 0.4, arc: this.away ? 0.12 : 0.9 });
       }),
     );
     moving.forEach((c) => {
@@ -1255,6 +1415,7 @@ export class Arena {
 
   /** Winner fountain: loose cards spiral up from the pile. */
   celebrate(): void {
+    this.scenery.cheer(1.8);
     if (this.calm) return;
     const origin = this.layout.discardPos;
     for (let i = 0; i < 34; i++) {
@@ -1301,18 +1462,53 @@ export class Arena {
   }
 
   spotlight(seat: number | null): void {
+    this.thinker = seat ?? -1;
     this.spotPower = seat === null ? 0 : 0.55;
     if (seat !== null) this.spotTo.copy(this.seatPoint(seat, 0));
   }
 
+  /** The sign of the card just played rises out of it. False on the preset that has to do without. */
+  sign(token: Token, suit: number): boolean {
+    return this.emblem.show(token, this.layout.discardPos, suit);
+  }
+
+  /** The sign over the pile flies to a player. False if there is none, and then nothing has to be waited for. */
+  send(token: Token, seat: number, seconds: number): boolean {
+    const size = this.layout.seats[seat - 1]?.scale ?? 0.8;
+    return this.emblem.send(token, this.seatPoint(seat, 0.6), size, seconds);
+  }
+
+  /** The colour wheel of a wild card, as a thing on the table. False on the preset that has to do without. */
+  wheel(suit: number, seconds: number): boolean {
+    return this.emblem.wheel(this.layout.discardPos, suit, seconds);
+  }
+
+  /** The turn goes over: a spark runs along the rim, the way the game runs, from one player to the next. */
+  async pass(from: number, to: number, dir: 1 | -1, color: string): Promise<void> {
+    if (this.calm || from === to) return;
+    const { comet } = this;
+    const end = this.seatPoint(to, 0);
+    comet.start(this.seatPoint(from, 0), end, dir, this.layout.ringR, color);
+    let there = false;
+    await this.tween(0.6, (u) => {
+      comet.at(u);
+      if (there || u < HEAD) return;
+      there = true;
+      this.particles.emit({ at: end.multiplyScalar(BEFORE).setY(0.05), count: 14, colors: [color, '#ffffff'], sprite: 'streak', speed: 2.6, up: 0.6, gravity: 3, size: 0.12, life: 0.4 });
+    });
+  }
+
   recolor(suit: number, power: number): void {
     this.suit = suit < 0 ? null : suit;
+    // A wild card on top shows the colour that was named for it.
+    const top = this.discard[this.discard.length - 1];
+    if (top && top.face >= FACE_WILD) top.dye = suit < 0 ? -1 : suit;
     this.relight();
     this.surface.recolor(suit, this.vfx.wave ? power : power * 0.4, this.layout.discardPos);
   }
 
   /** The player's own effect for a moment of the game. `count` says how big it is on a full particle budget. */
-  effect(moment: Moment, colors: readonly string[], count: number, at = this.layout.discardPos, dir: 1 | -1 = 1): void {
+  effect(moment: Moment, colors: readonly string[], count: number, at = this.layout.discardPos, dir: 1 | -1 = this.ring.way): void {
     this.vfx.play(moment, at, colors, count, dir, this.layout.ringR);
     // A style of the player's own keeps the stage; the shapes that say what happened step back a little.
     const power = this.vfx.wave ? 1 : 0.55;
@@ -1331,7 +1527,18 @@ export class Arena {
       EYE.copy(this.baseCam.position).sub(at).normalize().multiplyScalar(0.55 * size);
       this.signature.skip(EYE.add(at).setY(EYE.y + up), tone, size);
     }
+    // Whoever is around sees it, first those behind it.
+    this.scenery.cheer(moment === 'play' ? (count > 20 ? 0.7 : 0.3) : GLAD[moment], at.x * 1.5);
     this.rig.strike(moment === 'play' ? (count > 20 ? 0.55 : 0.3) : moment === 'color' || moment === 'call' ? 1 : 0.7);
+  }
+
+  /** Somebody in the audience is greeted: they jump, wave and throw a few stars. True if there was anybody. */
+  greet(px: number, py: number): boolean {
+    const r = this.canvas.getBoundingClientRect();
+    const at = this.scenery.poke(((px - r.left) / r.width) * 2 - 1, 1 - ((py - r.top) / r.height) * 2, this.camera);
+    if (!at) return false;
+    if (!this.calm) this.particles.emit({ at, count: 9, colors: SUITS.map((s) => s.light), sprite: 'star', speed: 1.7, up: 0.8, gravity: 2.4, size: 0.1, life: 0.8 });
+    return true;
   }
 
   /** How hard it rains right now, 0..1. */
@@ -1419,16 +1626,19 @@ export class Arena {
       f.t += dt;
       const raw = Math.min(1, f.t / f.dur);
       const u = f.ease(raw);
-      c.p.lerpVectors(f.p0, c.tp, u);
-      const hump = 4 * raw * (1 - raw);
-      c.p.y += f.arc * hump;
-      if (f.side) c.p.addScaledVector(f.side, hump);
-      c.q.slerpQuaternions(f.q0, c.tq, Math.min(1, raw * 1.12));
-      if (f.spin) c.q.premultiply(TILT.setFromAxisAngle(Y, (1 - raw) ** 1.5 * f.spin * Math.PI * raw * 1.6));
-      // It banks into the bow like anything that flies.
-      if (f.side && !this.calm) c.q.premultiply(TILT.setFromAxisAngle(AXIS.subVectors(c.tp, f.p0).setY(0).normalize(), Math.sin(raw * Math.PI) * Math.min(0.5, f.side.length() * 0.6)));
-      c.s = f.s0 + (c.ts - f.s0) * u;
-      c.bend = Math.sin(raw * Math.PI) * 0.55;
+      if (f.hand) this.carry(c, f, gesture(f.hand, raw, f.touch));
+      else {
+        c.p.lerpVectors(f.p0, c.tp, u);
+        const hump = 4 * raw * (1 - raw);
+        c.p.y += f.arc * hump;
+        if (f.side) c.p.addScaledVector(f.side, hump);
+        c.q.slerpQuaternions(f.q0, c.tq, Math.min(1, raw * 1.12));
+        if (f.spin) c.q.premultiply(TILT.setFromAxisAngle(Y, (1 - raw) ** 1.5 * f.spin * Math.PI * raw * 1.6));
+        // It banks into the bow like anything that flies.
+        if (f.side && !this.calm) c.q.premultiply(TILT.setFromAxisAngle(AXIS.subVectors(c.tp, f.p0).setY(0).normalize(), Math.sin(raw * Math.PI) * Math.min(0.5, f.side.length() * 0.6)));
+        c.s = f.s0 + (c.ts - f.s0) * u;
+        c.bend = Math.sin(raw * Math.PI) * 0.55;
+      }
       if (raw >= 1) {
         c.flight = null;
         c.bend = 0;
@@ -1448,6 +1658,23 @@ export class Arena {
     c.flash *= Math.exp(-dt * 9);
     c.at.copy(c.p);
     c.aq.copy(c.q);
+  }
+
+  /** One moment of a card in somebody's hand, or just out of it. */
+  private carry(c: Card3D, f: Flight, m: Pose): void {
+    c.s = f.s0 + (c.ts - f.s0) * m.go;
+    WAY.subVectors(c.tp, f.p0).normalize();
+    c.p.lerpVectors(f.p0, c.tp, m.go).addScaledVector(WAY, -m.back * CARD_H * c.s);
+    c.p.y += f.arc * m.lift;
+    if (f.side) c.p.addScaledVector(f.side, m.sway);
+    // From here on only the way over the table counts.
+    WAY.setY(0).normalize();
+    if (m.slip) c.p.addScaledVector(WAY, -m.slip * CARD_H * c.ts);
+    c.q.slerpQuaternions(f.q0, c.tq, m.flip);
+    c.q.premultiply(TILT.setFromAxisAngle(Y, m.turn));
+    c.q.premultiply(TILT.setFromAxisAngle(WAY, m.roll));
+    c.q.premultiply(TILT.setFromAxisAngle(AXIS.crossVectors(WAY, Y), m.pitch));
+    c.bend = m.bend;
   }
 
   /**
@@ -1473,6 +1700,11 @@ export class Arena {
         E.set(sy * swing + give * 0.03, sx * swing, 0, 'XYZ');
       }
       const turn = POSE.copy(grip.base).multiply(TILT.setFromEuler(E)).multiply(BACK.copy(grip.base).invert());
+      if (seat && seat === this.thinker && hand.length > 1 && calm < 0.5) {
+        const { card, up } = ponder(this.time, seat, hand.length);
+        const c = hand[card]!;
+        if (!c.flight) c.at.addScaledVector(AXIS.set(0, 1, 0).applyQuaternion(c.aq), up * 0.17 * CARD_H * c.s * (1 - calm));
+      }
       for (const c of hand) {
         // A card on its way in joins the movement as it arrives.
         const share = c.flight ? (c.flight.delay > 0 ? 0 : Math.min(1, c.flight.t / c.flight.dur) ** 3) : 1;
@@ -1551,13 +1783,17 @@ export class Arena {
     this.surface.update(dt, this.time);
     this.ring.tint(this.surface.lineColor, dt);
     this.ring.update(dt, this.time);
-    u.uTurn!.value = -this.ring.angle;
+    light.uTurn.value = this.ring.turned;
+    light.uHeading.value = this.ring.heading;
+    this.touch(dt);
     this.world.update(dt, this.surface.lineColor);
     this.rain.update(dt, light.uCalm.value);
     this.diorama.update(dt, this.show);
+    this.scenery.update(dt, this.surface.lineColor, this.pointer.sx, -this.pointer.sy);
     this.rig.update(dt, this.time, this.show, light.uCalm.value, this.surface.lineColor, { x: spot.x, y: spot.y, w: spot.w });
     this.vfx.update(dt);
     this.signature.update(dt, this.camera, this.danger, this.layout.ringR, light.uCalm.value);
+    this.emblem.update(dt, this.camera, light.uCalm.value);
     this.trails.update(dt);
     this.particles.update(dt);
     this.reaction.update(dt, this.time, this.camera);
@@ -1578,10 +1814,29 @@ export class Arena {
     }
   }
 
+  /** The pointer brushes over the ground around the table: grass bends, water ripples. It has to move for that. */
+  private touch(dt: number): void {
+    const drop = BOARD[this.look.theme].floor?.drop;
+    const t = light.uTouch.value;
+    if (drop === undefined) {
+      t.z = 0;
+      return;
+    }
+    TOUCH.set(this.pointer.sx, -this.pointer.sy, 0.5).unproject(this.baseCam).sub(this.baseCam.position);
+    if (TOUCH.y > -0.01) return;
+    const k = (this.baseCam.position.y + drop) / -TOUCH.y;
+    const [x, z] = [this.baseCam.position.x + TOUCH.x * k, this.baseCam.position.z + TOUCH.z * k];
+    const far = Math.hypot(x - t.x, z - t.y);
+    const ease = 1 - Math.exp(-dt * 9);
+    t.x += (x - t.x) * ease;
+    t.y += (z - t.y) * ease;
+    t.z += ((this.calm ? 0 : Math.min(1, far * 1.6)) - t.z) * (1 - Math.exp(-dt * (far > 0.2 ? 8 : 1.1)));
+  }
+
   private ground(): void {
     const { contact, layout: l } = this;
     contact.begin();
-    if (this.pile.length) contact.add(l.drawPos.x + 0.05, l.drawPos.z + 0.08, 1.75, 2.2, l.seats.length > 7 || l.portrait ? 0.12 : 0.62);
+    if (this.pile.length && !this.away) contact.add(l.drawPos.x + 0.05, l.drawPos.z + 0.08, 1.75, 2.2, l.drawTwist);
     if (this.discard.some((c) => !c.flight)) contact.add(l.discardPos.x + 0.05, l.discardPos.z + 0.08, 1.9, 2.3, 0);
     l.seats.forEach((spot, i) => {
       const n = this.hands[i + 1]?.length ?? 0;

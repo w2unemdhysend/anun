@@ -27,6 +27,8 @@ const SIZE: Partial<Record<PropKind, { r: number; from: number; to: number }>> =
   lanterns: { r: 0.6, from: 0.2, to: 1.85 },
   candles: { r: 0.5, from: -0.3, to: 1 },
   prisms: { r: 0.6, from: 0, to: 1.75 },
+  grove: { r: 1.2, from: 0, to: 0.95 },
+  campfire: { r: 0.8, from: -1.3, to: -0.4 },
 };
 
 export const place = (oval: Oval, i: number, y: number): Vector3 => {
