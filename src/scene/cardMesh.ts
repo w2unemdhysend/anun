@@ -380,6 +380,8 @@ export interface Flight {
   side: Vector3 | null;
   spin: number;
   ease: (u: number) => number;
+  /** How the card looks while it waits: still a part of the pile, whoever gets it. */
+  still?: Pick<Card3D, 'back' | 'thin'>;
   onLand?: () => void;
 }
 
@@ -424,9 +426,10 @@ export class CardLayer {
   push(c: Card3D): void {
     if (this.n >= this.capacity) return;
     const i = this.n++;
-    M.compose(c.at, c.aq, S.set(c.s, c.s, c.s * c.thin)).toArray(this.mesh.instanceMatrix.array, i * 16);
+    const { back, thin } = (c.flight && c.flight.delay > 0 && c.flight.still) || c;
+    M.compose(c.at, c.aq, S.set(c.s, c.s, c.s * thin)).toArray(this.mesh.instanceMatrix.array, i * 16);
     this.fx.setXYZW(i, c.glow, c.dim, c.occ, c.flash);
-    this.art.setXYZW(i, c.face, c.back, c.bend, c.splay);
+    this.art.setXYZW(i, c.face, back, c.bend, c.splay);
   }
 
   end(): void {

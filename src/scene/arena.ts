@@ -121,6 +121,7 @@ export interface FlightOptions {
   ease?: (u: number) => number;
   /** Colour of the ribbon behind it; false flies without one. */
   trail?: string | false;
+  still?: Flight['still'];
   onLand?: () => void;
 }
 
@@ -714,8 +715,8 @@ export class Arena {
     if (snap) {
       for (const c of this.everyCard()) {
         if (c.flight) continue;
-        c.p.copy(c.tp);
-        c.q.copy(c.tq);
+        c.at.copy(c.p.copy(c.tp));
+        c.aq.copy(c.q.copy(c.tq));
         c.s = c.ts;
       }
     }
@@ -940,6 +941,7 @@ export class Arena {
         side: o.side ?? null,
         spin: o.spin ?? 0,
         ease: o.ease ?? ease.inOut,
+        still: o.still,
         onLand: () => {
           o.onLand?.();
           resolve();
@@ -1010,7 +1012,7 @@ export class Arena {
   private spawnAt(seat: number): Card3D {
     const c = this.make(-1, this.backs[seat] ?? 54);
     const spot = this.layout.seats[seat - 1];
-    if (spot) c.p.copy(spot.pos).setY(spot.air);
+    if (spot) c.at.copy(c.p.copy(spot.pos).setY(spot.air));
     return c;
   }
 
@@ -1050,6 +1052,7 @@ export class Arena {
   /** Takes the top card of the pile and sends it to a hand. */
   drawTo(seat: number, id: number, o: FlightOptions = {}): Promise<void> {
     const c = this.pile.pop() ?? this.spawnPile();
+    const still = { back: c.back, thin: c.thin };
     c.thin = 1;
     c.id = id;
     if (id >= 0) c.face = faceIndex(id);
@@ -1063,6 +1066,7 @@ export class Arena {
       side: this.sweep(c.p, c.tp, o.bow ?? 0.35),
       arc: seat === 0 ? 0.6 : 1.3,
       spin: seat === 0 ? 0 : 0.5,
+      still,
       ...o,
       onLand: () => {
         if (seat === 0) c.local = true;
@@ -1255,7 +1259,9 @@ export class Arena {
     const origin = this.layout.discardPos;
     for (let i = 0; i < 34; i++) {
       const c = this.make(Math.floor(Math.random() * 108), this.backs[i % this.backs.length] ?? 54);
-      c.p.set(origin.x, 0.1, origin.z);
+      // It waits for its turn under the card that won.
+      c.p.set(origin.x, 0, origin.z);
+      c.q.copy(FACE_UP);
       const a = (i / 34) * Math.PI * 6;
       c.tp.set(Math.cos(a) * (3 + Math.random() * 6), -1.5, Math.sin(a) * (2 + Math.random() * 3) + 1);
       c.tq.setFromEuler(E.set(Math.random() * 3, Math.random() * 3, Math.random() * 3));
@@ -1405,6 +1411,9 @@ export class Arena {
     if (f) {
       if (f.delay > 0) {
         f.delay -= dt;
+        // Until its turn comes it is seen where it lies. A new card has not been drawn anywhere yet.
+        c.at.copy(c.p);
+        c.aq.copy(c.q);
         return;
       }
       f.t += dt;
