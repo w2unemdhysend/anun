@@ -83,13 +83,16 @@ export async function startProfile(): Promise<void> {
 
 /* ------------------------------------------------------------ earning */
 
-export type News = { at: number } & ({ kind: 'medal'; award: Award } | { kind: 'level'; level: number; opened: string[] });
+export type News = { at: number } & ({ kind: 'medal'; award: Award } | { kind: 'level'; level: number; opened: string[] } | { kind: 'host'; /** null: this very player. */ name: string | null });
 /** Announcements waiting for their turn on screen. */
 export const news = signal<readonly News[]>([]);
 /** What the round or match that just ended has paid. */
 export const reward = signal<(Haul & { from: number }) | null>(null);
 
 let stamp = 0;
+
+/** Somebody else leads the room from now on. */
+export const tellHost = (name: string | null): void => void (news.value = [...news.value, { kind: 'host', name, at: ++stamp }]);
 
 /**
  * Counts what the player has just done. `hold` keeps the announcement back until the table has shown

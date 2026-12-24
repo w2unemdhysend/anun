@@ -1,4 +1,6 @@
 import type { BotLevel, GameMessage } from '../games/types';
+import type { MigrationMessage, Roster, Turn } from '../network/resilience/hostMigration';
+import type { BackupPiece } from '../network/resilience/sealedBackup';
 import { isPicture } from '../profile/bundle';
 import { isAvatar, isFrame, isTitle, type FrameId, type TitleId } from '../profile/cosmetics';
 import { MAX_LEVEL } from '../profile/level';
@@ -76,11 +78,23 @@ export interface LobbyState {
 /** elsewhere: the same player has come in from another tab. */
 export type RefuseReason = 'full' | 'version' | 'playing' | 'kicked' | 'elsewhere';
 
+/*
+ * How a room outlives its host (src/net/room.ts). Everything about it is optional: an older tab does not say `heir`
+ * in its hello and is never sent any of these messages, and a newer one hears nothing of them from an older host.
+ */
+interface Succession {
+  /** What the browsers of a room agree on among themselves. */
+  mig: { t: 'mig'; m: MigrationMessage };
+  /** The first word on a line that is not for playing: "it is me", said by both ends. */
+  meet: { t: 'meet'; id: string };
+}
+
 export type ToHost =
-  /** `token` is a secret between this player and this room. `player` says whose it is; older tabs leave it out. */
-  | { t: 'hello'; v: number; token: string; player?: string; profile: Profile }
+  /** `token` is a secret between this player and this room. `player` says whose it is; older tabs leave it out. `heir`: this tab can take the table over. */
+  | { t: 'hello'; v: number; token: string; player?: string; heir?: boolean; profile: Profile }
   | { t: 'profile'; profile: Profile }
-  | { t: 'act'; action: unknown }
+  /** The number keeps a move from being played twice. `again`: sent once more, because the first time may have been lost. */
+  | { t: 'act'; action: unknown; turn?: Omit<Turn, 'action'>; again?: boolean }
   | { t: 'vote'; game: string | null }
   /** Takes a place on a team, or leaves it with null. Lobby only. */
   | { t: 'role'; role: string | null }
@@ -90,6 +104,11 @@ export type ToHost =
   | { t: 'art'; id: string; data: string }
   | { t: 'sticker'; s: StickerRef }
   | { t: 'ping' }
+  /** The answer to the host's own numbered ping. */
+  | { t: 'pong'; n: number }
+  /** "I have the table and the room is open": now the old host can send the others here. */
+  | { t: 'crowned' }
+  | Succession[keyof Succession]
   | { t: 'bye' };
 
 export type ToGuest =
@@ -97,12 +116,18 @@ export type ToGuest =
   | { t: 'lobby'; lobby: LobbyState }
   | { t: 'avatar'; id: string; data: string }
   /** view and events are already cut down to what this one player may know. */
-  | ({ t: 'game'; game: string } & Omit<GameMessage, 'at'>)
+  | ({ t: 'game'; game: string; /** Which host in a row this is. Together with `seq` it names one version of the table. */ term?: number; /** Nobody plays at the moment: too many players are on their way back. */ still?: true } & Omit<GameMessage, 'at'>)
   | { t: 'art'; id: string; data: string }
   | { t: 'sticker'; seat: number; s: StickerRef }
-  | { t: 'reject'; error: string }
+  | { t: 'reject'; error: string; /** Number of the refused move. */ n?: number }
   | { t: 'refused'; reason: RefuseReason }
   | { t: 'pong' }
+  | { t: 'ping'; n: number }
+  /** This guest's part of the sealed table. Nobody can open it alone. */
+  | { t: 'piece'; piece: BackupPiece }
+  /** The host is leaving and gives the whole table to this guest, who hosts from now on. */
+  | { t: 'crown'; roster: Roster; saved: unknown }
+  | Succession[keyof Succession]
   | { t: 'bye' };
 
 

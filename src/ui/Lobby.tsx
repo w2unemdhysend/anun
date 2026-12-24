@@ -60,7 +60,7 @@ export const Lobby = () => {
   const room = lobby.value;
   if (!room) return null;
   const tr = t.value;
-  const hosting = !!host;
+  const hosting = !!host.value;
   const game = gameOf(room.game);
   const n = room.seats.length;
   const chairs = Math.min(ROOM_SEATS, game.maxPlayers);
@@ -130,7 +130,7 @@ export const Lobby = () => {
               {Array.from({ length: free }, (_, i) => (
                 <li key={`free${i}`} class="seat free">
                   {hosting ? (
-                    <button type="button" onClick={() => host?.addBot('smart')}>
+                    <button type="button" onClick={() => host.value?.addBot('smart')}>
                       <Icon name="plus" size={18} />
                       <span>{tr.lobby.addBot}</span>
                     </button>
@@ -141,7 +141,7 @@ export const Lobby = () => {
               ))}
             </ul>
             {hosting && free > 0 && (
-              <Btn tone="ink" icon="robot" cls="fill" onClick={() => Array.from({ length: free }, (_, i) => host?.addBot(LEVELS[i % 3]!))}>
+              <Btn tone="ink" icon="robot" cls="fill" onClick={() => Array.from({ length: free }, (_, i) => host.value?.addBot(LEVELS[i % 3]!))}>
                 {tr.lobby.fill}
               </Btn>
             )}
@@ -166,7 +166,7 @@ export const Lobby = () => {
           <Btn tone="ink" cls="square" icon="brush" label={tr.design.open} onClick={() => (studio.value = 'packs')} />
         </div>
         {hosting ? (
-          <Btn tone="red" cls="start" icon="play" disabled={blocked !== null} onClick={() => host?.start()}>
+          <Btn tone="red" cls="start" icon="play" disabled={blocked !== null} onClick={() => host.value?.start()}>
             {blocked ?? tr.lobby.start}
           </Btn>
         ) : (

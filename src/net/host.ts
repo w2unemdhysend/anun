@@ -1,7 +1,9 @@
 import emoji from 'virtual:bluemoji';
 import { cleanAllRules, SHELF, type Shelf } from '../games/cores';
 import type { BotLevel, Driver, GameCore } from '../games/types';
+import { TurnInbox, type PlayedTurns, type Roster } from '../network/resilience/hostMigration';
 import { LEASE, SeatLedger, type Claim } from '../network/resilience/sessionIdentity';
+import { compareStamps, type Stamp } from '../network/resilience/snapshotSync';
 import { FRAMES, PORTRAIT_COUNT } from '../profile/cosmetics';
 import { CALLS } from '../profile/design';
 import { BACKS } from '../scene/palette';
@@ -18,6 +20,10 @@ interface Seat extends LobbySeat {
   image: string | null;
   /** The last sign of life. 0 for somebody who left on purpose. */
   seen: number;
+  /** When the current connection began. */
+  since?: number;
+  /** Their tab is new enough to take the table over. */
+  able?: boolean;
 }
 
 /** One connection. A player who comes back gets another one. */
@@ -32,9 +38,21 @@ interface Line {
 }
 const newLine = (send: Line['send'], close: Line['close']): Line => ({ send, close, own: new StickerCache(CUSTOM_LIMIT), has: new Set(), over: false });
 
-type Hello = Pick<Extract<ToHost, { t: 'hello' }>, 'token' | 'player' | 'profile'>;
+type Hello = Pick<Extract<ToHost, { t: 'hello' }>, 'token' | 'player' | 'heir' | 'profile'>;
 
-interface Snapshot {
+/** Whoever looks after the room as a whole: see src/net/room.ts. */
+export interface Watch {
+  /** Any sign of life. */
+  heard(id: string): void;
+  /** The table, the lobby or somebody's presence is not what it was. */
+  changed(): void;
+  /** Somebody has sat down, or come back on a new line. */
+  arrived(id: string, able: boolean): void;
+  /** Not for the table. `id` is who the line belongs to. */
+  message(id: string, m: Extract<ToHost, { t: 'mig' | 'pong' | 'crowned' }>): void;
+}
+
+export interface Snapshot {
   v: number;
   code: string;
   game: string;
@@ -46,6 +64,16 @@ interface Snapshot {
   /** What each game remembers of its last match in this room. */
   past?: Record<string, unknown>;
   at: number;
+  /** Which host in a row, the version of the room, and when the match last changed. Older saves have none. */
+  term?: number;
+  seq?: number;
+  moved?: Stamp;
+  /** The last numbered move of everybody. */
+  turns?: PlayedTurns;
+  /** Only in this browser's own save: how the room would find its next host. */
+  roster?: Roster | null;
+  /** Only on the way to a new host: people who were here a moment ago and are about to say hello. */
+  here?: string[];
 }
 
 const SAVE_KEY = 'anun.host';
@@ -66,6 +94,13 @@ export function savedHost(): Snapshot | null {
 }
 export const forgetHost = (): void => sessionStorage.removeItem(SAVE_KEY);
 
+/** Somebody else's table, made ready for the player who takes it over. */
+export const inherited = (saved: Snapshot, me: string, pictures: Record<string, string>): Snapshot => ({
+  ...saved,
+  at: Date.now(),
+  seats: saved.seats.map((s) => ({ ...s, host: s.id === me, image: s.avatar === 'img' ? (pictures[s.id] ?? null) : null })),
+});
+
 /**
  * The single source of truth for a room. Runs in the host's browser, keeps people and bots together
  * while games change, validates every guest message, and sends each seat only what that seat may see.
@@ -85,7 +120,20 @@ export class HostGame {
   private driver: Driver | null = null;
   /** Who is here right now, by seat. */
   private readonly lines = new Map<string, Line>();
-  private seq = 0;
+  /** The version of the room. It grows with every change and never falls. */
+  seq = 0;
+  term = 0;
+  /** When the match last changed. */
+  private moved: Stamp;
+  private readonly inbox: TurnInbox;
+  watch: Watch | null = null;
+  /** Kept with the save, for the time after a reload. */
+  roster: Roster | null = null;
+  /** The host's player has left. What is in this browser's save may belong to another room by now. */
+  private left = false;
+  private paused = false;
+  /** Moves that came in while the table stood still. */
+  private waiting: { id: string; m: Extract<ToHost, { t: 'act' }> }[] = [];
   private deadline: number | null = null;
   private busyUntil = 0;
   private readonly pulse: ReturnType<typeof setInterval>;
@@ -103,11 +151,15 @@ export class HostGame {
     this.game = this.playable(game) ? game : Object.keys(shelf.cores)[0]!;
     this.rules = cleanAllRules(rules, shelf.cores);
     if (restore && this.game === restore.game) {
-      this.seats = restore.seats.map((s) => ({ ...s, online: s.bot !== null, seen: Date.now() }));
+      this.seats = restore.seats.map((s) => ({ ...s, online: s.bot !== null || !!restore.here?.includes(s.id), seen: s.seen && Date.now() }));
       this.state = restore.state;
       this.past = restore.past ?? {};
-      if (this.state) this.driver = this.seatDriver();
     }
+    this.seq = restore?.seq ?? 0;
+    this.term = restore?.term ?? 0;
+    this.moved = restore?.moved ?? { term: this.term, version: this.seq };
+    this.inbox = new TurnInbox(restore?.turns);
+    this.drive();
     this.owners = new SeatLedger(this.seats.filter((s) => s.token).map((s) => ({ seat: s.id, playerId: s.player ?? null, token: s.token })));
     port?.onGuest((link) => this.accept(link));
     this.pulse = setInterval(() => this.checkSilence(), 3000);
@@ -124,8 +176,8 @@ export class HostGame {
   /* ------------------------------------------------------------ membership */
 
   /** The host's own player: same protocol, no network. */
-  attachLocal(token: string, profile: Profile, receive: (m: ToGuest) => void): (m: ToHost) => void {
-    const id = this.enter({ token, profile }, newLine(receive, () => {}), true);
+  attachLocal(token: string, profile: Profile, receive: (m: ToGuest) => void, player?: string): (m: ToHost) => void {
+    const id = this.enter({ token, profile, heir: true, ...(player !== undefined && { player }) }, newLine(receive, () => {}), true);
     return (m) => id && this.handle(id, m);
   }
 
@@ -165,11 +217,19 @@ export class HostGame {
     };
     const p = cleanProfile(hello.profile);
     const token = String(hello.token).slice(0, 64);
+    // The host sits right here. Whoever comes over the network with the same secret is a copy of this tab.
+    if (!host && this.seats.some((s) => s.host && s.token === token && this.lines.has(s.id))) return refuse('elsewhere');
     let who: Claim & { playerId?: string } = { sessionToken: token, ...(typeof hello.player === 'string' && { playerId: hello.player.slice(0, 64) }) };
     let answer = this.owners.claim(who, line);
     // A wrong secret opens nothing. Whoever that is may still come in as somebody new, known by this secret alone.
     if (answer.kind === 'refused') answer = this.owners.claim((who = { sessionToken: token }), line);
     if (answer.kind === 'refused') return refuse('version');
+    // After a reload or a change of hosts there is a seat for this very player, whatever they say about themselves.
+    const kept = host ? this.seats.find((s) => s.host)?.id : undefined;
+    if (kept && !(answer.kind === 'returned' && answer.seat === kept)) {
+      this.owners.assign(kept, who, line);
+      answer = { kind: 'returned', seat: kept, replaced: null };
+    }
     const own = answer.kind === 'returned' ? answer.seat : null;
     if (answer.kind === 'returned' && answer.replaced) this.hangUp(answer.replaced, 'elsewhere');
 
@@ -195,7 +255,8 @@ export class HostGame {
     this.applyProfile(seat, p);
     seat.host = host;
     seat.online = true;
-    seat.seen = Date.now();
+    seat.seen = seat.since = Date.now();
+    seat.able = hello.heir === true;
     this.lines.set(seat.id, line);
     line.send({ t: 'welcome', id: seat.id });
     for (const s of this.seats) if (s.image) line.send({ t: 'avatar', id: s.id, data: s.image });
@@ -204,6 +265,7 @@ export class HostGame {
       this.sendGame(seat.id, [], true);
       this.driver?.update();
     }
+    this.watch?.arrived(seat.id, seat.able);
     return seat.id;
   }
 
@@ -243,13 +305,13 @@ export class HostGame {
     for (let i = 2; ; i++) if (!taken.has(`${name.slice(0, 11)} ${i}`)) return `${name.slice(0, 11)} ${i}`;
   }
 
-  /** A line is gone. The seat waits for its owner, unless they left on purpose. */
-  private drop(id: string, line: Line, forGood = false): void {
+  /** A line is gone, or never came. The seat waits for its owner, unless they left on purpose. */
+  private drop(id: string, line: Line | undefined, forGood = false): void {
     const now = this.lines.get(id);
     // Already back on another line.
     if (now && now !== line) return;
     this.lines.delete(id);
-    this.owners.drop(id, line);
+    if (line) this.owners.drop(id, line);
     const seat = this.seats.find((s) => s.id === id);
     if (!seat || seat.bot) return;
     seat.online = false;
@@ -280,8 +342,7 @@ export class HostGame {
     for (const s of [...this.seats]) {
       if (s.bot || s.host) continue;
       if (slept && s.seen) s.seen = now;
-      const line = this.lines.get(s.id);
-      if (line && now - s.seen > SILENCE) this.drop(s.id, line);
+      if (s.online && now - s.seen > SILENCE) this.drop(s.id, this.lines.get(s.id));
     }
     if (!this.state && this.clear((s) => this.isLongGone(s))) this.syncLobby();
   }
@@ -307,6 +368,7 @@ export class HostGame {
       seat.medal = null;
       seat.token = '';
       seat.player = undefined;
+      seat.able = false;
       seat.online = plays;
       seat.vote = null;
       this.driver?.update();
@@ -458,10 +520,11 @@ export class HostGame {
     const players = this.seats.length;
     if (players < core.minPlayers || players > core.maxPlayers) return;
     this.endMatch();
+    this.waiting = [];
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
     const { state, events } = core.create({ players, rules, seed, lang: this.lang(), past: this.past[this.game], ...(core.seating && { roles: roles() }) });
     this.state = state;
-    this.driver = this.seatDriver();
+    this.drive();
     this.syncLobby();
     this.publish(events);
   }
@@ -480,7 +543,7 @@ export class HostGame {
     this.broadcast({ t: 'bye' }, this.seats.find((s) => s.host)?.id);
     this.driver?.stop();
     clearInterval(this.pulse);
-    forgetHost();
+    if (!this.left) forgetHost();
     // Give the goodbye a moment to leave the socket.
     setTimeout(() => this.port?.close(), 250);
   }
@@ -490,6 +553,74 @@ export class HostGame {
     this.save();
   }
 
+  /* ------------------------------------------------------------ changing hosts */
+
+  /** The whole room as the next host needs it. Uploaded pictures stay out: they are heavy, and every guest has them already. */
+  copy(): Snapshot {
+    const { code, game, rules, state, past, term, seq, moved } = this;
+    return { v: PROTOCOL, code, game, rules, seats: this.seats.map((s) => ({ ...s, image: null })), state, past, term, seq, moved, turns: this.inbox.save(), at: Date.now() };
+  }
+
+  /** Nobody plays, bots neither, and the clock stops. Moves that arrive are kept. */
+  pause(): void {
+    if (this.paused) return;
+    this.paused = true;
+    this.driver?.stop();
+    this.driver = null;
+    this.refresh();
+  }
+
+  resume(): void {
+    if (!this.paused || this.dead) return;
+    this.paused = false;
+    this.drive();
+    this.driver?.update();
+    this.refresh();
+    for (const { id, m } of this.waiting.splice(0)) this.handle(id, m);
+  }
+
+  /** The host's player gets up for good. The table itself stays. */
+  vacate(): void {
+    const seat = this.seats.find((s) => s.host);
+    if (!seat) return;
+    this.left = true;
+    forgetHost();
+    this.lines.delete(seat.id);
+    Object.assign(seat, { host: false, online: false, seen: 0, vote: null });
+    delete seat.isLazyAuto;
+    if (!this.state) this.clear((s) => s === seat);
+  }
+
+  /** The table goes on in another browser. Nobody hears a goodbye, and nothing that is still said here counts. */
+  retire(): void {
+    if (this.dead) return;
+    this.dead = true;
+    this.driver?.stop();
+    clearInterval(this.pulse);
+    if (!this.left) forgetHost();
+    for (const line of this.lines.values()) line.over = true;
+    this.lines.clear();
+    // The last messages have to leave first.
+    setTimeout(() => this.port?.close(), 600);
+  }
+
+  /** People with a place in this room, for the choice of the next host. `able`: their tab knows how. `here`: there is a line to them. `gone`: left on purpose. */
+  people(): { id: string; able: boolean; here: boolean; gone: boolean; online: boolean; since: number }[] {
+    return this.seats.filter((s) => !s.bot).map((s) => ({ id: s.id, able: s.able === true, here: this.lines.has(s.id), gone: !s.online && !s.seen, online: s.online, since: s.since ?? 0 }));
+  }
+
+  /** Returns whether there is a line to that person. */
+  post(id: string, m: ToGuest): boolean {
+    const line = this.lines.get(id);
+    line?.send(m);
+    return !!line;
+  }
+
+  /** Shows everybody the same table again, with the clock as it is now. */
+  private refresh(): void {
+    if (this.state) for (const id of this.lines.keys()) this.sendGame(id, [], false);
+  }
+
   /* ------------------------------------------------------------ messages */
 
   private handle(id: string, m: ToHost): void {
@@ -497,6 +628,7 @@ export class HostGame {
     const seat = this.seats[index];
     if (!seat) return;
     seat.seen = Date.now();
+    this.watch?.heard(id);
     switch (m.t) {
       case 'ping':
         this.lines.get(id)?.send({ t: 'pong' });
@@ -531,12 +663,43 @@ export class HostGame {
         break;
       case 'act': {
         if (!this.state || !m.action || typeof m.action !== 'object') break;
+        if (this.paused) {
+          this.waiting.push({ id, m });
+          break;
+        }
+        const { turn } = m;
+        if (turn && !this.isNew(id, turn, m.again === true)) break;
         const action = this.core.claim(m.action, index, seat.host);
         if (action === null) break;
         const error = this.apply(action);
-        if (error) this.lines.get(id)?.send({ t: 'reject', error });
+        if (error) this.lines.get(id)?.send({ t: 'reject', error, ...(turn && { n: turn.n }) });
         break;
       }
+      case 'mig':
+      case 'pong':
+      case 'crowned':
+        this.watch?.message(id, m);
+        break;
+    }
+  }
+
+  /** A move that comes a second time counts only if the player saw the table as it is: they may have meant another one. */
+  private isNew(id: string, turn: { run: string; n: number; base: Stamp }, again: boolean): boolean {
+    const { run, n, base } = turn;
+    if (typeof run !== 'string' || !Number.isSafeInteger(n) || !this.inbox.accept(id, { run: run.slice(0, 64), n })) return false;
+    return !again || compareStamps({ term: Number(base?.term), version: Number(base?.version) }, this.moved) >= 0;
+  }
+
+  /** Moves that players still remember and the last host may not have heard of, in the order in which they were made. */
+  replay(turns: readonly { player: string; run: string; n: number; base: Stamp; action: unknown }[]): void {
+    // Measured against the table as it was handed over: these moves build on each other.
+    const from = this.moved;
+    for (const { player, action, ...turn } of turns) {
+      const index = this.seats.findIndex((s) => s.id === player && !s.bot);
+      if (index < 0 || !this.state || !action || typeof action !== 'object' || !this.isNew(player, turn, false)) continue;
+      if (compareStamps(turn.base, from) < 0) continue;
+      const move = this.core.claim(action, index, false);
+      if (move !== null) this.apply(move);
     }
   }
 
@@ -568,15 +731,22 @@ export class HostGame {
       playing: this.state !== null,
       open: this.port !== null,
       // Secrets, uploaded pictures and timings stay here.
-      seats: this.seats.map(({ token: _t, player: _p, image: _i, seen: _s, ...seat }) => seat),
+      seats: this.seats.map(({ token: _t, player: _p, image: _i, seen: _s, since: _c, able: _a, ...seat }) => seat),
     };
     this.broadcast({ t: 'lobby', lobby });
-    this.save();
+    this.touch();
   }
 
-  private save(): void {
-    if (this.dead) return;
-    const snap: Snapshot = { v: PROTOCOL, code: this.code, game: this.game, rules: this.rules, seats: this.seats, state: this.state, past: this.past, at: Date.now() };
+  /** After every change: a new version, saved here and in pieces with the guests. */
+  private touch(): void {
+    this.seq++;
+    this.save();
+    this.watch?.changed();
+  }
+
+  save(): void {
+    if (this.dead || this.left) return;
+    const snap: Snapshot = { ...this.copy(), seats: this.seats, roster: this.roster };
     try {
       sessionStorage.setItem(SAVE_KEY, JSON.stringify(snap));
     } catch {
@@ -585,6 +755,11 @@ export class HostGame {
   }
 
   /* ------------------------------------------------------------ running the match */
+
+  /** Starts what moves the match by itself, unless the table has to stand still. */
+  private drive(): void {
+    this.driver = this.state && !this.paused ? this.seatDriver() : null;
+  }
 
   /** Bots and clocks belong to the game, so it gets a small window onto the match and nothing else. */
   private seatDriver(): Driver {
@@ -628,11 +803,12 @@ export class HostGame {
   }
 
   private publish(events: unknown[]): void {
-    this.seq++;
+    this.moved = { term: this.term, version: ++this.seq };
     this.busyUntil = Math.max(this.busyUntil, Date.now()) + this.core.seconds(events) * 1000;
     this.driver?.update();
     for (const id of this.lines.keys()) this.sendGame(id, events, false);
     this.save();
+    this.watch?.changed();
   }
 
   private sendGame(id: string, events: unknown[], resync: boolean): void {
@@ -642,6 +818,8 @@ export class HostGame {
       t: 'game',
       game: this.game,
       seq: this.seq,
+      ...(this.term && { term: this.term }),
+      ...(this.paused && { still: true as const }),
       view: this.core.viewFor(this.state, seat),
       events: this.core.eventsFor(events, seat),
       left: this.deadline === null ? null : Math.max(0, this.deadline - Date.now()),

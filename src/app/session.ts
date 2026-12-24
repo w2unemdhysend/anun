@@ -1,16 +1,16 @@
-import { effect } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { CORES, isGameId } from '../games/cores';
 import type { BotLevel, GameMessage } from '../games/types';
 import { SessionIdentity } from '../network/resilience/sessionIdentity';
 import { inviteUrl, NetError, newRoomCode, type NetworkAdapter } from '../net/adapter';
-import { forgetHost, HostGame, savedHost } from '../net/host';
-import { Lifeline } from '../net/lifeline';
+import { forgetHost, HostGame, savedHost, type Snapshot } from '../net/host';
 import { signalOf } from '../net/quality';
-import { PROTOCOL, wireBack, type Profile, type ToGuest, type ToHost } from '../net/protocol';
+import { wireBack, type Profile, type ToGuest, type ToHost } from '../net/protocol';
+import { Room } from '../net/room';
 import { Courier, type StickerRef } from '../stickers/custom';
 import { received } from '../stickers/gallery';
 import { go, tube } from './nav';
-import { mine as myStickers, outfit, picture, rank } from './profile';
+import { mine as myStickers, outfit, picture, rank, tellHost } from './profile';
 import { landing } from './route';
 import { calm, patch, playerToken, settings, t } from './settings';
 import * as S from './state';
@@ -26,10 +26,13 @@ export const table = {
 const ROOM_KEY = 'anun.room';
 
 let send: ((m: ToHost) => void) | null = null;
-/** A guest's connection. The host has none: the table is right here. */
-let line: Lifeline | null = null;
-export let host: HostGame | null = null;
-/** Who this tab is to the hosts of other rooms. */
+/** The open room this tab is in, as a guest or as its host. A table on this device only has none. */
+let room: Room | null = null;
+/** The table, while it is in this browser. In an open room that can change in the middle of a match. */
+export const host = signal<HostGame | null>(null);
+/** The seat of whoever hosted the room when it was last heard of. */
+let chief = '';
+/** Who this tab is in the rooms it plays in. */
 const identity = new SessionIdentity({ tab: textStore('sessionStorage'), browser: textStore('localStorage'), now: Date.now, newId: () => crypto.randomUUID() });
 const PAGE_LOCK = 'anun.page.';
 let present: Promise<unknown> | null = null;
@@ -62,17 +65,17 @@ async function adapter(): Promise<NetworkAdapter> {
 /** Brings the Wi-Fi sign up to date. */
 function look(): void {
   const c = S.connecting.value;
-  const role = host ? (S.lobby.value?.open ? 'host' : 'none') : c?.kind === 'creating' ? 'host' : line || c ? 'guest' : 'none';
-  const health = line?.health() ?? null;
+  const role = host.value ? (S.lobby.value?.open ? 'host' : 'none') : c?.kind === 'creating' ? 'host' : room || c ? 'guest' : 'none';
+  const health = room?.health() ?? null;
   S.wifi.value = signalOf({ role, online: S.internet.value, joining: c !== null }, health);
   S.ping.value = role === 'guest' ? (health?.rttMs ?? null) : null;
 }
 for (const type of ['online', 'offline'] as const)
   window.addEventListener(type, () => {
     S.internet.value = navigator.onLine;
-    line?.nudge();
+    room?.nudge();
   });
-document.addEventListener('visibilitychange', () => document.hidden || line?.nudge());
+document.addEventListener('visibilitychange', () => document.hidden || room?.nudge());
 effect(look);
 
 const profile = (): Profile => {
@@ -93,11 +96,53 @@ const problemOf = (e: unknown): S.Problem => (e instanceof NetError ? e.code : '
 
 /* ------------------------------------------------------------ entering */
 
-function startHost(code: string, port: ConstructorParameters<typeof HostGame>[1], restore: ReturnType<typeof savedHost>): void {
+const setup = () => ({ game: settings.peek().game, rules: settings.peek().gameRules });
+
+/** A table on this device only. */
+function startSolo(saved: Snapshot | null): void {
   courier.reset();
-  host = new HostGame(code, port, { game: settings.value.game, rules: settings.value.gameRules }, restore);
-  host.lang = () => settings.peek().lang;
-  send = host.attachLocal(playerToken(), profile(), receive);
+  const game = new HostGame('', null, setup(), saved);
+  game.lang = () => settings.peek().lang;
+  host.value = game;
+  send = game.attachLocal(playerToken(), profile(), receive);
+}
+
+/** This tab's place in an open room. Room knows whether it is a guest there or the host. */
+function openRoom(code: string): Room {
+  // A host who has left may still be handing the table over. That is no longer this tab's business.
+  const here = (): boolean => room === r;
+  const r: Room = new Room(code, {
+    net: adapter,
+    who: () => {
+      const { playerId, sessionToken } = identity.in(code);
+      return { token: sessionToken, player: playerId };
+    },
+    profile,
+    setup,
+    lang: () => settings.peek().lang,
+    greet: () => {
+      courier.reset();
+      // After a reload a host finds the room in its own saved table, and a guest under this key.
+      if (host.peek()) sessionStorage.removeItem(ROOM_KEY);
+      else sessionStorage.setItem(ROOM_KEY, code);
+    },
+    receive: (m) => here() && receive(m),
+    pictures: () => S.pictures.peek(),
+    mine: () => identity.beat(),
+    online: () => S.internet.peek(),
+    hosting: (game) => here() && (host.value = game),
+    waiting: (what) => here() && (S.connecting.value = { kind: what === 'election' ? 'choosing' : 'reconnecting', code }),
+    over: (why) => {
+      if (!here()) return;
+      leave();
+      S.wayBack.value = code;
+      S.problem.value = why;
+    },
+    tick: look,
+  });
+  room = r;
+  send = (m) => r.send(m);
+  return r;
 }
 
 export async function createRoom(): Promise<void> {
@@ -106,12 +151,13 @@ export async function createRoom(): Promise<void> {
   S.connecting.value = { kind: 'creating', code: '' };
   try {
     const net = await adapter();
+    await rollCall();
     for (let attempt = 0; ; attempt++) {
       const code = newRoomCode();
       try {
         const port = await net.host(code);
         if (mine !== epoch) return port.close();
-        startHost(code, port, null);
+        openRoom(code).host(port, null);
         setUrl(code);
         break;
       } catch (e) {
@@ -128,28 +174,29 @@ export async function createRoom(): Promise<void> {
 /** A table on this device only. The same opponents come back next time. */
 export function playSolo(): void {
   leave(true);
-  startHost('', null, null);
+  startSolo(null);
   const { bots, botLevel, game } = settings.value;
   if (CORES[game].seating) {
     // Guessing is the heart of it, so that is where a player starts. Every place can be swapped in the lobby.
     takePlace('a0');
-    host!.fillRoles(botLevel);
-  } else for (let i = 0; i < bots; i++) host!.addBot(botLevel);
+    host.value!.fillRoles(botLevel);
+  } else for (let i = 0; i < bots; i++) host.value!.addBot(botLevel);
 }
 
 /** The number of bots and how well they play, for the whole table at once. */
 export function setBots(n: number, level: BotLevel): void {
-  if (!host || !S.lobby.value) return;
+  const game = host.value;
+  if (!game || !S.lobby.value) return;
   const bots = S.lobby.value.seats.filter((s) => s.bot);
   if (CORES[settings.value.game].seating) {
-    for (const b of bots) host.setBot(b.id, level);
+    for (const b of bots) game.setBot(b.id, level);
     return patch({ botLevel: level });
   }
   const { minPlayers, maxPlayers } = CORES[settings.value.game];
   const want = Math.max(minPlayers - 1, Math.min(maxPlayers - 1, n));
-  for (const b of bots.slice(want)) host.kick(b.id);
-  for (const b of bots.slice(0, want)) if (b.bot !== level) host.setBot(b.id, level);
-  for (let i = bots.length; i < want; i++) host.addBot(level);
+  for (const b of bots.slice(want)) game.kick(b.id);
+  for (const b of bots.slice(0, want)) if (b.bot !== level) game.setBot(b.id, level);
+  for (let i = bots.length; i < want; i++) game.addBot(level);
   patch({ bots: want, botLevel: level });
 }
 
@@ -162,7 +209,7 @@ export async function joinRoom(code: string): Promise<void> {
     if (mine !== epoch) return;
     // From here on this tab is the player, also if another one was until now.
     identity.in(code);
-    await openLine(code).enter();
+    await openRoom(code).join();
     if (mine === epoch) setUrl(code);
   } catch (e) {
     if (mine === epoch) {
@@ -170,32 +217,6 @@ export async function joinRoom(code: string): Promise<void> {
       S.problem.value = problemOf(e);
     }
   }
-}
-
-/** A guest's connection to a room, for as long as this tab stays in it. */
-function openLine(code: string): Lifeline {
-  const l = new Lifeline({
-    join: async () => (await adapter()).join(code),
-    hello: () => {
-      const { playerId, sessionToken } = identity.in(code);
-      courier.reset();
-      sessionStorage.setItem(ROOM_KEY, code);
-      return { t: 'hello', v: PROTOCOL, token: sessionToken, player: playerId, profile: profile() };
-    },
-    receive,
-    mine: () => identity.beat(),
-    online: () => S.internet.peek(),
-    away: () => (S.connecting.value = { kind: 'reconnecting', code }),
-    over: (why) => {
-      leave();
-      S.wayBack.value = code;
-      S.problem.value = why;
-    },
-    tick: look,
-  });
-  line = l;
-  send = (m) => l.send(m);
-  return l;
 }
 
 /* ------------------------------------------------------------ messages */
@@ -207,20 +228,26 @@ function receive(m: ToGuest): void {
       S.connecting.value = null;
       look();
       break;
-    case 'lobby':
+    case 'lobby': {
+      const boss = m.lobby.seats.find((s) => s.host);
+      if (boss && chief && boss.id !== chief) tellHost(boss.id === S.myId.peek() ? null : boss.name);
+      chief = boss?.id ?? chief;
       S.lobby.value = m.lobby;
       // The room's cartridge is the one that is in: leaving the room leads to that game's own menu.
       if (isGameId(m.lobby.game) && m.lobby.game !== settings.peek().game) patch({ game: m.lobby.game });
       if (!m.lobby.playing) {
         if (S.screen.value === 'game') table.onLeave();
+        S.holding.value = false;
         go('lobby');
       }
       break;
+    }
     case 'avatar':
       S.pictures.value = { ...S.pictures.value, [m.id]: m.data };
       break;
     case 'game':
       go('game');
+      S.holding.value = m.still === true;
       table.onGame(m.game, { ...m, at: performance.now() });
       break;
     case 'art':
@@ -250,17 +277,21 @@ function receive(m: ToGuest): void {
 
 export function leave(silent = false): void {
   epoch++;
-  host?.close();
-  host = null;
-  line?.close();
-  line = null;
+  const [left, game] = [room, host.peek()];
+  room = null;
+  host.value = null;
   send = null;
+  chief = '';
+  // A host in an open room first hands the table to somebody else. That goes on in the background.
+  if (left) left.leave();
+  else game?.close();
   sessionStorage.removeItem(ROOM_KEY);
   if (S.screen.value === 'game') table.onLeave();
   S.lobby.value = null;
   S.pictures.value = {};
   received.clear();
   S.connecting.value = null;
+  S.holding.value = false;
   S.modal.value = null;
   if (S.screen.value === 'lobby' || S.screen.value === 'game') go('menu');
   if (!silent) setUrl(null);
@@ -278,7 +309,7 @@ export async function boot(): Promise<void> {
   S.screen.value = 'menu';
   if (to.kind === 'back') {
     await rollCall();
-    return openLine(code).comeBack();
+    return openRoom(code).comeBack();
   }
   if (to.kind === 'join') {
     S.invitedTo.value = code;
@@ -287,34 +318,28 @@ export async function boot(): Promise<void> {
     tube.on(calm.peek());
     return joinRoom(code);
   }
-  if (!code) return startHost('', null, saved);
+  if (!code || !saved) return startSolo(saved);
   const mine = epoch;
   S.connecting.value = { kind: 'reconnecting', code };
-  for (let i = 0; i < 8; i++) {
-    try {
-      const port = await (await adapter()).host(code);
-      if (mine !== epoch) return port.close();
-      startHost(code, port, saved);
-      return;
-    } catch {
-      // The broker frees the old id a few seconds after a reload.
-      await new Promise((r) => setTimeout(r, 1500));
-      if (mine !== epoch) return;
-    }
-  }
-  S.connecting.value = null;
+  await rollCall();
+  if (mine !== epoch) return;
+  // Somebody else may lead the room by now. Then this player hears who it is.
+  chief = saved.seats.find((s) => s.host)?.id ?? '';
+  if ((await openRoom(code).resume(saved)) || mine !== epoch) return;
+  leave(true);
   S.problem.value = 'network';
 }
 
 window.addEventListener('pagehide', () => {
-  host?.suspend();
+  if (room) room.suspend();
+  else host.peek()?.suspend();
   // A new tab may be this player right away.
   identity.release();
 });
 
 /* ------------------------------------------------------------ commands */
 
-export const act = (action: unknown): void => send?.({ t: 'act', action });
+export const act = (action: unknown): void => (room ? room.act(action) : send?.({ t: 'act', action }));
 export function sendSticker(s: StickerRef): void {
   if (send) for (const m of courier.pack(s)) send(m);
 }
@@ -327,15 +352,16 @@ export const takePlace = (role: string | null): void => send?.({ t: 'role', role
 export const mySeat = (): number => S.lobby.value?.seats.findIndex((s) => s.id === S.myId.value) ?? -1;
 
 export function selectGame(id: string): void {
-  host?.selectGame(id);
+  host.value?.selectGame(id);
 }
 
 /** Changes the rules of the game on the table and remembers them for next time. */
 export function setRules(p: object): void {
-  if (!host || !S.lobby.value) return;
-  const rules = host.setRules(p);
+  const game = host.value;
+  if (!game || !S.lobby.value) return;
+  const rules = game.setRules(p);
   // On this device every place nobody took belongs to a bot.
-  if (!S.lobby.value.open) host.fillRoles(settings.value.botLevel);
+  if (!S.lobby.value.open) game.fillRoles(settings.value.botLevel);
   patch({ gameRules: { ...settings.value.gameRules, [S.lobby.value.game]: rules } });
 }
 

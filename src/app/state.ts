@@ -12,7 +12,10 @@ export const lobby = signal<LobbyState | null>(null);
 export const myId = signal('');
 /** Uploaded avatars by seat id, delivered separately from the lobby state. */
 export const pictures = signal<Record<string, string>>({});
-export const connecting = signal<{ kind: 'creating' | 'joining' | 'reconnecting'; code: string } | null>(null);
+/** choosing: the host is gone, and another player is about to take the table over. */
+export const connecting = signal<{ kind: 'creating' | 'joining' | 'reconnecting' | 'choosing'; code: string } | null>(null);
+/** The match stands still until enough players have found their way back. */
+export const holding = signal(false);
 /** The connection to the room, or null where there is no room to be connected to. */
 export const wifi = signal<Signal | null>(null);
 /** Smoothed round trip to the host, in milliseconds. Unknown to the host itself. */

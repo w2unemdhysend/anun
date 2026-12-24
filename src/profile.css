@@ -1140,6 +1140,20 @@
   box-shadow: 0 0 0 4px var(--ink), 0 0 calc(46px * var(--glow)) 4px rgb(255 206 84 / calc(0.75 * var(--glow)));
   animation: news 3.6s both;
 }
+.news.host > .icon {
+  flex: none;
+  color: var(--yellow);
+  filter: drop-shadow(0 2px 0 var(--ink));
+}
+/* No end of its own: it goes when the table moves again. */
+.news.still {
+  gap: 11px;
+  padding: 8px 18px 13px 12px;
+  animation: none;
+}
+.news.still p {
+  font-weight: 650;
+}
 /* The results cover the table, so there it goes back to the edge. */
 :is(.score-veil, :has(.score-veil)) ~ .news {
   top: calc(14px + var(--safe-t));

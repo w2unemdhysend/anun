@@ -24,7 +24,7 @@ const Open = ({ role, name, big, bot, taken }: { role: string; name: string; big
         </button>
       )}
       {bot && (
-        <button type="button" class="bot" onClick={() => host?.addBot(settings.value.botLevel, role)} aria-label={tr.botTo(name, lead)} title={tr.botTo(name, lead)}>
+        <button type="button" class="bot" onClick={() => host.value?.addBot(settings.value.botLevel, role)} aria-label={tr.botTo(name, lead)} title={tr.botTo(name, lead)}>
           <Icon name="robot" size={19} />
         </button>
       )}
@@ -45,13 +45,13 @@ export const Crew = ({ room, hosting }: { room: LobbyState; hosting: boolean }) 
     <div class="places">
       {hosting && (
         <div class="places-tools">
-          <Btn tone="ink" icon="shuffle" onClick={() => host?.arrange('shuffle')}>
+          <Btn tone="ink" icon="shuffle" onClick={() => host.value?.arrange('shuffle')}>
             {tr.crew.shuffle}
           </Btn>
-          <Btn tone="ink" icon="scales" onClick={() => host?.arrange('balance')}>
+          <Btn tone="ink" icon="scales" onClick={() => host.value?.arrange('balance')}>
             {tr.crew.balance}
           </Btn>
-          <Btn tone="ink" icon="robot" onClick={() => host?.fillRoles(settings.value.botLevel)}>
+          <Btn tone="ink" icon="robot" onClick={() => host.value?.fillRoles(settings.value.botLevel)}>
             {tr.crew.fill}
           </Btn>
         </div>

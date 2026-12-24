@@ -15,7 +15,7 @@ const Cart = ({ cart, room }: { cart: Cartridge; room: LobbyState }) => {
   const on = room.game === cart.id;
   const voters = room.seats.filter((s) => s.vote === cart.id);
   const mine = voters.some((s) => s.id === myId.value);
-  const ask = !host && !on;
+  const ask = !host.value && !on;
   const seats = `${cart.minPlayers}–${cart.maxPlayers}`;
   const insert = (): void => {
     if (on) return;
@@ -38,7 +38,7 @@ const Cart = ({ cart, room }: { cart: Cartridge; room: LobbyState }) => {
           </span>
         </div>
       </div>
-      {host && !cart.planned && <button type="button" class="cart-hit quiet" aria-pressed={on} aria-label={`${title}. ${tagline}. ${seats}`} onClick={insert} />}
+      {host.value && !cart.planned && <button type="button" class="cart-hit quiet" aria-pressed={on} aria-label={`${title}. ${tagline}. ${seats}`} onClick={insert} />}
       <div class="cart-top">
         {(on || cart.planned) && <span class="cart-tag">{on ? tr.onTable : tr.planned}</span>}
         {voters.length > 0 && (

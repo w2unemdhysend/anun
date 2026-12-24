@@ -46,7 +46,7 @@ export function open(arena: Arena): void {
     alone('menu', game);
     await session.createRoom();
     await until(() => S.lobby.peek(), 4000);
-    for (const level of ['chill', 'smart', 'ruthless'] as const) session.host?.addBot(level);
+    for (const level of ['chill', 'smart', 'ruthless'] as const) session.host.value?.addBot(level);
   };
   const match = async (game: GameId): Promise<void> => {
     if (S.lobby.peek()?.game === game && S.lobby.peek()!.playing) return;
@@ -55,10 +55,10 @@ export function open(arena: Arena): void {
       // Everybody gets a team, and this player gives the clues: the captain sees the most.
       session.takePlace('c0');
       await wait(200);
-      session.host?.fillRoles('smart');
+      session.host.value?.fillRoles('smart');
       await wait(200);
     }
-    session.host?.start();
+    session.host.value?.start();
     await until(() => S.screen.peek() === 'game', 4000);
   };
   /** The table with this player on turn and nothing in the air. */

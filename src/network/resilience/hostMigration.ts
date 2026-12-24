@@ -86,8 +86,11 @@ export function candidateFor(r: Roster, term: number): string {
   return term <= r.term || !order.length ? r.host : order[(term - r.term - 1) % order.length]!;
 }
 
-/** The address where a term's candidate opens the room, for NetworkAdapter.host() and join(). */
-export const meetingCode = (code: string, r: Roster, term: number): string => [code, r.door, term, candidateFor(r, term)].join('-').replace(/[^\w-]/g, '_');
+/**
+ * The address where a candidate waits for the others, for NetworkAdapter.host() and join(). It is the same in every
+ * term: peers who are a few terms apart have to meet before they can tell each other.
+ */
+export const meetingCode = (code: string, r: Roster, candidate: string): string => [code, r.door, candidate].join('-').replace(/[^\w-]/g, '_');
 
 /* ------------------------------------------------------------ turns */
 
@@ -180,7 +183,7 @@ export type MigrationMessage =
 export type Effect =
   /** Deliver it if there is a line to that peer, and forget it otherwise: whatever matters is repeated. */
   | { do: 'send'; to: string; message: MigrationMessage }
-  /** Go to meetingCode(): open it when the candidate is this peer, join it otherwise. Keep trying the room's own code as well. */
+  /** Join the candidate at its meetingCode(). A keeper opens its own as well, and leaves it open until the election is over. Keep trying the room's own code. */
   | { do: 'meet'; term: number; candidate: string }
   /**
    * openBackup(pieces), set the match up without starting it, play `turns` that TurnInbox accepts, and answer with
@@ -240,7 +243,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const isStamp = (v: unknown): v is Stamp => isObject(v) && isCount(v.term) && isCount(v.version);
 const isPeer = (v: unknown): v is RosterPeer =>
   isObject(v) && isText(v.id) && [v.human, v.online, v.keeper].every((x) => typeof x === 'boolean') && Number.isFinite(v.since) && (v.rttMs === null || Number.isFinite(v.rttMs));
-const isRoster = (v: unknown): v is Roster =>
+export const isRoster = (v: unknown): v is Roster =>
   isObject(v) && isCount(v.term) && v.term < TERM_END && isCount(v.version) && isCount(v.need) && isText(v.host) && isText(v.door) && typeof v.loneGuest === 'boolean' && Array.isArray(v.peers) && v.peers.length <= 64 && v.peers.every(isPeer);
 const isPiece = (v: unknown): v is BackupPiece => isObject(v) && isStamp(v.stamp) && isCount(v.need) && v.need > 0 && isText(v.share) && isText(v.iv) && isText(v.sealed);
 const isTurn = (v: unknown): v is Turn => isObject(v) && isText(v.run) && isCount(v.n) && isStamp(v.base);
@@ -359,6 +362,31 @@ export class HostMigration {
     if (!this.leading) return [];
     this.roster = makeRoster(facts, { ...this.roster, version: this.roster.version + 1 }, this.roster);
     for (const p of this.others()) if (p.online) this.send(p.id, this.word());
+    this.weigh();
+    return this.flush();
+  }
+
+  /**
+   * Host, leaving on purpose: the roster under which `heir` leads from now on. Give it to the heir together with the
+   * table, and to the others, as news, once the heir has opened the room.
+   */
+  bequeath(heir: string): Roster {
+    const { roster, term } = this;
+    const facts = roster.peers.filter((p) => p.id !== this.me).map((p) => ({ ...p, rttMs: null }));
+    return makeRoster(facts, { ...roster, term: term + 1, version: roster.version + 1, host: heir });
+  }
+
+  /** The other end of bequeath(). Pass it on only when it comes from the own host. */
+  inherit(raw: unknown, now: number): Effect[] {
+    if (this.leading || !isRoster(raw) || raw.host !== this.me || raw.term <= this.term || raw.term > this.term + TERM_LEAP) return [];
+    this.calm();
+    this.phase = 'stable';
+    this.roster = raw;
+    this.term = raw.term;
+    this.again = now + this.limits.announceMs;
+    // Everybody else is still on the way here. Bots must not play for them meanwhile.
+    for (const p of this.others()) this.strayed.add(p.id);
+    this.out.push({ do: 'lead', term: raw.term, roster: raw });
     this.weigh();
     return this.flush();
   }
@@ -681,8 +709,8 @@ export class HostMigration {
     return [this.me, ...this.others().filter((p) => p.online && !this.strayed.has(p.id)).map((p) => p.id)];
   }
 
-  /** What this peer knows, and on a host its claim to lead. */
-  private word(): MigrationMessage {
+  /** What this peer knows, and on a host its claim to lead: the first thing to tell on a new line. */
+  word(): MigrationMessage {
     return { t: 'roster', roster: this.roster, crew: this.leading ? this.crew() : [], played: this.leading ? this.supply.played() : 0 };
   }
 

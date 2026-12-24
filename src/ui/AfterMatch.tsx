@@ -11,7 +11,7 @@ export const SwitchGame = () => (
     cls="tall"
     onClick={() => {
       modal.value = null;
-      host?.backToLobby();
+      host.value?.backToLobby();
     }}
   >
     {t.value.match.switch}
@@ -21,10 +21,10 @@ export const SwitchGame = () => (
 
 /** The end of every game's result screen: what the room does next. */
 export const AfterMatch = () =>
-  host ? (
+  host.value ? (
     <>
       <SwitchGame />
-      <Btn tone="green" icon="refresh" onClick={() => host?.start()}>
+      <Btn tone="green" icon="refresh" onClick={() => host.value?.start()}>
         {t.value.match.again}
       </Btn>
     </>

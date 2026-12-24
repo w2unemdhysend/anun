@@ -3,7 +3,7 @@ import { NetError, type HostPort, type Link, type NetworkAdapter } from './adapt
 import { withFallback } from './fallback';
 import { createRelay } from './relay';
 
-/** A tiny in-memory MQTT broker behind the WebSocket interface. Addresses containing "down" refuse connections. */
+/** A tiny in-memory MQTT broker behind the WebSocket interface. Addresses containing "down" refuse connections, "strict" ones pass on ten messages a second and drop the rest. */
 const wire: Uint8Array[] = [];
 const sockets = new Set<FakeSocket>();
 let loseNext = false;
@@ -16,6 +16,7 @@ class FakeSocket {
   onclose: (() => void) | null = null;
   onerror: (() => void) | null = null;
   onmessage: ((e: { data: ArrayBuffer }) => void) | null = null;
+  private readonly sent: number[] = [];
 
   constructor(readonly url: string) {
     setTimeout(() => {
@@ -48,6 +49,9 @@ class FakeSocket {
     if (b[0] >> 4 === 3) {
       wire.push(b.slice());
       if (loseNext) return void (loseNext = false);
+      const now = Date.now();
+      if (this.url.includes('strict') && this.sent.filter((t) => now - t < 1000).length >= 10) return;
+      this.sent.push(now);
       for (const s of sockets) if (s.url === this.url && s.topic === topic()) s.deliver(b);
     }
   }
@@ -126,6 +130,38 @@ describe('relay', () => {
     guests[0].link.send('after');
     await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
     expect(got).toEqual([]);
+  });
+
+  it('takes its time on a relay that drops whatever comes too fast', async () => {
+    const strict = [{ url: 'wss://strict', pace: 8 }];
+    const relay = createRelay(strict);
+    const guests: Link[] = [];
+    (await relay.host('ABC234')).onGuest((l) => guests.push(l));
+    const guest = await relay.join('ABC234');
+    const got = inbox(guest);
+    const closed = vi.fn();
+    guest.onClose(closed);
+    guest.send('hi');
+    await vi.waitFor(() => expect(guests).toHaveLength(1));
+    for (let i = 0; i < 15; i++) guests[0].send(i);
+    // The goodbye waits for its turn as well.
+    guests[0].close();
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce(), 3000);
+    expect(got).toEqual(Array.from({ length: 15 }, (_, i) => i));
+  });
+
+  it('chooses the relay without a limit, and the other one if it has to', async () => {
+    const guestsAt = () => [...sockets].filter((s) => !s.topic.endsWith('/h')).map((s) => s.url);
+    const relays = [{ url: 'wss://strict', pace: 8 }, 'wss://free'];
+    const relay = createRelay(relays);
+    await relay.host('ABC234');
+    await relay.join('ABC234');
+    await vi.waitFor(() => expect(guestsAt()).toEqual(['wss://free']));
+    sockets.clear();
+    const poor = createRelay([relays[0]!, 'wss://down']);
+    await poor.host('ABC234');
+    await poor.join('ABC234');
+    expect(guestsAt()).toEqual(['wss://strict']);
   });
 
   it('tells the other side when one leaves', async () => {

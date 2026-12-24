@@ -87,9 +87,9 @@ export const Score = () => {
           ) : (
             <>
               <Countdown />
-              {host && (
+              {host.value && (
                 <>
-                  <Btn tone="paper" onClick={() => host?.backToLobby()}>
+                  <Btn tone="paper" onClick={() => host.value?.backToLobby()}>
                     {tr.lobby}
                   </Btn>
                   <Btn tone="green" icon="play" onClick={() => act({ type: 'nextRound' })}>

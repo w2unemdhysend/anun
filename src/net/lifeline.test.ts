@@ -10,7 +10,7 @@ const second = 1000;
 
 /** A guest, and a room that can be cut off, shut or answer late. */
 function guest() {
-  const world = { up: true, answers: true, online: true, mine: true, onJoin: () => {} };
+  const world = { up: true, answers: true, online: true, mine: true, patient: false, slow: 0, onJoin: () => {} };
   const said: ToHost[] = [];
   const heard: ToGuest[] = [];
   const news: string[] = [];
@@ -21,6 +21,7 @@ function guest() {
   const join = async (): Promise<Link> => {
     joins++;
     world.onJoin();
+    if (world.slow) await new Promise((r) => setTimeout(r, world.slow));
     if (!world.up) throw new NetError('notFound');
     let alive = true;
     let hear: (d: unknown) => void = () => {};
@@ -50,6 +51,7 @@ function guest() {
     receive: (m) => void heard.push(m),
     mine: () => world.mine,
     online: () => world.online,
+    patient: () => world.patient,
     away: () => void news.push('away'),
     over: (why) => void news.push(why),
     tick: () => {},
@@ -57,6 +59,77 @@ function guest() {
   const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
   return { world, line, said, heard, news, pass, joins: () => joins, open: () => open, cut: () => cut(), speak: (m: ToGuest) => speak(m), hellos: () => said.filter((m) => m.t === 'hello').length };
 }
+
+describe('moving to another host', () => {
+  it('lets go of the old line without a goodbye and says hello on the new one', async () => {
+    const g = guest();
+    await g.line.enter();
+    g.line.move();
+    expect(g.line.open).toBe(false);
+    await g.pass(second);
+    expect([g.line.open, g.open(), g.hellos()]).toEqual([true, 1, 2]);
+    expect(g.said.some((m) => m.t === 'bye')).toBe(false);
+    expect(g.news).toEqual(['away']);
+  });
+
+  it('does not wait for a try that still leads to the old host', async () => {
+    const g = guest();
+    await g.line.enter();
+    g.world.slow = 16 * second;
+    g.cut();
+    await g.pass(100);
+    g.world.slow = 0;
+    g.line.move();
+    await g.pass(100);
+    expect([g.open(), g.joins(), g.hellos()]).toEqual([1, 3, 2]);
+    // The old host answers after all. Too late.
+    await g.pass(20 * second);
+    expect([g.open(), g.joins(), g.hellos()]).toEqual([1, 3, 2]);
+  });
+
+  it('keeps looking for as long as a new host is being chosen', async () => {
+    const g = guest();
+    await g.line.enter();
+    g.world.up = false;
+    g.world.patient = true;
+    g.cut();
+    await g.pass(150 * second);
+    expect(g.news).toEqual(['away']);
+    g.line.giveUp();
+    expect(g.news).toEqual(['away', 'lost']);
+    await g.pass(20 * second);
+    expect(g.news).toEqual(['away', 'lost']);
+  });
+
+  it('ends without a word when this player hosts the table now', async () => {
+    const g = guest();
+    await g.line.enter();
+    g.line.abandon();
+    await g.pass(20 * second);
+    expect(g.said.some((m) => m.t === 'bye')).toBe(false);
+    expect([g.open(), g.joins(), g.news]).toEqual([0, 1, []]);
+  });
+
+  it('has one last word for the old host, and does not come back when that one hangs up', async () => {
+    const g = guest();
+    await g.line.enter();
+    const say = g.line.finish();
+    g.speak({ t: 'welcome', id: 'x' });
+    expect(g.heard).toEqual([]);
+    await g.pass(second);
+    say({ t: 'crowned' });
+    expect([g.said.at(-1), g.open()]).toEqual([{ t: 'crowned' }, 1]);
+    g.cut();
+    await g.pass(20 * second);
+    expect([g.open(), g.joins(), g.news]).toEqual([0, 1, []]);
+    // And if the old host never hangs up, this end does.
+    const h = guest();
+    await h.line.enter();
+    h.line.finish()({ t: 'crowned' });
+    await h.pass(5 * second);
+    expect(h.open()).toBe(0);
+  });
+});
 
 describe('a guest’s line to the room', () => {
   it('says hello, keeps asking and passes everything on but the answers to its own questions', async () => {

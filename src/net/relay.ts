@@ -7,7 +7,16 @@ import { NetError, type Link, type NetworkAdapter } from './adapter';
  * Anyone can listen on a public relay, so everything is encrypted end to end. Keys come from a fresh
  * ECDH exchange per guest mixed with the room code, and the topic is a slow hash of that code.
  */
-const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+const RELAYS: Relay[] = [{ url: 'wss://broker.emqx.io:8084/mqtt', pace: 8 }, { url: 'wss://broker.hivemq.com:8884/mqtt' }];
+/** `pace`: this relay drops what goes beyond ten messages a second on one connection, and says nothing. */
+interface Relay {
+  url: string;
+  pace?: number;
+}
+/** A little more than a second, so that two bursts never meet at the relay. */
+const PACE_SPAN = 1100;
+/** So long does a guest wait for a relay without a limit. */
+const PATIENCE = 700;
 const CONNECT_TIMEOUT = 8000;
 const ANSWER_TIMEOUT = 4000;
 const RETRY = 4000;
@@ -72,11 +81,35 @@ function unpack(b: Bytes): { type: number; body: Bytes; rest: Bytes } | null {
 }
 
 /** Connects to a relay and listens on one topic. */
-function openLine(url: string, topic: string, onBody: (line: Line, body: Bytes) => void, onDrop: (line: Line) => void): Promise<Line> {
+function openLine({ url, pace = Infinity }: Relay, topic: string, onBody: (line: Line, body: Bytes) => void, onDrop: (line: Line) => void): Promise<Line> {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(url, 'mqtt');
     ws.binaryType = 'arraybuffer';
-    const line: Line = { post: (to, body) => ws.send(packet(0x30, text(to), body)), close: () => ws.close() };
+    const queue: Bytes[] = [];
+    const sent: number[] = [];
+    let next: ReturnType<typeof setTimeout> | undefined;
+    let closing = false;
+    const drain = (): void => {
+      next = undefined;
+      while (queue.length) {
+        const now = Date.now();
+        while (sent.length && now - sent[0]! >= PACE_SPAN) sent.shift();
+        if (sent.length >= pace) return void (next = setTimeout(drain, sent[0]! + PACE_SPAN - now));
+        if (pace < Infinity) sent.push(now);
+        ws.send(queue.shift()!);
+      }
+      if (closing) ws.close();
+    };
+    const line: Line = {
+      post: (to, body) => {
+        queue.push(packet(0x30, text(to), body));
+        if (next === undefined) drain();
+      },
+      close: () => {
+        closing = true;
+        if (!queue.length) ws.close();
+      },
+    };
     let buffer: Bytes = new Uint8Array(0);
     let up = false;
     let silent = false;
@@ -116,6 +149,7 @@ function openLine(url: string, topic: string, onBody: (line: Line, body: Bytes) 
     };
     ws.onclose = () => {
       clearTimeout(giveUp);
+      clearTimeout(next);
       clearInterval(ping);
       if (up) onDrop(line);
       else reject(new NetError('network'));
@@ -215,8 +249,10 @@ function channel(key: CryptoKey, side: 0 | 1, post: (body: Bytes) => void, onDis
 
 /* ------------------------------------------------------------ rooms */
 
+const known = (r: string | Relay): Relay => (typeof r === 'string' ? { url: r } : r);
+
 /** Every frame is [kind, guest id, body]. The host listens on `<room>/h`, each guest on `<room>/<id>`. */
-export const createRelay = (urls: string[], answerTimeout = ANSWER_TIMEOUT): NetworkAdapter => ({
+export const createRelay = (relays: (string | Relay)[], answerTimeout = ANSWER_TIMEOUT): NetworkAdapter => ({
   name: 'relay',
 
   host: async (code) => {
@@ -225,7 +261,7 @@ export const createRelay = (urls: string[], answerTimeout = ANSWER_TIMEOUT): Net
     const lines = new Set<Line>();
     let stopped = false;
 
-    const attend = async (url: string): Promise<void> => {
+    const attend = async (relay: Relay): Promise<void> => {
       const guests = new Map<string, Channel | null>();
       const welcome = async (line: Line, id: Bytes, theirs: Bytes) => {
         const name = hex(id);
@@ -248,7 +284,7 @@ export const createRelay = (urls: string[], answerTimeout = ANSWER_TIMEOUT): Net
         }
       };
       const line = await openLine(
-        url,
+        relay,
         `${topic}/h`,
         (l, frame) => {
           const id = frame.slice(1, 1 + ID);
@@ -259,17 +295,17 @@ export const createRelay = (urls: string[], answerTimeout = ANSWER_TIMEOUT): Net
         (l) => {
           lines.delete(l);
           guests.forEach((g) => g?.drop());
-          retry(url);
+          retry(relay);
         },
       );
       if (stopped) line.close();
       else lines.add(line);
     };
-    const retry = (url: string) => void setTimeout(() => !stopped && attend(url).catch(() => retry(url)), RETRY);
+    const retry = (relay: Relay) => void setTimeout(() => !stopped && attend(relay).catch(() => retry(relay)), RETRY);
 
-    const tries = urls.map((url) =>
-      attend(url).catch((e) => {
-        retry(url);
+    const tries = relays.map(known).map((relay) =>
+      attend(relay).catch((e) => {
+        retry(relay);
         throw e;
       }),
     );
@@ -317,13 +353,17 @@ export const createRelay = (urls: string[], answerTimeout = ANSWER_TIMEOUT): Net
           fail('network');
         }
       };
-      for (const url of urls)
+      for (const relay of relays.map(known))
         openLine(
-          url,
+          relay,
           `${topic}/${hex(id)}`,
           (l, frame) => {
-            if (frame[0] === OK && !over) void settle(l, frame.slice(1 + ID));
-            else if (frame[0] === DATA && l === chosen) link?.feed(frame.slice(1 + ID));
+            const agree = (): void => void (!over && settle(l, frame.slice(1 + ID)));
+            if (frame[0] === OK) {
+              clearTimeout(timer);
+              if (relay.pace) setTimeout(agree, PATIENCE);
+              else agree();
+            } else if (frame[0] === DATA && l === chosen) link?.feed(frame.slice(1 + ID));
           },
           (l) => l === chosen && link?.drop(),
         ).then(
@@ -333,7 +373,7 @@ export const createRelay = (urls: string[], answerTimeout = ANSWER_TIMEOUT): Net
             send(l, HELLO, mine.open);
             timer ??= setTimeout(() => fail('notFound'), answerTimeout);
           },
-          () => ++failed === urls.length && !over && fail('network'),
+          () => ++failed === relays.length && !over && fail('network'),
         );
     });
   },

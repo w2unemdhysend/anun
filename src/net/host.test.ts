@@ -3,7 +3,7 @@ import { SHELF, type Shelf } from '../games/cores';
 import { chooseAction, type PlayerView } from '../games/anun/engine';
 import type { GameCore } from '../games/types';
 import type { HostPort, Link } from './adapter';
-import { HostGame, savedHost } from './host';
+import { HostGame, inherited, savedHost } from './host';
 import { stickerId } from '../stickers/custom';
 import { backOf, callOf, OLD_BACKS, PROTOCOL, wireBack, type LobbyState, type Profile, type ToGuest } from './protocol';
 import { BACKS } from '../scene/palette';
@@ -46,7 +46,7 @@ const shelf: Shelf = { cores: { ...SHELF.cores, spies }, planned: [{ id: 'later'
 /** A room whose guests talk over an in-memory link, through JSON like the real thing. */
 const profile = (name: string): Profile => ({ name, avatar: 'e1', back: 'ember', frame: 'none', title: 'rookie', level: 1, medal: null });
 
-function room(setup: ConstructorParameters<typeof HostGame>[2] = { game: 'anun', rules: {} }, saved: ReturnType<typeof savedHost> = null) {
+function room(setup: ConstructorParameters<typeof HostGame>[2] = { game: 'anun', rules: {} }, saved: ReturnType<typeof savedHost> = null, name = 'Host') {
   let arrive: (l: Link) => void = () => {};
   const port: HostPort = { onGuest: (cb) => void (arrive = cb), close: () => {} };
   const host = new HostGame('ROOM42', port, setup, saved, shelf);
@@ -61,9 +61,9 @@ function room(setup: ConstructorParameters<typeof HostGame>[2] = { game: 'anun',
     };
   };
   const me = inbox();
-  const say = host.attachLocal('host-token', profile('Host'), me.take);
+  const say = host.attachLocal('host-token', profile(name), me.take);
   /** `who` is what a tab says about itself. Older tabs send a token and nothing else. */
-  const join = (name: string, who: { token: string; player?: string } = { token: name }) => {
+  const join = (name: string, who: { token: string; player?: string; heir?: boolean } = { token: name }) => {
     const box = inbox();
     let hear: (d: unknown) => void = () => {};
     let closed: () => void = () => {};
@@ -382,6 +382,216 @@ describe('coming back after a lost connection', () => {
     host.backToLobby();
     expect(join('Ann', ann).id()).toBe(first.id());
     expect(names(me.lobby())).toEqual(['Host', 'Ann']);
+  });
+});
+
+describe('a table that can move to another player', () => {
+  const ann = { token: 'secret-a', player: 'ann', heir: true };
+  const bob = { token: 'secret-b', player: 'bob', heir: true };
+  const states = (lobby: LobbyState) => lobby.seats.map((s) => `${s.name}${s.host ? '*' : ''}${s.online ? '' : ' (away)'}`);
+  const last = (box: { got: ToGuest[] }) => box.got.filter((m) => m.t === 'game').at(-1)!;
+  /** The next move of whoever is on turn, seen from that seat. */
+  const move = (v: PlayerView) => chooseAction(v, 'smart', () => 0.5);
+
+  it('hands everything over: seats, hands, scores and the turn', () => {
+    const old = room();
+    const guests = [old.join('Ann', ann), old.join('Bob', bob)];
+    old.host.addBot('chill');
+    old.host.start();
+    const before = [old.me, ...guests].map((g) => last(g).view);
+    const id = guests[0]!.id()!;
+    // As it travels: through JSON.
+    const saved = JSON.parse(JSON.stringify(old.host.copy())) as ReturnType<HostGame['copy']>;
+
+    const next = new HostGame('ROOM42', null, { game: 'spies', rules: {} }, inherited(saved, id, {}), shelf);
+    next.term = 1;
+    const got: ToGuest[] = [];
+    next.attachLocal(ann.token, profile('Ann'), (m) => void got.push(m), ann.player);
+    expect(got[0]).toEqual({ t: 'welcome', id });
+    expect(last({ got })).toMatchObject({ game: 'anun', resync: true, view: before[1] });
+    const { lobby } = got.filter((m) => m.t === 'lobby').at(-1)!;
+    expect(lobby.seats.map((s) => [s.name, s.host, s.bot])).toEqual([['Host', false, null], ['Ann', true, null], ['Bob', false, null], [expect.any(String), false, 'chill']]);
+    next.close();
+  });
+
+  it('leaves uploaded pictures out of the copy, and puts back those the new host has seen', () => {
+    const { host, join } = room();
+    const guest = join('Ann', ann);
+    const picture = `data:image/webp;base64,${'A'.repeat(40)}`;
+    guest.say({ t: 'profile', profile: { ...profile('Ann'), avatar: picture } });
+    const copy = host.copy();
+    expect(JSON.stringify(copy)).not.toContain(picture);
+    const next = new HostGame('ROOM42', null, { game: 'anun', rules: {} }, inherited(copy, copy.seats[0]!.id, { [guest.id()!]: picture }), shelf);
+    const got: ToGuest[] = [];
+    next.attachLocal('host-token', profile('Host'), (m) => void got.push(m));
+    expect(got).toContainEqual({ t: 'avatar', id: guest.id(), data: picture });
+    next.close();
+  });
+
+  it('waits a moment for those who were just there, then lets a bot mind their seats', () => {
+    const { host, join } = room();
+    const [a, b, c] = [join('Ann', ann), join('Bob', bob), join('Cat')];
+    host.start();
+    const saved = { ...inherited(host.copy(), a.id()!, {}), here: [b.id()!] };
+    const next = room({ game: 'anun', rules: {} }, saved, 'Ann');
+    expect(states(next.me.lobby())).toEqual(['Host (away)', 'Ann*', 'Bob', 'Cat (away)']);
+    vi.advanceTimersByTime(20_000);
+    expect(states(next.me.lobby())).toEqual(['Host (away)', 'Ann*', 'Bob (away)', 'Cat (away)']);
+    expect(next.join('Cat').id()).toBe(c.id());
+  });
+
+  it('numbers every version of the room, and goes on counting after a reload', () => {
+    const { host, me, join } = room();
+    join('Ann', ann);
+    host.start();
+    const seen = last(me).seq;
+    host.addBot('smart');
+    me.say({ t: 'auto', on: true });
+    expect(host.seq).toBeGreaterThan(seen);
+    const again = room({ game: 'anun', rules: {} }, savedHost());
+    expect(last(again.me).seq).toBeGreaterThanOrEqual(host.seq);
+  });
+
+  it('stands still on request, and plays afterwards what has come in meanwhile', () => {
+    const { host, me, join } = room({ game: 'anun', rules: { anun: { timer: 10, bluffing: false } } });
+    const guest = join('Ann', ann);
+    host.start();
+    const boxes = [me, guest];
+    const turn = (): number => (last(me).view as PlayerView).turn;
+    const from = turn();
+    expect(last(guest).still).toBe(undefined);
+    host.pause();
+    expect(last(me).left).toBe(null);
+    // Everybody can see why nothing moves.
+    expect([last(me).still, last(guest).still]).toEqual([true, true]);
+    for (let i = 0; i < 20; i++) {
+      vi.advanceTimersByTime(3000);
+      guest.say({ t: 'ping' });
+    }
+    expect(turn()).toBe(from);
+    boxes[from]!.say({ t: 'act', action: move(last(boxes[from]!).view as PlayerView) });
+    const quiet = last(me).seq;
+    vi.advanceTimersByTime(1000);
+    expect(last(me).seq).toBe(quiet);
+    host.resume();
+    const on = last(me).seq;
+    expect(on).toBeGreaterThan(quiet);
+    expect(last(guest).still).toBe(undefined);
+    // And the clock runs again: nobody touches a card now.
+    for (let i = 0; i < 6; i++) {
+      vi.advanceTimersByTime(3000);
+      guest.say({ t: 'ping' });
+    }
+    expect(last(me).seq).toBeGreaterThan(on);
+  });
+
+  it('plays a numbered move once, and a repeated one only while the table is still the same', () => {
+    const { host, me, join } = room({ game: 'spies', rules: {} });
+    const guest = join('Ann', ann);
+    join('Bob', bob);
+    host.start();
+    const said = (): number => me.views().length - 1;
+    const base = { term: 0, version: last(guest).seq };
+    const act = (n: number, more = {}) => guest.say({ t: 'act', action: { type: 'say' }, turn: { run: 'r', n, base }, ...more });
+    act(1);
+    act(1, { again: true });
+    expect(said()).toBe(1);
+    // Never arrived, and offered again when others have already played on: the player meant another table.
+    act(2, { again: true });
+    expect(said()).toBe(1);
+    // A tab that is too old to number its moves is taken at its word.
+    guest.say({ t: 'act', action: { type: 'say' } });
+    expect(said()).toBe(2);
+    base.version = last(guest).seq;
+    act(3, { again: true });
+    expect(said()).toBe(3);
+  });
+
+  it('takes a move that was made before the change of hosts, as long as the table is still the same', () => {
+    const old = room({ game: 'spies', rules: {} });
+    const guest = old.join('Ann', ann);
+    old.join('Bob', bob);
+    old.host.start();
+    const base = { term: 0, version: last(guest).seq };
+    const next = room({ game: 'spies', rules: {} }, old.host.copy());
+    next.host.term = 1;
+    const again = next.join('Ann', ann);
+    const said = (): number => next.me.views().length;
+    const before = said();
+    again.say({ t: 'act', action: { type: 'say' }, turn: { run: 'r', n: 1, base }, again: true });
+    expect(said()).toBe(before + 1);
+    // By now the table has changed, under the new host.
+    again.say({ t: 'act', action: { type: 'say' }, turn: { run: 'r', n: 2, base }, again: true });
+    expect(said()).toBe(before + 1);
+    expect(last(again)).toMatchObject({ term: 1 });
+  });
+
+  it('plays what the last host may have missed, in order, and nothing that was meant for an older table', () => {
+    const { host, me, join } = room({ game: 'spies', rules: {} });
+    const id = join('Ann', ann).id()!;
+    join('Bob', bob);
+    host.start();
+    const version = last(me).seq;
+    const turn = (n: number, v = version) => ({ player: id, run: 'r', n, base: { term: 0, version: v }, action: { type: 'say' } });
+    const before = me.views().length;
+    host.replay([turn(1, version - 1), turn(2), turn(2), turn(3), { ...turn(4), player: 'nobody' }]);
+    expect(me.views().length).toBe(before + 2);
+  });
+
+  it('says which move the rules have refused', () => {
+    const { host, join } = room({ game: 'spies', rules: {} });
+    join('Ann', ann);
+    const guest = join('Bob', bob);
+    host.start();
+    guest.say({ t: 'act', action: { type: 'say' }, turn: { run: 'r', n: 7, base: { term: 0, version: 1 } } });
+    expect(guest.got.at(-1)).toEqual({ t: 'reject', error: 'notMaster', n: 7 });
+  });
+
+  it('never lets anybody take the seat of the host who is sitting in it', () => {
+    const { host, me, join } = room();
+    join('Ann', ann);
+    host.start();
+    const twin = join('Host', { token: 'host-token', heir: true });
+    expect(twin.got).toEqual([{ t: 'refused', reason: 'elsewhere' }]);
+    const before = me.got.length;
+    me.say({ t: 'auto', on: true });
+    expect(me.got.length).toBeGreaterThan(before);
+  });
+
+  it('gets the host up from the table without closing it', () => {
+    for (const playing of [false, true]) {
+      const { host, join } = room();
+      const guest = join('Ann', ann);
+      join('Bob', bob);
+      if (playing) host.start();
+      host.vacate();
+      const next = room({ game: 'anun', rules: {} }, inherited(host.copy(), guest.id()!, {}), 'Ann');
+      expect(states(next.me.lobby()).filter((n) => !n.includes('Bob'))).toEqual(playing ? ['Host (away)', 'Ann*'] : ['Ann*']);
+      // Left on purpose: the seat is free for anybody.
+      if (playing) expect(next.join('Cat').id()).toBe(host.copy().seats[0]!.id);
+      host.retire();
+      expect(guest.got.some((m) => m.t === 'bye')).toBe(false);
+      const quiet = guest.got.length;
+      guest.say({ t: 'ping' });
+      expect(guest.got.length).toBe(quiet);
+    }
+  });
+
+  it('tells the room about people, their messages and every change', () => {
+    const { host, join } = room();
+    const news: string[] = [];
+    host.watch = { heard: () => {}, changed: () => void news.push('changed'), arrived: (id) => void news.push(`arrived ${id}`), message: (id, m) => void news.push(`${id} ${m.t}`) };
+    const guest = join('Ann', ann);
+    const id = guest.id()!;
+    expect(news).toContain(`arrived ${id}`);
+    guest.say({ t: 'pong', n: 3 });
+    guest.say({ t: 'mig', m: { t: 'with', host: 'x' } });
+    expect(news.slice(-2)).toEqual([`${id} pong`, `${id} mig`]);
+    join('Old');
+    expect(host.people().map((p) => [p.able, p.gone])).toEqual([[true, false], [true, false], [false, false]]);
+    guest.say({ t: 'bye' });
+    expect(host.people()).toHaveLength(2);
+    host.post(id, { t: 'ping', n: 1 });
   });
 });
 

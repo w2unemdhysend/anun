@@ -59,13 +59,13 @@ export const Over = () => {
           <Btn tone="paper" icon="eye" onClick={() => (results.value = 'folded')}>
             {tr.look}
           </Btn>
-          {host ? (
+          {host.value ? (
             <>
-              <Btn tone="blue" icon="people" cls="tall" onClick={() => host?.backToLobby()}>
+              <Btn tone="blue" icon="people" cls="tall" onClick={() => host.value?.backToLobby()}>
                 {tr.reseat}
                 <small>{tr.reseatHint}</small>
               </Btn>
-              <Btn tone="green" icon="refresh" onClick={() => host?.start()}>
+              <Btn tone="green" icon="refresh" onClick={() => host.value?.start()}>
                 {t.value.match.again}
               </Btn>
             </>

@@ -9,6 +9,8 @@ const TICK = 1000;
 const PROOF = 4000;
 /** Together with the growing breaks between them this is about a minute. */
 const TRIES = 14;
+/** So long does the last word get to arrive. */
+const LAST_WORD = 3000;
 const HOST = 'host';
 
 interface Deps {
@@ -21,6 +23,8 @@ interface Deps {
   mine(): boolean;
   /** What the browser says about the internet. */
   online(): boolean;
+  /** A new host is being chosen: keep looking for as long as that takes. */
+  patient?(): boolean;
   /** The line is gone, and the way back is being looked for. */
   away(): void;
   /** It is over. lost: nobody answers. elsewhere: another tab has the seat. */
@@ -40,6 +44,8 @@ export class Lifeline {
   private done = false;
   private nudged = false;
   private wake: (() => void) | null = null;
+  /** Counts the searches for a way back. Only the latest one matters. */
+  private search = 0;
 
   constructor(private readonly deps: Deps) {}
 
@@ -51,15 +57,17 @@ export class Lifeline {
   }
 
   /** Back to a room this player was in before. */
-  async comeBack(): Promise<void> {
+  async comeBack(delay = 50): Promise<void> {
+    const mine = ++this.search;
+    const stale = (): boolean => this.done || mine !== this.search;
     this.deps.away();
     for (let i = 0, failed = 0; failed < TRIES; i++) {
-      await this.pause(i ? Math.min(5000, 700 + i * 600) : 50);
-      if (this.done) return;
+      await this.pause(i ? Math.min(5000, 700 + i * 600) : delay);
+      if (stale()) return;
       if (!this.deps.mine()) return this.end('elsewhere');
       try {
         const l = await this.deps.join();
-        if (this.done) return l.close();
+        if (stale()) return l.close();
         // hello() takes the player over, so this is the last moment to ask.
         if (!this.deps.mine()) {
           l.close();
@@ -67,8 +75,9 @@ export class Lifeline {
         }
         return this.hold(l);
       } catch {
+        if (stale()) return;
         // The host may be reloading their page. Without internet here nobody can answer, so that does not count.
-        if (this.deps.online()) failed++;
+        if (this.deps.online() && !this.deps.patient?.()) failed++;
       }
     }
     this.end('lost');
@@ -76,6 +85,43 @@ export class Lifeline {
 
   send(m: ToHost): void {
     this.link?.send(m);
+  }
+
+  get open(): boolean {
+    return this.link !== null;
+  }
+
+  /** The table is somewhere else now, and join() knows where. The old host knows as well, or is gone: no goodbye. */
+  move(delay?: number): void {
+    const l = this.link;
+    this.link = null;
+    this.rest();
+    l?.close();
+    // Ends a break that belongs to the last search.
+    this.wake?.();
+    void this.comeBack(delay);
+  }
+
+  /** Nobody could take the table over. */
+  giveUp(): void {
+    if (!this.done) this.end('lost');
+  }
+
+  /** The table is right here now. */
+  abandon(): void {
+    const l = this.link;
+    this.stop();
+    l?.close();
+  }
+
+  /** The table is about to be right here, and the old host waits on this line for one last word. Returns the way to say it. */
+  finish(): (m: ToHost) => void {
+    const l = this.link;
+    this.stop();
+    return (m) => {
+      l?.send(m);
+      setTimeout(() => l?.close(), LAST_WORD);
+    };
   }
 
   /** null while there is no line. */

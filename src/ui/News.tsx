@@ -2,10 +2,12 @@ import { useEffect } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
 import { news, progress, reward, type News } from '../app/profile';
 import { t } from '../app/settings';
-import { layout, screen } from '../app/state';
+import { connecting, holding, layout, screen } from '../app/state';
 import type { FrameId, TitleId } from '../profile/cosmetics';
 import type { Layer } from '../profile/design';
 import { rankOf } from '../profile/level';
+import { NetSign } from './bits';
+import { Icon } from './icons';
 import { MedalArt } from './medals';
 import { Coins, Level, XpBar } from './Profile';
 
@@ -36,6 +38,19 @@ const Item = ({ n }: { n: News }) => {
       </>
     );
   }
+  if (n.kind === 'host') {
+    const { newHost, newHostYou, newHostHint } = t.value.net;
+    return (
+      <>
+        <Icon name="crown" size={40} />
+        <p>
+          <small>{newHost}</small>
+          <b>{n.name ?? newHostYou}</b>
+          {n.name === null && <span>{newHostHint}</span>}
+        </p>
+      </>
+    );
+  }
   const { id, tier } = n.award;
   return (
     <>
@@ -49,7 +64,7 @@ const Item = ({ n }: { n: News }) => {
   );
 };
 
-/** New medals and levels, one at a time at the edge of the screen; at the table in the free middle, clear of the rivals. Never takes a click away from the game. */
+/** New medals, levels and hosts, one at a time at the edge of the screen; at the table in the free middle, clear of the rivals. Never takes a click away from the game. */
 export const NewsPlate = () => {
   const n = news.value[0];
   useEffect(() => {
@@ -58,10 +73,21 @@ export const NewsPlate = () => {
     const id = setTimeout(() => (news.value = news.value.slice(1)), SHOWN);
     return () => clearTimeout(id);
   }, [n?.at]);
-  const free = screen.value === 'game' ? layout.value?.stage : null;
-  return n ? (
-    <div class={`news ${n.kind}`} role="status" key={n.at} style={free ? { '--top': `${free.y}px`, '--mid': `${free.x + free.w / 2}px`, '--room': `${free.w}px` } : undefined}>
-      <Item n={n} />
+  const table = screen.value === 'game';
+  const free = table ? layout.value?.stage : null;
+  const style = free ? { '--top': `${free.y}px`, '--mid': `${free.x + free.w / 2}px`, '--room': `${free.w}px` } : undefined;
+  if (n) {
+    return (
+      <div class={`news ${n.kind}`} role="status" key={n.at} style={style}>
+        <Item n={n} />
+      </div>
+    );
+  }
+  // Stays for as long as the table stands still.
+  return table && holding.value && !connecting.value ? (
+    <div class="news still" role="status" key="still" style={style}>
+      <NetSign of="connecting" size={34} />
+      <p>{t.value.net.holding}</p>
     </div>
   ) : null;
 };

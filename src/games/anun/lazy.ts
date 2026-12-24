@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import { live } from '../../app/live';
 import * as session from '../../app/session';
-import { connecting } from '../../app/state';
+import { connecting, holding } from '../../app/state';
 import { sfx } from '../../audio/sfx';
 import { Autopilot } from './autopilot';
 import { hud, prompt } from './state';
@@ -18,7 +18,7 @@ export function setLazy(on: boolean): void {
 /** Its moves take the same road as a click: to the host, and back as cards in flight. */
 export const pilot = new Autopilot({
   view: () => hud.peek()?.view ?? null,
-  ready: () => hud.peek()?.settled === true && connecting.peek() === null,
+  ready: () => hud.peek()?.settled === true && connecting.peek() === null && !holding.peek(),
   picked: () => prompt.peek()?.card ?? -1,
   send: (action) => {
     if (action.type !== 'anun') {

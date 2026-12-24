@@ -42,7 +42,7 @@ export const SeatTile = ({ seat, hosting }: { seat: LobbySeat; hosting: boolean 
             class={`level l${LEVELS.indexOf(level)}`}
             disabled={!hosting}
             title={tr.lobby.levelHint[level]}
-            onClick={() => host?.setBot(seat.id, LEVELS[(LEVELS.indexOf(level) + 1) % LEVELS.length]!)}
+            onClick={() => host.value?.setBot(seat.id, LEVELS[(LEVELS.indexOf(level) + 1) % LEVELS.length]!)}
           >
             <Icon name="robot" size={16} />
             <span>{tr.lobby.level[level]}</span>
@@ -66,7 +66,7 @@ export const SeatTile = ({ seat, hosting }: { seat: LobbySeat; hosting: boolean 
         )}
       </span>
       {hosting && !me && (
-        <button type="button" class="seat-kick" aria-label={`${tr.lobby.kick}: ${seat.name}`} title={tr.lobby.kick} onClick={() => host?.kick(seat.id)}>
+        <button type="button" class="seat-kick" aria-label={`${tr.lobby.kick}: ${seat.name}`} title={tr.lobby.kick} onClick={() => host.value?.kick(seat.id)}>
           <Icon name="close" size={15} />
         </button>
       )}

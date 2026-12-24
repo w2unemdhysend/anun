@@ -153,7 +153,8 @@ const HelpPanel = () => {
 
 const LeavePanel = () => {
   const tr = t.value;
-  const hosting = !!host;
+  const hosting = !!host.value;
+  const others = lobby.value?.seats.some((s) => !s.bot && s.online && !s.host);
   const { Pause } = gameOf(lobby.value?.game ?? '');
   return (
     <Panel title={tr.hud.menu} cls="slim">
@@ -177,7 +178,7 @@ const LeavePanel = () => {
           </Btn>
         )}
         {hosting && <SwitchGame />}
-        <p>{hosting ? tr.hud.leaveAskHost : tr.hud.leaveAsk}</p>
+        <p>{!hosting ? tr.hud.leaveAsk : others ? tr.hud.leaveAskHost : tr.hud.leaveAskLast}</p>
         <Btn tone="red" icon="exit" onClick={() => leave()}>
           {tr.hud.leave}
         </Btn>
@@ -222,7 +223,7 @@ const Net = () => {
     <div class="veil">
       <div class="linking" role="status">
         <NetSign of={internet.value ? 'connecting' : 'offline'} size={84} />
-        <b>{c.kind === 'creating' ? tr.net.creating : c.kind === 'joining' ? tr.net.joining(c.code) : tr.net.reconnecting}</b>
+        <b>{c.kind === 'creating' ? tr.net.creating : c.kind === 'joining' ? tr.net.joining(c.code) : tr.net[c.kind]}</b>
         <Btn tone="ink" onClick={() => leave()}>
           {tr.common.cancel}
         </Btn>

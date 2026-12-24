@@ -39,14 +39,15 @@ ANUN's menu has six ways to go: **Play with bots** (1 to 11 rivals, three levels
 - The host picks a cartridge on the shelf in the lobby. Everyone else sees the choice and its rules, and can vote for another game.
 - After a match the host chooses **Play again** or **Switch game**, which takes everybody back to the lobby. Friends, bots and votes stay. **Switch game** is also in the in-game menu.
 - The host's browser runs the game. Each guest receives only what that seat may see: in ANUN, their own hand; in SpyGrid, the colours of closed words go to captains only. The host's browser holds everything, so a curious host could look.
-- **Keep the host's tab open.** If the host reloads, the room comes back and guests reconnect on their own. If the host closes the tab for good, the game ends.
+- **The room outlives its host.** If the host reloads, the room comes back and guests reconnect on their own. If the host's browser is gone for good, the others notice after about 14 seconds, agree on a new host within a few more, and play on with the same cards, scores and turn. The old host can come back through the same link as an ordinary player. This takes at least three people: with two, the game waits for the host for about a minute and then ends, because a single guest would otherwise have to hold a readable copy of the host's cards.
+- A host who leaves through the menu passes the table on right away, with any number of people, and a bot plays in the empty seat. The new host has to keep the tab open now.
 - A player who drops out keeps the seat and the cards, and a bot-like autopilot moves for them until they return. The game reconnects on its own for about a minute, and for as long as the device itself has no internet. After that, or after closing the tab, the same link in the same browser leads back to the same seat. A name alone never opens somebody's seat; it takes a secret that only that browser and the host know. In the lobby a place is kept for a minute.
 - Opening the same player in a second tab moves the game there. The first tab says so and offers to take it back.
 - A guest who joins a running game takes over a bot's seat, or that of somebody who left on purpose or has been gone for over a minute. In SpyGrid a late guest watches until the next match.
 - Empty seats can be filled with bots: Chill, Smart or Ruthless.
 - Everyone in a room needs the same version of the site. After an update, friends with an old tab open have to refresh it.
 
-Connections use the free public PeerJS broker for the introduction and then go directly between browsers. When a direct connection does not open within four seconds (a VPN, some mobile operators, strict routers), the game switches by itself to a backup path: free public MQTT relays, `broker.emqx.io` and `broker.hivemq.com`. Messages are encrypted end to end, so the relays only see random-looking data.
+Connections use the free public PeerJS broker for the introduction and then go directly between browsers. When a direct connection does not open within four seconds (a VPN, some mobile operators, strict routers), the game switches by itself to a backup path: free public MQTT relays, `broker.hivemq.com` and `broker.emqx.io`. The second one drops what goes beyond ten messages a second, so it is only used when the first does not answer, and more slowly. Messages are encrypted end to end, so the relays only see random-looking data.
 
 All of these are shared services with no uptime guarantee, and the relays are offered for testing and experiments, not for a large audience. For something sturdier, point the build at your own servers:
 
@@ -208,7 +209,8 @@ Keys: arrows walk over the board, `Enter` votes, `R` reveals, `K` shows or hides
 | `src/games` | The game registry. `types.ts` is the contract, `cores.ts` the host's list, `index.tsx` the visible list |
 | `src/games/anun` | Everything that is only ANUN: `engine/` (pure, deterministic rules and bots), host driver, animation director, HUD, rule cards |
 | `src/games/spygrid` | Everything that is only SpyGrid: `engine.ts` with the deal, clue check, seats and bots beside it (pure and tested), `words/`, the screen in `ui/` |
-| `src/net` | `HostGame` (the authority, knows no game's rules), message format, and transports |
+| `src/net` | `HostGame` (the authority, knows no game's rules), `Room` (a room seen from one browser, as a guest or as the host, and the change between the two), message format, and transports |
+| `src/network/resilience` | Heartbeat, player identity, the sealed copy of the table and the election of the next host. Pure and tested, without timers or network; `Room` does what it says |
 | `src/app` | Session, settings, and what is on the screen now |
 | `src/profile` | Levels, medals, statistics, unlocks, designs and packs, the `.anun` file, and `ProfileStorage`: the one interface a cloud save would have to implement |
 | `src/perf` | Performance levels, device guess, frame limiter and dynamic scaling. Pure and tested; `src/app/perf.ts` connects them to the settings |
@@ -229,4 +231,4 @@ The profile, room, stickers, sound, language, Glow and Eye-Comfort come from the
 
 **Changing the network.** The room only knows the `NetworkAdapter` interface in `src/net/adapter.ts` (`host(code)` and `join(code)`). To move to Trystero, WebSockets or something else, write one adapter and return it from `adapter()` in `src/app/session.ts`. `src/net/fallback.ts` combines two of them (direct first, `src/net/relay.ts` as the backup). `src/net/broadcast.ts` is a complete small example: add `?net=local` to the address to play between tabs of one browser with no network at all.
 
-**Trust.** The host's browser knows every hand and every secret, so a determined host could cheat. That is fine among friends, but it is not built for games with strangers or stakes.
+**Trust.** The host's browser knows every hand and every secret, so a determined host could cheat. For the case that the host disappears, the others hold a sealed copy of the table in pieces. One piece alone opens nothing, but guests who team up with changed code could look: two of them in a room of four, more of them in a bigger one. That is fine among friends, but it is not built for games with strangers or stakes.

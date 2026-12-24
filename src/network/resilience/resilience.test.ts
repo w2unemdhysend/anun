@@ -514,8 +514,10 @@ describe('election', () => {
 
   it('meets where only the players of this room can find each other', () => {
     const r = roster([facts('host'), facts('ann'), facts('bob')]);
-    expect(meetingCode('ROOM42', r, 1)).toMatch(/^ROOM42-[\w-]+$/);
-    expect(new Set([meetingCode('ROOM42', r, 1), meetingCode('ROOM42', r, 2), meetingCode('ROOM42', { ...r, door: 'other' }, 1)]).size).toBe(3);
+    expect(meetingCode('ROOM42', r, 'ann')).toMatch(/^ROOM42-[\w-]+$/);
+    expect(new Set([meetingCode('ROOM42', r, 'ann'), meetingCode('ROOM42', r, 'bob'), meetingCode('ROOM42', { ...r, door: 'other' }, 'ann')]).size).toBe(3);
+    // Whoever noticed the loss later is a few terms behind, and still has to find the others.
+    expect(meetingCode('ROOM42', { ...r, term: 7 }, 'ann')).toBe(meetingCode('ROOM42', r, 'ann'));
   });
 });
 
@@ -987,6 +989,50 @@ describe('a new host takes over', () => {
     expect(w.views()).toEqual(['host', 'host', 'host', 'host']);
     expect(w.at('host').machine.term).toBe(0);
     expect(w.at('host').path).not.toContain('electing');
+  });
+
+  it('goes to the heir at once when the host leaves on purpose', async () => {
+    const w = await World.open(FOUR);
+    const [host, bob] = [w.at('host'), w.at('bob')];
+    const before = structuredClone(host.match!.game);
+    const will = host.machine.bequeath('bob');
+    // The host is still there to hand over the table itself, so nobody has to vote or to open a backup.
+    bob.taken = { stamp: host.stamp, match: host.match! };
+    await bob.run(bob.machine.inherit(will, w.now));
+    // The others are on their way. Until they are here, no bot plays for them.
+    expect(bob.running).toBe(false);
+    host.running = false;
+    for (const id of ['ann', 'cat']) w.post('host', id, { k: 'machine', m: { t: 'roster', roster: will, crew: [], played: 0 } });
+    await w.pass(500);
+    w.kill('host');
+    await w.pass(4000);
+    expect(w.views()).toEqual(['bob', 'bob', 'bob']);
+    expect(w.hosts()).toEqual(['bob']);
+    expect(bob.match!.game).toEqual(before);
+    expect(bob.machine.term).toBe(1);
+    expect(bob.machine.roster.peers.map((p) => p.id)).toEqual(['ann', 'bob', 'cat']);
+    // And the new host can be replaced like any other.
+    w.kill('bob');
+    await w.pass(150_000);
+    expect(w.hosts()).toEqual([expect.stringMatching(/ann|cat/)]);
+  });
+
+  it('starts without waiting for people who left together with the old host', async () => {
+    const w = await World.open(FOUR);
+    const [host, ann] = [w.at('host'), w.at('ann')];
+    ann.taken = { stamp: host.stamp, match: host.match! };
+    await ann.run(ann.machine.inherit(host.machine.bequeath('ann'), w.now));
+    w.kill('host', 'bob', 'cat');
+    await w.pass(20_000);
+    expect(w.hosts()).toEqual(['ann']);
+  });
+
+  it('inherits only what was left to it, and only from a later term', async () => {
+    const w = await World.open(FOUR);
+    const { machine } = w.at('ann');
+    const will = w.at('host').machine.bequeath('bob');
+    for (const junk of [null, will, { ...will, host: 'ann', term: 0 }, { ...will, host: 'ann', term: 2 ** 39 }]) expect(machine.inherit(junk, w.now)).toEqual([]);
+    expect(machine.host).toBe('host');
   });
 
   it('does not believe a single guest who claims to be the new host', async () => {
