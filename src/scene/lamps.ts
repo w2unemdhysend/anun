@@ -1,5 +1,6 @@
 import { Color, CustomBlending, Euler, InstancedMesh, Matrix4, OneFactor, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, ZeroFactor, type BufferGeometry, type Material } from 'three';
 import { light } from './light';
+import { OUTLINE } from './outline';
 
 /** Building blocks for what stands around a table: many copies of one shape, the light around a lamp, its patch on the ground, and fire. */
 
@@ -22,12 +23,20 @@ export function halo(at: readonly Vector3[], color: string | { value: Color }, s
   const m = new ShaderMaterial({
     ...glow,
     uniforms: { uTone: typeof color === 'string' ? { value: new Color(color) } : color, uPow: { value: power }, uT: clock, ...light },
-    vertexShader: `varying vec2 q; varying float vI; void main() { q = position.xy * 2.0; vI = instanceMatrix[3].x * 7.3 + instanceMatrix[3].z * 3.1;
+    vertexShader: `varying vec2 q; varying float vI, vFar; varying vec3 vAt; void main() { q = position.xy * 2.0; vI = instanceMatrix[3].x * 7.3 + instanceMatrix[3].z * 3.1;
       vec4 mv = viewMatrix * vec4(instanceMatrix[3].xyz, 1.0); mv.xy += position.xy * ${size.toFixed(2)}; gl_Position = projectionMatrix * mv;
+      vFar = -mv.z; vAt = (inverse(viewMatrix) * mv).xyz;
       // It is a ball of light, not a sheet: the ground behind it does not cut it in half.
       vec4 front = projectionMatrix * (mv + vec4(0.0, 0.0, ${(size / 2).toFixed(2)}, 0.0)); gl_Position.z = front.z / front.w * gl_Position.w; }`,
-    fragmentShader: `varying vec2 q; varying float vI; uniform vec3 uTone; uniform float uPow, uT, uGlowK, uCalm, uHdr;
+    fragmentShader: `varying vec2 q; varying float vI, vFar; varying vec3 vAt; uniform vec3 uTone, uRail; uniform float uPow, uT, uGlowK, uCalm, uHdr; ${OUTLINE}
       void main() { float d = max(1.0 - length(q), 0.0);
+        // Where the table comes in between, less and less of the ball lies in front of it. The depth test alone would cut a line across the rail.
+        vec3 way = vAt - cameraPosition;
+        if (way.y < -0.0001) {
+          float hit = (uRail.z - cameraPosition.y) / way.y; vec3 p = cameraPosition + way * hit;
+          float left = clamp(1.0 - (1.0 - hit) * vFar / ${(size / 2).toFixed(2)}, 0.0, 1.0);
+          d *= mix(1.0, left * left * (3.0 - 2.0 * left), 1.0 - smoothstep(1.0, 1.02, rimOf(p.xz / uRail.xy)));
+        }
         float f = 1.0 - ${flicker.toFixed(2)} * (0.5 + 0.5 * sin(uT * 9.0 + vI) * sin(uT * 5.3 + vI * 2.0)) * 0.4 * (1.0 - uCalm);
         gl_FragColor = vec4(uTone * (d * d * d * 0.5 + d * d * 0.1) * uPow * f * uGlowK * (1.0 - 0.5 * uCalm) * mix(1.0, 1.5, step(1.01, uHdr)), 0.0);
         #include <colorspace_fragment>
@@ -56,8 +65,8 @@ export function pools(at: readonly Vector3[], color: string, size: number, power
   return mesh;
 }
 
-/** A tongue of fire that leans and shivers. */
-export function flames(at: readonly Vector3[], size: number, clock: { value: number }): InstancedMesh {
+/** Tongues of fire that lean and shiver, each as large as `sizes` says. */
+export function flames(at: readonly Vector3[], size: number, clock: { value: number }, sizes?: readonly number[]): InstancedMesh {
   const m = new ShaderMaterial({
     ...glow,
     uniforms: { uT: clock, ...light },
@@ -65,7 +74,7 @@ export function flames(at: readonly Vector3[], size: number, clock: { value: num
       void main() { q = position.xy * 2.0; vI = instanceMatrix[3].x * 7.3 + instanceMatrix[3].z * 3.1;
         vec4 mv = viewMatrix * vec4(instanceMatrix[3].xyz, 1.0);
         float lean = (sin(uT * 6.1 + vI) * 0.5 + sin(uT * 10.7 + vI * 1.7) * 0.3) * (position.y + 0.5) * 0.16 * (1.0 - 0.7 * uCalm);
-        mv.xy += (vec2(position.x * 0.55, position.y + 0.42) + vec2(lean, 0.0)) * ${size.toFixed(3)};
+        mv.xy += (vec2(position.x * 0.55, position.y + 0.42) + vec2(lean, 0.0)) * ${size.toFixed(3)} * length(instanceMatrix[0].xyz);
         gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying vec2 q; varying float vI; uniform float uT, uGlowK, uHdr, uCalm;
       void main() {
@@ -78,7 +87,7 @@ export function flames(at: readonly Vector3[], size: number, clock: { value: num
         #include <colorspace_fragment>
       }`,
   });
-  const mesh = many(new PlaneGeometry(1, 1), m, at.map((p) => ({ p })));
+  const mesh = many(new PlaneGeometry(1, 1), m, at.map((p, i) => ({ p, s: sizes?.[i] ?? 1 })));
   mesh.renderOrder = 5;
   return mesh;
 }

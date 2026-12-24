@@ -1,4 +1,5 @@
 import { ClampToEdgeWrapping, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
+import { scrap } from './scrap';
 import { artPixels, flatPixels, setPixels, type ArtId, type Pixels, type SetId } from './synth';
 
 /** Everything under public/textures. See CREDITS.md there for where it comes from. */
@@ -38,7 +39,7 @@ function firstOf(id: ArtId): Pixels {
   return id === 'linen' ? one(128, 128, 255) : id === 'spark' ? artPixels(id, 32) : one(0, 0, 0);
 }
 
-type Image = HTMLImageElement | HTMLCanvasElement;
+type Image = HTMLImageElement | HTMLCanvasElement | ImageBitmap;
 
 export interface Tools {
   /** Fetches a picture, no larger than `size` on its longest side. Rejects when it cannot be had. */
@@ -46,9 +47,41 @@ export interface Tools {
   paint: (p: Pixels) => Image;
 }
 
+/** Pictures in memory are the right way up already; only a browser that turns them over while it decodes them can make one. */
+let turns: Promise<boolean> | null = null;
+const canTurn = (): Promise<boolean> =>
+  (turns ??= (async () => {
+    const two = document.createElement('canvas');
+    [two.width, two.height] = [1, 2];
+    const g = two.getContext('2d', { willReadFrequently: true })!;
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, 1, 1);
+    const over = await createImageBitmap(two, { imageOrientation: 'flipY' });
+    g.clearRect(0, 0, 1, 2);
+    g.drawImage(over, 0, 0);
+    return g.getImageData(0, 1, 1, 1).data[0]! > 200;
+  })().catch(() => false));
+
+/**
+ * Fetches a picture and unpacks it in a thread of its own. An <img> would be unpacked a second time while it moves to the
+ * graphics card, and the table would stand still for that long.
+ */
 async function load(url: string, size: number): Promise<Image> {
+  const from = `${import.meta.env.BASE_URL}textures/${url}`;
+  if (typeof createImageBitmap === 'function' && (await canTurn())) {
+    const answer = await fetch(from);
+    if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
+    const file = await answer.blob();
+    const how = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' } as const;
+    const full = await createImageBitmap(file, how);
+    const k = size / Math.max(full.width, full.height);
+    if (k >= 1) return full;
+    const small = await createImageBitmap(full, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: Math.round(full.width * k), resizeHeight: Math.round(full.height * k), resizeQuality: 'high' });
+    full.close();
+    return small;
+  }
   const img = new Image();
-  img.src = `${import.meta.env.BASE_URL}textures/${url}`;
+  img.src = from;
   await img.decode();
   const k = size / Math.max(img.naturalWidth, img.naturalHeight);
   if (k >= 1) return img;
@@ -75,6 +108,12 @@ export function paint(p: Pixels): HTMLCanvasElement {
  */
 export class Shelf {
   private readonly kept = new Map<string, Texture>();
+  /** For every picture that is wanted: when it has arrived, or its stand-in has been drawn. */
+  private readonly due = new Map<string, Promise<void>>();
+  /** What has arrived and is not hung yet. */
+  private readonly parcels: { key: string; tex: Texture; hang: () => void }[] = [];
+  /** Hangs pictures only when `unpack` asks for the next one: each takes a moment to move to the graphics card. */
+  queued = false;
   anisotropy = 4;
 
   constructor(private readonly tools: Tools = { load, paint }) {}
@@ -96,12 +135,46 @@ export class Shelf {
       if (this.kept.get(key) !== tex) return;
       // Storage on the GPU has a fixed size, so the flat colour has to leave before the picture moves in.
       tex.dispose();
+      // What was unpacked in memory has been turned over there, and need not stay in memory once it has moved.
+      const bitmap = typeof ImageBitmap === 'function' && img instanceof ImageBitmap;
+      tex.flipY = !bitmap;
+      tex.onUpdate = bitmap ? () => img.close() : null;
       tex.image = img;
       tex.needsUpdate = true;
       tex.userData.here = true;
     };
-    this.tools.load(url, size).then(show, () => show(this.tools.paint(drawn())));
+    const take = (img: Image): void => {
+      if (this.queued) this.parcels.push({ key, tex, hang: () => show(img) });
+      else show(img);
+    };
+    this.due.set(key, this.tools.load(url, size).then(take, () => take(this.tools.paint(drawn()))));
     return tex;
+  }
+
+  /** Something has arrived and wants to be hung. */
+  get waiting(): boolean {
+    return this.parcels.length > 0;
+  }
+
+  /** Hangs the next picture that has arrived. */
+  unpack(): Texture | null {
+    for (let next = this.parcels.shift(); next; next = this.parcels.shift()) {
+      if (this.kept.get(next.key) !== next.tex) continue;
+      next.hang();
+      return next.tex;
+    }
+    return null;
+  }
+
+  /** Orders these pictures and waits for the last of them. */
+  async arrived(sets: readonly SetId[], size: number, art: readonly ArtId[]): Promise<void> {
+    if (size) for (const id of sets) this.set(id, size);
+    for (const id of art) this.art(id);
+    await Promise.all(this.names(size ? sets : [], size, art).map((key) => this.due.get(key)));
+  }
+
+  private names(sets: readonly SetId[], size: number, art: readonly ArtId[]): string[] {
+    return [...sets.flatMap((id) => (['albedo', 'normal', 'arm'] as const).map((p) => `${id}@${size}/${p}`)), ...art.map((id) => `art/${id}`)];
   }
 
   set(id: SetId, size: number): MaterialSet {
@@ -126,13 +199,21 @@ export class Shelf {
     });
   }
 
+  /** The graphics card has forgotten everything: what is wanted next is fetched anew. */
+  reset(): void {
+    this.kept.clear();
+    this.due.clear();
+    this.parcels.length = 0;
+  }
+
   /** Drops everything but these. */
   keep(sets: readonly SetId[], size: number, art: readonly ArtId[]): void {
-    const wanted = new Set([...sets.flatMap((id) => (['albedo', 'normal', 'arm'] as const).map((p) => `${id}@${size}/${p}`)), ...art.map((id) => `art/${id}`)]);
+    const wanted = new Set(this.names(sets, size, art));
     for (const [key, tex] of this.kept) {
       if (wanted.has(key)) continue;
       this.kept.delete(key);
-      tex.dispose();
+      this.due.delete(key);
+      scrap(() => tex.dispose());
     }
   }
 }

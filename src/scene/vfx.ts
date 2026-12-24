@@ -2,6 +2,7 @@ import { Color, CustomBlending, DoubleSide, Group, InstancedBufferAttribute, Ins
 import type { VfxId } from '../profile/design';
 import type { Burst, Particles } from './effects';
 import { beam, LAMP, light, UNFILM } from './light';
+import { scrap } from './scrap';
 import { MIRROR_LAYER } from './surface';
 
 /** What happened at the table. Every style has its own answer to each of them. */
@@ -623,8 +624,10 @@ export class Vfx {
   dispose(): void {
     for (const m of [...this.group.children] as Mesh[]) {
       this.group.remove(m);
-      m.geometry.dispose();
-      (m.material as ShaderMaterial).dispose();
+      scrap(() => {
+        m.geometry.dispose();
+        (m.material as ShaderMaterial).dispose();
+      });
     }
     this.group.visible = false;
   }

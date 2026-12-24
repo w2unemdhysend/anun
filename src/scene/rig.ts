@@ -2,7 +2,7 @@ import { AmbientLight, Color, DirectionalLight, HemisphereLight, PointLight, Vec
 import type { Board } from './boards';
 import type { Lamp } from './diorama';
 import type { Show } from './show';
-import { MIRROR_LAYER } from './surface';
+import { MIRROR_LAYER, WINGS } from './surface';
 
 /** Brightness of the light over the pile at rest. */
 const PILE = 4.2;
@@ -29,7 +29,7 @@ export class Rig {
     this.key.shadow.bias = -0.0006;
     this.key.shadow.normalBias = 0.012;
     this.front.position.set(1.5, 5, 9);
-    for (const l of [this.key, this.fill, this.front, this.sky]) l.layers.enable(MIRROR_LAYER);
+    for (const l of [this.key, this.fill, this.front, this.sky]) for (const layer of [MIRROR_LAYER, WINGS]) l.layers.enable(layer);
     scene.add(this.key, this.key.target, this.fill, this.front, this.sky);
   }
 
@@ -63,7 +63,7 @@ export class Rig {
     }
     while (this.lamps.length < n) {
       const l = new PointLight(0xffffff, 0, 16, 2);
-      l.layers.enable(MIRROR_LAYER);
+      for (const layer of [MIRROR_LAYER, WINGS]) l.layers.enable(layer);
       this.lamps.push(l);
       this.scene.add(l);
     }

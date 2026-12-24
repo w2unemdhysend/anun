@@ -167,23 +167,43 @@ export const dice = (seed: number) => (): number => {
  */
 export function tufts(count: number, oval: Oval, wide: number, rnd = dice(77), bare: readonly (readonly [x: number, z: number, r: number])[] = []): Float32Array {
   const [back, front] = [-(oval.z * 1.25 + 8.2), oval.z * 1.1 + 2.6];
-  const out: number[] = [];
-  let [x, z, left, turn] = [0, 0, 0, 0];
-  for (let tries = 0; out.length < count * 4 && tries < count * 6; tries++) {
+  const out = new Float32Array(Math.round(count) * 4);
+  let [n, x, z, left, turn, lean] = [0, 0, 0, 0, 0, 0];
+  for (let tries = 0; n < out.length && tries < count * 6; tries++) {
     if (left-- <= 0) {
       z = back + (front - back) * rnd() ** 0.92;
       x = (rnd() * 2 - 1) * (oval.x * 1.12 + 2.4 + (front - z) * 0.36);
       left = 5 + rnd() * 7;
       turn = rnd() * 6.283;
+      lean = Math.sin(turn) * 0.8;
     }
     // Blades of one tuft lean away from its middle.
-    const [a, far] = [rnd() * 6.283, 0.2 * Math.sqrt(rnd())];
-    const [px, pz] = [x + Math.cos(a) * far, z + Math.sin(a) * far];
-    if (rimOf(oval.form ?? 'oval', px / (oval.x + wide), pz / (oval.z + wide)) < 1.005) continue;
-    if (bare.some(([bx, bz, r]) => Math.hypot(px - bx, pz - bz) < r * (0.85 + 0.3 * rnd()))) continue;
-    out.push(px, pz, a + Math.sin(turn) * 0.8, rnd());
+    const a = rnd() * 6.283;
+    const far = 0.2 * Math.sqrt(rnd());
+    const px = x + Math.cos(a) * far;
+    const pz = z + Math.sin(a) * far;
+    // No table reaches farther out than a square one: beyond its corners there is nothing to ask about.
+    const u = px / (oval.x + wide);
+    const v = pz / (oval.z + wide);
+    if (u * u + v * v < 2.1 && rimOf(oval.form ?? 'oval', u, v) < 1.005) continue;
+    if (bare.length && bare.some(([bx, bz, r]) => (px - bx) ** 2 + (pz - bz) ** 2 < (r * (0.85 + 0.3 * rnd())) ** 2)) continue;
+    out[n++] = px;
+    out[n++] = pz;
+    out[n++] = a + lean;
+    out[n++] = rnd();
   }
-  return Float32Array.from(out);
+  return n < out.length ? out.slice(0, n) : out;
+}
+
+/** The last meadows, by all that they depend on. Somebody who goes to full screen and back sees the same two over and over. */
+const fields = new Map<string, Float32Array>();
+function sown(count: number, oval: Oval, wide: number, bare: Parameters<typeof tufts>[4]): Float32Array {
+  const key = JSON.stringify([count, oval, wide, bare]);
+  const at = fields.get(key) ?? tufts(count, oval, wide, undefined, bare);
+  fields.delete(key);
+  fields.set(key, at);
+  if (fields.size > 3) fields.delete(fields.keys().next().value!);
+  return at;
 }
 
 /** The blades themselves. `tall` and `wide` are the size of one, `held` keeps them low along the edge of the table. */
@@ -515,7 +535,7 @@ export function meadow(id: 'glade' | 'camp', size: Oval, board: Board, kit: Kit,
   const wide = board.rail.wide + (id === 'camp' ? 0.45 : 0);
   const [count, broad, steps] = BLADES[plan.tier];
   const out = [soil(n, open, !count)];
-  if (count) out.push(blades(tufts(id === 'camp' ? Math.round(count * 0.85) : count, oval, wide, undefined, bare), n, open, steps, broad));
+  if (count) out.push(blades(sown(id === 'camp' ? Math.round(count * 0.85) : count, oval, wide, bare), n, open, steps, broad));
   if (plan.detail > 1) {
     const k = plan.props > 1 ? 1 : 0.5;
     if (id === 'glade') {

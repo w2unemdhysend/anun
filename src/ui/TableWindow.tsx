@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { live } from '../app/live';
+import { t } from '../app/settings';
+import { furnishing } from '../app/state';
 import { sfx } from '../audio/sfx';
 
 /** The last one to open is the one that is shown: the studio opens over a menu that has a window of its own. */
@@ -53,6 +55,16 @@ export const TableWindow = () => {
         if (at >= 0) void live.demo?.play(at);
         else if (live.arena?.greet(e.clientX, e.clientY)) sfx.pop(2, (e.clientX / innerWidth) * 2 - 1);
       }}
-    />
+    >
+      {/* Most arenas are there before it shows itself. */}
+      {furnishing.value && (
+        <p class="setting-up" role="status">
+          <i />
+          <i />
+          <i />
+          {t.value.design.settingUp}
+        </p>
+      )}
+    </div>
   );
 };

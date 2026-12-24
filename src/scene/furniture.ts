@@ -22,6 +22,7 @@ import type { Plan } from '../perf/tiers';
 import type { Board, Finish } from './boards';
 import { light } from './light';
 import { OUTLINE, reach, type Form } from './outline';
+import { scrap } from './scrap';
 import { toneOf } from './synth';
 import type { Shelf } from './textures';
 import { soak } from './wet';
@@ -362,9 +363,11 @@ export function furniture(board: Board, size: Oval, kit: Kit): Group {
 export function clear(group: Group): void {
   group.traverse((o) => {
     if (!(o instanceof Mesh)) return;
-    o.geometry.dispose();
-    for (const m of [o.material].flat() as Material[]) m.dispose();
-    if (o instanceof InstancedMesh) o.dispose();
+    scrap(() => {
+      o.geometry.dispose();
+      for (const m of [o.material].flat() as Material[]) m.dispose();
+      if (o instanceof InstancedMesh) o.dispose();
+    });
   });
   group.removeFromParent();
   group.clear();

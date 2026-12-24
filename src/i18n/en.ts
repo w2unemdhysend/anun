@@ -234,6 +234,7 @@ export const en: Dict = {
     testCall: 'Test ANUN!',
     full: 'Full screen',
     exitFull: 'Back to the studio',
+    settingUp: 'Setting up the arena',
     tapHint: 'Tap a card to play it',
     trying: 'Trying on, not saved',
     takeOff: 'Take off',

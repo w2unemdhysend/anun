@@ -1,8 +1,9 @@
-import { BufferGeometry, Color, CustomBlending, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, ShaderMaterial, Vector3, type Scene, type Texture, type Vector2, type WebGLRenderer } from 'three';
+import { BufferGeometry, Color, CustomBlending, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, ShaderMaterial, Vector3, type Object3D, type Texture, type Vector2, type WebGLRenderer } from 'three';
 import type { Plan } from '../perf/tiers';
 import type { Lamp } from './diorama';
 import type { Oval } from './furniture';
 import { light } from './light';
+import { scrap } from './scrap';
 import { MIRROR_LAYER } from './surface';
 import { Water } from './water';
 import { dropsOf, weather, type Weather } from './weather';
@@ -51,11 +52,12 @@ export class Rain {
   private water: Water | null = null;
   private drops: BufferGeometry | null = null;
   private key = '';
+  private yard: Yard | null = null;
   private spent = 0;
   now: Weather = weather(0);
 
   constructor(
-    scene: Scene,
+    scene: Object3D,
     private readonly extent: { value: unknown },
     private readonly res: { value: Vector2 },
     private readonly tint: { value: Color },
@@ -66,9 +68,10 @@ export class Rain {
   /** Makes it rain around this table, or stops it. */
   set(yard: Yard | null, plan: Plan): void {
     const n = yard ? dropsOf(plan.shards) : 0;
+    this.yard = yard;
     if (yard) this.place(yard);
-    const key = yard ? [n, plan.detail, plan.waves, yard.ring?.uuid, wet.uPool.value.toArray().map((v) => v.toFixed(2))].join() : '';
-    if (key === this.key) return;
+    const key = yard ? [n, plan.detail, plan.waves, yard.ring?.uuid].join() : '';
+    if (key === this.key) return void this.water?.fit();
     this.dispose();
     this.key = key;
     if (!n) return;
@@ -80,6 +83,16 @@ export class Rain {
     this.group.add(this.threads(seeds));
     if (plan.detail > 0) this.group.add(this.crowns(seeds, plan.detail > 1 ? 7 : 4));
     if (yard!.ring && !plan.waves) this.group.add(this.rings(seeds, yard!.ring));
+  }
+
+  /** The ground and its lamps are known by one name everywhere: whoever comes on stage says where they are here. */
+  enter(): void {
+    if (this.yard) this.place(this.yard);
+  }
+
+  /** Orders the shaders of the water, which is worked out in a room of its own. */
+  async warm(renderer: WebGLRenderer): Promise<void> {
+    await this.water?.warm(renderer);
   }
 
   /** Puts the ground, the lamps and what they are mirrored in where this table needs them. */
@@ -238,12 +251,15 @@ export class Rain {
   dispose(): void {
     for (const m of [...this.group.children] as Mesh[]) {
       this.group.remove(m);
-      m.geometry.dispose();
-      (m.material as ShaderMaterial).dispose();
+      scrap(() => {
+        m.geometry.dispose();
+        (m.material as ShaderMaterial).dispose();
+      });
     }
     this.water?.dispose();
     this.water = null;
-    this.drops?.dispose();
+    const { drops } = this;
+    if (drops) scrap(() => drops.dispose());
     this.drops = null;
     this.key = '';
   }

@@ -1,172 +1,15 @@
-import { Brush, HIGH, LOW, WIDE, type Point, type Stuff } from './brush';
-import { SUITS, type ThemeId } from './palette';
+import { BLOSSOM } from './blossom';
+import { HIGH, LOW, WIDE, type Point } from './brush';
+import type { ThemeId } from './palette';
+import { STREET } from './street';
+import { books, bottle, bush, cloud, fire, gear, HALF, lantern, P, panes, pillar, pine, rows, sign, suit, TALL, TAU, type Vista } from './strokes';
 
-/**
- * What lies around the table, in pixels: three pictures behind each other. Players look down at them past their rivals' cards,
- * so everything that matters happens between y = -1.6 and 0.6. The middle stays calmer than the sides: somebody sits there.
- */
-export interface Vista {
-  far?: (b: Brush) => void;
-  mid?: (b: Brush) => void;
-  near: (b: Brush) => void;
-  /** Light there is without any lamp, in the far, the middle and the near picture. */
-  dusk: readonly [far: number, mid: number, near: number];
-  /** How much of the air lies over the far picture. */
-  air?: number;
-  /** Strength of the slow swell that water gives a picture. */
-  swell?: number;
-  /** Searchlights that wander through the air. */
-  beams?: number;
-  /** A band on the near picture, from and to which height, that shows running lights in the colour in play. */
-  ribbon?: readonly [number, number];
-}
-
-const HALF = WIDE / 2;
-const TALL = HIGH - LOW;
-const TAU = Math.PI * 2;
-/** One pixel. */
-const P = 1 / 24;
-const suit = (i: number): (typeof SUITS)[number] => SUITS[((i % 4) + 4) % 4]!;
-const rows = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
-
-/* ------------------------------------------------------------ things that stand in several places */
-
-function pine(b: Brush, x: number, y: number, h: number, green: string, snow?: string): void {
-  b.live('sway', () => b.thing(() => {
-    b.rect(x - h * 0.04, y, h * 0.08, h * 0.2, '#4a2c1c', 'wood');
-    for (const k of rows(6)) {
-      const at = y + h * (0.1 + k * 0.14);
-      const w = h * (0.31 - k * 0.045);
-      b.poly([[x - w, at], [x - w * 0.55, at + h * 0.06], [x - w * 0.3, at + h * 0.11], [x, at + h * 0.27], [x + w * 0.3, at + h * 0.11], [x + w * 0.55, at + h * 0.06], [x + w, at], [x + w * 0.5, at + h * 0.03], [x, at - h * 0.015], [x - w * 0.5, at + h * 0.03]], green, 'leaves');
-      if (snow) b.poly([[x - w * 0.95, at + h * 0.02], [x - w * 0.5, at + h * 0.09], [x, at + h * 0.27], [x + w * 0.36, at + h * 0.12], [x + w * 0.1, at + h * 0.13], [x - w * 0.12, at + h * 0.07], [x - w * 0.4, at + h * 0.055]], snow, 'snow');
-    }
-  }), 'foot', 0.42);
-}
-
-function cloud(b: Brush, x: number, y: number, w: number, fill: string): void {
-  b.live('drift', () => rows(5).forEach((k) => b.disc(x + (k - 2) * w * 0.18, y, w * (0.2 - Math.abs(k - 2) * 0.045), fill, w * (0.075 - Math.abs(k - 2) * 0.016), 0, 'flat')));
-}
-
-/** A row of books. */
-function books(b: Brush, x: number, y: number, w: number, high: number, tones: readonly string[]): void {
-  let at = x;
-  while (at < x + w - 3 * P) {
-    const [wide, tall] = [P * Math.floor(b.rnd(2, 5)), high * b.rnd(0.68, 0.96)];
-    b.rect(at, y, wide, tall, b.pick(tones));
-    if (wide > 2 * P) b.rect(at, y + tall * 0.7, wide, P, '#e8cc88', 'flat');
-    at += wide;
-    if (b.rnd() < 0.08) at += 3 * P;
-  }
-}
-
-function bottle(b: Brush, x: number, y: number, h: number, fill: string): void {
-  b.round(x - h * 0.17, y, h * 0.34, h * 0.62, h * 0.07, fill);
-  b.rect(x - h * 0.06, y + h * 0.56, h * 0.12, h * 0.38, fill);
-  b.rect(x - h * 0.12, y + h * 0.18, h * 0.24, h * 0.2, '#efe2c0', 'flat');
-  b.rect(x - h * 0.17 + P, y + h * 0.1, P, h * 0.42, '#ffffff', 'flat');
-}
-
-function gear(b: Brush, x: number, y: number, r: number, teeth: number, fill: string, dark: string): void {
-  b.thing(() => {
-    const p: Point[] = rows(teeth * 4).map((i) => {
-      const a = ((i - 0.5) / (teeth * 4)) * TAU;
-      const k = i % 4 < 2 ? r : r * 0.84;
-      return [x + Math.cos(a) * k, y + Math.sin(a) * k];
-    });
-    b.poly(p, fill, 'metal');
-    b.ring(x, y, r * 0.66, P, dark);
-    for (const i of rows(5)) b.disc(x + Math.cos((i / 5) * TAU) * r * 0.42, y + Math.sin((i / 5) * TAU) * r * 0.42, r * 0.15, dark, r * 0.15, 0, 'flat');
-    b.disc(x, y, r * 0.2, fill, r * 0.2, 0, 'metal');
-    b.disc(x, y, r * 0.08, dark, r * 0.08, 0, 'flat');
-  });
-}
-
-/** A hanging lamp with a warm heart. */
-function lantern(b: Brush, x: number, y: number, r: number, body: string, rgb: string): void {
-  b.glow(x, y, r * 7, rgb, 0.8);
-  b.live('sway', () => b.thing(() => {
-    b.shine(() => {
-      b.disc(x, y, r, body, r * 1.1);
-      b.disc(x, y - r * 0.12, r * 0.52, '#ffe9ac', r * 0.66, 0, 'flat');
-      for (const k of [-0.5, 0, 0.5]) b.rect(x - r * 0.85, y + r * k, r * 1.7, P, body, 'flat');
-    });
-    b.rect(x - r * 0.5, y + r, r, 2 * P, '#2a1410');
-    b.rect(x - r * 0.5, y - r * 1.2, r, 2 * P, '#2a1410');
-  }), 'top', 0.5);
-}
-
-/** One of the game's own cards in a frame. */
-function sign(b: Brush, x: number, y: number, h: number, i: number): void {
-  b.round(x - h * 0.36, y - h / 2, h * 0.72, h, 2 * P, '#f4ecd8');
-  b.rect(x - h * 0.36 + 2 * P, y - h / 2 + 2 * P, h * 0.72 - 4 * P, h - 4 * P, suit(i).base);
-  b.disc(x, y, h * 0.2, '#f8f0de', h * 0.32, -0.5, 'flat');
-  b.poly([[x, y + h * 0.17], [x + h * 0.12, y], [x, y - h * 0.17], [x - h * 0.12, y]], suit(i).base, 'flat');
-}
-
-/** `more` is what grows on it. */
-function bush(b: Brush, x: number, y: number, w: number, h: number, tones: readonly string[], more?: () => void): void {
-  b.live('sway', () => {
-    b.thing(() => {
-  
-    for (const k of rows(Math.ceil(w * 9))) b.disc(x + b.rnd(-0.5, 0.5) * w, y + b.rnd(0, 0.55) * h, b.rnd(0.24, 0.42) * h, tones[k % tones.length]!, b.rnd(0.2, 0.36) * h, 0, 'leaves');
-    });
-    more?.();
-  }, 'foot', 0.5);
-}
-
-/** Panes in rows; some are lit, and in some of those somebody is home. */
-function panes(b: Brush, x: number, y: number, nx: number, ny: number, w: number, h: number, gx: number, gy: number, some: number, warm: readonly string[], dark: string, frame: string, rgb: string): void {
-  for (const j of rows(ny)) {
-    for (const i of rows(nx)) {
-      const [px, py] = [x + i * gx, y + j * gy];
-      b.rect(px - P, py - P, w + 2 * P, h + 2 * P, frame, 'flat');
-      if (b.rnd() > some) {
-        b.rect(px, py, w, h, dark, 'glass');
-        continue;
-      }
-      const tone = b.pick(warm);
-      b.shine(() => {
-        b.rect(px, py, w, h, tone, 'flat');
-        b.rect(px, py + h * 0.55, w, h * 0.45, '#fff2c0', 'flat');
-      }, 'window');
-      const who = b.rnd();
-      if (who < 0.22) {
-        b.disc(px + w * 0.5, py + h * 0.42, 2.2 * P, '#3a1c24', 2.4 * P, 0, 'flat');
-        b.rect(px + w * 0.5 - 3 * P, py, 6 * P, h * 0.28, '#3a1c24', 'flat');
-      } else if (who < 0.45) b.rect(px, py, w * 0.34, h, '#b85a3c', 'cloth');
-      if (w > 7 * P) b.rect(px + w / 2 - P / 2, py, P, h, frame, 'flat');
-      b.glow(px + w / 2, py + h / 2, w * 2.6, rgb, 0.24);
-    }
-  }
-}
-
-/** Fire in three tones. */
-function fire(b: Brush, x: number, y: number, w: number, h: number): void {
-  b.shine(() => {
-    for (const [k, [tone, size]] of ([['#d8401c', 1], ['#ff8a24', 0.74], ['#ffe07a', 0.44]] as const).entries()) {
-      const n = 7 - k;
-      const p: Point[] = [[x - (w / 2) * size, y]];
-      for (const i of rows(n)) {
-        const at = x - (w / 2) * size + ((i + 0.5) / n) * w * size;
-        p.push([at, y + h * size * (0.55 + 0.45 * Math.sin(i * 2.4 + k)) * (1 - Math.abs(i / (n - 1) - 0.5) * 0.9)], [at + (w * size) / n / 2, y + h * size * 0.22]);
-      }
-      p.push([x + (w / 2) * size, y]);
-      b.poly(p, tone, 'flat');
-    }
-  }, 'fire');
-}
-
-function pillar(b: Brush, x: number, y: number, w: number, h: number, tone: string, stuff: Stuff = 'stone'): void {
-  b.thing(() => {
-    b.rect(x - w / 2, y, w, h, tone, stuff);
-    b.rect(x - w * 0.68, y, w * 1.36, 0.14, tone);
-    b.rect(x - w * 0.6, y + 0.14, w * 1.2, 0.07, tone);
-    b.rect(x - w * 0.6, y + h - 0.2, w * 1.2, 0.08, tone);
-    b.rect(x - w * 0.72, y + h - 0.12, w * 1.44, 0.14, tone);
-  });
-}
+export type { Vista };
 
 /* ------------------------------------------------------------ the places */
+
+/** Where boats lie on the lake: under everybody who stands there, see `crowd`. */
+export const PUNTS = [-14.35, -9.7, -5.85, -1.6, 2.65, 7.05, 11.25, 14.8] as const;
 
 export const VISTAS: Record<ThemeId, Vista> = {
   /** A hall full of people: tiers between stone pillars, long flags, a ribbon of light in the colour in play. */
@@ -740,114 +583,7 @@ export const VISTAS: Record<ThemeId, Vista> = {
   },
 
   /** Mountains at sundown, a red gate and a garden veranda. */
-  sakura: {
-    dusk: [0.92, 0.8, 0.7],
-    air: 0.12,
-    far: (b) => {
-      b.rect(-HALF, LOW, WIDE, TALL, b.fade(HIGH, -0.9, '#2c1c54', '#5c2c70', '#a84878', '#f07c78', '#ffb888', '#ffe0a8'), 'flat');
-      b.shine(() => {
-        b.disc(-3.4, 0.3, 1.02, '#ffe6b0', 1.02, 0, 'flat');
-        for (const [y, w] of [[0.02, 2.4], [-0.16, 2], [0.24, 1.2]] as const) b.rect(-3.4 - w / 2, y, w, P, '#ffb888', 'flat');
-      });
-      for (const [x, y, w] of [[-10.6, 0.95, 4.4], [-6.4, 0.6, 3], [2, 1, 5], [8.6, 0.7, 3.6], [13.6, 1.1, 3.8]] as const) {
-        cloud(b, x, y, w, '#d0688c');
-        cloud(b, x - 0.1, y + 0.07, w * 0.8, '#ffa8a0');
-      }
-      const hill = (x: number, top: number, w: number, body: string, cap: string): void => {
-        b.poly([[x - w, -1.6], [x - w * 0.5, top - (top + 1.6) * 0.42], [x - w * 0.16, top - 0.06], [x + w * 0.12, top], [x + w * 0.46, top - (top + 1.6) * 0.4], [x + w, -1.6]], body, 'rock');
-        b.poly([[x - w * 0.16, top - 0.06], [x + w * 0.12, top], [x + w * 0.27, top - 0.36], [x + w * 0.16, top - 0.28], [x + w * 0.06, top - 0.46], [x - w * 0.05, top - 0.28], [x - w * 0.17, top - 0.5], [x - w * 0.29, top - 0.38]], cap, 'snow');
-      };
-      hill(7.4, 1.35, 6.4, '#7a4480', '#ffd8d0');
-      hill(-12.4, 0.75, 5, '#7a4480', '#ffc8c8');
-      b.sow(37).ridge(-0.55, 0.42, 0.5, '#5c3470');
-      for (const k of rows(7)) cloud(b, -14 + k * 4.7, -0.86, 4.6, 'rgba(255,196,184,.62)');
-      b.sow(44).ridge(-1.05, 0.26, 0.7, '#46285c');
-    },
-    mid: (b) => {
-      b.rect(-HALF, LOW, WIDE, 0.92, b.fade(-1.68, LOW, '#f09a90', '#b05a84', '#5c3470'), 'water');
-      for (const _ of rows(46)) b.shine(() => b.rect(b.rnd(-HALF, HALF), b.rnd(-2.1, -1.72), b.rnd(0.2, 0.8), P, '#ffe0b8', 'flat'), 'twinkle');
-      const pagoda = (x: number, y: number, k: number): void => b.thing(() => {
-        for (const j of rows(5)) {
-          const w = (1.1 - j * 0.15) * k;
-          const at = y + j * 0.54 * k;
-          b.rect(x - w * 0.55, at, w * 1.1, 0.36 * k, '#b0343c', 'planks');
-          b.shine(() => rows(3).forEach((d) => b.rect(x - w * 0.42 + d * w * 0.32, at + 0.07 * k, w * 0.2, 0.2 * k, '#ffd074', 'flat')), 'twinkle');
-          b.glow(x, at + 0.12 * k, 0.9 * k, '255,180,90', 0.45);
-          b.poly([[x - w * 1.2, at + 0.34 * k], [x - w * 0.74, at + 0.42 * k], [x - w * 0.42, at + 0.6 * k], [x + w * 0.42, at + 0.6 * k], [x + w * 0.74, at + 0.42 * k], [x + w * 1.2, at + 0.34 * k], [x + w * 0.9, at + 0.3 * k], [x - w * 0.9, at + 0.3 * k]], '#3c4878', 'tiles');
-        }
-        b.rect(x - P, y + 2.76 * k, 2 * P, 0.7 * k, '#f0c060', 'flat');
-        for (const j of rows(4)) b.rect(x - 2 * P, y + (2.86 + j * 0.14) * k, 4 * P, P, '#f0c060', 'flat');
-      });
-      pagoda(6.5, -1.72, 0.9);
-      pagoda(-11.6, -1.7, 0.7);
-      const gate = (x: number, y: number, k: number): void => b.thing(() => {
-        for (const d of [-1, 1]) {
-          b.poly([[x + d * 0.95 * k - 0.11 * k, y], [x + d * 0.95 * k + 0.11 * k, y], [x + d * 0.82 * k + 0.09 * k, y + 1.74 * k], [x + d * 0.82 * k - 0.09 * k, y + 1.74 * k]], '#e04a30', 'wood');
-          b.rect(x + d * 0.95 * k - 0.15 * k, y, 0.3 * k, 0.16 * k, '#2c1c34');
-        }
-        b.rect(x - 1.12 * k, y + 1.16 * k, 2.24 * k, 0.15 * k, '#e04a30', 'wood');
-        b.rect(x - 0.1 * k, y + 1.3 * k, 0.2 * k, 0.34 * k, '#3c2c4c');
-        b.poly([[x - 1.4 * k, y + 1.74 * k], [x - 1.28 * k, y + 1.6 * k], [x + 1.28 * k, y + 1.6 * k], [x + 1.4 * k, y + 1.74 * k], [x, y + 1.7 * k]], '#e04a30', 'wood');
-        b.poly([[x - 1.56 * k, y + 2 * k], [x - 1.44 * k, y + 1.76 * k], [x, y + 1.7 * k], [x + 1.44 * k, y + 1.76 * k], [x + 1.56 * k, y + 2 * k], [x, y + 1.88 * k]], '#3c2c4c', 'tiles');
-      });
-      gate(0.7, -1.95, 1);
-      gate(12.4, -1.86, 0.74);
-      const tree = (x: number, y: number, k: number): void => {
-        b.thing(() => {
-          b.line([[x, y], [x + 0.12 * k, y + 0.6 * k], [x - 0.15 * k, y + 1.1 * k], [x + 0.3 * k, y + 1.6 * k]], 0.2 * k, '#5c3040', true, 'wood');
-          b.line([[x, y + 0.7 * k], [x - 0.5 * k, y + 1.1 * k], [x - 0.7 * k, y + 1.5 * k]], 0.1 * k, '#5c3040', true, 'wood');
-        });
-        b.live('sway', () => b.thing(() => rows(34).forEach((i) => {
-          const [a, r] = [b.rnd(0, TAU), Math.sqrt(b.rnd()) * 0.95 * k];
-          const up = Math.sin(a) * r * 0.6;
-          b.disc(x + Math.cos(a) * r * 1.25, y + 1.6 * k + up, b.rnd(0.18, 0.3) * k, up > 0.12 ? '#ffb0c8' : i % 3 ? '#f07ca0' : '#d85a8c', b.rnd(0.14, 0.22) * k, 0, 'leaves');
-        })), 'foot', 0.55);
-      };
-      b.sow(19);
-      for (const [x, k] of [[-14.6, 1.05], [-7.7, 0.9], [3.7, 0.76], [9.7, 1], [15, 1.05]] as const) {
-        b.disc(x, -1.98, 1.1 * k, '#5a7a4c', 0.17, 0, 'leaves');
-        tree(x, -1.95, k);
-      }
-    },
-    near: (b) => {
-      b.rect(-HALF, LOW, WIDE, 0.96, '#8a4438', 'planks');
-      b.thing(() => {
-        b.rect(-HALF, -1.7, WIDE, 0.12, '#b05a44', 'wood');
-        b.rect(-HALF, -1.12, WIDE, 0.1, '#d8604c', 'wood');
-        b.rect(-HALF, -1.4, WIDE, 0.05, '#a04438');
-        b.across(1.6, (x) => b.rect(x - 0.08, -1.66, 0.16, 0.7, '#c04c3c', 'wood'));
-      });
-      b.across(1.6, (x) => b.thing(() => b.disc(x, -0.92, 0.11, '#f0c060', 0.09, 0, 'metal')));
-      for (const x of [-12.8, -8, 8, 12.8]) {
-        b.glow(x, -0.94, 1.7, '255,190,110', 1);
-        b.thing(() => {
-          b.rect(x - 0.11, -1.58, 0.22, 0.42, '#a8a0b4', 'plaster');
-          b.rect(x - 0.3, -1.18, 0.6, 0.1, '#b8b0c4', 'plaster');
-          b.rect(x - 0.21, -1.08, 0.42, 0.32, '#8a8298', 'plaster');
-          b.shine(() => b.rect(x - 0.13, -1.04, 0.26, 0.22, '#ffd070', 'flat'), 'fire');
-          b.rect(x - P / 2, -1.04, P, 0.22, '#6a6278', 'flat');
-          b.poly([[x - 0.46, -0.78], [x + 0.46, -0.78], [x + 0.14, -0.54], [x - 0.14, -0.54]], '#b8b0c4', 'plaster');
-          b.disc(x, -0.5, 0.06, '#b8b0c4');
-        });
-      }
-      b.sow(23);
-      for (const x of [-15.2, -10.4, -5.4, 5.4, 10.4, 15.2]) {
-        bush(b, x, -1.66, 1.2, 0.5, ['#4a7a50', '#5c9460']);
-        for (const _ of rows(16)) b.rect(x + b.rnd(-0.62, 0.62), -1.6 + b.rnd(0, 0.4), 2 * P, 2 * P, b.pick(['#ff9ab8', '#ffd0dc', '#f0708c']), 'flat');
-      }
-      for (const [x, d] of [[-HALF, 1], [HALF, -1], [-9.2, 1], [9.2, -1]] as const) {
-        const stem: Point[] = [[x, 2.6], [x + d * 1.4, 1.85], [x + d * 2.6, 1.8], [x + d * 3.8, 1.1]];
-        b.thing(() => b.line(stem, 0.12, '#4a2434', true, 'wood'));
-        b.thing(() => rows(38).forEach(() => {
-          const k = b.rnd(0, 2.99);
-          const [p, q] = [stem[Math.floor(k)]!, stem[Math.floor(k) + 1]!];
-          const [px, py] = [p[0] + (q[0] - p[0]) * (k % 1) + b.rnd(-0.24, 0.24), p[1] + (q[1] - p[1]) * (k % 1) + b.rnd(-0.26, 0.16)];
-          b.disc(px, py, b.rnd(0.09, 0.15), b.pick(['#ffc2d2', '#ff9ab8', '#f080a4']), b.rnd(0.08, 0.13), 0, 'smooth');
-          b.rect(px, py, P, P, '#fff4d8', 'flat');
-        }));
-      }
-    },
-  },
+  sakura: BLOSSOM,
 
   /** An arcade from the old days: rows of machines and a wall of prizes. */
   arcade: {
@@ -1136,123 +872,7 @@ export const VISTAS: Record<ThemeId, Vista> = {
   },
 
   /** The street behind the terrace on a wet evening. */
-  rain: {
-    dusk: [0.85, 0.5, 0.56],
-    air: 0.16,
-    far: (b) => {
-      b.rect(-HALF, LOW, WIDE, TALL, b.fade(HIGH, -0.8, '#1c2a40', '#2c4460', '#4a6a88', '#7a98ac'), 'flat');
-      for (const [x, y, w] of [[-12, 1.6, 6], [-4.5, 1.9, 5], [3, 1.5, 6.5], [11, 1.8, 6]] as const) {
-        cloud(b, x, y, w, '#26384e');
-        cloud(b, x, y + 0.1, w * 0.8, '#3a5470');
-      }
-      b.sow(14);
-      for (const [tone, y0, y1] of [['#44607c', 0.5, 1.2], ['#304a64', 0.1, 0.8]] as const) for (let x = -HALF; x < HALF; ) {
-        const [w, top] = [b.rnd(0.7, 1.6), b.rnd(y0, y1)];
-        b.rect(x, LOW, w, top - LOW, tone, 'plaster');
-        for (let wy = top - 6 * P; wy > -0.4; wy -= 6 * P) for (let wx = x + 3 * P; wx < x + w - 3 * P; wx += 5 * P) if (b.rnd() < 0.2) b.shine(() => b.rect(wx, wy, 2 * P, 3 * P, b.pick(['#ffc878', '#e8a060']), 'flat'), 'window');
-        x += w;
-      }
-    },
-    mid: (b) => {
-      b.sow(52);
-      const walls: [string, Stuff][] = [['#a86444', 'brick'], ['#6a88a0', 'plaster'], ['#8a4c3c', 'brick'], ['#c8a878', 'plaster'], ['#4a7a68', 'planks']];
-      let x = -HALF - 0.5;
-      for (let i = 0; x < HALF; i++) {
-        const w = [3.1, 2.5, 3.4, 2.8][i % 4]!;
-        const [wall, stuff] = walls[i % 5]!;
-        const top = 0.62 + ((i * 7) % 5) * 0.12;
-        b.thing(() => {
-          b.rect(x, LOW, w, top - LOW, wall, stuff);
-          if (i % 2) b.poly([[x - 0.12, top - 0.04], [x + 0.2, top + 0.42], [x + w - 0.2, top + 0.42], [x + w + 0.12, top - 0.04]], '#5a6478', 'tiles');
-          else b.rect(x - 0.06, top - 0.04, w + 0.12, 0.14, '#d8ccb8', 'plaster');
-        });
-        if (i % 2) b.thing(() => {
-          b.rect(x + w * 0.66, top + 0.2, 0.26, 0.42, '#8a5a4c', 'brick');
-          b.rect(x + w * 0.66 - P, top + 0.6, 0.26 + 2 * P, 0.07, '#a8988c');
-        });
-        const n = Math.floor((w - 0.4) / 0.82);
-        const from = x + (w - (n - 1) * 0.82 - 0.46) / 2;
-        panes(b, from, -0.32, n, 1, 0.46, 0.66, 0.82, 1, 0.66, ['#ffc060', '#ffa85a'], '#28405c', '#e8dcc8', '255,180,90');
-        for (const k of rows(n)) {
-          b.rect(from + k * 0.82 - 0.08, -0.4, 0.62, 0.07, '#e8dcc8', 'plaster');
-          if ((i + k) % 2) {
-            bush(b, from + k * 0.82 + 0.23, -0.36, 0.5, 0.2, ['#3c7a54', '#58a068'], () => {
-              for (const j of rows(4)) b.rect(from + k * 0.82 + j * 0.13, -0.26 + (j % 2) * 0.05, 2 * P, 2 * P, j % 2 ? '#ff8a8a' : '#ffe0a0', 'flat');
-            });
-          }
-        }
-        // The shop below: a bright window, an awning, wares.
-        const kind = i % 4;
-        b.thing(() => b.rect(x + 0.18, -2.25, w - 0.36, 1.3, '#5a3a2c', 'wood'));
-        b.shine(() => b.rect(x + 0.28, -2.15, w - 0.56, 1.1, b.fade(-1.05, -2.15, '#ffe6a8', '#ffc468', '#f09a48'), 'flat'));
-        b.glow(x + w / 2, -1.7, 2, '255,186,100', 1);
-        if (kind === 0) {
-          for (const k of rows(5)) b.rect(x + 0.34 + k * 0.5, -1.4, 0.4, 0.32, '#c83c34', 'cloth');
-          b.thing(() => b.rect(x + 0.3, -2.15, w - 0.6, 0.3, '#8a5030', 'planks'));
-          for (const k of rows(4)) b.thing(() => {
-            b.disc(x + 0.6 + k * 0.62, -1.83, 0.13, '#f4ecdc', 0.07);
-            b.rect(x + 0.56 + k * 0.62, -1.74, P, 3 * P, 'rgba(255,255,255,.6)', 'flat');
-          });
-        } else if (kind === 1) for (const k of rows(3)) b.thing(() => {
-          b.rect(x + 0.36 + k * 0.62, -2.12, 0.54, 0.78, '#d8e4ea', 'metal');
-          b.disc(x + 0.63 + k * 0.62, -1.76, 0.2, '#6a8098', 0.2, 0, 'metal');
-          b.disc(x + 0.63 + k * 0.62, -1.76, 0.13, '#3c6a90', 0.13, 0, 'glass');
-          b.shine(() => b.rect(x + 0.42 + k * 0.62, -1.42, 2 * P, P, '#5affa0', 'flat'), 'twinkle');
-        });
-        else if (kind === 2) for (const k of rows(3)) {
-          books(b, x + 0.34, -2.1 + k * 0.36, w - 0.7, 0.32, ['#b03c34', '#3c6a50', '#3c5a88', '#d89048', '#8a4c34', '#e8d8a8']);
-          b.rect(x + 0.3, -2.14 + k * 0.36, w - 0.6, P, '#7a4a30', 'flat');
-        } else for (const k of rows(5)) b.thing(() => {
-          b.poly([[x + 0.42 + k * 0.42, -1.86], [x + 0.7 + k * 0.42, -1.86], [x + 0.65 + k * 0.42, -2.14], [x + 0.47 + k * 0.42, -2.14]], '#8a98a8', 'metal');
-          for (const j of rows(5)) b.disc(x + 0.46 + k * 0.42 + (j % 3) * 0.1, -1.76 + Math.floor(j / 3) * 0.13, 0.08, ['#ff8a9c', '#ffd070', '#f4f0ff', '#e85a5a', '#c890e0'][k]!);
-        });
-        const awning = ['#d04438', '#3c7a68', '#d88a3c', '#5a7ab0'][kind]!;
-        b.thing(() => {
-          const m = Math.floor((w + 0.1) / 0.25);
-          for (const k of rows(m)) b.poly([[x + k * 0.25, -0.78], [x + (k + 1) * 0.25, -0.78], [x + (k + 1) * 0.25, -1.1], [x + (k + 0.5) * 0.25, -1.17], [x + k * 0.25, -1.1]], k % 2 ? awning : '#f0e8dc', 'smooth');
-        });
-        if (kind === 0) for (const k of rows(3)) lantern(b, x + 0.5 + k * 1.05, -0.62, 0.16, '#e8482c', '255,130,70');
-        x += w + 0.06;
-      }
-      b.rect(-HALF, LOW, WIDE, 0.32, b.fade(-2.28, LOW, '#5a6a80', '#2c3a50'), 'water');
-      for (const _ of rows(80)) b.shine(() => b.rect(b.rnd(-HALF, HALF), b.rnd(LOW, -2.34), b.rnd(0.1, 0.5), P, b.pick(['#ffb860', '#8ab0d0', '#e86a4c']), 'flat'), 'twinkle');
-    },
-    near: (b) => {
-      const wire = (px: number, y: number, deep: number): number => y - deep * Math.sin((((px + HALF) % 5.3) / 5.3) * Math.PI);
-      b.across(5.3, (px) => b.thing(() => {
-        b.rect(px - 0.07, LOW, 0.14, 4.1, '#4a4048', 'wood');
-        b.rect(px - 0.5, 1.2, 1, 0.09, '#4a4048', 'wood');
-        for (const d of [-0.42, -0.2, 0.18, 0.4]) b.rect(px + d, 1.29, 2 * P, 3 * P, '#a8c0c8', 'flat');
-        b.rect(px + 0.1, 0.5, 0.26, 0.42, '#6a7484', 'metal');
-      }));
-      for (const [y, deep] of [[1.32, 0.2], [1.14, 0.3]] as const) b.line(rows(129).map((k): Point => [-HALF + k * 0.25, wire(-HALF + k * 0.25, y, deep)]), P, '#141c28');
-      // The railing of the terrace with its boxes of flowers.
-      b.thing(() => {
-        b.across(0.45, (x, i) => {
-          b.rect(x, LOW, 2 * P, 1.16, '#3c4a5c', 'metal');
-          if (i % 2) b.ring(x + P, -1.74, 0.1, P, '#3c4a5c');
-        });
-        b.rect(-HALF, -1.46, WIDE, 0.11, '#6a7c90', 'metal');
-        b.rect(-HALF, -2.3, WIDE, 0.07, '#4a5a6c', 'metal');
-      });
-      b.sow(53);
-      for (const x of [-14.2, -11, -8.2, 8, 10.9, 14]) {
-        b.thing(() => b.rect(x - 0.66, -1.8, 1.32, 0.36, '#a05c38', 'planks'));
-        bush(b, x, -1.46, 1.1, 0.46, ['#2c6a4c', '#48905c'], () => {
-          for (const i of rows(12)) b.rect(x + b.rnd(-0.6, 0.6), -1.42 + b.rnd(0, 0.36), 2 * P, 2 * P, ['#ff8a9c', '#ffe08a', '#f4f0ff'][i % 3]!, 'flat');
-        });
-      }
-      const string = (px: number): number => 0.02 - 0.32 * Math.sin((((px + HALF) % 4) / 4) * Math.PI);
-      b.line(rows(129).map((k): Point => [-HALF + k * 0.25, string(-HALF + k * 0.25)]), P, '#141c28');
-      b.across(0.66, (x) => {
-        b.shine(() => {
-          b.rect(x - P, string(x) - 5 * P, 3 * P, 4 * P, '#ffe6a0', 'flat');
-          b.rect(x, string(x) - 4 * P, P, 2 * P, '#ffffff', 'flat');
-        }, 'twinkle');
-        b.glow(x, string(x) - 0.12, 0.7, '255,200,120', 0.7);
-      });
-    },
-  },
+  rain: STREET,
   /** Deep in the woods in the morning: rows of trunks, sun between them, a stream over stones. */
   glade: {
     dusk: [1, 0.86, 0.78],
@@ -1329,6 +949,7 @@ export const VISTAS: Record<ThemeId, Vista> = {
   camp: {
     dusk: [0.72, 0.42, 0.44],
     air: 0.1,
+    ground: -1.9,
     far: (b) => {
       b.rect(-HALF, LOW, WIDE, TALL, b.fade(HIGH, -1.2, '#0c1434', '#142450', '#24407c', '#3c6494', '#5c88a4'), 'flat');
       b.sow(3);
@@ -1409,6 +1030,7 @@ export const VISTAS: Record<ThemeId, Vista> = {
     dusk: [0.95, 0.72, 0.62],
     air: 0.12,
     swell: 0.5,
+    ground: -1.4,
     far: (b) => {
       b.rect(-HALF, LOW, WIDE, TALL, b.fade(HIGH, -0.8, '#3c2c6c', '#7a3c80', '#c85c74', '#f48a5c', '#ffc474', '#ffe8a4'), 'flat');
       b.sow(8);
@@ -1459,20 +1081,28 @@ export const VISTAS: Record<ThemeId, Vista> = {
     },
     near: (b) => {
       b.sow(33);
-      b.rect(-HALF, LOW, WIDE, 0.62, b.fade(-1.98, LOW, '#8a5a40', '#4c2c2c'), 'planks');
-      b.across(0.7, (x) => b.rect(x, LOW, P, 0.6, '#2c1a1c', 'flat'));
-      b.across(3.2, (x) => b.thing(() => {
-        b.rect(x + 0.5, LOW, 0.16, 1.16, '#7a5038', 'wood');
-        b.rect(x + 0.46, -1.5, 0.24, 0.07, '#a87850', 'wood');
-      }));
-      b.line(rows(65).map((k): Point => [-HALF + k * 0.5, -1.56 - 0.13 * Math.abs(Math.sin((k / 6.4) * Math.PI))]), P * 2, '#d8b070');
-      for (const i of [-4, -2, 1, 3]) lantern(b, i * 3.2 + 2.18, -0.86, 0.15, '#f0683c', '255,170,90');
-      for (const x of [-14, -7, 6.6, 12]) for (const i of rows(17)) {
-        const [dx, h] = [b.rnd(-0.8, 0.8), b.rnd(0.7, 1.5)];
+      // Reeds that come up through the water.
+      for (const x of [-12.1, -7.8, 9.1, 13.2]) for (const i of rows(17)) {
+        const [dx, h] = [b.rnd(-0.8, 0.8), b.rnd(0.4, 1.1)];
         b.live('sway', () => {
-          b.line([[x + dx, -2.1], [x + dx * 1.06, -2.1 + h * 0.6], [x + dx * 1.18, -2.1 + h]], P * 1.4, i % 2 ? '#5c6c3c' : '#7a8444', true);
-          if (i % 3 === 0) b.round(x + dx * 1.16 - 0.045, -2.1 + h - 0.16, 0.09, 0.3, 0.04, '#6c3c28');
+          b.line([[x + dx, -1.6], [x + dx * 1.06, -1.5 + h * 0.6], [x + dx * 1.18, -1.5 + h]], P * 1.4, i % 2 ? '#5c6c3c' : '#7a8444', true);
+          if (i % 3 === 0) b.round(x + dx * 1.16 - 0.045, -1.5 + h - 0.16, 0.09, 0.3, 0.04, '#6c3c28');
         });
+      }
+      // Whoever wants to watch has come by boat, two and two, with a lantern at the end of it.
+      for (const [i, x] of PUNTS.entries()) {
+        const d = i % 2 ? 1 : -1;
+        b.thing(() => {
+          b.poly([[x - 1.42, -0.92], [x - 1.06, -1.1], [x + 1.06, -1.1], [x + 1.42, -0.92], [x + 1.12, -1.62], [x - 1.12, -1.62]], i % 3 === 1 ? '#8c4c3c' : '#7a4c34', 'planks');
+          b.line([[x - 1.42, -0.92], [x - 1.06, -1.1], [x + 1.06, -1.1], [x + 1.42, -0.92]], 2 * P, '#c08a58', false, 'wood');
+        });
+        b.rect(x - 1.02, -1.34, 2.04, P, '#4c2c24', 'flat');
+        b.thing(() => {
+          b.rect(x + d * 1.12 - P, -1.05, 2 * P, 1.28, '#5a3828', 'wood');
+          b.rect(Math.min(x + d * 1.12, x + d * 1.36), 0.2, 0.26, 2 * P, '#5a3828', 'wood');
+        });
+        lantern(b, x + d * 1.34, -0.02, 0.15, '#f0683c', '255,170,90');
+        for (const k of rows(4)) b.shine(() => b.rect(x + d * 1.3 + b.rnd(-0.3, 0.2), -1.5 - k * 0.06, b.rnd(0.12, 0.4), P, '#ffc070', 'flat'), 'twinkle');
       }
     },
   },

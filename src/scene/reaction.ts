@@ -141,11 +141,11 @@ export class Reaction {
     // The reflection is a second picture that faces the mirrored camera; only the mirror sees it.
     this.twin = new Mesh(plane, material(true));
     this.twin.layers.set(MIRROR_LAYER);
-    this.rays = new Mesh(new PlaneGeometry(1, 1), new ShaderMaterial({ ...light, vertexShader: VERT, fragmentShader: RAYS, uniforms: { uColor: { value: null }, uPower: { value: 0 }, uTime: { value: 0 }, uBias: { value: 0 } } }));
+    this.rays = new Mesh(new PlaneGeometry(1, 1), new ShaderMaterial({ ...light, vertexShader: VERT, fragmentShader: RAYS, uniforms: { uColor: { value: new Color() }, uPower: { value: 0 }, uTime: { value: 0 }, uBias: { value: 0 } } }));
     this.rays.renderOrder = 20;
     const flat = new PlaneGeometry(1, 1);
     flat.rotateX(-Math.PI / 2);
-    this.pool = new Mesh(flat, new ShaderMaterial({ ...light, vertexShader: POOL_VERT, fragmentShader: POOL, uniforms: { uColor: { value: null }, uPower: { value: 0 }, uRing: { value: 2 }, uShade: { value: 0 }, uFilm: glow.uFilm } }));
+    this.pool = new Mesh(flat, new ShaderMaterial({ ...light, vertexShader: POOL_VERT, fragmentShader: POOL, uniforms: { uColor: { value: new Color() }, uPower: { value: 0 }, uRing: { value: 2 }, uShade: { value: 0 }, uFilm: glow.uFilm } }));
     this.pool.renderOrder = -7;
     for (const m of [this.face, this.twin, this.rays, this.pool]) {
       m.frustumCulled = false;

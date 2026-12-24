@@ -3,9 +3,10 @@ import { TIERS, FRESH, pick, planOf } from '../perf/tiers';
 import { Brush, HIGH, LAMP, LIT, LOW, TALL, tone, WIDE, type Stuff } from './brush';
 import { CELL, crowd, FOLK, FRAMES, sprite } from './folk';
 import { THEMES } from './palette';
-import { along, dressed, joyOf, stretchOf, wallOf } from './scenery';
+import { BOARD } from './boards';
+import { along, dressed, joyOf, liftOf, stretchOf, wallOf } from './scenery';
 import { paintPlace } from './place';
-import { VISTAS } from './vistas';
+import { PUNTS, VISTAS } from './vistas';
 
 const planAt = (t: (typeof TIERS)[number]) => planOf(pick(FRESH, t), t);
 
@@ -46,6 +47,25 @@ describe('painted surroundings', () => {
     }
   });
 
+  it('in Lo-Fi the street and its people stand on the wet stones, not in them', () => {
+    const { people, feel } = paintPlace('rain');
+    const floor = -BOARD.rain.floor!.drop;
+    const lift = liftOf('rain', feel.ground);
+    expect(feel.ground! + lift).toBeCloseTo(floor);
+    for (const { y } of people) expect(y + lift).toBeCloseTo(floor);
+  });
+  it.each(THEMES)('nobody in %s stands with their feet in the ground', (id) => {
+    const { floor } = BOARD[id];
+    if (floor) for (const { y } of crowd(id)) expect(y + liftOf(id, VISTAS[id].ground)).toBeGreaterThan(-floor.drop - 0.05);
+  });
+  it('everybody on the lake stands in a boat', () => {
+    for (const { x } of crowd('raft')) expect(Math.min(...PUNTS.map((at) => Math.abs(at - x)))).toBeLessThan(0.75);
+  });
+  it('hangs as it was painted where it has no ground of its own', () => {
+    expect(liftOf('rain', undefined)).toBe(0);
+    expect(liftOf('orbital', -2)).toBe(0);
+  });
+
   it('arrives from the painter as plain numbers, so another thread can do the work', () => {
     const place = structuredClone(paintPlace('orbital'));
     // There is no far picture out in space: the sky is behind it.
@@ -72,14 +92,15 @@ describe('painted surroundings', () => {
   });
 
   it.each(THEMES)('somebody lives in %s, and can be seen over the edge of the table', (id) => {
+    const lift = liftOf(id, VISTAS[id].ground);
     const people = crowd(id);
     expect(people.length).toBeGreaterThan(7);
     expect(new Set(people.map((p) => p.who)).size).toBe(FOLK[id].length);
     for (const p of people) {
       expect(Math.abs(p.x)).toBeLessThan(WIDE / 2);
       expect(p.y).toBeGreaterThan(LOW);
-      expect(p.y + 1).toBeGreaterThan(-1.1);
-      expect(p.y + 1).toBeLessThan(1.1);
+      expect(p.y + lift + 1).toBeGreaterThan(-1.1);
+      expect(p.y + lift + 1).toBeLessThan(1.1);
     }
     expect(crowd(id)).toEqual(people);
   });
@@ -119,6 +140,17 @@ describe('how pixels are lit', () => {
     for (let i = 0; i < data.length; i += 4) if (data[i + 3]) tones.add([...data.slice(i, i + 3)].join());
     expect(tones.size).toBeGreaterThan(2);
     expect(tones.size).toBeLessThan(9);
+  });
+  it('an even surface stays even: no chequered noise on skies, suns and lit windows', () => {
+    for (const dusk of [1, ...THEMES.flatMap((id) => VISTAS[id].dusk)]) {
+      const b = new Brush(24, 2, 1, 0, 1);
+      b.rect(0, 0, 1, 1, '#c08060', 'flat');
+      b.shine(() => b.rect(1, 0, 1, 1, '#ffe0a0', 'flat'));
+      const data = b.develop(dusk);
+      const tones = [new Set<string>(), new Set<string>()];
+      for (let y = 1; y < b.h - 1; y++) for (let x = 0; x < b.w; x++) if (Math.abs(x - 23.5) > 1) tones[x > 23 ? 1 : 0]!.add([...data.slice((y * b.w + x) * 4, (y * b.w + x) * 4 + 3)].join());
+      expect([dusk, ...tones.map((t) => t.size)]).toEqual([dusk, 1, 1]);
+    }
   });
   it('shade leans towards violet, light towards the sun', () => {
     const [dark, own, bright] = [0.1, 0.5, 0.95].map((k) => tone([120, 120, 120], k)) as unknown as [readonly number[], readonly number[], readonly number[]];

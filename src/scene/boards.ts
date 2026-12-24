@@ -47,6 +47,8 @@ export interface Board {
   studs?: boolean;
   /** `wet` lies in the rain: it brings puddles, and the rain itself. `grass` grows, see meadow.ts, and `lake` is water, see lake.ts. */
   floor: (Finish & { drop: number; art?: 'grid' | 'wet' | 'grass' | 'lake' }) | null;
+  /** What drifts over the floor around the table, see smoke.ts: its shade, its crests, and how much of the floor it hides. */
+  smoke?: { dark: string; light: string; thick: number };
   /** The air far away. */
   fog: string;
   /** The lit air behind the table, where the floor fades away: the picture never ends in black. */
@@ -154,6 +156,7 @@ export const BOARD: Record<ThemeId, Board> = {
     trim: { color: '#ffd28a', rough: 0.2 },
     brackets: 8,
     floor: { set: 'timber', tile: 6, tint: '#a8788a', gain: 1.5, drop: 1.7, rough: -0.12, env: 0.5 },
+    smoke: { dark: '#8c2f6a', light: '#ffa4cc', thick: 0.78 },
     fog: '#140a1e',
     haze: '#5c3050',
     room: { sky: 'sunset', tint: '#ffd0c8', power: 0.9, panels: [['#ffe2d2', 8, 7, 3, [-5, 8, 3]], ['#ff9a86', 6, 3, 8, [9, 3, -3]], ['#ffc0a8', 4, 9, 2.4, [0, 4, -9]]] },
@@ -211,7 +214,8 @@ export const BOARD: Record<ThemeId, Board> = {
     rail: { shape: 'slab', wide: 0.6, high: 0.16, set: 'titanium', tile: 3, tint: '#5a6c7c', bump: 0.3, rough: -0.22, coat: 1, env: 1.3 },
     trim: { color: '#c8b49a', rough: 0.3 },
     brackets: 0,
-    floor: { set: 'flagstone', tile: 5.2, tint: '#b4bcc8', gain: 1.5, bump: 1.1, drop: 1.5, env: 0.9, art: 'wet' },
+    floor: { set: 'flagstone', tile: 5.2, tint: '#b4bcc8', gain: 1.5, bump: 1.1, drop: 1.85, env: 0.9, art: 'wet' },
+    smoke: { dark: '#010203', light: '#10151e', thick: 0.94 },
     fog: '#05080c',
     haze: '#1c2a38',
     room: { sky: 'studio', tint: '#a8c0dc', power: 0.5, panels: [['#ffcf96', 9, 4, 3, [-6, 7, -3]], ['#9cc0e8', 4, 8, 4, [2, 5, -9]], ['#6f93bc', 2.6, 7, 3.4, [-8, 5, -7]], ['#ffb870', 16, 0.7, 2, [-3.4, 6.4, -9]]] },

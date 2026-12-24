@@ -13,12 +13,13 @@ import {
   OneFactor,
   PlaneGeometry,
   ShaderMaterial,
-  type Scene,
+  type Object3D,
   type Texture,
 } from 'three';
 import { light } from './light';
 import { OUTLINE } from './outline';
 import type { Theme } from './palette';
+import { scrap } from './scrap';
 import { rock, toys, TOY_KINDS } from './shapes';
 import { MIRROR_LAYER } from './surface';
 
@@ -201,7 +202,7 @@ export class World {
 
   /** `extent` is the shared uniform with the size of the playing field. */
   constructor(
-    scene: Scene,
+    scene: Object3D,
     private readonly extent: { value: unknown },
   ) {
     scene.add(this.group);
@@ -275,8 +276,10 @@ export class World {
   dispose(): void {
     for (const m of [...this.group.children] as Mesh[]) {
       this.group.remove(m);
-      m.geometry.dispose();
-      (m.material as ShaderMaterial).dispose();
+      scrap(() => {
+        m.geometry.dispose();
+        (m.material as ShaderMaterial).dispose();
+      });
     }
     this.air = undefined;
     this.room = 0;

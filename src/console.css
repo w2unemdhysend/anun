@@ -350,6 +350,56 @@
   min-height: 0;
   touch-action: manipulation;
 }
+.setting-up {
+  position: relative;
+  width: fit-content;
+  margin: 14px auto 0;
+  padding: 7px 14px 8px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  background: var(--bg-panel);
+  border-radius: 999px;
+  box-shadow: 0 3px 0 var(--edge-panel);
+  opacity: 0;
+  pointer-events: none;
+  animation: setting-up 0.2s 0.9s ease-out forwards;
+}
+.setting-up i {
+  width: 7px;
+  height: 10px;
+  border-radius: 2px;
+  background: #e23b34;
+  animation: setting-card 0.9s ease-in-out infinite;
+}
+.setting-up i:nth-child(2) {
+  background: #f2b90f;
+  animation-delay: 0.12s;
+}
+.setting-up i:nth-child(3) {
+  margin-right: 5px;
+  background: #2f7fd6;
+  animation-delay: 0.24s;
+}
+[data-calm] .setting-up i {
+  animation: none;
+}
+@keyframes setting-up {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes setting-card {
+  30% {
+    transform: translateY(-4px) rotate(-8deg);
+  }
+  60% {
+    transform: none;
+  }
+}
 .deck {
   position: fixed;
   inset: 0;

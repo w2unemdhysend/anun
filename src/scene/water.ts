@@ -1,6 +1,7 @@
 import { Camera, CustomBlending, HalfFloatType, LinearFilter, Mesh, OneFactor, PlaneGeometry, Points, RGFormat, Scene, ShaderMaterial, Vector2, WebGLRenderTarget, type BufferGeometry, type WebGLRenderer } from 'three';
 import { light } from './light';
 import { OUTLINE } from './outline';
+import { scrap } from './scrap';
 import { FALL, wet } from './wet';
 
 /** How fast a ring runs, in table units per second, and how much of that one step on the grid covers. Above 0.7 it would explode. */
@@ -19,28 +20,25 @@ export class Water {
   private readonly sheets: [WebGLRenderTarget, WebGLRenderTarget];
   private readonly hits: Points<BufferGeometry, ShaderMaterial>;
   private readonly flow: Mesh<PlaneGeometry, ShaderMaterial>;
-  private readonly beat: number;
+  private beat = 0;
   private time = 0;
   private owed = 0;
   private kick = 0;
 
   /** `drops` carries the seeds of the rain. `size` is the longest side of the grid. */
-  constructor(size: number, drops: BufferGeometry, extent: { value: unknown }) {
-    const pool = wet.uPool.value;
-    const wide = Math.max(pool.z, pool.w);
-    const [w, h] = [Math.round((size * pool.z) / wide), Math.round((size * pool.w) / wide)];
-    const sheet = (): WebGLRenderTarget => new WebGLRenderTarget(w, h, { type: HalfFloatType, format: RGFormat, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
+  constructor(
+    private readonly size: number,
+    drops: BufferGeometry,
+    extent: { value: unknown },
+  ) {
+    const sheet = (): WebGLRenderTarget => new WebGLRenderTarget(1, 1, { type: HalfFloatType, format: RGFormat, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
     this.sheets = [sheet(), sheet()];
-    const cell = (2 * pool.z) / w;
-    this.beat = (STEP * cell) / SPEED;
-    wet.uGrid.value.set(1 / w, 1 / h);
-
     this.flow = new Mesh(
       new PlaneGeometry(2, 2),
       new ShaderMaterial({
         depthTest: false,
         depthWrite: false,
-        uniforms: { tOld: { value: null }, uGrid: wet.uGrid, uFade: { value: Math.exp(-6 * this.beat) }, uKick: { value: 0 }, uPool: wet.uPool, uForm: light.uForm, uExtent: extent as { value: Vector2 } },
+        uniforms: { tOld: { value: null }, uGrid: wet.uGrid, uFade: { value: 1 }, uKick: { value: 0 }, uPool: wet.uPool, uForm: light.uForm, uExtent: extent as { value: Vector2 } },
         vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
         fragmentShader: /* glsl */ `
           varying vec2 vUv; uniform sampler2D tOld; uniform vec2 uGrid, uExtent; uniform vec4 uPool; uniform float uFade, uKick; ${OUTLINE}
@@ -67,7 +65,7 @@ export class Water {
         blending: CustomBlending,
         blendSrc: OneFactor,
         blendDst: OneFactor,
-        uniforms: { ...wet, uForm: light.uForm, uExtent: extent as { value: Vector2 }, uSince: { value: 0 }, uCell: { value: cell } },
+        uniforms: { ...wet, uForm: light.uForm, uExtent: extent as { value: Vector2 }, uSince: { value: 0 }, uCell: { value: 1 } },
         vertexShader: `${FALL}
           uniform float uSince, uCell; varying float vA;
           void main() {
@@ -85,7 +83,28 @@ export class Water {
     this.flow.frustumCulled = this.hits.frustumCulled = false;
     this.hits.renderOrder = 1;
     this.scene.add(this.flow, this.hits);
-    wet.tWave.value = this.sheets[0].texture;
+    this.fit();
+  }
+
+  /** Lays the grid over the wet ground, whatever its size is now. */
+  fit(): void {
+    const { z, w: deep } = wet.uPool.value;
+    const wide = Math.max(z, deep);
+    const [w, h] = [Math.round((this.size * z) / wide), Math.round((this.size * deep) / wide)];
+    for (const s of this.sheets) s.setSize(w, h);
+    const cell = (2 * z) / w;
+    this.beat = (STEP * cell) / SPEED;
+    this.flow.material.uniforms.uFade!.value = Math.exp(-6 * this.beat);
+    this.hits.material.uniforms.uCell!.value = cell;
+  }
+
+  /** Orders its shaders, and answers when they are ready. */
+  warm(renderer: WebGLRenderer): Promise<unknown> {
+    const old = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.sheets[0]);
+    const done = renderer.compileAsync(this.scene, this.camera);
+    renderer.setRenderTarget(old);
+    return done;
   }
 
   /** The table was hit, 0..1. */
@@ -102,6 +121,7 @@ export class Water {
     this.time = Math.min(this.time - steps * this.beat, this.beat);
     this.hits.material.uniforms.uSince!.value = this.owed;
     this.owed = 0;
+    wet.uGrid.value.set(1 / this.sheets[0].width, 1 / this.sheets[0].height);
     const shadows = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
     for (let i = 0; i < steps; i++) {
@@ -120,10 +140,12 @@ export class Water {
   }
 
   dispose(): void {
-    for (const s of this.sheets) s.dispose();
-    this.flow.geometry.dispose();
-    this.flow.material.dispose();
-    this.hits.material.dispose();
-    wet.tWave.value = null;
+    if (this.sheets.some((s) => s.texture === wet.tWave.value)) wet.tWave.value = null;
+    scrap(() => {
+      for (const s of this.sheets) s.dispose();
+      this.flow.geometry.dispose();
+      this.flow.material.dispose();
+      this.hits.material.dispose();
+    });
   }
 }

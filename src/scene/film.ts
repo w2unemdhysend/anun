@@ -39,8 +39,11 @@ class SelectiveBloom extends UnrealBloomPass {
   }
 }
 
+let made = 0;
+
 /** Post-processing for High and Ultra: high dynamic range, selective bloom, ACES, a light vignette, smooth edges. */
 export class Film {
+  readonly id = ++made;
   private readonly composer: EffectComposer;
   private readonly bloom = new SelectiveBloom();
   private readonly print: ShaderPass;

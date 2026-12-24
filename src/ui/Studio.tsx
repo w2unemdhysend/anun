@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
+import { foresee } from '../app/foresee';
 import { live } from '../app/live';
 import { closeStudio } from '../app/nav';
 import { buyAll, locksOf, progress, shown, wallet } from '../app/profile';
@@ -54,6 +55,7 @@ const PackTile = ({ id }: { id: PackId }) => {
       type="button"
       class={`packtile ${on ? 'on' : ''}`}
       aria-pressed={on}
+      {...foresee(pack)}
       onClick={() => {
         // The table wears it behind the question.
         trial.value = pack;

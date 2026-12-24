@@ -1,5 +1,6 @@
 import { Brush, CELL, FLOOR, GRID, POSES, WIDE, type Point, type Stuff } from './brush';
 import { SUITS, type ThemeId } from './palette';
+import { GROUND as STREET_GROUND } from './street';
 
 /**
  * Who lives around the tables: small sprites in the same pixels as the pictures they stand between. They watch the game and
@@ -596,26 +597,27 @@ const rnd = (n: number): number => {
   return s - Math.floor(s);
 };
 
-/** Who swims or floats, at what height the others stand, and how closely together. */
-const PLACE: Partial<Record<ThemeId, { y?: number; step?: number; roam?: number }>> = {
+/** Who swims or floats, at what height the others stand, how closely together, and how far from the edge. */
+const PLACE: Partial<Record<ThemeId, { y?: number; step?: number; roam?: number; deep?: number }>> = {
   arena: { y: -1.72, step: 0.78 },
   neon: { y: -1.8 },
   frost: { y: -1.72 },
   reef: { roam: 1, step: 1.5 },
   orbital: { roam: 0.4, step: 3.1 },
   arcade: { y: -1.95 },
-  rain: { y: -2.02 },
+  rain: { y: STREET_GROUND, deep: 0.5 },
   tavern: { y: -1.8 },
   club: { y: -1.75 },
-  glade: { y: -1.86 },
-  camp: { y: -1.86 },
-  raft: { y: -1.8 },
+  // The grass there is as high as a knee.
+  glade: { y: 0.08 },
+  camp: { y: -1.74 },
+  raft: { y: -1.16 },
   carpet: { y: -1.7 },
 };
 
 /** Everybody around one table, always in the same places. */
 export function crowd(theme: ThemeId): Someone[] {
-  const { y = -1.74, step = 1.7, roam = 0 } = PLACE[theme] ?? {};
+  const { y = -1.74, step = 1.7, roam = 0, deep = 0.2 } = PLACE[theme] ?? {};
   const kinds = FOLK[theme].length;
   const out: Someone[] = [];
   const add = (x: number, up: number, deep: number, i: number): void => {
@@ -632,7 +634,7 @@ export function crowd(theme: ThemeId): Someone[] {
   for (let x = -WIDE / 2 + 1.1, i = 0; x < WIDE / 2 - 0.8; x += step * (i % 2 ? 1.5 + rnd(i) * 0.6 : 0.6 + rnd(i) * 0.15) * (roam ? 0.9 : 1), i++) {
     if (roam) add(x, -1.75 + rnd(i + 0.15) * 1.4, rnd(i + 0.25), i);
     // In pairs, with room between them.
-    else add(x, y, 0.2 + rnd(i + 0.55) * 0.4, i);
+    else add(x, y, deep + rnd(i + 0.55) * 0.4, i);
   }
   return out;
 }

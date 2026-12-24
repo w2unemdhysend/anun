@@ -122,6 +122,10 @@ Your hand takes its light from the table on the screen. `sceneLight()` in `src/s
 
 **Advanced tuning** overrides single options and turns the preset into **Custom**. The FPS counter is there too and does not change the preset. Nothing is drawn while the browser tab is hidden or an opaque screen covers the table. If the browser takes the graphics context away, the table rebuilds itself and the match goes on.
 
+**Changing the arena** does not stop the picture. The next arena is set up behind the one on screen, one small piece after each frame: geometry, pictures, then shaders, which the browser translates on its own threads (`backstage` in `src/scene/arena.ts`, one `Site` per arena in `src/scene/site.ts`). When everything is ready the two are exchanged with a short dissolve. The last arenas stay in memory (3 on High and Ultra, 2 on Balanced, 1 below), and pointing at an arena in MyDesign already starts setting it up. The first table is built while the player still looks at the shelf. When the window or Full Screen changes the size, the finished table is stretched and cut to the new shape, without new shaders.
+
+**The next visit** hardly needs the network. A service worker (`src/sw.ts`, with its rules in `src/app/shelf.ts`) keeps the files of the game in the browser. The page itself is always asked for anew, so a new version is played as soon as it is published, and a file is only taken from the store if its contents are those of the current build. On a fast connection that is not metered, textures, voices and stickers (about 14 MB) are fetched ahead after a few quiet seconds. It works in the built game only, not with `npm run dev`.
+
 Levels and their exact numbers are in `src/perf/tiers.ts`, the first guess in `src/perf/device.ts`, the frame limiter in `src/perf/pace.ts` and dynamic scaling in `src/perf/scaler.ts`. Glow and Eye-Comfort work the same on every level. At 0% glow the bloom pass is skipped, and wood, metal and shadows stay.
 
 ## Tables and textures
@@ -129,6 +133,8 @@ Levels and their exact numbers are in `src/perf/tiers.ts`, the first guess in `s
 Every arena is a real 3D table in a room of its own. `src/scene/boards.ts` says what each one is made of, `tabletop.ts` and `surface.ts` draw the playing surface, `furniture.ts` the rail and the floor, `diorama.ts` what stands around it, `rig.ts` the lamps, and `film.ts` the bloom and tone mapping. Cards keep their exact colours: tone mapping and bloom leave them out.
 
 Lo-Fi Rainy Desk stands under an awning. One random number decides where and when each drop lands, so the falling streak, the splash and the ring in the puddle agree without any work for the processor (`src/scene/rain.ts`, `src/scene/wet.ts`). Ultra and High compute the puddles as a small field of waves on the graphics chip (`src/scene/water.ts`), Balanced draws rings, Low keeps the drops over a plain wet floor, and Ultra-Lite keeps the floor. One value for the strength of the rain (`src/scene/weather.ts`) drives the drops, the wind, the waves and the sound.
+
+What stands around a table is made in code too: melted candles of several kinds of wax (`src/scene/wax.ts`), crystals with frost that creeps over the stone (`src/scene/ice.ts`), street lamps built from blocks as large as the pixels of the painted street (`src/scene/streetLamp.ts`, `src/scene/voxels.ts`), and smoke that drifts over the floor of the arenas that ask for it in `boards.ts` (`src/scene/smoke.ts`).
 
 Pictures are in `public/textures/` and are loaded only for the arena and the preset that need them. A picture that does not arrive is replaced by one painted on the spot (`src/scene/synth.ts`), so a table is never black. Where everything comes from is written in [public/textures/CREDITS.md](public/textures/CREDITS.md). `scripts/textures.py` rebuilds the folder from the sources.
 

@@ -149,8 +149,17 @@ function parse(paint: string): readonly [RGB, number] {
 }
 const mix = (a: RGB, b: RGB, k: number): RGB => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 
-/** Steps of light a colour can take, from its deepest shade to its brightest. */
-const STEPS = 7;
+/** Steps of light a colour can take, from its deepest shade to its brightest. An even number: then the colour itself is one of them. */
+const STEPS = 8;
+/**
+ * The seams between two steps are dithered. An even surface must not lie on such a seam, or all of it is chequered: the light
+ * of the whole picture moves aside by a hair.
+ */
+const settled = (dusk: number): number => {
+  const level = (dusk * STEPS) / 2;
+  const off = level - Math.floor(level);
+  return off <= 0.3 || off >= 0.7 ? dusk : ((Math.floor(level) + (off < 0.5 ? 0.3 : 0.7)) * 2) / STEPS;
+};
 const SHADE: RGB = [18, 8, 44];
 const SUN: RGB = [255, 240, 200];
 /** Shadows lean towards violet and lights towards the sun, as painters of pixels do it. `k` runs from 0 to 1, 0.5 is the colour itself. */
@@ -573,6 +582,7 @@ export class Brush {
   /** The finished picture as RGBA, from the top. `dusk` is how much light there is without any lamp. Alpha tells lit things from lamps. */
   develop(dusk = 1): Uint8ClampedArray<ArrayBuffer> {
     const { w, h, s } = this;
+    const day = settled(dusk);
     const out = new Uint8ClampedArray(w * h * 4);
     const glow = new Float32Array(w * h * 3);
     const dark = this.shaded();
@@ -603,7 +613,7 @@ export class Brush {
       const lamp = kind > 1 ? 0 : Math.min(1.1, Math.max(...warm));
       // Light comes in steps, and only the seams between them are dithered.
       const key = (face[i * 3]! * KEY[0] + face[i * 3 + 1]! * KEY[1] + (face[i * 3 + 2]! - 1) * KEY[2]) * 0.42;
-      const level = (kind > 1 ? 0.5 + (this.light[i]! - 0.5) * 0.6 : Math.max(0.04, this.light[i]! + key - dark[i]!) * dusk + lamp * (0.52 - dark[i]!)) * STEPS;
+      const level = (kind > 1 ? 0.5 + (this.light[i]! - 0.5) * 0.6 : Math.max(0.04, this.light[i]! + key - dark[i]!) * day + lamp * (0.52 - dark[i]!)) * STEPS;
       const step = Math.min(STEPS, Math.max(0, Math.floor(level + 0.32 + seam * 0.36))) / STEPS;
       const c = tone(base, step);
       const bright = Math.floor(lamp * 5 + seam * 0.7) / 5;

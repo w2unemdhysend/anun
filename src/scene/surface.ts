@@ -20,10 +20,21 @@ import { light } from './light';
 import { OUTLINE } from './outline';
 import type { Mood, Theme } from './palette';
 import type { Plan } from '../perf/tiers';
+import { scrap } from './scrap';
 import { topGeometry, topMaterial, type TopLook, type TopMaterial } from './tabletop';
 
 /** Objects on this layer are mirrored in the table. */
 export const MIRROR_LAYER = 1;
+/** What is only being tried out behind the stage. Lights shine there, too, and only the camera of the rehearsal sees it. */
+export const WINGS = 7;
+
+/** What one table wears on top. */
+export interface Top {
+  key: string;
+  theme: Theme;
+  look: TopLook | null;
+  material: ShaderMaterial | TopMaterial;
+}
 
 const moodVectors = () => ({ edge: new Color(), mid: new Color(), hot: new Color(), line: new Color() });
 type MoodColors = ReturnType<typeof moodVectors>;
@@ -392,7 +403,8 @@ export class TableSurface {
   private theme: Theme | null = null;
   /** The material of the richer presets. Without one the plain shader draws the table. */
   private look: TopLook | null = null;
-  private key = '';
+  private disc: BufferGeometry | null = null;
+  private facets: BufferGeometry | null = null;
   private mirror: Plan['mirror'] = 'off';
   private size = { w: 16, h: 16 };
   private odd = false;
@@ -438,10 +450,35 @@ export class TableSurface {
   }
 
   /**
-   * Dresses the table. Every table and every quality level is a shader of its own; they share one set of uniforms. The old
-   * one leaves the GPU, so trying tables on leaves nothing behind.
+   * Makes the surface of one table. Every table and every quality level is a shader of its own; they share one set of
+   * uniforms. `old` is what that table wore so far, and is given back when nothing about it has changed.
    */
-  setTheme(theme: Theme, detail: Plan['detail'], look: TopLook | null, coat: boolean): void {
+  make(theme: Theme, detail: Plan['detail'], look: TopLook | null, coat: boolean, old: Top | null): Top {
+    const mirrored = this.mirror !== 'off';
+    const key = [theme.id, detail, look?.set.albedo.uuid, look?.room?.uuid, mirrored, coat].join();
+    if (key === old?.key) return old;
+    if (old) scrap(() => old.material.dispose());
+    const material = look
+      ? topMaterial(look, this.uniforms, mirrored, coat)
+      : new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: { DETAIL: Math.min(detail, 1), PATTERN: theme.pattern }, uniforms: this.uniforms });
+    return { key, theme, look, material };
+  }
+
+  /** The table with this surface, but not in the picture: something to compile it with. */
+  model(top: Top): Mesh {
+    const m = new Mesh(this.shape(!!top.look), top.material);
+    m.receiveShadow = true;
+    return m;
+  }
+
+  /** A disc that takes on any outline, or the facets of the plain tables. */
+  private shape(rich: boolean): BufferGeometry {
+    return rich ? (this.disc ??= topGeometry()) : (this.facets ??= facetGeometry());
+  }
+
+  /** Dresses the table. */
+  wear(top: Top): void {
+    const { theme, look } = top;
     if (theme !== this.theme) {
       this.theme = theme;
       this.uniforms.uMirror!.value = theme.mirror;
@@ -450,24 +487,14 @@ export class TableSurface {
       setMood(this.to, mood);
       this.uniforms.uWave!.value = 40;
     }
-    const mirrored = this.mirror !== 'off';
-    const key = [theme.id, detail, look?.set.albedo.uuid, look?.room?.uuid, mirrored, coat].join();
-    if (key === this.key) return;
-    this.key = key;
-    if (!this.look !== !look || !this.mesh.geometry.getAttribute('position')) {
-      this.mesh.geometry.dispose();
-      this.mesh.geometry = look ? topGeometry() : facetGeometry();
-    }
+    if (top.material === this.mesh.material) return;
+    this.mesh.geometry = this.shape(!!look);
     // A new picture draws itself; the same one in a new light stays as it is.
     if (look?.inlay !== this.look?.inlay) this.uniforms.uInk!.value = 0;
     this.look = look;
-    const old = this.mesh.material;
-    this.mesh.material = look
-      ? topMaterial(look, this.uniforms, mirrored, coat)
-      : new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: { DETAIL: Math.min(detail, 1), PATTERN: theme.pattern }, uniforms: this.uniforms });
+    this.mesh.material = top.material;
     // Drawn after the cards: whatever they hide is never shaded. Glass has to wait for what is seen through it.
-    this.mesh.renderOrder = this.mesh.material.transparent ? -20 : 1;
-    old.dispose();
+    this.mesh.renderOrder = top.material.transparent ? -20 : 1;
   }
 
   resize(w: number, h: number): void {

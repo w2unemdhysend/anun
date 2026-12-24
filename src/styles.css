@@ -91,6 +91,14 @@ em {
   height: 100%;
   touch-action: none;
 }
+/* The last picture of an arena, dissolving into the next one. */
+.veil {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 /* Lets the 3D table read the same insets. */
 .safe-probe {
   position: fixed;

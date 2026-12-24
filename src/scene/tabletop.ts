@@ -234,7 +234,8 @@ const INLAYS: Record<TopArt, string> = {
     tone += (vec3(0.05, 0.07, 0.09) + warm * 0.07 * uGlowK) * max(dot(bead.xy, vec2(0.6, 0.75)), 0.0) * bead.z;
     rough = mix(rough, 0.05, glass);
     slope = mix(slope, bead.xy * 0.62 * bead.z, glass);
-    gloss = mix(mix(gloss, 0.02, felt), 1.0, glass);
+    // Where people play it is dry, and nothing wet is mirrored there either.
+    gloss = mix(mix(0.06, 0.0, felt), 1.0, glass);
     metal = ink(r - 0.86, 0.003, pr);`,
   plaid: `
     // Gingham: threads of the colour in play cross threads of linen. Where both meet it is deep, where neither runs it is pale.

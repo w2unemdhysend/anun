@@ -243,6 +243,7 @@ export const uk = {
     testCall: 'Крикнути ANUN!',
     full: 'На весь екран',
     exitFull: 'Назад до студії',
+    settingUp: 'Готую арену',
     tapHint: 'Торкнись карти, щоб кинути її',
     trying: 'Це примірка, не збережено',
     takeOff: 'Зняти',

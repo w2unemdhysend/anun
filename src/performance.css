@@ -267,16 +267,29 @@
   z-index: 60;
   left: 0;
   bottom: 0;
-  padding: 3px 10px 3px 7px;
+  padding: 3px 10px calc(3px + var(--safe-b)) calc(7px + var(--safe-l));
   pointer-events: none;
   font: 600 11px/1.25 var(--body);
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
+}
+/* On its own it lies on a patch of shade that melts into the picture: no plate, no edge. */
+.fps:not(.print *, .spy *) {
+  padding: 16px 52px calc(4px + var(--safe-b)) calc(8px + var(--safe-l));
   background: var(--bg-hud);
-  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+  mask: linear-gradient(to right, #000 calc(100% - 56px), transparent), linear-gradient(to top, #000 calc(100% - 18px), transparent);
+  mask-composite: intersect;
 }
 /* It keeps a line of its own under the page. */
-:is(.hub, .deck, .studio, .lobby, .veil):has(~ .fps) {
+:is(.hub, .deck, .lobby, .veil):has(~ .fps) {
+  padding-bottom: calc(24px + var(--safe-b));
+}
+/* The sheet of the studio goes down to the very edge, and what is scrolled there fades before it reaches the counter. */
+.studio:has(~ .fps) .sheet-body {
+  padding-bottom: calc(46px + var(--safe-b));
+  mask-image: linear-gradient(to top, transparent calc(16px + var(--safe-b)), #000 calc(54px + var(--safe-b)));
+}
+.studio.full:has(~ .fps) .studio-acts {
   padding-bottom: calc(24px + var(--safe-b));
 }
 /* At the table it is part of the small print under the corner buttons. */
@@ -284,6 +297,7 @@
   position: static;
   padding: 0 7px;
   line-height: 16px;
+  background: var(--bg-hud);
   clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
 }
 .print.low .fps i {

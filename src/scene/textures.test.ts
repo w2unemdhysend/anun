@@ -5,6 +5,7 @@ import { planOf, FRESH, pick, TIERS, type Tier } from '../perf/tiers';
 import { BOARD, picturesOf, setsOf } from './boards';
 import { THEMES } from './palette';
 import { ART, artPixels, setPixels, SETS, type Pixels } from './synth';
+import { sweep } from './scrap';
 import { ART_FILES, Shelf, setFiles } from './textures';
 
 const plan = (tier: Tier) => planOf(pick(FRESH, tier), 'high');
@@ -50,6 +51,33 @@ describe('texture shelf', () => {
     expect(first.data[0]! + first.data[1]!).toBeGreaterThan(60);
     await settled();
     expect(albedo.image).toBe(picture);
+  });
+
+  it('hangs one picture at a time when it is told to, and says when all of them are here', async () => {
+    const picture = { width: 1024, height: 1024 };
+    const s = shelf(async () => picture);
+    s.queued = true;
+    const { albedo } = s.set('brass', 1024);
+    let here = false;
+    void s.arrived(['brass'], 1024, ['rune']).then(() => (here = true));
+    expect(here).toBe(false);
+    await settled();
+    expect(here).toBe(true);
+    expect(albedo.image).not.toBe(picture);
+    const hung = [1, 2, 3, 4].map(() => s.unpack());
+    expect(new Set(hung).size).toBe(4);
+    expect(hung).toContain(albedo);
+    expect(albedo.image).toBe(picture);
+    expect(s.unpack()).toBeNull();
+  });
+
+  it('does not hang a picture nobody wants any more', async () => {
+    const s = shelf(async () => ({ width: 8, height: 8 }));
+    s.queued = true;
+    s.set('brass', 1024);
+    await settled();
+    s.keep([], 1024, []);
+    expect(s.unpack()).toBeNull();
   });
 
   it('shows no rough copy of a drawn pattern while its picture is on the way', async () => {
@@ -98,6 +126,8 @@ describe('texture shelf', () => {
     await settled();
     gone.mockClear();
     s.keep(['brass'], 1024, []);
+    expect(gone).not.toHaveBeenCalled();
+    sweep();
     expect(gone).toHaveBeenCalledTimes(1);
     expect(s.size).toBe(3);
     expect(s.set('brass', 1024).albedo).toBe(kept);

@@ -55,6 +55,8 @@ export type StudioTab = 'packs' | 'boards' | 'piles' | 'cards' | 'vfx' | 'music'
 export const studio = signal<StudioTab | null>(null);
 /** The studio's full-screen look at the table. */
 export const showcase = signal(false);
+/** Another arena is being set up behind the one in the picture. */
+export const furnishing = signal(false);
 /** A choice tried on in the studio without wearing it: locked things can be looked at too. */
 export const trial = signal<Partial<Design> | null>(null);
 /** The pack whose list of changes is waiting for a yes. */

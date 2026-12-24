@@ -11,6 +11,7 @@ import { effect, signal } from '@preact/signals';
 import { render } from 'preact';
 import { Awake, tabTitle } from './app/attention';
 import { Backstop } from './app/backstop';
+import { keepGame } from './app/keep';
 import { live, showSticker } from './app/live';
 import * as perf from './app/perf';
 import * as profile from './app/profile';
@@ -84,6 +85,7 @@ function start(): void {
   };
   arena.onFrame = perf.onFrame;
   arena.onContextLost = perf.onContextLost;
+  arena.onNext = (waiting) => void (state.furnishing.value = waiting);
 
   let running = '';
   table.onGame = (game, m) => {
@@ -193,6 +195,7 @@ function start(): void {
     void loadCustomStickers();
     void profile.startProfile();
     void boot();
+    void keepGame();
   }
   // Console handle for development. Vite drops this from the production bundle.
   if (import.meta.env.DEV) Object.assign(window, { anun: { live, session, state, settings, profile, perf } });

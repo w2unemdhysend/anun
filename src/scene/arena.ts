@@ -5,6 +5,7 @@ import {
   ACESFilmicToneMapping,
   Euler,
   Fog,
+  HalfFloatType,
   InstancedBufferAttribute,
   InstancedMesh,
   Mesh,
@@ -23,7 +24,9 @@ import {
   SRGBColorSpace,
   Vector3,
   WebGLRenderer,
+  WebGLRenderTarget,
   ZeroFactor,
+  type Object3D,
   type Texture,
 } from 'three';
 import { DRAW2, faceIndex, FACE_WILD } from '../games/anun/engine';
@@ -33,35 +36,39 @@ import { BOARD, picturesOf, setsOf, SHARED, type Finish } from './boards';
 import { backCell, drawAtlas } from './cardArt';
 import { fontsReady } from './cardInk';
 import { atlasTexture, Card3D, CardLayer, cardMaterial, cardUniforms, THICK, type CardMaterial, type Flight } from './cardMesh';
-import { Diorama } from './diorama';
 import { FORM_ID } from './outline';
 import { Callout, ContactShade, Particles, TurnRing } from './effects';
 import { DeckGlow } from './deckGlow';
 import { Emblem, type Token } from './emblem';
 import { hold, sliceOf, splayOf } from './fan';
 import { Film } from './film';
+import { makeHandGround, REACH } from './handGround';
 import { HandLight, handUniforms, sceneLight } from './handLight';
 import type { Highlight } from './highlight';
 import { gesture, ponder, touchOf, type GestureId, type Pose } from './gesture';
 import { CARD_H, CARD_W, NO_INSET, pickHand, planHand, solveLayout, type HandPlan, type HandSlot, type Inset, type TableLayout } from './layout';
 import { COVER, EXPOSURE, HDR, light } from './light';
 import { SUITS, THEME, type BackId, type SkinId, type ThemeId } from './palette';
-import { Rain } from './rain';
 import { MOODS, Reaction, type Mood } from './reaction';
 import { BEFORE, Comet, HEAD } from './rim';
 import { Rig } from './rig';
-import { dressed, Scenery } from './scenery';
+import { placeOf } from './places';
+import type { Oval } from './furniture';
+import { dressed } from './scenery';
+import { sweep } from './scrap';
 import { showOf, type Show } from './show';
 import { Signature } from './signature';
-import { buildRoom, cardRoom, skyNow, skyOf } from './studio';
-import { MIRROR_LAYER, TableSurface } from './surface';
+import { buildRoom, cardRoom, leaveDarkroom, skyNow, skyOf } from './studio';
+import { MIRROR_LAYER, TableSurface, WINGS } from './surface';
 import { Shelf } from './textures';
 import { Trails } from './trails';
 import { Vfx, type Moment } from './vfx';
-import { World } from './worlds';
+import { Site, Sites } from './site';
+import { dissolve } from './veil';
 import { placePiles, type SpreadId } from './piles';
 import { freeSpots } from './yard';
 import type { VfxId, WorldId } from '../profile/design';
+import type { ArtId } from './synth';
 
 export interface Look {
   theme: ThemeId;
@@ -143,6 +150,15 @@ export interface FlightOptions {
 const DISCARD_LIMIT = 20;
 /** Seconds a new size has to hold before the table is rebuilt to fit it. */
 const REST = 0.15;
+/** Milliseconds the next arena waits for its pictures while the old one is still there to look at, and at the very beginning. */
+const PATIENCE = 2500;
+const FIRST = 1500;
+/** Milliseconds for its shaders. Whoever is slower than that shows a table that stutters rather than none. */
+const FORGE = 6000;
+/** Milliseconds a frame spends on what goes on behind the stage, and when nobody sees the table anyway. */
+const [ASIDE, UNSEEN] = [3, 14];
+
+const sleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 /** Depth between two resting neighbours of the big hand, as a share of its nearness scale. */
 const NEAR_STEP = 0.0011;
 /** A wide hand is cupped: every card turns a little towards its owner, by this share of its lean. */
@@ -162,14 +178,21 @@ export class Arena {
   readonly ring = new TurnRing();
   readonly particles = new Particles();
   readonly callout = new Callout();
-  private readonly world = new World(this.scene, this.surface.uniforms.uExtent!);
-  private readonly rain = new Rain(this.scene, this.surface.uniforms.uExtent!, this.surface.uniforms.uRes!, this.surface.uniforms.bLine!);
   private readonly vfx = new Vfx(this.scene, this.particles);
   readonly reaction: Reaction;
   private readonly baseCam = new PerspectiveCamera();
   private readonly rig = new Rig(this.scene);
-  private readonly diorama = new Diorama(this.scene);
-  private readonly scenery = new Scenery(this.scene);
+  /** The arena on stage, with everything that belongs to it alone. At the very beginning it is an empty one. */
+  private site = this.found('arena', 'plain');
+  /** The arena that was asked for, for as long as it is not ready. */
+  private next: Site | null = null;
+  /** Every arena that is kept, the one on stage included. */
+  private readonly sites = new Sites();
+  /** Small pieces of work behind the stage. Every frame does a few of them, those of the arena that is waited for first. */
+  private readonly jobs: { site: Site; heavy: boolean; run: () => void }[] = [];
+  private pumping: ReturnType<typeof setTimeout> | undefined;
+  private freight: { mark: WebGLSync; since: number } | null = null;
+  private readonly wings = { cam: new PerspectiveCamera(), sheet: new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 }) };
   private readonly shelf = new Shelf();
   private readonly trails = new Trails();
   private readonly signature = new Signature(this.scene);
@@ -192,7 +215,6 @@ export class Arena {
   private suit: number | null = null;
   /** The neutral room cards reflect, and the room of this table. */
   private studio: Texture | null = null;
-  private room: { key: string; map: Texture } | null = null;
   private readonly dark = new Color();
 
   layout!: TableLayout;
@@ -207,6 +229,8 @@ export class Arena {
   /** Called with the time between two drawn frames. */
   onFrame: (ms: number) => void = () => {};
   onContextLost: () => void = () => {};
+  /** Another arena is being prepared, or has just taken the stage. */
+  onNext: (waiting: boolean) => void = () => {};
 
   /** Seat order: hands[0] is always the local player, then clockwise. */
   hands: Card3D[][] = [[]];
@@ -264,8 +288,9 @@ export class Arena {
   private lightSet = false;
   private show: Show = showOf({ bloom: 'off' }, 1, 0);
   private share = 1;
-  /** Size of the table that was built, and time left until a new size is taken over. */
-  private built = { x: 6, z: 4 };
+  /** What the canvas was sized for. */
+  private sized = '';
+  /** Time left until a new size is taken over. */
   private restless = 0;
   private want = { x: 6, z: 4 };
   private mist: Fog | null = null;
@@ -279,6 +304,10 @@ export class Arena {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.autoClear = true;
+    // Asking for errors makes the game wait for every single shader. Players could not do anything about them.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
+    this.shelf.queued = true;
+    this.scene.add(this.site.root);
 
     this.tableCards = new CardLayer(this.cards, 300);
     this.handCards = new CardLayer(this.held, 230);
@@ -287,7 +316,7 @@ export class Arena {
     this.tableCards.mesh.layers.enable(MIRROR_LAYER);
     this.halo = this.makeHalo();
     this.handShade = this.makeHandShade();
-    this.handGround = this.makeHandGround();
+    this.handGround = makeHandGround(PAINT);
 
     this.particles.mesh.layers.enable(MIRROR_LAYER);
     this.trails.mesh.layers.enable(MIRROR_LAYER);
@@ -301,8 +330,15 @@ export class Arena {
     });
     canvas.addEventListener('webglcontextrestored', () => {
       this.lost = false;
+      leaveDarkroom(this.renderer);
       this.setStudio(this.studio !== null, true);
-      this.room = null;
+      this.freight = null;
+      // Arenas and pictures were only on the graphics card. Everything starts over with an empty stage.
+      this.shelf.reset();
+      for (const site of this.sites.all) this.sites.drop(site);
+      this.next = null;
+      this.site = this.found(this.look.theme, this.look.world);
+      this.scene.add(this.site.root);
       this.furnish();
       void this.paintCards();
       this.gate.reset();
@@ -328,16 +364,15 @@ export class Arena {
     renderer.setRenderTarget(null);
   }
 
-  /** The room the furniture of a table reflects. Its panorama may still be on its way; the room is hung again when it arrives. */
-  private roomOf(theme: ThemeId): Texture {
-    const { room, sky: air } = BOARD[theme];
+  /** The room the furniture of an arena reflects. Its panorama may still be on its way; the room is hung again when it arrives. */
+  private roomOf(site: Site): Texture {
+    const { room, sky: air } = BOARD[site.theme];
     const sky = skyNow(room.sky);
-    const key = `${theme}${sky ? '+' : ''}`;
-    if (this.room?.key === key) return this.room.map;
-    if (sky === undefined) void skyOf(room.sky).then((s) => s && this.furnish());
-    this.room?.map.dispose();
+    const key = sky ? 'sky' : 'air';
+    if (site.room?.key === key) return site.room.map;
+    if (sky === undefined) void Promise.all([skyOf(room.sky), site.work]).then(([s]) => s && this.refit(site));
     const map = buildRoom(this.renderer, sky ? { color: room.tint, power: room.power, sky } : { color: air[1], power: 1.5, sky: null }, room.panels);
-    this.room = { key, map };
+    site.setRoom({ key, map });
     return map;
   }
 
@@ -367,22 +402,6 @@ export class Arena {
     mesh.frustumCulled = false;
     mesh.renderOrder = -1;
     mesh.count = 0;
-    return mesh;
-  }
-
-  /** Where the hand comes to rest at the rail: one wide soft shadow on the table behind it. */
-  private makeHandGround(): Mesh {
-    const m = new ShaderMaterial({
-      ...PAINT,
-      uniforms: { ...light },
-      vertexShader: 'varying vec2 vQ; void main(){ vQ = vec2(uv.x * 2.0 - 1.0, uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec2 vQ; uniform float uFilm; ${COVER}
-        void main(){ float up = clamp(vQ.y + 0.22 * vQ.x * vQ.x, 0.0, 1.0); float k = (1.0 - smoothstep(0.55, 1.0, abs(vQ.x))) * (1.0 - up * up * (3.0 - 2.0 * up));
-        gl_FragColor = vec4(0.0, 0.0, 0.0, cover(k * 0.6)); }`,
-    });
-    const mesh = new Mesh(new PlaneGeometry(1, 1), m);
-    mesh.frustumCulled = mesh.visible = false;
-    mesh.renderOrder = -2;
     return mesh;
   }
 
@@ -424,46 +443,358 @@ export class Arena {
     if (repaint) void this.paintCards();
   }
 
+  /* ------------------------------------------------------------ arenas */
+
+  private found(theme: ThemeId, world: WorldId): Site {
+    const { uExtent, uRes, bLine } = this.surface.uniforms;
+    return new Site(`${theme}/${world}`, theme, world, { extent: uExtent!, res: uRes!, tint: bLine! });
+  }
+
+  /** The arena with this name: one that is kept, or a plot of land that is still empty. */
+  private siteOf(theme: ThemeId, world: WorldId): Site {
+    const known = this.sites.get(`${theme}/${world}`);
+    if (known) return known;
+    const site = this.found(theme, world);
+    this.sites.add(site);
+    return site;
+  }
+
   /**
-   * Builds the table that is wanted at the quality that is wanted: surface, rail, floor, what stands and flies around it, the
-   * room it reflects and its lamps. Every part keeps what still fits, and what is replaced leaves the GPU at once.
+   * Brings the arena that is wanted onto the stage. The one that stands there already is brought up to date on the spot; any
+   * other is prepared behind it, and the old one stays in the picture until everything is ready.
    */
   private furnish(): void {
-    const { look } = this;
-    const plan = this.plan && dressed(this.plan, look.world);
+    const { plan, look } = this;
     if (!plan || !this.layout || this.lost) return;
-    const board = BOARD[look.theme];
-    const theme = THEME[look.theme];
-    light.uForm.value = FORM_ID[board.form ?? 'oval'];
+    this.outfit(plan);
+    const site = this.siteOf(look.theme, look.world);
+    this.next = site === this.site ? null : site;
+    if (this.next) void this.prepare(site);
+    else {
+      this.build(site);
+      this.enter();
+      this.warm();
+    }
+    this.trim();
+    this.onNext(this.next !== null);
+    this.pace();
+  }
+
+  /** What every arena has in common, and what belongs to the player and not to the place. */
+  private outfit(plan: Plan): void {
     const { shelf } = this;
     shelf.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
-    const pictures = plan.tex ? [...SHARED, ...picturesOf(board), ...(plan.coat ? (['linen', 'foil'] as const) : [])] : [];
-    const has = (id: (typeof pictures)[number]): Texture | null => (pictures.includes(id) ? shelf.art(id) : null);
-    const room = plan.detail > 1 ? this.roomOf(look.theme) : null;
-    const set = (f: Finish) => shelf.set(f.set, plan.tex);
-    const inlay = has(board.art === 'rune' ? 'rune' : 'circuit');
-    this.surface.setTheme(theme, plan.detail, plan.tex ? { board, set: set(board.top), mat: board.mat ? set(board.mat) : null, inlay, room } : null, plan.coat);
-    this.scenery.build(look.theme, this.built, plan.scenery, plan.mirror === 'full', board.fog, board.haze);
-    this.diorama.build(board, look.theme, this.built, { plan, shelf, room, uniforms: this.surface.uniforms }, this.spots());
-    this.rig.setBoard(board, theme.key, this.diorama.lamps);
-    const { floor, rail } = board;
-    this.rain.set(floor?.art === 'wet' ? { oval: this.built, drop: floor.drop, rail, lamps: this.diorama.lamps, eye: this.baseCam.position, ring: has('ripple') } : null, plan);
-    this.relight();
-    if (this.held instanceof MeshStandardMaterial) this.held.envMap = room;
-    this.ring.pale = this.comet.pale = theme.pattern === 3;
-    this.dark.set(board.fog);
+    const has = (id: ArtId): Texture | null => (plan.tex ? shelf.art(id) : null);
     this.scene.fog = plan.tex ? (this.mist ??= new Fog(0)) : null;
-    this.mist?.color.copy(this.dark);
-    this.haze();
-    this.world.set(theme.air, plan.shards, has(theme.air === 'petals' ? 'petal' : 'spark'), plan.scenery > 0);
-    this.vfx.set(look.vfx, plan.detail);
+    this.vfx.set(this.look.vfx, plan.detail);
     this.signature.set(plan.detail > 0, has('shock'));
     this.emblem.set(plan.detail > 0);
     this.particles.setSpark(has('spark'));
-    cardUniforms.uLinen.value = has('linen');
-    cardUniforms.uFoil.value = has('foil');
-    shelf.keep(plan.tex ? setsOf(board) : [], plan.tex, pictures);
-    this.warm();
+    cardUniforms.uLinen.value = plan.coat ? has('linen') : null;
+    cardUniforms.uFoil.value = plan.coat ? has('foil') : null;
+  }
+
+  /** The pictures an arena is made of. */
+  private needsOf(site: Site): Site['needs'] {
+    const { tex, coat } = this.plan!;
+    const board = BOARD[site.theme];
+    return tex ? { sets: setsOf(board), art: [...SHARED, ...picturesOf(board), ...(coat ? (['linen', 'foil'] as const) : [])] } : { sets: [], art: [] };
+  }
+
+  /** Builds an arena for this size of the table, one part after the other. Every part keeps what still fits. */
+  private *parts(site: Site, oval: Oval): Generator<void> {
+    const plan = dressed(this.plan!, site.world);
+    const board = BOARD[site.theme];
+    const theme = THEME[site.theme];
+    const { shelf } = this;
+    const { art } = (site.needs = this.needsOf(site));
+    const has = (id: ArtId): Texture | null => (art.includes(id) ? shelf.art(id) : null);
+    const set = (f: Finish) => shelf.set(f.set, plan.tex);
+    yield;
+    const room = plan.detail > 1 ? this.roomOf(site) : null;
+    yield;
+    const inlay = has(board.art === 'rune' ? 'rune' : 'circuit');
+    site.top = this.surface.make(theme, plan.detail, plan.tex ? { board, set: set(board.top), mat: board.mat ? set(board.mat) : null, inlay, room } : null, plan.coat, site.top);
+    site.air.set(theme.air, plan.shards, has(theme.air === 'petals' ? 'petal' : 'spark'), plan.scenery > 0);
+    yield;
+    // What stands around the table comes last: the old one of another size is stretched until this one takes its place.
+    yield* site.diorama.raise(board, site.theme, oval, { plan, shelf, room, uniforms: this.surface.uniforms }, this.spots(site));
+    site.built = oval;
+    void site.scenery.build(site.theme, oval, plan.scenery, plan.mirror === 'full', board.fog, board.haze);
+    const { floor, rail } = board;
+    site.rain.set(floor?.art === 'wet' ? { oval, drop: floor.drop, rail, lamps: site.diorama.lamps, eye: this.baseCam.position, ring: has('ripple') } : null, plan);
+  }
+
+  private build(site: Site): void {
+    for (const _ of this.parts(site, this.want));
+    site.ready = true;
+  }
+
+  /** Builds an arena on the side, a piece in every frame. `after` belongs to the last piece. */
+  private async erect(site: Site, after?: () => void): Promise<void> {
+    const parts = this.parts(site, this.want);
+    for (let done = false; !done; ) {
+      done = true;
+      await this.later(site, () => {
+        done = !!parts.next().done;
+        if (done) after?.();
+      });
+    }
+  }
+
+  /** The table has another size, or something an arena had to do without has arrived. */
+  private refit(site: Site): void {
+    if (this.lost || !site.ready || !this.sites.has(site)) return;
+    void this.erect(site, () => {
+      if (site === this.site) this.enter();
+      // The shaders are the same as before, and what was replaced is only thrown away after this.
+      void this.compile(site.root, ...this.model(site));
+    });
+  }
+
+  private prepare(site: Site): Promise<void> {
+    return (site.work ??= this.equip(site)
+      .catch((e: unknown) => {
+        // A table that comes out of its shaders late is still better than none.
+        console.error(e);
+        if (this.sites.has(site) && !this.lost) this.build(site);
+      })
+      .then(() => void (site.ready = true)));
+  }
+
+  /**
+   * Gets an arena ready behind the stage: its pictures, its shaders, and a first drawing of everything in a corner nobody
+   * sees. All of it goes in pieces small enough for the frames that are drawn meanwhile.
+   */
+  private async equip(site: Site): Promise<void> {
+    const plan = dressed(this.plan!, site.world);
+    const gone = (): boolean => this.lost || !this.sites.has(site);
+    const { shelf } = this;
+    const patience = sleep(this.site.ready ? PATIENCE : FIRST);
+    const { sets, art } = (site.needs = this.needsOf(site));
+    const pictures = shelf.arrived(sets, plan.tex, art);
+    const painted = plan.scenery ? placeOf(site.theme).catch(() => {}) : null;
+    if (plan.detail > 1) await Promise.race([skyOf(BOARD[site.theme].room.sky), patience]);
+    await this.erect(site);
+    if (gone()) return;
+    // At the very beginning the cards and everything else on the table are new, too.
+    const rest = this.site.ready ? [] : [this.scene];
+    const cast: Mesh[] = this.model(site);
+    for (const root of [site.root, ...rest]) root.traverse((o) => o instanceof Mesh && cast.push(o));
+    const drawn = this.forge(site, cast);
+    // The place is painted by this very computer: it comes for sure.
+    if (painted) {
+      await painted;
+      await site.scenery.build(site.theme, site.built, plan.scenery, plan.mirror === 'full', BOARD[site.theme].fog, BOARD[site.theme].haze);
+      if (gone()) return;
+      const walls: Mesh[] = [];
+      site.scenery.group.traverse((o) => o instanceof Mesh && walls.push(o));
+      cast.push(...walls);
+      await this.forge(site, walls);
+    }
+    await Promise.all([drawn, Promise.race([pictures, patience])]);
+    while (shelf.waiting && !gone()) await this.later(site, () => {});
+    await Promise.all(site.scenery.maps.map((map) => this.later(site, () => this.renderer.initTexture(map))));
+    if (gone()) return;
+    await Promise.all(cast.map((m) => this.later(site, () => this.rehearse(m, site), true)));
+    // The water makes its first waves.
+    await this.later(site, () => site.rain.flow(this.renderer), true);
+  }
+
+  /** Orders the shaders one after the other: the driver takes them all at once, but would not draw anything meanwhile. */
+  private async forge(site: Site, cast: readonly Mesh[]): Promise<void> {
+    const ready: Promise<void>[] = [];
+    await Promise.all([
+      this.later(site, () => void ready.push(site.rain.warm(this.renderer)), true),
+      ...cast.map((m) => this.later(site, () => void ready.push(this.compile(m)), true)),
+    ]);
+    await Promise.all(ready);
+  }
+
+  private model(site: Site): Mesh[] {
+    return site.top ? [this.surface.model(site.top)] : [];
+  }
+
+  /** Orders the shaders for what hangs on these, as this scene and its lamps need them, and waits until the driver has them. */
+  private async compile(...roots: Object3D[]): Promise<void> {
+    const { renderer } = this;
+    renderer.setRenderTarget(this.film?.target ?? null);
+    const all = roots.map((root) => renderer.compileAsync(root, this.camera, this.scene));
+    renderer.setRenderTarget(null);
+    await Promise.race([Promise.all(all), sleep(FORGE)]);
+  }
+
+  /** The first drawing of anything takes the longest, so it happens here: on four pixels, or in the corner of the picture. */
+  private rehearse(m: Mesh, site: Site): void {
+    if (this.lost || !this.sites.has(site)) return;
+    const { renderer, scene, camera, wings: { cam, sheet } } = this;
+    cam.copy(camera, false);
+    cam.layers.set(WINGS);
+    m.layers.enable(WINGS);
+    let top: Object3D = m;
+    const hidden: Object3D[] = [];
+    for (let o: Object3D | null = m; o && o !== scene; o = o.parent) {
+      top = o;
+      if (o.visible) continue;
+      hidden.push(o);
+      o.visible = true;
+    }
+    const guest = !top.parent;
+    if (guest) scene.add(top);
+    const shadows = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false;
+    try {
+      if (this.film) renderer.setRenderTarget(sheet);
+      else {
+        renderer.autoClear = false;
+        renderer.setScissorTest(true);
+        renderer.setScissor(0, 0, 1, 1);
+        renderer.setViewport(0, 0, 1, 1);
+      }
+      renderer.render(scene, cam);
+    } finally {
+      renderer.setRenderTarget(null);
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, this.screen.w, this.screen.h);
+      renderer.autoClear = true;
+      renderer.shadowMap.autoUpdate = shadows;
+      if (guest) scene.remove(top);
+      for (const o of hidden) o.visible = false;
+      m.layers.disable(WINGS);
+    }
+  }
+
+  /** Puts a piece of work off until a frame has time for it. One that gives the graphics card a lot to do has the frame to itself. */
+  private later(site: Site, job: () => void, heavy = false): Promise<void> {
+    return new Promise((done, fail) => {
+      this.jobs.push({
+        site,
+        heavy,
+        run: () => {
+          try {
+            if (this.sites.has(site)) job();
+            done();
+          } catch (e) {
+            fail(e as Error);
+          }
+        },
+      });
+      this.pump();
+    });
+  }
+
+  /** While nobody watches the table there is no frame to wait for, and in a tab in the background there are none at all. */
+  private pump(): void {
+    const unwatched = (): boolean => !this.lost && this.jobs.length > 0 && (document.hidden || !this.site.ready || (this.cover === 'covered' && this.unseen <= 0));
+    if (this.pumping || !unwatched()) return;
+    this.pumping = setTimeout(() => {
+      this.pumping = undefined;
+      if (!unwatched()) return;
+      this.backstage(false);
+      this.pump();
+    });
+  }
+
+  /** Leaves a mark behind the last piece of work, so that we know when the graphics card is through with it. */
+  private load(): void {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    this.freight = mark && { mark, since: performance.now() };
+  }
+
+  /** The graphics card still has its hands full. Another heavy piece on top of that would hold up the next frames. */
+  private get laden(): boolean {
+    const { freight } = this;
+    if (!freight) return false;
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    if (gl.getSyncParameter(freight.mark, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - freight.since < 300) return true;
+    gl.deleteSync(freight.mark);
+    this.freight = null;
+    return false;
+  }
+
+  /** What goes on behind the stage after a frame: a picture is hung, a piece of the next arena built, or it steps out. */
+  private backstage(drawn: boolean): void {
+    const end = performance.now() + (drawn ? ASIDE : UNSEEN);
+    do {
+      const picture = this.shelf.unpack();
+      if (picture) {
+        this.renderer.initTexture(picture);
+        if (drawn) break;
+      } else {
+        const first = Math.max(0, this.jobs.findIndex((j) => j.site === this.next));
+        const heavy = drawn && this.jobs[first]?.heavy;
+        if (heavy && this.laden) break;
+        const [job] = this.jobs.splice(first, 1);
+        if (!job) break;
+        job.run();
+        if (heavy) {
+          this.load();
+          break;
+        }
+      }
+    } while (performance.now() < end);
+    const { next } = this;
+    if (next?.ready) {
+      if (drawn && this.plan!.detail > 0) dissolve(this.canvas);
+      this.stage(next);
+    }
+    // Whoever is still being prepared may need a shader of what has been taken away.
+    if (this.sites.all.every((s) => s.ready)) sweep();
+  }
+
+  /** The next arena takes the stage. */
+  private stage(site: Site): void {
+    this.site.root.removeFromParent();
+    if (!this.site.ready) {
+      // Nothing has been seen so far. A few frames are drawn in any case: the film has shaders of its own.
+      this.unseen = 3;
+    }
+    this.site = site;
+    site.seen = true;
+    this.next = null;
+    this.scene.add(site.root);
+    this.enter();
+    site.scenery.enter();
+    this.fit(this.want.x, this.want.z);
+    this.trim();
+    this.onNext(false);
+    this.pace();
+  }
+
+  /** Whatever the stage, the light and the cards have to know about the arena that stands here now. */
+  private enter(): void {
+    const { site } = this;
+    const board = BOARD[site.theme];
+    const theme = THEME[site.theme];
+    light.uForm.value = FORM_ID[board.form ?? 'oval'];
+    if (site.top) this.surface.wear(site.top);
+    this.rig.setBoard(board, theme.key, site.diorama.lamps);
+    site.rain.enter();
+    this.relight();
+    if (this.held instanceof MeshStandardMaterial) this.held.envMap = site.room?.map ?? null;
+    this.ring.pale = this.comet.pale = theme.pattern === 3;
+    this.dark.set(board.fog);
+    this.mist?.color.copy(this.dark);
+    this.haze();
+  }
+
+  /** Lets go of the arenas nobody has looked at for the longest time, and of the pictures only they needed. */
+  private trim(guest?: Site): void {
+    const { plan, sites } = this;
+    if (!plan) return;
+    sites.trim(plan.arenas, [this.site, this.next, guest]);
+    const needs = sites.all.map((s) => s.needs);
+    this.shelf.keep(needs.flatMap((n) => n.sets), plan.tex, [...(plan.tex ? SHARED : []), ...needs.flatMap((n) => n.art)]);
+  }
+
+  /** Somebody may be about to pick this arena. It is prepared already, where there is room to keep it. */
+  foresee(theme: ThemeId, world: WorldId): void {
+    if (!this.plan || this.plan.arenas < 2 || this.lost || this.next || !this.site.ready) return;
+    const site = this.siteOf(theme, world);
+    void this.prepare(site);
+    this.trim(site);
   }
 
   /**
@@ -490,7 +821,7 @@ export class Arena {
 
   /** The hand is lit by this table and by the colour in play. */
   private relight(): void {
-    this.handLight.set(sceneLight(this.look.theme, this.suit), this.baseCam.quaternion);
+    this.handLight.set(sceneLight(this.site.theme, this.suit), this.baseCam.quaternion);
   }
 
   /**
@@ -555,7 +886,15 @@ export class Arena {
     if (changed('particles')) this.particles.setRoom(plan.particles);
     if (changed('cell')) void this.paintCards();
     if (changed('mirror')) this.surface.setMirror(plan.mirror);
-    if (changed('shards', 'detail', 'tex', 'coat', 'props', 'scenery', 'shadow', 'mirror')) this.furnish();
+    if (changed('shards', 'detail', 'tex', 'coat', 'props', 'scenery', 'shadow', 'mirror', 'lamps')) {
+      // What was prepared for another quality is of no use any more.
+      for (const site of this.sites.all) if (site !== this.site) this.sites.drop(site);
+      if (this.next && this.site.ready && !this.lost) {
+        this.build(this.site);
+        this.enter();
+      }
+      this.furnish();
+    } else this.trim();
     if (changed('scale', 'mirror', 'bloom', 'smooth', 'detail')) this.sizeCanvas();
     if (changed('fan')) this.hands.forEach((_, i) => this.arrange(i));
     this.gate.reset();
@@ -577,7 +916,8 @@ export class Arena {
 
   private pace(): void {
     const cap = this.plan?.fps ?? 'max';
-    const most = this.cover === 'open' ? Infinity : this.cover === 'dim' ? 30 : 10;
+    // Behind an opaque screen nothing is drawn, so the frames are free for what is being prepared.
+    const most = this.cover === 'open' || (this.cover === 'covered' && this.next) ? Infinity : this.cover === 'dim' ? 30 : 10;
     const limit = Math.min(cap === 'max' ? Infinity : cap, most);
     this.gate.limit = limit === Infinity ? 'max' : limit;
   }
@@ -602,6 +942,10 @@ export class Arena {
   private sizeCanvas(): void {
     const { w, h } = this.screen;
     const dpr = this.pixelRatio;
+    // Every resizing takes the pictures of the canvas and the film apart, even to the same size.
+    const sized = [w, h, dpr, this.film?.id, this.plan?.mirror].join();
+    if (sized === this.sized) return;
+    this.sized = sized;
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
     this.surface.resize(w * dpr, h * dpr);
@@ -645,20 +989,21 @@ export class Arena {
 
   /** The surface takes any size at once. The rail and what stands around it are stretched while the window is being dragged, and rebuilt when it rests. */
   private fit(x: number, z: number): void {
-    const { built } = this;
+    const { site } = this;
+    const { built } = site;
     this.want = { x, z };
-    if (this.diorama.empty) this.built = this.want;
-    else {
-      this.diorama.stretch(x / built.x, z / built.z);
-      this.scenery.stretch(x / built.x, z / built.z);
-    }
-    const fits = Math.abs(built.x - x) + Math.abs(built.z - z) < 0.01 && this.diorama.fits(this.spots());
+    const { rail } = BOARD[site.theme];
+    light.uRail.value.set(x + rail.wide, z + rail.wide, rail.high);
+    if (!site.ready) return;
+    site.diorama.stretch(x / built.x, z / built.z);
+    site.scenery.stretch(x / built.x, z / built.z);
+    const fits = Math.abs(built.x - x) + Math.abs(built.z - z) < 0.01 && site.diorama.fits(this.spots(site));
     this.restless = fits ? 0 : REST;
   }
 
   /** Where something may stand around this table: not where a rival sits. */
-  private spots(): number[] {
-    return freeSpots(BOARD[this.look.theme].props, this.want, (v) => this.toScreen(v), this.layout.seats.flatMap((s) => (this.view ? [s.hand] : [s.hand, s.badge])));
+  private spots(site: Site): number[] {
+    return freeSpots(BOARD[site.theme].props, this.want, (v) => this.toScreen(v), this.layout.seats.flatMap((s) => (this.view ? [s.hand] : [s.hand, s.badge])));
   }
 
   /** The air thickens behind the table, from wherever the camera stands. */
@@ -961,9 +1306,9 @@ export class Arena {
     if (!g.visible) return;
     const ends = plan.slots.flatMap((s) => [s.x - s.w / 2, s.x + s.w / 2]);
     const [x0, x1] = [Math.min(...ends), Math.max(...ends)];
-    const side = plan.cardW * 0.9;
-    const top = plan.top - plan.cardH * 0.3;
-    const low = Math.max(H, box.bottom) + 4;
+    const side = plan.cardW * REACH.side;
+    const top = plan.top - plan.cardH * REACH.up;
+    const low = box.bottom + plan.cardH * REACH.down;
     const depth = this.handDepth * 1.12;
     this.toHandSpace((x0 + x1) / 2, (top + low) / 2, depth, g.position);
     g.quaternion.copy(this.baseCam.quaternion);
@@ -1420,7 +1765,7 @@ export class Arena {
 
   /** Winner fountain: loose cards spiral up from the pile. */
   celebrate(): void {
-    this.scenery.cheer(1.8);
+    this.site.scenery.cheer(1.8);
     if (this.calm) return;
     const origin = this.layout.discardPos;
     for (let i = 0; i < 34; i++) {
@@ -1547,14 +1892,14 @@ export class Arena {
       this.signature.skip(EYE.add(at).setY(EYE.y + up), tone, size);
     }
     // Whoever is around sees it, first those behind it.
-    this.scenery.cheer(moment === 'play' ? (count > 20 ? 0.7 : 0.3) : GLAD[moment], at.x * 1.5);
+    this.site.scenery.cheer(moment === 'play' ? (count > 20 ? 0.7 : 0.3) : GLAD[moment], at.x * 1.5);
     this.rig.strike(moment === 'play' ? (count > 20 ? 0.55 : 0.3) : moment === 'color' || moment === 'call' ? 1 : 0.7);
   }
 
   /** Somebody in the audience is greeted: they jump, wave and throw a few stars. True if there was anybody. */
   greet(px: number, py: number): boolean {
     const r = this.canvas.getBoundingClientRect();
-    const at = this.scenery.poke(((px - r.left) / r.width) * 2 - 1, 1 - ((py - r.top) / r.height) * 2, this.camera);
+    const at = this.site.scenery.poke(((px - r.left) / r.width) * 2 - 1, 1 - ((py - r.top) / r.height) * 2, this.camera);
     if (!at) return false;
     if (!this.calm) this.particles.emit({ at, count: 9, colors: SUITS.map((s) => s.light), sprite: 'star', speed: 1.7, up: 0.8, gravity: 2.4, size: 0.1, life: 0.8 });
     return true;
@@ -1562,7 +1907,7 @@ export class Arena {
 
   /** How hard it rains right now, 0..1. */
   get downpour(): number {
-    return this.rain.now.rain;
+    return this.site.rain.now.rain;
   }
 
   setDanger(stack: number): void {
@@ -1572,7 +1917,7 @@ export class Arena {
   impact(strength: number): void {
     if (this.calm) return;
     this.shake = Math.min(1.4, this.shake + strength);
-    this.rain.thump(strength);
+    this.site.rain.thump(strength);
     this.surface.uniforms.uPulse!.value = Math.max(this.surface.uniforms.uPulse!.value, strength);
   }
 
@@ -1747,8 +2092,7 @@ export class Arena {
     cardUniforms.uTime.value = this.time;
 
     if (this.restless > 0 && (this.restless -= real) <= 0) {
-      this.built = this.want;
-      this.furnish();
+      this.refit(this.site);
     }
     for (const tw of [...this.tweens]) {
       tw.t += dt;
@@ -1805,10 +2149,11 @@ export class Arena {
     light.uTurn.value = this.ring.turned;
     light.uHeading.value = this.ring.heading;
     this.touch(dt);
-    this.world.update(dt, this.surface.lineColor);
-    this.rain.update(dt, light.uCalm.value);
-    this.diorama.update(dt, this.show);
-    this.scenery.update(dt, this.surface.lineColor, this.pointer.sx, -this.pointer.sy);
+    const { site } = this;
+    site.air.update(dt, this.surface.lineColor);
+    site.rain.update(dt, light.uCalm.value);
+    site.diorama.update(dt, this.show);
+    site.scenery.update(dt, this.surface.lineColor, this.pointer.sx, -this.pointer.sy);
     this.rig.update(dt, this.time, this.show, light.uCalm.value, this.surface.lineColor, { x: spot.x, y: spot.y, w: spot.w });
     this.vfx.update(dt);
     this.signature.update(dt, this.camera, this.danger, this.layout.ringR, light.uCalm.value);
@@ -1823,10 +2168,15 @@ export class Arena {
 
     // Behind an opaque screen, or without a context, the game's own clock runs on and nothing is drawn.
     // The first few frames are drawn all the same: shaders are then ready before the table is first seen.
-    if (this.lost || (this.cover === 'covered' && this.unseen <= 0)) return;
+    const drawn = !this.lost && site.ready && (this.cover !== 'covered' || this.unseen > 0);
+    if (drawn) this.draw();
+    if (!this.lost) this.backstage(drawn);
+  }
+
+  private draw(): void {
     this.unseen--;
     this.ground();
-    this.rain.flow(this.renderer);
+    this.site.rain.flow(this.renderer);
     this.surface.renderMirror(this.renderer, this.scene, this.camera);
     if (this.film) this.film.render(this.show.bloom, 0.62);
     else {
@@ -1837,7 +2187,7 @@ export class Arena {
 
   /** The pointer brushes over the ground around the table: grass bends, water ripples. It has to move for that. */
   private touch(dt: number): void {
-    const drop = BOARD[this.look.theme].floor?.drop;
+    const drop = BOARD[this.site.theme].floor?.drop;
     const t = light.uTouch.value;
     if (drop === undefined) {
       t.z = 0;

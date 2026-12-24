@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Connect, type Plugin } from 'vite';
@@ -62,15 +63,42 @@ function invitePage(): Plugin {
   };
 }
 
+/** Tells sw.js which files this build has, so that a browser can keep them and knows when one has changed. */
+function offline(): Plugin {
+  const pub = resolve(import.meta.dirname, 'public');
+  return {
+    name: 'anun-offline',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      const sw = bundle['sw.js'];
+      if (sw?.type !== 'chunk' || sw.imports.length) return this.error('sw.js has to stand on its own');
+      const stock: Record<string, string> = {};
+      for (const name of Object.keys(bundle)) if (name.startsWith('assets/')) stock[name] = '';
+      for (const e of readdirSync(pub, { recursive: true, withFileTypes: true })) {
+        const file = resolve(e.parentPath, e.name);
+        const path = file.slice(pub.length + 1).replaceAll('\\', '/');
+        // The page an invite opens is not part of the game.
+        if (e.isFile() && !path.startsWith('join/')) stock[path] = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 8);
+      }
+      const code = sw.code.replace(/(["'`])%STOCK%\1/, () => JSON.stringify(stock));
+      if (code === sw.code) this.error('sw.js has no place for the list of files');
+      sw.code = code;
+    },
+  };
+}
+
 export default defineConfig({
   // Relative base: the same build works on user pages, project pages and any static host.
   base: './',
-  plugins: [bluemojiPack(), invitePage()],
+  plugins: [bluemojiPack(), invitePage(), offline()],
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 900,
     rollupOptions: {
+      input: { index: resolve(import.meta.dirname, 'index.html'), sw: resolve(import.meta.dirname, 'src/sw.ts') },
       output: {
+        // A service worker only looks after what is next to it or below, and keeps its name.
+        entryFileNames: ({ name }) => (name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js'),
         manualChunks: (path) => (/node_modules[\\/]three/.test(path) ? 'three' : undefined),
       },
     },

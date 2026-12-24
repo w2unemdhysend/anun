@@ -653,6 +653,8 @@
 .spy .fps {
   position: static;
   align-self: flex-end;
+  background: var(--bg-hud);
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
 }
 .spy .perf-offer {
   flex: none;

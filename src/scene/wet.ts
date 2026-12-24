@@ -120,7 +120,8 @@ export function soak(s: { uniforms: Record<string, { value: unknown }>; fragment
     float damp = smoothstep(1.0, 1.24, rim + (wNoise(vAt * 1.6) - 0.5) * 0.24) * (1.0 - 0.8 * smoothstep(0.7, 1.15, vAt.y / uExtent.y));
     ${plain ? 'float low = 0.0;' : 'float low = 1.0 - smoothstep(0.35, 0.8, texture2D(aoMap, vAoMapUv).r);'}
     float water = smoothstep(0.47, 0.54, hollow(vAt) + low * 0.12) * damp;
-    vec2 tilt = slopeOf(vAt) * mix(0.3, 1.0, water);
+    // Rings stay small beside the table, and never throw the lamps about like molten metal.
+    vec2 tilt = slopeOf(vAt) * mix(0.3, 1.0, water) * mix(0.12, 0.5, smoothstep(1.05, 2.0, rim));
     // Water in the pores swallows light.
     diffuseColor.rgb *= mix(vec3(1.0), vec3(0.4, 0.42, 0.45), damp) * mix(vec3(1.0), vec3(0.42, 0.52, 0.6), water);`,
   );

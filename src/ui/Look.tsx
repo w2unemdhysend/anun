@@ -2,6 +2,7 @@ import { useId } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
 import { shown, wallet } from '../app/profile';
 import { plan, setPreset } from '../app/perf';
+import { foresee } from '../app/foresee';
 import { patch, setDesign, settings, t } from '../app/settings';
 import { modal, screen, studio, trial } from '../app/state';
 import { gateOf, isOpen } from '../profile/cosmetics';
@@ -138,7 +139,7 @@ export const Picker = <L extends 'theme' | 'skin' | 'back'>({ layer, tryOn = fal
         const open = isOpen(gate, wallet.value);
         return (
           <div key={id} class={`gated ${open ? '' : 'shut'}`}>
-            <button type="button" role="radio" aria-checked={on === id} disabled={!open && !tryOn} class={`swatch ${cls} ${on === id ? 'on' : ''}`} onClick={() => choose(layer, id)}>
+            <button type="button" role="radio" aria-checked={on === id} disabled={!open && !tryOn} class={`swatch ${cls} ${on === id ? 'on' : ''}`} {...(layer === 'theme' && foresee({ theme: id as ThemeId }))} onClick={() => choose(layer, id)}>
               <Art id={id} />
               <span>{names[id]}</span>
             </button>
@@ -160,7 +161,7 @@ export const Worlds = () => {
       <h3>{tr.world}</h3>
       <div class="look-row" role="radiogroup" aria-label={tr.world}>
         {WORLDS.map((id) => (
-          <button key={id} type="button" role="radio" aria-checked={world === id} class={`swatch ${world === id ? 'on' : ''}`} onClick={() => choose('world', id)}>
+          <button key={id} type="button" role="radio" aria-checked={world === id} class={`swatch ${world === id ? 'on' : ''}`} {...foresee({ world: id })} onClick={() => choose('world', id)}>
             {id === 'pixel' ? <WorldArt id={theme} /> : <ThemeArt id={theme} />}
             <span>{tr.worlds[id]}</span>
             <small>{tr.worldText[id]}</small>
@@ -217,7 +218,7 @@ export const SlotBar = ({ names = false }: { names?: boolean }) => {
   return (
     <div class={`slots ${names ? 'named' : ''}`} role="radiogroup" aria-label={tr.slots}>
       {designs.map((d, i) => (
-        <button key={i} type="button" role="radio" aria-checked={i === slot} class={i === slot ? 'on' : ''} aria-label={`${tr.slot(i + 1)}: ${mixName(d)}`} title={`${tr.slot(i + 1)}: ${mixName(d)}`} onClick={() => wearSlot(i)}>
+        <button key={i} type="button" role="radio" aria-checked={i === slot} class={i === slot ? 'on' : ''} aria-label={`${tr.slot(i + 1)}: ${mixName(d)}`} title={`${tr.slot(i + 1)}: ${mixName(d)}`} {...foresee(d)} onClick={() => wearSlot(i)}>
           <span class="slot-art">
             <ThemeArt id={d.theme} card={false} />
             <CardThumb width={names ? 26 : 20} back={d.back} />

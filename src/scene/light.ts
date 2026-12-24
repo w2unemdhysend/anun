@@ -26,6 +26,8 @@ export const light = {
   uHeading: { value: 1 },
   /** The shape of the table, see outline.ts. */
   uForm: { value: 0 },
+  /** How far out the rail reaches, in x and z, and how high it is. */
+  uRail: { value: new Vector3(6, 4, 0.2) },
   /** Where the pointer touches the ground around the table, and how much of a touch it is. */
   uTouch: { value: new Vector3() },
 };

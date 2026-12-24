@@ -1,5 +1,6 @@
 import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, Mesh, PlaneGeometry, ShaderMaterial, TorusGeometry, Vector3, type Camera, type Scene, type Texture } from 'three';
 import { beam, LAMP, light } from './light';
+import { scrap } from './scrap';
 import { MIRROR_LAYER } from './surface';
 
 /**
@@ -233,8 +234,10 @@ export class Signature {
   dispose(): void {
     this.group.traverse((o) => {
       if (!(o instanceof Mesh)) return;
-      o.geometry.dispose();
-      (o.material as ShaderMaterial).dispose();
+      scrap(() => {
+        o.geometry.dispose();
+        (o.material as ShaderMaterial).dispose();
+      });
     });
     this.group.clear();
     this.signs = {};

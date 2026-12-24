@@ -19,6 +19,23 @@ export function skyOf(name: Board['room']['sky']): Promise<DataTexture | null> {
   return ready;
 }
 
+/** The machine that blurs a room for every roughness, and the last room it was given: with them the shaders stay, too. */
+interface Darkroom {
+  gen: PMREMGenerator;
+  last: Scene | null;
+}
+const darkrooms = new WeakMap<WebGLRenderer, Darkroom>();
+/** The graphics card has forgotten everything, the machine included. */
+export const leaveDarkroom = (renderer: WebGLRenderer): void => void darkrooms.delete(renderer);
+
+function empty(room: Scene): void {
+  room.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    o.geometry.dispose();
+    (o.material as MeshBasicMaterial).dispose();
+  });
+}
+
 /** Whoever drops the texture drops the target it was drawn into. */
 export function buildRoom(renderer: WebGLRenderer, walls: { color: string; power: number; sky: Texture | null }, panels: readonly Panel[]): Texture {
   const room = new Scene();
@@ -30,16 +47,13 @@ export function buildRoom(renderer: WebGLRenderer, walls: { color: string; power
     m.lookAt(0, 0, 0);
     room.add(m);
   }
-  const gen = new PMREMGenerator(renderer);
-  const target = gen.fromScene(room, 0.02);
-  gen.dispose();
+  const dark = darkrooms.get(renderer) ?? { gen: new PMREMGenerator(renderer), last: null };
+  darkrooms.set(renderer, dark);
+  const target = dark.gen.fromScene(room, 0.02);
   // Only the blurred copy is needed from here on.
   walls.sky?.dispose();
-  room.traverse((o) => {
-    if (!(o instanceof Mesh)) return;
-    o.geometry.dispose();
-    (o.material as MeshBasicMaterial).dispose();
-  });
+  if (dark.last) empty(dark.last);
+  dark.last = room;
   target.texture.addEventListener('dispose', () => target.dispose());
   return target.texture;
 }

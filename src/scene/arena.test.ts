@@ -32,7 +32,7 @@ function table(seats: number) {
     marked: { playable: new Set(), dimRest: false },
     surface: { recolor() {} },
     vfx: { wave: true },
-    scenery: { cheer() {} },
+    site: { scenery: { cheer() {} } },
     relight() {},
     time: 0,
   });
