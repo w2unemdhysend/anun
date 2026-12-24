@@ -177,11 +177,24 @@ class Browser {
   }
 }
 
-/** The clock moves in small steps, and encryption, which does not run on that clock, gets its time in between. */
+/** Encryption takes real time and does not run on the clock of these tests. */
+let sealing = 0;
+function countSealing(): void {
+  for (const step of ['importKey', 'encrypt', 'decrypt'] as const) {
+    const real = (crypto.subtle[step] as (...a: unknown[]) => Promise<unknown>).bind(crypto.subtle);
+    vi.spyOn(crypto.subtle, step).mockImplementation(((...a: unknown[]) => {
+      sealing++;
+      return real(...a).finally(() => sealing--);
+    }) as never);
+  }
+}
+
+/** The clock moves in small steps and waits for the encryption after each, however slow the machine is. */
 async function pass(ms: number, until: () => boolean = () => false): Promise<void> {
   for (let t = 0; t < ms && !until(); t += 50) {
     await vi.advanceTimersByTimeAsync(50);
-    await new Promise((r) => setImmediate(r));
+    do await new Promise((r) => setImmediate(r));
+    while (sealing);
   }
 }
 
@@ -221,6 +234,7 @@ const bosses = (list: Browser[]): string[] => [...new Set(list.map((b) => b.boss
 
 const store = new Map<string, string>();
 beforeEach(() => {
+  countSealing();
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
   vi.stubGlobal('sessionStorage', {
     getItem: (k: string) => store.get(k) ?? null,
@@ -232,6 +246,7 @@ afterEach(() => {
   vi.clearAllTimers();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   store.clear();
 });
 
