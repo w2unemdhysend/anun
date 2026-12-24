@@ -553,6 +553,7 @@ button.plate:active {
   gap: 14px;
 }
 .online h1 {
+  text-wrap: balance;
   font: 850 clamp(20px, 1.9vw, 28px)/1.12 var(--display);
 }
 .nameplate {
@@ -585,6 +586,15 @@ button.plate:active {
   padding: 13px 14px 15px;
 }
 .plate.join > b {
+  grid-column: 1 / -1;
+}
+.who {
+  flex: none;
+}
+.who > .nameplate {
+  padding: 7px 14px 12px;
+}
+.who > small {
   grid-column: 1 / -1;
 }
 .code-in {

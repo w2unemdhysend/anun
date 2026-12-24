@@ -876,6 +876,47 @@
   76% { transform: scale(0.9); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
   84%, 100% { transform: scale(0) rotate(45deg); }
 }
+.st-blitz :is(.c0, .c1, .c2, .c3, .c4) {
+  animation: blitz-card 3.6s infinite backwards;
+}
+.st-blitz .c1 {
+  animation-delay: 0.09s;
+}
+.st-blitz .c2 {
+  animation-delay: 0.18s;
+}
+.st-blitz .c3 {
+  animation-delay: 0.27s;
+}
+.st-blitz .c4 {
+  animation-delay: 0.36s;
+}
+.st-blitz .rush {
+  animation: blitz-rush 3.6s infinite;
+}
+.st-blitz .bolt {
+  animation: blitz-bolt 3.6s infinite;
+}
+@keyframes blitz-card {
+  0% { transform: translateX(-190px) rotate(-30deg); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+  9% { transform: translateX(7px) rotate(4deg); }
+  13%, 86% { transform: none; animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  93%, 100% { transform: translateX(230px) rotate(24deg); }
+}
+@keyframes blitz-rush {
+  0% { transform: translateX(-40px); opacity: 0; }
+  6%, 20% { transform: none; opacity: 0.7; }
+  30%, 84% { transform: translateX(16px); opacity: 0; }
+  90% { transform: none; opacity: 0.7; }
+  100% { transform: translateX(40px); opacity: 0; }
+}
+@keyframes blitz-bolt {
+  0%, 22% { transform: translateY(-70px) scale(0.4); opacity: 0; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+  28% { transform: scale(1.18, 0.9); opacity: 1; animation-timing-function: ease-out; }
+  34% { transform: scale(0.95, 1.06); }
+  39%, 86% { transform: none; opacity: 1; }
+  92%, 100% { transform: scale(0.4); opacity: 0; }
+}
 .st-race .bar0 {
   animation: race-1 6.6s infinite;
 }

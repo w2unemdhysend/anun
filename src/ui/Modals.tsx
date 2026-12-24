@@ -9,10 +9,12 @@ import { importFiles, resetAll, resetSticker, setSticker, stickers, type Sticker
 import { SwitchGame } from './AfterMatch';
 import { Btn, Drop, LangSwitch, NetSign, Panel, Switch, Volume } from './bits';
 import { Icon } from './icons';
+import { InvitePanel } from './Invite';
 import { LightControls } from './LightControls';
 import { LookPanel } from './Look';
 import { PerfControls } from './Performance';
 import { PlayerPanel, ProfilePanel } from './Profile';
+import { ReportButton } from './Report';
 
 /** Music and effects apart: in Settings and in the in-game menu. */
 const SoundControls = () => (
@@ -56,6 +58,13 @@ const SettingsPanel = () => {
             <Switch on={s.festive} label={tr.festive} onChange={(festive) => patch({ festive })} />
           </div>
         )}
+        <div class="set-row with-button">
+          <b>
+            {tr.report}
+            <small>{tr.reportHint}</small>
+          </b>
+          <ReportButton />
+        </div>
         <Btn tone="blue" icon="sticker" onClick={() => (modal.value = 'stickers')}>
           {t.value.stickers.title}
         </Btn>
@@ -184,6 +193,7 @@ const LeavePanel = () => {
             {tr.menu.fullscreen}
           </Btn>
         )}
+        <ReportButton />
         {hosting && <SwitchGame />}
         <p>{!hosting ? tr.hud.leaveAsk : others ? tr.hud.leaveAskHost : tr.hud.leaveAskLast}</p>
         <Btn tone="red" icon="exit" onClick={() => leave()}>
@@ -237,6 +247,7 @@ const Net = () => {
               {p === 'lost' ? tr.net.again : tr.net.playHere}
             </Btn>
           )}
+          <ReportButton />
           <Btn tone="red" onClick={() => (problem.value = null)}>
             {tr.common.close}
           </Btn>
@@ -267,6 +278,7 @@ export const Modals = () => {
       {m === 'player' && <PlayerPanel />}
       {m === 'stickers' && <StickerPanel />}
       {m === 'help' && <HelpPanel />}
+      {m === 'invite' && <InvitePanel />}
       {m === 'leave' && screen.value === 'game' && <LeavePanel />}
       {m === 'leave' && screen.value === 'lobby' && <LeaveRoom />}
       <Net />

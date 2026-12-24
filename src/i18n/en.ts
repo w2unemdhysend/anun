@@ -45,6 +45,8 @@ export const en: Dict = {
     stickers: 'Bluemoji',
     fullscreen: 'Full screen',
     invited: 'You are invited to the table',
+    whoAreYou: 'What should we call you?',
+    whoHint: 'Everybody at the table will see this name',
     noWebgl: 'This browser cannot draw the 3D table. Turn on hardware acceleration or open the game in another browser.',
   },
   hub: {
@@ -86,6 +88,11 @@ export const en: Dict = {
     code: 'Room code',
     invite: 'Copy invite link',
     copied: 'Link copied',
+    inviteShort: 'Invite',
+    copiedShort: 'Copied',
+    showQr: 'Show the QR code',
+    qrTitle: 'Bring your friends',
+    qrHint: 'Point a phone camera at it and the room opens',
     soloRoom: 'Playing on this device',
     players: 'Players',
     rules: 'Rules',
@@ -307,6 +314,10 @@ export const en: Dict = {
     hideCustomHint: 'You will see a plain Bluemoji instead.',
     auto: 'Reactions at key moments',
     festive: 'Winter snow',
+    report: 'Something broken?',
+    reportHint: 'The report tells about the device, graphics, connection and the last errors. No names and no room code.',
+    reportCopy: 'Copy the report',
+    reportCopied: 'Report copied',
     look: 'Table and card style',
   },
   perf: {
@@ -571,6 +582,7 @@ export const en: Dict = {
       tagline: 'Shed your cards and shout in time',
       deck: (n) => `Deck: ${n} cards`,
       doubleDeck: 'From 7 players the deck doubles',
+      tryBlitz: 'A big table: Blitz means less waiting for your turn',
       colors: ['Red', 'Blue', 'Green', 'Yellow'],
       cards: { skip: 'Skip', reverse: 'Reverse', draw2: '+2', wild: 'Wild', wild4: 'Wild +4' },
       table: {
@@ -672,8 +684,9 @@ export const en: Dict = {
         format: {
           name: 'Match format',
           quick: 'One round, one winner',
+          blitz: 'Five cards each, short turns, and everything flies faster',
           classic: 'Rounds until somebody reaches 500 points',
-          options: { quick: 'Quick', classic: 'To 500' },
+          options: { quick: 'Quick', blitz: 'Blitz', classic: 'To 500' },
         },
         timer: {
           name: 'Turn timer',

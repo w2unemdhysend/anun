@@ -804,7 +804,7 @@ export class HostGame {
 
   private publish(events: unknown[]): void {
     this.moved = { term: this.term, version: ++this.seq };
-    this.busyUntil = Math.max(this.busyUntil, Date.now()) + this.core.seconds(events) * 1000;
+    this.busyUntil = Math.max(this.busyUntil, Date.now()) + this.core.seconds(events, this.state) * 1000;
     this.driver?.update();
     for (const id of this.lines.keys()) this.sendGame(id, events, false);
     this.save();

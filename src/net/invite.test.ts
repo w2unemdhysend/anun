@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { codeIn, inviteUrl } from './adapter';
 
@@ -33,6 +33,17 @@ describe('the code in what a player types or pastes', () => {
   ])('%s', (raw, code) => {
     expect(codeIn(raw)).toBe(code);
   });
+});
+
+it.each(['index.html', 'public/join/index.html'])('%s shows a picture that every chat accepts', (page) => {
+  const html = readFileSync(page, 'utf8');
+  const names = [...html.matchAll(/(?:og|twitter):image" content="([^"]+)"/g)].map((m) => m[1]);
+  expect(names).toHaveLength(2);
+  expect(new Set(names).size).toBe(1);
+  const file = `public/${names[0]!.slice(SITE.length)}`;
+  // WhatsApp leaves out anything heavier.
+  expect(statSync(file).size).toBeLessThan(300_000);
+  expect(html).toContain(`og:image:type" content="image/${file.endsWith('.jpg') ? 'jpeg' : 'png'}"`);
 });
 
 describe('the invite page', () => {

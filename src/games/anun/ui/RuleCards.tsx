@@ -1,5 +1,6 @@
 import { t } from '../../../app/settings';
 import { RuleCard, type Option } from '../../../ui/RuleCard';
+import { pickFormat } from '../blitz';
 import type { Rules } from '../engine';
 import { tx } from '../state';
 import { BluffingDiagram, DrawMatchDiagram, ForcePlayDiagram, FormatDiagram, JumpInDiagram, SevenZeroDiagram, StackingDiagram, TimerDiagram } from './ruleArt';
@@ -36,7 +37,7 @@ export const RuleCards = ({ rules, locked, set }: { rules: Rules; locked: boolea
         locked={locked}
         set={set}
         art={<FormatDiagram v={rules.format} />}
-        options={(['quick', 'classic'] as const).map((v) => ({ label: tr.format.options[v], patch: { format: v }, picked: rules.format === v }))}
+        options={(['quick', 'blitz', 'classic'] as const).map((v) => ({ label: tr.format.options[v], patch: pickFormat(rules, v), picked: rules.format === v }))}
       />
       <RuleCard
         name={tr.timer.name}

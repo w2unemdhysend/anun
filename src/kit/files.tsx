@@ -34,7 +34,7 @@ export const RULES: Record<string, ComponentChildren> = {
       [false, true].map((v) => [`anun-${name}-${v ? 'on' : 'off'}`, <Art v={v} />]),
     ),
   ),
-  ...Object.fromEntries((['quick', 'classic'] as const).map((v) => [`anun-format-${v}`, <FormatDiagram v={v} />])),
+  ...Object.fromEntries((['quick', 'blitz', 'classic'] as const).map((v) => [`anun-format-${v}`, <FormatDiagram v={v} />])),
   ...Object.fromEntries(([0, 10, 15, 20, 30] as const).map((v) => [`anun-timer-${v || 'off'}`, <TimerDiagram v={v} />])),
   ...Object.fromEntries(([4, 5, 6] as const).map((v) => [`spygrid-size-${v}`, <SizeArt size={v} />])),
   ...Object.fromEntries((['duel', 'trio', 'coop'] as const).map((v) => [`spygrid-mode-${v}`, <ModeArt mode={v} />])),

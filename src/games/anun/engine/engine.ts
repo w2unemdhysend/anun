@@ -14,6 +14,7 @@ import {
 } from './cards';
 import {
   DEFAULT_RULES,
+  BLITZ_HAND,
   HAND_SIZE,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -155,10 +156,11 @@ function startRound(s: GameState, ev: GameEvent[]): void {
     seat.called = false;
     seat.exposed = false;
   }
-  for (let i = 0; i < HAND_SIZE; i++) {
+  const each = s.rules.format === 'blitz' ? BLITZ_HAND : HAND_SIZE;
+  for (let i = 0; i < each; i++) {
     for (let k = 1; k <= n; k++) s.seats[(s.dealer + k) % n]!.hand.push(s.draw.pop()!);
   }
-  ev.push({ t: 'deal', dealer: s.dealer, each: HAND_SIZE });
+  ev.push({ t: 'deal', dealer: s.dealer, each });
   // A Wild +4 can never open the round: put it back and turn another card.
   while (rankOf(s.draw[s.draw.length - 1]!) === WILD4) shuffle(s, s.draw);
   openWith(s, s.draw.pop()!, ev);
@@ -272,7 +274,7 @@ function finishRound(s: GameState, winner: number, reason: RoundResult['reason']
   s.turn = winner;
   s.result = { winner, reason, gained, rows };
   ev.push({ t: 'roundEnd', result: s.result });
-  const over = s.rules.format === 'quick' || s.seats[winner]!.score >= TARGET_SCORE;
+  const over = s.rules.format !== 'classic' || s.seats[winner]!.score >= TARGET_SCORE;
   s.phase = over ? 'matchEnd' : 'roundEnd';
   if (over) ev.push({ t: 'matchEnd', winner });
 }

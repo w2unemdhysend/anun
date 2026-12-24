@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { copyInvite, host, leave, setBots, setRules } from '../app/session';
+import { host, leave, setBots, setRules } from '../app/session';
 import { t } from '../app/settings';
 import { lobby, modal, studio } from '../app/state';
 import { gameOf } from '../games';
@@ -7,6 +7,7 @@ import { ROOM_SEATS, type LobbySeat } from '../net/protocol';
 import { Logo } from './art';
 import { Btn, LangSwitch, NetSign, SoundButton, ThemeButton } from './bits';
 import { Icon } from './icons';
+import { InviteButton } from './Invite';
 import { LookPanel, SlotBar } from './Look';
 import { ProfileCard } from './Profile';
 import { LEVELS, SeatTile } from './SeatTile';
@@ -56,7 +57,6 @@ const Rivals = ({ seats, max, teams }: { seats: readonly LobbySeat[]; max: numbe
 
 export const Lobby = () => {
   const [tab, setTab] = useState<'players' | 'rules' | 'look'>(() => (matchMedia('(max-width: 980px)').matches ? 'players' : 'rules'));
-  const [copied, setCopied] = useState(false);
   const room = lobby.value;
   if (!room) return null;
   const tr = t.value;
@@ -67,11 +67,6 @@ export const Lobby = () => {
   const free = Math.max(0, chairs - n);
   const note = game.note?.(tr, n, room.rules);
   const blocked = game.blocked ? game.blocked(tr, room) : n < game.minPlayers ? tr.lobby.needPlayers(game.minPlayers) : n > game.maxPlayers ? tr.lobby.tooMany(game.maxPlayers) : null;
-  const copy = async (): Promise<void> => {
-    if (!(await copyInvite())) return;
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  };
   return (
     <main class="lobby" data-tab={tab}>
       <header class="lobby-top">
@@ -84,9 +79,8 @@ export const Lobby = () => {
               <b>{room.code}</b>
             </div>
             <NetSign size={26} />
-            <Btn tone="yellow" icon={copied ? 'check' : 'link'} cls="invite" onClick={() => void copy()}>
-              {copied ? tr.lobby.copied : tr.lobby.invite}
-            </Btn>
+            <InviteButton brief />
+            <Btn tone="yellow" cls="square show-qr" icon="qr" label={tr.lobby.showQr} onClick={() => (modal.value = 'invite')} />
           </div>
         ) : (
           <p class="room-solo">{tr.lobby.soloRoom}</p>

@@ -1,10 +1,11 @@
 import type { GameCore } from '../types';
+import { paceOf } from './blitz';
 import { AnunDriver } from './driver';
 import { applyAction, createMatch, DEFAULT_RULES, eventsFor, MAX_PLAYERS, MIN_PLAYERS, viewFor, type Action, type GameEvent, type GameState, type PlayerView, type Rules } from './engine';
 import { eventsSeconds } from './timing';
 
 const STACKING: readonly Rules['stacking'][] = ['off', 'same', 'progressive'];
-const FORMATS: readonly Rules['format'][] = ['quick', 'classic'];
+const FORMATS: readonly Rules['format'][] = ['quick', 'blitz', 'classic'];
 const TIMERS: readonly Rules['timer'][] = [0, 10, 15, 20, 30];
 
 function cleanRules(raw: unknown): Rules {
@@ -41,6 +42,6 @@ export const anun: GameCore<GameState, Action, GameEvent, PlayerView, Rules> = {
   },
   viewFor,
   eventsFor,
-  seconds: eventsSeconds,
+  seconds: (events, { rules }) => eventsSeconds(events) / paceOf(rules),
   driver: (table) => new AnunDriver(table),
 };

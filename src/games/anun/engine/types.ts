@@ -2,7 +2,8 @@ import type { BotLevel } from '../../types';
 import type { Color } from './cards';
 
 export type Stacking = 'off' | 'same' | 'progressive';
-export type MatchFormat = 'quick' | 'classic';
+/** quick: one round. blitz: one round with a smaller hand and everything faster. classic: rounds up to TARGET_SCORE. */
+export type MatchFormat = 'quick' | 'blitz' | 'classic';
 export type TurnTimer = 0 | 10 | 15 | 20 | 30;
 export type { BotLevel };
 
@@ -32,6 +33,7 @@ export const DEFAULT_RULES: Rules = {
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 12;
 export const HAND_SIZE = 7;
+export const BLITZ_HAND = 5;
 export const TARGET_SCORE = 500;
 
 export interface SeatState {

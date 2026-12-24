@@ -214,7 +214,20 @@ export const BluffingDiagram = ({ v }: { v: boolean }) => (
   </Stage>
 );
 
-export const FormatDiagram = ({ v }: { v: Rules['format'] }) => (
+/** Five cards land in a fan, one right behind the other, and the lightning strikes. */
+const BlitzDiagram = () => (
+  <Stage story="st-blitz">
+    <path class="rush" d="M8 44h30M2 62h26M10 80h22" stroke={PAPER} stroke-width="5" opacity=".7" />
+    {[RED, YELLOW, GREEN, BLUE, RED].map((tone, i) => (
+      <Card key={i} x={62 + i * 24} y={70 + (i - 2) ** 2 * 3} r={(i - 2) * 11} tone={tone} label={String(i + 1)} s={1.35} cls={`c${i}`} />
+    ))}
+    <g transform="translate(196 52)">
+      <path class="bolt" d="M10-48L-22 6h18L-12 48 26-12H6L20-48z" fill={YELLOW.base} stroke={INK} stroke-width="5" stroke-linejoin="round" />
+    </g>
+  </Stage>
+);
+
+const MatchDiagram = ({ v }: { v: Rules['format'] }) => (
   <Stage story={v === 'quick' ? 'st-last' : 'st-race'}>
     {v === 'quick' ? (
       <>
@@ -273,6 +286,8 @@ export const FormatDiagram = ({ v }: { v: Rules['format'] }) => (
     )}
   </Stage>
 );
+
+export const FormatDiagram = ({ v }: { v: Rules['format'] }) => (v === 'blitz' ? <BlitzDiagram /> : <MatchDiagram v={v} />);
 
 /** Circumference of the ring whose thick stroke fills the dial. */
 const DIAL = 2 * Math.PI * 19;

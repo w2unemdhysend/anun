@@ -103,8 +103,8 @@ export interface GameCore<State = unknown, Action = unknown, Event = unknown, Vi
    */
   viewFor(state: State, seat: number): View;
   eventsFor(events: Event[], seat: number): Event[];
-  /** How long these events take to show, in seconds. */
-  seconds(events: Event[]): number;
+  /** How long these events take to show, in seconds. Some rules make a table faster. */
+  seconds(events: Event[], at: State | View): number;
   driver(table: HostTable<State, Action>): Driver;
 }
 

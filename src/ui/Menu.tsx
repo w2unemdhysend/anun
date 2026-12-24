@@ -2,7 +2,7 @@ import type { ComponentChildren, FunctionComponent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { back, go } from '../app/nav';
 import { rank } from '../app/profile';
-import { createRoom, leave, playSolo } from '../app/session';
+import { createRoom, joinRoom, leave, playSolo } from '../app/session';
 import { patch, settings, t } from '../app/settings';
 import { internet, invitedTo, modal, openProfile, studio } from '../app/state';
 import { gameOf } from '../games';
@@ -142,40 +142,77 @@ export const Menu = () => {
   );
 };
 
+const NameField = () => (
+  <label class="nameplate">
+    <small>{t.value.menu.name}</small>
+    <input value={settings.value.name} maxLength={MAX_NAME} placeholder={t.value.menu.defaultName} spellcheck={false} autocomplete="off" onInput={(e) => patch({ name: e.currentTarget.value })} />
+  </label>
+);
+
+/** Somebody has followed an invite and has no name yet. One question, and the room opens. */
+const WhoIsIt = () => {
+  const tr = t.value;
+  const form = useRef<HTMLFormElement>(null);
+  const named = !!settings.value.name.trim();
+  useEffect(() => {
+    form.current?.querySelector('input')?.focus({ preventScroll: true });
+    // Whoever goes away without a name has not taken the invite, and finds the ordinary screen next time.
+    return () => void (settings.peek().name.trim() || (invitedTo.value = ''));
+  }, []);
+  return (
+    <form
+      ref={form}
+      class="plate green join who"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (named) void joinRoom(invitedTo.value);
+      }}
+    >
+      <b>{tr.menu.whoAreYou}</b>
+      <NameField />
+      <button type="submit" class="btn paper" disabled={!named}>
+        <span>{tr.menu.join}</span>
+      </button>
+      <small>{tr.menu.whoHint}</small>
+    </form>
+  );
+};
+
 /** Playing with friends: open a room or enter a code. */
 export const Online = () => {
   const tr = t.value;
   // Newcomers are asked for a name right here; after that it lives in the profile.
   const [unnamed] = useState(() => !settings.peek().name.trim());
+  const [stranger] = useState(() => unnamed && !!invitedTo.peek());
   const { code, ready, join, field } = useCode(invitedTo.value);
   return (
     <Deck cls="online">
       <header>
         <Btn tone="ink" cls="square" icon="back" label={tr.common.back} onClick={() => back(leave)} />
-        <h1>{tr.menu.friends}</h1>
+        <h1>{stranger ? tr.menu.invited : tr.menu.friends}</h1>
         <NetSign of={internet.value ? 'strong' : 'offline'} size={28} />
       </header>
-      {unnamed && (
-        <label class="nameplate">
-          <small>{tr.menu.name}</small>
-          <input value={settings.value.name} maxLength={MAX_NAME} placeholder={tr.menu.defaultName} spellcheck={false} autocomplete="off" onInput={(e) => patch({ name: e.currentTarget.value })} />
-        </label>
+      {stranger && <WhoIsIt />}
+      {unnamed && !stranger && <NameField />}
+      {!stranger && (
+        <>
+          <Plate id="create" tone="blue" title={tr.menu.create} text={tr.menu.createHint} Art={gameOf(settings.value.game).menu?.Friends ?? FriendsArt} onClick={() => void createRoom()} />
+          <form class="plate green join" onSubmit={join}>
+            <b>{invitedTo.value ? tr.menu.invited : tr.menu.joinTitle}</b>
+            <div class="code-in">
+              <input {...field} />
+              {Array.from({ length: CODE_LENGTH }, (_, i) => (
+                <i key={i} class={i === code.length ? 'next' : ''}>
+                  {code[i] ?? ''}
+                </i>
+              ))}
+            </div>
+            <button type="submit" class="btn paper" disabled={!ready}>
+              <span>{tr.menu.join}</span>
+            </button>
+          </form>
+        </>
       )}
-      <Plate id="create" tone="blue" title={tr.menu.create} text={tr.menu.createHint} Art={gameOf(settings.value.game).menu?.Friends ?? FriendsArt} onClick={() => void createRoom()} />
-      <form class="plate green join" onSubmit={join}>
-        <b>{invitedTo.value ? tr.menu.invited : tr.menu.joinTitle}</b>
-        <div class="code-in">
-          <input {...field} />
-          {Array.from({ length: CODE_LENGTH }, (_, i) => (
-            <i key={i} class={i === code.length ? 'next' : ''}>
-              {code[i] ?? ''}
-            </i>
-          ))}
-        </div>
-        <button type="submit" class="btn paper" disabled={!ready}>
-          <span>{tr.menu.join}</span>
-        </button>
-      </form>
     </Deck>
   );
 };

@@ -9,6 +9,7 @@ import { wireBack, type Profile, type ToGuest, type ToHost } from '../net/protoc
 import { Room } from '../net/room';
 import { Courier, type StickerRef } from '../stickers/custom';
 import { received } from '../stickers/gallery';
+import { copyText } from './clipboard';
 import { go, tube } from './nav';
 import { mine as myStickers, outfit, picture, rank, tellHost } from './profile';
 import { landing } from './route';
@@ -59,7 +60,15 @@ async function adapter(): Promise<NetworkAdapter> {
     import('../net/relay'),
     import('../net/fallback'),
   ]);
-  return withFallback(peerJsAdapter, relayAdapter);
+  const both = withFallback(peerJsAdapter, relayAdapter);
+  return {
+    ...both,
+    join: async (code) => {
+      const link = await both.join(code);
+      S.way.value = link.relayed ? 'relayed' : 'direct';
+      return link;
+    },
+  };
 }
 
 /** Brings the Wi-Fi sign up to date. */
@@ -304,7 +313,7 @@ export function leave(silent = false): void {
 /** Picks up where a reload left off, follows an invite, or stays on the shelf. */
 export async function boot(): Promise<void> {
   const saved = savedHost();
-  const to = landing(location.search, { hosted: saved, room: sessionStorage.getItem(ROOM_KEY) });
+  const to = landing(location.search, { hosted: saved, room: sessionStorage.getItem(ROOM_KEY), named: !!settings.peek().name.trim() });
   if (to.kind !== 'host') forgetHost();
   if (to.kind === 'hub') return;
   const { code } = to;
@@ -314,12 +323,12 @@ export async function boot(): Promise<void> {
     await rollCall();
     return openRoom(code).comeBack();
   }
-  if (to.kind === 'join') {
+  if (to.kind === 'join' || to.kind === 'ask') {
     S.invitedTo.value = code;
-    // If the room does not answer, the code is ready for another try.
+    // Here a newcomer is asked for a name, and if the room does not answer, the code is ready for another try.
     S.screen.value = 'online';
     tube.on(calm.peek());
-    return joinRoom(code);
+    return to.kind === 'join' ? joinRoom(code) : undefined;
   }
   if (!code || !saved) return startSolo(saved);
   const mine = epoch;
@@ -368,23 +377,7 @@ export function setRules(p: object): void {
   patch({ gameRules: { ...settings.value.gameRules, [S.lobby.value.game]: rules } });
 }
 
-export async function copyInvite(): Promise<boolean> {
-  const url = inviteUrl(S.lobby.value?.code ?? '');
-  try {
-    await navigator.clipboard.writeText(url);
-    return true;
-  } catch {
-    // Clipboard API needs focus and HTTPS: fall back to a hidden field.
-    const area = document.createElement('textarea');
-    area.value = url;
-    area.style.cssText = 'position:fixed;opacity:0';
-    document.body.append(area);
-    area.select();
-    const ok = document.execCommand('copy');
-    area.remove();
-    return ok;
-  }
-}
+export const copyInvite = (): Promise<boolean> => copyText(inviteUrl(S.lobby.value?.code ?? ''));
 
 // Profile edits reach the table straight away.
 let lastProfile = '';

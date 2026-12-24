@@ -13,6 +13,8 @@ export function meet(gl: WebGL2RenderingContext | WebGLRenderingContext): void {
   guess.value = guessTier(device);
 }
 
+export const chip = () => device;
+
 const perf = computed(() => settings.value.perf);
 export const tier = computed(() => tierOf(perf.value, guess.value));
 
@@ -67,8 +69,18 @@ let asked = false;
 let spent = 0;
 let frames = 0;
 
+/** The usual frame of the last seconds and how often the picture stood still, for a report about a problem. */
+let usual = 0;
+let stalls = 0;
+export const lately = () => ({ fps: usual && Math.round(1000 / usual), stalls });
+
 /** Called for every frame the arena draws, with the time since the one before. */
 export function onFrame(ms: number): void {
+  // Longer than a second is a tab in the background.
+  if (ms < 1000) {
+    usual += (ms - usual) * (usual ? 0.02 : 1);
+    if (ms > 250) stalls++;
+  }
   const p = perf.value;
   if (p.meter) {
     spent += ms;

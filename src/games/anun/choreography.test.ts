@@ -3,6 +3,7 @@ import type { Arena } from '../../scene/arena';
 import { solveLayout } from '../../scene/layout';
 import { PerspectiveCamera } from 'three';
 import { cardId, createMatch, DRAW2, REVERSE, SKIP, sortHand, viewFor, WILD, WILD4, type GameEvent, type PlayerView } from './engine';
+import { BLITZ_PACE } from './blitz';
 import { eventsSeconds, eventSeconds } from './timing';
 
 /** Words and flat pictures over the table. */
@@ -12,7 +13,7 @@ vi.mock('../../audio/sfx', () => ({ sfx: new Proxy({}, { get: () => () => {} }) 
 
 /** A table that keeps time and writes down what it was asked to do, but moves nothing. */
 const calls: { what: string; with: unknown[]; at: number }[] = [];
-const last = (sec: number): Promise<void> => new Promise((done) => setTimeout(done, sec * 1000));
+const last = (sec: number): Promise<void> => new Promise((done) => setTimeout(done, (sec * 1000) / (table.timeScale || 1)));
 const seen = (what: string) => calls.filter((c) => c.what === what);
 const layout = solveLayout(new PerspectiveCamera(), 1280, 720, 3);
 const lasting: Record<string, (...a: never[]) => Promise<unknown>> = {
@@ -30,6 +31,7 @@ let signs = true;
 const table = new Proxy({} as Record<string | symbol, unknown>, {
   get: (own, key) => {
     if (key in own) return own[key];
+    if (key === 'timeScale') return 1;
     if (key === 'layout') return layout;
     if (key === 'hands') return [[], [], [], []];
     if (key === 'reaction') return { load() {} };
@@ -207,6 +209,13 @@ describe('the host waits at least as long as the picture takes', () => {
     expect(took).toBeLessThanOrEqual(eventsSeconds(events) + 0.02);
     // And nobody waits for nothing.
     expect(took).toBeGreaterThan(eventsSeconds(events) - 0.45);
+  });
+
+  it.each(moves)('%s in a blitz', async (_, events) => {
+    const { rules } = viewFor(createMatch({ players: 4, seed: 7 }).state, 0);
+    const took = await play(events, { rules: { ...rules, format: 'blitz' } }, 1);
+    expect(took).toBeLessThanOrEqual(eventsSeconds(events) / BLITZ_PACE + 0.02);
+    expect(took).toBeGreaterThan(eventsSeconds(events) / BLITZ_PACE - 0.45);
   });
 
   it('a deal takes no longer than it did before the hand was put in order in front of everybody', () => {

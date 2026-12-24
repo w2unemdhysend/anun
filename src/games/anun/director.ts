@@ -9,6 +9,7 @@ import { stickers } from '../../stickers/pack';
 import { backOf, callOf } from '../../net/protocol';
 import * as fx from '../../ui/fx';
 import type { GameMessage } from '../types';
+import { paceOf } from './blitz';
 import {
   canJumpIn,
   canPlay,
@@ -94,7 +95,7 @@ export class Director {
     this.running = true;
     while (this.queue.length && !this.dead) {
       const m = this.queue.shift()!;
-      this.arena.timeScale = 1 + Math.min(3, Math.max(0, this.queue.length - 1) * 0.8);
+      this.arena.timeScale = paceOf(m.view.rules) * (1 + Math.min(3, Math.max(0, this.queue.length - 1) * 0.8));
       const skip = m.resync || document.hidden || this.queue.length > 6 || !(hud.value || m.events[0]?.t === 'deal');
       try {
         if (!skip) await this.perform(m);
@@ -265,7 +266,7 @@ export class Director {
           return;
         }
         const solid = a.wheel(e.color, T.wheel);
-        if (!solid) fx.wheel(e.color, at, T.wheel * 1000);
+        if (!solid) fx.wheel(e.color, at, (T.wheel * 1000) / paceOf(m.view.rules));
         for (let i = 0; i < 6; i++) void a.wait(i * 0.09).then(() => sfx.colorTick(i));
         await a.wait(T.wheel);
         patchHud({ color: e.color });

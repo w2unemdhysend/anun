@@ -113,7 +113,7 @@ describe('a new version', () => {
 });
 
 it('fetches ahead what a player will need, and only what is missing', async () => {
-  const { ask, shelf, net } = setUp({ 'assets/index-a1.js': '', 'assets/Kit-b2.js': '', 'assets/rubik-arabic-wght-normal-c3.woff2': '', 'textures/wood.webp': '1', 'voices/a.mp3': '2', 'og-cover.png': '3' });
+  const { ask, shelf, net } = setUp({ 'assets/index-a1.js': '', 'assets/Kit-b2.js': '', 'assets/rubik-arabic-wght-normal-c3.woff2': '', 'textures/wood.webp': '1', 'voices/a.mp3': '2', 'og-cover.jpg': '3' });
   await ask('textures/wood.webp');
   net.mockClear();
   net.mockRejectedValueOnce(new TypeError('offline'));

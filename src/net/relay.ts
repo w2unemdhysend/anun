@@ -234,6 +234,7 @@ function channel(key: CryptoKey, side: 0 | 1, post: (body: Bytes) => void, onDis
   };
 
   const link: Channel = {
+    relayed: true,
     send: (d) => write({ d }),
     onData: (cb) => void data.push(cb),
     onClose: (cb) => void closers.push(cb),

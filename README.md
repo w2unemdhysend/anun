@@ -29,13 +29,13 @@ The workflow in `.github/workflows/deploy.yml` tests, builds and publishes. All 
 
 ## Finding your way around
 
-The site opens on the shelf of cartridges. Putting one in switches an old television off and on again, and the game's own main menu appears. An invite link skips all of this and leads straight into the room.
+The site opens on the shelf of cartridges. Putting one in switches an old television off and on again, and the game's own main menu appears. An invite link skips all of this and leads straight into the room. Only somebody without a name is asked for one first.
 
 ANUN's menu has six ways to go: **Play with bots** (1 to 11 rivals, three levels), **Play with friends**, **MyDesign**, **Profile and medals**, **How to play** and **Settings**, and **Eject cartridge** back to the shelf. SpyGrid's menu has the same ways to go. Arrow keys choose, `Enter` opens, `Esc` goes back.
 
 ## How a game with friends works
 
-- **Create a room** gives you a 6-character code and an invite link, `join#CODE`. The older form, `?room=CODE`, works too.
+- **Create a room** gives you a 6-character code and an invite link, `join#CODE`. The older form, `?room=CODE`, works too. For friends next to you, the button beside it shows the link as a QR code (`src/app/qr.ts`, no library).
 - The host picks a cartridge on the shelf in the lobby. Everyone else sees the choice and its rules, and can vote for another game.
 - After a match the host chooses **Play again** or **Switch game**, which takes everybody back to the lobby. Friends, bots and votes stay. **Switch game** is also in the in-game menu.
 - The host's browser runs the game. Each guest receives only what that seat may see: in ANUN, their own hand; in SpyGrid, the colours of closed words go to captains only. The host's browser holds everything, so a curious host could look.
@@ -90,6 +90,10 @@ The studio saves four designs. Each one is a mix of eight layers, and the lobby 
 A tab that was opened before an update still understands the room: it sees a similar older card back and hears the usual call.
 
 **Music** and **sound effects** have separate volumes and mute buttons in **Settings** and in the in-game menu.
+
+## When something breaks
+
+**Copy the report** is in **Settings**, in the in-game menu and in the window that says the connection is gone. It puts a text on the clipboard that a friend can send you: version, browser, screen, graphics chip and level, speed, rules, connection, and the last errors. Names and the room code are left out, and nothing is sent by itself (`src/app/report.ts`, `src/app/trouble.ts`).
 
 ## Glow and Eye-Comfort
 
@@ -193,6 +197,7 @@ The usual rules apply. These are the calls ANUN makes where house rules differ:
 - **Jump-In.** Only an identical colour and symbol. Wilds cannot jump in.
 - **Force Play** never forces you to bluff.
 - **Nobody can move.** If the deck runs out and everyone is stuck, the lightest hand wins the round.
+- **Match format.** **Quick** is one round. **Blitz** is one round with five cards each, a 10-second clock, and everything on the table 1.4 times faster: about half as long, meant for eight players and more. **To 500** plays rounds until somebody has 500 points.
 - **Scoring (Classic 500).** Numbers count at face value, action cards 20, wilds 50.
 
 ## SpyGrid
@@ -219,7 +224,7 @@ Keys: arrows walk over the board, `Enter` votes, `R` reveals, `K` shows or hides
 | `src/games/spygrid` | Everything that is only SpyGrid: `engine.ts` with the deal, clue check, seats and bots beside it (pure and tested), `words/`, the screen in `ui/` |
 | `src/net` | `HostGame` (the authority, knows no game's rules), `Room` (a room seen from one browser, as a guest or as the host, and the change between the two), message format, and transports |
 | `src/network/resilience` | Heartbeat, player identity, the sealed copy of the table and the election of the next host. Pure and tested, without timers or network; `Room` does what it says |
-| `src/app` | Session, settings, and what is on the screen now |
+| `src/app` | Session, settings, what is on the screen now, and the report about a problem |
 | `src/profile` | Levels, medals, statistics, unlocks, designs and packs, the `.anun` file, and `ProfileStorage`: the one interface a cloud save would have to implement |
 | `src/perf` | Performance levels, device guess, frame limiter and dynamic scaling. Pure and tested; `src/app/perf.ts` connects them to the settings |
 | `src/scene` | Three.js arena, tables and their rooms, effects, card artwork, table layout for 2 to 12 players: `layout.ts` shares the window between corners, rivals, piles, prompts and hand, so nothing overlaps |

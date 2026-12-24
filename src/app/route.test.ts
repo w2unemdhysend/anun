@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { behind, landing, Navigator, throughTube, type Screen } from './route';
 
 describe('where a visit begins', () => {
-  const fresh = { hosted: null, room: null };
+  const fresh = { hosted: null, room: null, named: true };
 
   it('opens the hub for an ordinary visit', () => {
     expect(landing('', fresh)).toEqual({ kind: 'hub' });
@@ -14,21 +14,29 @@ describe('where a visit begins', () => {
     expect(landing('?net=local&room=ab2-cd3', fresh)).toEqual({ kind: 'join', code: 'AB2CD3' });
   });
 
+  it('asks a friend without a name for one before the room sees them, and never twice', () => {
+    const stranger = { ...fresh, named: false };
+    expect(landing('?room=AB2CD3', stranger)).toEqual({ kind: 'ask', code: 'AB2CD3' });
+    // Whoever reloads the page is already sitting at the table.
+    expect(landing('?room=AB2CD3', { ...stranger, room: 'AB2CD3' })).toEqual({ kind: 'back', code: 'AB2CD3' });
+    expect(landing('', stranger)).toEqual({ kind: 'hub' });
+  });
+
   it('ignores a code that cannot be a room', () => {
     expect(landing('?room=', fresh)).toEqual({ kind: 'hub' });
     expect(landing('?room=AB', fresh)).toEqual({ kind: 'hub' });
   });
 
   it('returns a host or a guest to their own room after a reload', () => {
-    expect(landing('?room=AB2CD3', { hosted: { code: 'AB2CD3', state: null }, room: null })).toEqual({ kind: 'host', code: 'AB2CD3' });
-    expect(landing('?room=AB2CD3', { hosted: null, room: 'AB2CD3' })).toEqual({ kind: 'back', code: 'AB2CD3' });
+    expect(landing('?room=AB2CD3', { ...fresh, hosted: { code: 'AB2CD3', state: null } })).toEqual({ kind: 'host', code: 'AB2CD3' });
+    expect(landing('?room=AB2CD3', { ...fresh, room: 'AB2CD3' })).toEqual({ kind: 'back', code: 'AB2CD3' });
     // A game with bots has no code. Only a running match is worth coming back to.
-    expect(landing('', { hosted: { code: '', state: {} }, room: null })).toEqual({ kind: 'host', code: '' });
-    expect(landing('', { hosted: { code: '', state: null }, room: null })).toEqual({ kind: 'hub' });
+    expect(landing('', { ...fresh, hosted: { code: '', state: {} } })).toEqual({ kind: 'host', code: '' });
+    expect(landing('', { ...fresh, hosted: { code: '', state: null } })).toEqual({ kind: 'hub' });
   });
 
   it('does not mistake somebody else’s room for the one hosted earlier', () => {
-    expect(landing('?room=ZZ9ZZ9', { hosted: { code: 'AB2CD3', state: {} }, room: 'AB2CD3' })).toEqual({ kind: 'join', code: 'ZZ9ZZ9' });
+    expect(landing('?room=ZZ9ZZ9', { ...fresh, hosted: { code: 'AB2CD3', state: {} }, room: 'AB2CD3' })).toEqual({ kind: 'join', code: 'ZZ9ZZ9' });
   });
 });
 

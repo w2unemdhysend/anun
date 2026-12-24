@@ -1,4 +1,5 @@
 import type { Driver, HostTable } from '../types';
+import { paceOf } from './blitz';
 import { canAnswerPenalty, chooseAction, chooseReaction, remembersAnun, timeoutAction, viewFor, type Action, type BotLevel, type GameState } from './engine';
 
 const NEXT_ROUND = 16000;
@@ -48,10 +49,10 @@ export class AnunDriver implements Driver {
       this.table.setDeadline(null);
       if (auto) {
         const think = seat.bot === 'ruthless' ? 500 : seat.bot === 'chill' ? 1100 : 800;
-        this.turnTimer = setTimeout(() => this.botTurn(), wait + think + Math.random() * 700);
+        this.turnTimer = setTimeout(() => this.botTurn(), wait + (think + Math.random() * 700) / paceOf(s.rules) ** 2);
       } else if (s.stack > 0 && !canAnswerPenalty(view)) {
         // No possible answer: a short dread, then the cards fly.
-        this.turnTimer = setTimeout(() => this.table.act({ type: 'draw', seat: s.turn }), wait + 1500);
+        this.turnTimer = setTimeout(() => this.table.act({ type: 'draw', seat: s.turn }), wait + 1500 / paceOf(s.rules));
       } else if (s.rules.timer > 0) {
         this.table.setDeadline(Date.now() + wait + s.rules.timer * 1000);
         this.turnTimer = setTimeout(() => {

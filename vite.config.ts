@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -87,7 +88,19 @@ function offline(): Plugin {
   };
 }
 
+/** Names the build in a report about a problem. */
+function build(): string {
+  let commit = process.env.GITHUB_SHA ?? '';
+  try {
+    commit ||= execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+  } catch {
+    // A copy of the folder without its history.
+  }
+  return `${commit.slice(0, 7) || 'unknown'}, ${new Date().toISOString().slice(0, 10)}`;
+}
+
 export default defineConfig({
+  define: { __BUILD__: JSON.stringify(build()) },
   // Relative base: the same build works on user pages, project pages and any static host.
   base: './',
   plugins: [bluemojiPack(), invitePage(), offline()],

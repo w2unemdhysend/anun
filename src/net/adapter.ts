@@ -3,6 +3,8 @@
  * with Trystero, WebSockets or anything else means writing one new NetworkAdapter.
  */
 export interface Link {
+  /** Set when the messages take the backup path. */
+  readonly relayed?: boolean;
   send(data: unknown): void;
   onData(cb: (data: unknown) => void): void;
   onClose(cb: () => void): void;

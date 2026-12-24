@@ -18,6 +18,7 @@ import * as profile from './app/profile';
 import * as session from './app/session';
 import { calm, glow, settings, t, theme } from './app/settings';
 import * as state from './app/state';
+import { watchTrouble } from './app/trouble';
 import { mixer } from './audio/mixer';
 import { music } from './audio/music';
 import { rainfall } from './audio/rain';
@@ -37,6 +38,7 @@ import { Modals } from './ui/Modals';
 import { FrameDefs } from './ui/frames';
 import { NewsPlate } from './ui/News';
 import { FpsMeter } from './ui/Performance';
+import { ReportButton } from './ui/Report';
 import { Snow } from './ui/Snow';
 import { Studio } from './ui/Studio';
 import { Table } from './ui/Table';
@@ -95,7 +97,7 @@ function start(): void {
     arena.frameIn(null);
     live.stage ??= gameOf(game).mount(arena);
     const deeds = live.stage.deeds?.(m);
-    if (deeds) profile.credit(deeds, gameOf(game).seconds(m.events) * 1000);
+    if (deeds) profile.credit(deeds, gameOf(game).seconds(m.events, m.view) * 1000);
     live.stage.push(m);
   };
   table.onSticker = showSticker;
@@ -213,11 +215,18 @@ document.addEventListener('click', (e) => {
 // A file dropped next to a drop zone must not replace the game.
 for (const type of ['dragover', 'drop'] as const) window.addEventListener(type, (e) => e.preventDefault());
 
+watchTrouble();
 if (KIT) void import('./kit/Kit').then((kit) => kit.open($('ui')));
 else try {
   start();
   render(<App />, $('ui'));
 } catch (e) {
   console.error(e);
-  render(<p class="fatal">{t.value.menu.noWebgl}</p>, $('ui'));
+  render(
+    <div class="fatal">
+      <p>{t.value.menu.noWebgl}</p>
+      <ReportButton />
+    </div>,
+    $('ui'),
+  );
 }

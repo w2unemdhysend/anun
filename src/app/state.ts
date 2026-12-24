@@ -20,6 +20,8 @@ export const holding = signal(false);
 export const wifi = signal<Signal | null>(null);
 /** Smoothed round trip to the host, in milliseconds. Unknown to the host itself. */
 export const ping = signal<number | null>(null);
+/** How this player last got into a room as a guest. */
+export const way = signal<'direct' | 'relayed' | null>(null);
 /** What the browser says about the internet. */
 export const internet = signal(navigator.onLine !== false);
 export const problem = signal<Problem | null>(null);
@@ -33,7 +35,7 @@ export const layout = signal<TableLayout | null>(null);
 /** A short refusal. The game on the table knows what the key means. */
 export const toast = signal<{ key: string; at: number } | null>(null);
 
-export type Modal = 'settings' | 'stickers' | 'profile' | 'player' | 'help' | 'leave' | null;
+export type Modal = 'settings' | 'stickers' | 'profile' | 'player' | 'help' | 'leave' | 'invite' | null;
 export const modal = signal<Modal>(null);
 
 /** Whose plate the 'player' panel shows. */

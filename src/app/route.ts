@@ -13,18 +13,18 @@ export const throughTube = (from: Screen, to: Screen): boolean => from !== to &&
 
 export type Landing =
   | { kind: 'hub' }
-  /** An invite link: straight into the room. */
-  | { kind: 'join'; code: string }
+  /** An invite link: straight into the room, or first to the question who is coming. */
+  | { kind: 'join' | 'ask'; code: string }
   /** The page was reloaded: a guest or the host of a room goes back to it. */
   | { kind: 'back' | 'host'; code: string };
 
-/** `hosted` is a room this tab was hosting, `room` the code of one it was a guest in. */
-export function landing(search: string, last: { hosted: { code: string; state: unknown } | null; room: string | null }): Landing {
+/** `hosted` is a room this tab was hosting, `room` the code of one it was a guest in, `named` whether this player has a name yet. */
+export function landing(search: string, last: { hosted: { code: string; state: unknown } | null; room: string | null; named: boolean }): Landing {
   const code = cleanCode(new URLSearchParams(search).get('room') ?? '');
   const { hosted } = last;
   if (hosted && hosted.code === code && (code || hosted.state)) return { kind: 'host', code };
   if (code.length !== CODE_LENGTH) return { kind: 'hub' };
-  return { kind: last.room === code ? 'back' : 'join', code };
+  return { kind: last.room === code ? 'back' : last.named ? 'join' : 'ask', code };
 }
 
 /** Changes screens, through the television where the way leads through it. */

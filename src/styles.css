@@ -522,6 +522,54 @@ em {
   user-select: text;
   -webkit-user-select: text;
 }
+.room .show-qr {
+  flex: none;
+}
+.invite .word {
+  display: none;
+}
+.invite-panel .panel-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.invite-words {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: 100%;
+}
+.invite-panel p {
+  margin: 0;
+  text-wrap: balance;
+}
+.qr {
+  --side: min(300px, 76vw, 52vh);
+  flex: none;
+  width: var(--side);
+  height: var(--side);
+  border-radius: 12px;
+}
+.invite-code {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.invite-code small {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.invite-code b {
+  font: 900 26px/1 var(--display);
+  letter-spacing: 0.08em;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.invite-panel .invite {
+  width: 100%;
+}
 .room-solo {
   font: 700 15px/1.2 var(--display);
   color: var(--ground-muted);
@@ -2811,6 +2859,29 @@ input[type='range'].cells:focus-visible {
 .set-row .pips {
   width: min(56%, 330px);
 }
+.set-row.with-button {
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding-block: 10px 14px;
+}
+.set-row.with-button > b {
+  flex: 1 1 260px;
+}
+.set-row.with-button > .btn {
+  flex: none;
+}
+textarea.report {
+  width: 100%;
+  min-height: 120px;
+  padding: 8px 10px;
+  font: 500 12px/1.4 ui-monospace, Consolas, monospace;
+  color: var(--text-primary);
+  background: var(--bg-quiet);
+  border-radius: 8px;
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
 .set > .btn {
   margin-top: 14px;
   justify-self: start;
@@ -3395,7 +3466,9 @@ input[type='range']::-moz-range-thumb {
   position: fixed;
   inset: 0;
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
   padding: 30px;
   text-align: center;
   font-size: 19px;
@@ -3434,6 +3507,19 @@ input[type='range']::-moz-range-thumb {
     grid-auto-rows: 62px;
   }
 }
+@media (max-width: 1100px) {
+  .brief .full {
+    display: none;
+  }
+  .brief .word {
+    display: inline;
+  }
+}
+@media (max-width: 1000px) {
+  .room-code small {
+    display: none;
+  }
+}
 @media (max-width: 980px) {
   .lobby {
     overflow: hidden auto;
@@ -3450,9 +3536,6 @@ input[type='range']::-moz-range-thumb {
     flex: 1 1 auto;
     min-width: 0;
     padding: 0 6px;
-  }
-  .room-code small {
-    display: none;
   }
   .room {
     min-width: 0;
@@ -3676,14 +3759,26 @@ input[type='range']::-moz-range-thumb {
     display: none;
   }
 }
-@media (max-width: 350px) {
-  .tabs .icon,
-  .invite .icon {
+@media (max-width: 359px) {
+  .brief > span {
     display: none;
   }
-  .invite {
-    font-size: 10px;
-    padding-inline: 5px;
+}
+@media (min-width: 360px) and (max-width: 420px), (min-width: 761px) and (max-width: 860px) {
+  .brief .icon {
+    display: none;
+  }
+  .invite.brief {
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+  .room .room-code {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 350px) {
+  .tabs .icon {
+    display: none;
   }
   .room-code {
     padding-inline: 9px;
@@ -3789,6 +3884,20 @@ input[type='range']::-moz-range-thumb {
   }
   .invite .icon {
     display: none;
+  }
+}
+/* A phone on its side: the code for the camera on the left, the words next to it. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .panel.invite-panel {
+    width: min(100%, 580px);
+  }
+  .invite-panel .panel-body {
+    flex-direction: row;
+    gap: 20px;
+    padding-block: 14px 16px;
+  }
+  .qr {
+    --side: min(240px, 58vh);
   }
 }
 /* A wide but low window keeps the desktop lobby and saves on the shelf. */

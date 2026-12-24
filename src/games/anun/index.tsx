@@ -17,13 +17,16 @@ import { RuleCards } from './ui/RuleCards';
 import { Pause } from './ui/Rules';
 import { Score } from './ui/Score';
 
+/** From this many players on, a round of seven cards each means a long wait for one's turn. */
+const CROWD = 8;
+
 export const anun: GameModule<GameState, Action, GameEvent, PlayerView, Rules> = {
   ...core,
   tone: 'red',
   text: (d) => d.games.anun,
   Art: AnunArt,
   RuleCards,
-  note: (d, players) => ({ title: d.games.anun.deck(decksFor(players) * DECK_SIZE), text: d.games.anun.doubleDeck }),
+  note: (d, players, rules) => ({ title: d.games.anun.deck(decksFor(players) * DECK_SIZE), text: players >= CROWD && rules.format === 'quick' ? d.games.anun.tryBlitz : d.games.anun.doubleDeck }),
   ruleName: (d, rule) => (d.games.anun.rules as Record<string, { name: string }>)[rule]?.name ?? rule,
   Arena: Hud,
   Prompt,
