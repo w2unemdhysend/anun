@@ -17,6 +17,11 @@ export interface Vista {
   swell?: number;
   /** Searchlights that wander through the air. */
   beams?: number;
+  /**
+   * How fast the far, the middle and the near picture go by, in table units a second, for a place that travels. Their ends meet.
+   * Behind them is no wall but the open sky (see flight.ts), so the far one leaves it out, and all of them end in the clouds.
+   */
+  slide?: readonly [far: number, mid: number, near: number];
   /** A band on the near picture, from and to which height, that shows running lights in the colour in play. */
   ribbon?: readonly [number, number];
   /** The height at which it has a ground of its own. The whole place is hung so that this ground and the floor are one. */

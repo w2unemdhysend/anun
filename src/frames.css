@@ -1,0 +1,423 @@
+/* Avatar frames: where they lie, and how their parts move. The pictures come from tools/frames. */
+
+.framed {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* What lies behind an avatar stays inside its own stack, over the plate it stands on. */
+.framed,
+.badge-head {
+  isolation: isolate;
+}
+/* The avatar and three tenths of it on every side. Movements measure their way in shares of this square. */
+.frame {
+  position: absolute;
+  inset: -30%;
+  width: 160%;
+  height: 160%;
+  pointer-events: none;
+  container-type: size;
+  /* How long everything takes, how far it goes, and how much of a glow's swing is held back. */
+  --pace: 1;
+  --stroke: 1;
+  --hush: 0;
+}
+.frame.behind {
+  z-index: -1;
+}
+.frame > *,
+.fr-clip > * {
+  position: absolute;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* The avatar inside the square, with its two cut corners. */
+.fr-clip {
+  inset: 0;
+  clip-path: polygon(27.5% 18.7%, 81.3% 18.7%, 81.3% 72.5%, 72.5% 81.3%, 18.7% 81.3%, 18.7% 27.5%);
+}
+.fr-cells {
+  overflow: hidden;
+}
+.fr-cells > img {
+  display: block;
+  max-width: none;
+  height: 100%;
+}
+.frame [class^='mv-'] {
+  animation-duration: calc(var(--dur, 4s) * var(--pace));
+  animation-delay: calc(var(--delay, 0s) * var(--pace));
+  animation-iteration-count: infinite;
+}
+.mv-strip {
+  animation-name: mv-strip;
+  animation-timing-function: steps(var(--cells));
+}
+@keyframes mv-strip {
+  to {
+    transform: translateX(-100%);
+  }
+}
+.mv-sway,
+.mv-swing {
+  animation-name: mv-sway;
+  animation-timing-function: ease-in-out;
+  animation-direction: alternate;
+}
+@keyframes mv-sway {
+  from {
+    transform: rotate(calc(var(--turn, 4deg) * var(--stroke) * -1));
+  }
+  to {
+    transform: rotate(calc(var(--turn, 4deg) * var(--stroke)));
+  }
+}
+.mv-drift {
+  opacity: 0;
+  animation-name: mv-drift;
+  animation-timing-function: linear;
+}
+@keyframes mv-drift {
+  0% {
+    transform: translate(calc(26cqw * var(--stroke)), calc(-36cqh * var(--stroke))) rotate(-50deg) scale(0.85);
+    opacity: 0;
+  }
+  10%,
+  86% {
+    opacity: 1;
+  }
+  35% {
+    transform: translate(calc(13cqw * var(--stroke)), calc(-14cqh * var(--stroke))) rotate(20deg) scale(0.85);
+  }
+  62% {
+    transform: translate(calc(-3cqw * var(--stroke)), calc(10cqh * var(--stroke))) rotate(150deg) scale(0.85);
+  }
+  100% {
+    transform: translate(calc(-19cqw * var(--stroke)), calc(46cqh * var(--stroke))) rotate(290deg) scale(0.85);
+    opacity: 0;
+  }
+}
+/* A small flame: quick, and never twice the same height. */
+.mv-flicker {
+  animation-name: mv-flicker;
+  animation-timing-function: ease-in-out;
+}
+@keyframes mv-flicker {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  22% {
+    transform: scale(0.94, 1.1) skewX(-3deg);
+  }
+  47% {
+    transform: scale(1.05, 0.93) skewX(2deg);
+  }
+  71% {
+    transform: scale(0.97, 1.05) skewX(3deg);
+  }
+  86% {
+    transform: scale(1.02, 0.97) skewX(-1deg);
+  }
+}
+.mv-blink {
+  opacity: 0;
+  animation-name: mv-blink;
+  animation-timing-function: steps(1);
+}
+@keyframes mv-blink {
+  0%,
+  44%,
+  91%,
+  94% {
+    opacity: 0;
+  }
+  42.5%,
+  89.5%,
+  92.5% {
+    opacity: 1;
+  }
+}
+/* Afloat: up and down, a little askew. */
+.mv-bob {
+  animation-name: mv-bob;
+  animation-timing-function: ease-in-out;
+  animation-direction: alternate;
+}
+@keyframes mv-bob {
+  from {
+    transform: translateY(calc(var(--far, 2cqh) * var(--stroke) * -1)) rotate(calc(var(--turn, 2deg) * var(--stroke) * -1));
+  }
+  to {
+    transform: translateY(calc(var(--far, 2cqh) * var(--stroke))) rotate(calc(var(--turn, 2deg) * var(--stroke)));
+  }
+}
+.mv-spin {
+  animation-name: mv-spin;
+  animation-timing-function: linear;
+}
+@keyframes mv-spin {
+  to {
+    transform: rotate(var(--turn, 360deg));
+  }
+}
+/* A wing: folds towards where it is fixed, quick down and slow up. */
+.mv-flap {
+  animation-name: mv-flap;
+  animation-timing-function: ease-in-out;
+}
+@keyframes mv-flap {
+  0%,
+  46%,
+  100% {
+    transform: none;
+  }
+  12%,
+  32% {
+    transform: scaleX(calc(1 - 0.2 * var(--stroke))) rotate(calc(var(--turn, 5deg) * var(--stroke)));
+  }
+  22% {
+    transform: scaleX(1.03);
+  }
+}
+/* An ear or a finger: mostly still, then two quick twitches. */
+.mv-twitch {
+  animation-name: mv-twitch;
+  animation-timing-function: ease-in-out;
+}
+@keyframes mv-twitch {
+  0%,
+  78%,
+  86%,
+  94%,
+  100% {
+    transform: none;
+  }
+  82%,
+  90% {
+    transform: rotate(var(--turn, 8deg));
+  }
+}
+.mv-glow {
+  animation-name: mv-glow;
+  animation-timing-function: ease-in-out;
+  animation-direction: alternate;
+}
+@keyframes mv-glow {
+  from {
+    opacity: calc(var(--low, 0.55) + (1 - var(--low, 0.55)) * var(--hush));
+  }
+}
+/* A tube with a loose contact. */
+.mv-buzz {
+  animation-name: mv-buzz;
+  animation-timing-function: steps(1);
+}
+@keyframes mv-buzz {
+  0%,
+  63%,
+  67%,
+  74%,
+  100% {
+    opacity: 1;
+  }
+  61%,
+  65%,
+  71% {
+    opacity: 0.25;
+  }
+}
+/* A worn tape: the picture slips to the side for a moment. */
+.mv-jump {
+  animation-name: mv-jump;
+  animation-timing-function: steps(1);
+}
+@keyframes mv-jump {
+  0%,
+  55%,
+  64%,
+  100% {
+    transform: none;
+  }
+  52%,
+  60% {
+    transform: translateX(var(--far, 3cqw));
+  }
+  57% {
+    transform: translateX(calc(var(--far, 3cqw) * -0.6));
+  }
+}
+
+/* A drop on glass: it hangs, gives way, hangs again, and is gone. */
+.mv-slide {
+  opacity: 0;
+  animation-name: mv-slide;
+  animation-timing-function: ease-in;
+}
+@keyframes mv-slide {
+  0% {
+    transform: translateY(-3cqh) scale(0.7);
+    opacity: 0;
+  }
+  12%,
+  30% {
+    transform: none;
+    opacity: 1;
+  }
+  44%,
+  62% {
+    transform: translateY(9cqh);
+    opacity: 1;
+  }
+  92% {
+    transform: translateY(30cqh);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(33cqh) scale(1, 0.6);
+    opacity: 0;
+  }
+}
+/* Light that runs: layers with later and later starts light up one after another. */
+.mv-pulse {
+  opacity: 0;
+  animation-name: mv-pulse;
+  animation-timing-function: ease-in-out;
+}
+@keyframes mv-pulse {
+  0%,
+  46%,
+  100% {
+    opacity: 0;
+  }
+  18% {
+    opacity: calc(1 - 0.5 * var(--hush));
+  }
+}
+/* Lightning: one strike, a weaker echo, then a long dark. */
+.mv-strike {
+  opacity: 0;
+  animation-name: mv-strike;
+  animation-timing-function: ease-out;
+}
+@keyframes mv-strike {
+  0%,
+  26%,
+  100% {
+    opacity: 0;
+  }
+  3% {
+    opacity: 1;
+  }
+  8% {
+    opacity: 0.25;
+  }
+  11% {
+    opacity: 0.6;
+  }
+}
+/* An ember or a mote: climbs, wavers, goes out. */
+.mv-rise {
+  opacity: 0;
+  animation-name: mv-rise;
+  animation-timing-function: linear;
+}
+@keyframes mv-rise {
+  0% {
+    transform: translate(0, 4cqh) scale(0.6);
+    opacity: 0;
+  }
+  16% {
+    opacity: 1;
+  }
+  40% {
+    transform: translate(2.2cqw, -5cqh) scale(1);
+  }
+  70% {
+    transform: translate(-1.6cqw, -14cqh) scale(0.85);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(1.4cqw, -23cqh) scale(0.35);
+    opacity: 0;
+  }
+}
+.mv-steam {
+  animation-name: mv-steam;
+  animation-timing-function: linear;
+}
+@keyframes mv-steam {
+  0%,
+  100% {
+    transform: translateY(8%) scale(0.92, 0.8);
+    opacity: 0.1;
+  }
+  35%,
+  60% {
+    opacity: 1;
+  }
+  99% {
+    transform: translateY(-14%) scale(1.12, 1.08);
+    opacity: 0;
+  }
+}
+.mv-glint {
+  opacity: 0;
+  animation-name: mv-glint;
+  animation-timing-function: ease-in-out;
+}
+@keyframes mv-glint {
+  0%,
+  70%,
+  100% {
+    transform: scale(0.2) rotate(-20deg);
+    opacity: 0;
+  }
+  85% {
+    transform: scale(1) rotate(10deg);
+    opacity: 1;
+  }
+}
+
+/* Eye-Comfort: half the speed, smaller strokes, softer light. */
+[data-calm] .frame {
+  --pace: 2;
+  --stroke: 0.6;
+  --hush: 0.5;
+}
+/* What would flicker, jolt or flash there breathes slowly over its still picture. */
+[data-calm] .frame :is(.mv-flicker, .mv-buzz, .mv-jump, .mv-strip.fr-fast) {
+  --dur: 2.4s !important;
+  --low: 0.7;
+  animation-name: mv-glow;
+  animation-timing-function: ease-in-out;
+  animation-direction: alternate;
+}
+[data-calm] .frame .mv-strike {
+  animation-name: mv-pulse;
+  animation-timing-function: ease-in-out;
+}
+[data-calm] .frame .mv-twitch {
+  --stroke: 0.3;
+  animation-name: mv-sway;
+  animation-direction: alternate;
+}
+[data-calm] .frame .mv-blink {
+  animation: none;
+}
+/* Still pictures only: the two lightest presets, and places that ask for it. */
+:is([data-tier='lite'], [data-tier='low'], .still) .frame * {
+  animation: none !important;
+}
+/* Many frames side by side: only the one that is worn or pointed at moves. A finger cannot point, so there all in view do. */
+@media (hover: hover) {
+  .frame-tile:not(:hover, :focus-within, .on) .frame * {
+    animation: none;
+  }
+}
+/* Out of view: held where it was. */
+.frame.away * {
+  animation-play-state: paused;
+}

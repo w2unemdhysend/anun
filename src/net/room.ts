@@ -33,6 +33,8 @@ export interface RoomDeps {
   receive(m: ToGuest): void;
   /** Uploaded avatars by seat. They are not part of the table that is handed over. */
   pictures(): Record<string, string>;
+  /** The same for card backs that players have made. */
+  covers(): Record<string, string>;
   /** false: another tab plays as this player now. */
   mine(): boolean;
   /** What the browser says about the internet. */
@@ -570,7 +572,7 @@ export class Room {
     line?.abandon();
     this.ports = [];
     const here = roster.peers.filter((p) => p.online && p.id !== this.me).map((p) => p.id);
-    const game = this.sit({ ...inherited(taken.saved, this.me, this.deps.pictures()), here }, term);
+    const game = this.sit({ ...inherited(taken.saved, this.me, this.deps.pictures(), this.deps.covers()), here }, term);
     if (meeting?.port) this.add(meeting.port, false);
     this.attend();
     game.replay(taken.turns);

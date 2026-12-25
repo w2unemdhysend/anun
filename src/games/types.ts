@@ -3,6 +3,7 @@ import type { Dict } from '../i18n/uk';
 import type { LobbyState } from '../net/protocol';
 import type { Deeds } from '../profile/stats';
 import type { Arena } from '../scene/arena';
+import type { Landing, Room } from '../scene/landing';
 
 /**
  * What a mini-game has to bring to plug into the room.
@@ -129,6 +130,10 @@ export interface Stage<View = unknown, Event = unknown> {
   deeds?(m: GameMessage<View, Event>): Deeds;
   /** Where a seat's portrait is on screen: stickers fly out of here. */
   seatPx(seat: number): { x: number; y: number };
+  /** The free ground where a sticker of that seat may lie, next to those that lie there already. */
+  room(seat: number, lying: readonly Landing[]): Room;
+  /** The board covers the table, so stickers lie on whatever is to be seen around it. */
+  readonly bare?: boolean;
   /** Returns true when the key belonged to the game; otherwise the shared shortcuts get it. */
   key(e: KeyboardEvent): boolean;
   dispose(): void;

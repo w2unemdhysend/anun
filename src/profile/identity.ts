@@ -18,6 +18,8 @@ export interface Identity {
   /** The four saved MyDesign mixes, and which of them is on. */
   designs: Design[];
   slot: number;
+  /** For each of them: the player's own card back lies over the one the mix has. */
+  covers: boolean[];
   /** Suit signs on the cards, whatever the deck. */
   symbols: boolean;
   /** Opens every cosmetic without playing for it. */
@@ -41,6 +43,7 @@ export function cleanIdentity(raw: unknown): Identity {
     // Before there were slots, theme, skin and back stood right here.
     designs: cleanDesigns(r.designs, r),
     slot: Number.isInteger(r.slot) && r.slot! >= 0 && r.slot! < SLOT_COUNT ? r.slot! : 0,
+    covers: Array.from({ length: SLOT_COUNT }, (_, i) => Array.isArray(r.covers) && r.covers[i] === true),
     symbols: r.symbols === true,
     sandbox: r.sandbox === true,
     pins: Array.isArray(r.pins) ? Array.from({ length: PIN_COUNT }, (_, i) => pin(r.pins![i])) : [...DEFAULT_PINS],

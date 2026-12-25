@@ -8,7 +8,7 @@ import { FRAMES } from '../profile/cosmetics';
 import { fontsReady } from '../scene/cardInk';
 import css from '../theme.css?raw';
 import { Btn, KeyHints, LangSwitch, NetSign, Switch, ThemePicker, Volume } from '../ui/bits';
-import { FrameDefs, Framed } from '../ui/frames';
+import { Framed } from '../ui/frames';
 import { Icon, P } from '../ui/icons';
 import { ART, CARDS, cardSvg, SUIT_NAMES, suitSvg, WIFI } from './files';
 import './kit.css';
@@ -120,7 +120,7 @@ const Parts = () => (
           {['sticker', 'dots', 'sound', 'gear', 'brush', 'sun', 'moon'].map((icon) => (
             <Btn key={icon} tone="ink" cls="square" icon={icon} onClick={() => {}} />
           ))}
-          <Btn tone="yellow" cls="square" icon="sticker" tag="×5" onClick={() => {}} />
+          <Btn tone="yellow" cls="square" icon="sticker" tag="8" onClick={() => {}} />
           <LangSwitch />
           <Switch on label="" onChange={() => {}} />
           <Switch on={false} label="" onChange={() => {}} />
@@ -220,7 +220,6 @@ const Page = () => {
           </div>
         </section>
       ))}
-      <FrameDefs />
       <style {...markup(Object.values(styles.value).join('\n'))} />
     </main>
   );
@@ -271,7 +270,7 @@ function save(): void {
 
 export async function open(ui: HTMLElement): Promise<void> {
   document.documentElement.toggleAttribute('data-kit', true);
-  for (const id of ['stage', 'fx', 'spam']) document.getElementById(id)?.remove();
+  for (const id of ['stage', 'fx']) document.getElementById(id)?.remove();
   render(<Page />, ui);
   await fontsReady();
   await wait(300);

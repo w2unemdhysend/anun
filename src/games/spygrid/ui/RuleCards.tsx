@@ -57,12 +57,13 @@ export const RuleCards = ({ rules: r, locked, set }: { rules: Rules; locked: boo
     values.map((v) => ({ label: (tr[key].options as Record<string | number, string>)[v]!, patch: { [key]: v } as Partial<Rules>, picked: r[key] === v }));
   const common = { locked, set };
   return (
-    <div class="rules">
+    <div class="rules spy-rules">
       <RuleCard {...common} name={tr.size.name} text={tr.size.on[r.size]!} on tone="blue" art={<SizeArt size={r.size} />} options={pick('size', [4, 5, 6])} />
       <RuleCard {...common} name={tr.mode.name} text={tr.mode.on[r.mode]} on tone="green" art={<ModeArt mode={r.mode} />} options={pick('mode', ['duel', 'trio', 'coop'])} />
       <RuleCard {...common} name={tr.blacks.name} text={tr.blacks.on[r.blacks]!} on tone="red" art={<BlacksArt n={r.blacks} />} options={pick('blacks', [1, 2])} />
       <RuleCard
         {...common}
+        cls="r-time"
         name={tr.timer.name}
         text={r.timer ? tr.timer.on(r.timer) : tr.timer.off}
         on={r.timer > 0}
@@ -72,7 +73,7 @@ export const RuleCards = ({ rules: r, locked, set }: { rules: Rules; locked: boo
       />
       <RuleCard
         {...common}
-        cls="wide"
+        cls="wide r-packs"
         many
         scene={r.packs.join()}
         name={tr.packs.name}
@@ -107,7 +108,7 @@ export const RuleCards = ({ rules: r, locked, set }: { rules: Rules; locked: boo
           </div>
         </div>
       </RuleCard>
-      <RuleCard {...common} cls="wide" scene={own > 12 ? 2 : Number(own > 0)} name={tr.custom.name} text={tr.custom.text(own)} on={own > 0} tone="yellow" art={<CustomArt n={own} />}>
+      <RuleCard {...common} cls="wide r-own" scene={own > 12 ? 2 : Number(own > 0)} name={tr.custom.name} text={tr.custom.text(own)} on={own > 0} tone="yellow" art={<CustomArt n={own} />}>
         <Custom rules={r} locked={locked} set={set} />
       </RuleCard>
     </div>

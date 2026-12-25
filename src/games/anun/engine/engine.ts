@@ -94,6 +94,10 @@ export function canJumpIn(t: TableContext, card: number): boolean {
   return t.stack === 0 || canStack(t, card);
 }
 
+/** ANUN! belongs to the last but one card: it takes two of them, and one that can go down right now. */
+export const canAnnounce = (t: TableContext & { turn: number }, seat: number, hand: readonly number[]): boolean =>
+  hand.length === 2 && hand.some((id) => (t.turn === seat && canPlay(t, hand, id)) || canJumpIn(t, id));
+
 /** Force Play never forces a bluff: a drawn Wild +4 is compulsory only when it is honest. */
 export function mustPlayDrawn(t: TableContext, hand: readonly number[]): boolean {
   if (!t.rules.forcePlay || t.phase !== 'drawn' || t.drawn === null) return false;
@@ -303,10 +307,13 @@ function run(s: GameState, a: Action, ev: GameEvent[]): EngineError | null {
 
   switch (a.type) {
     case 'anun':
-      if (me.exposed) me.exposed = false;
-      else if (me.hand.length !== 2 || me.called) return 'cannotCall';
+      if (me.exposed) {
+        // Forgotten until now: it is heard at once.
+        me.exposed = false;
+        ev.push({ t: 'anun', seat: a.seat });
+      } else if (me.called || !canAnnounce(s, a.seat, me.hand)) return 'cannotCall';
+      // Otherwise it waits for the card.
       me.called = true;
-      ev.push({ t: 'anun', seat: a.seat });
       return null;
 
     case 'catch': {
@@ -332,7 +339,7 @@ function run(s: GameState, a: Action, ev: GameEvent[]): EngineError | null {
     case 'draw':
       if (s.turn !== a.seat) return 'notYourTurn';
       if (s.phase !== 'play') return 'wrongPhase';
-      me.exposed = false;
+      me.exposed = me.called = false;
       if (s.stack > 0) {
         const total = s.stack;
         clearPenalty(s);
@@ -347,6 +354,7 @@ function run(s: GameState, a: Action, ev: GameEvent[]): EngineError | null {
       if (s.turn !== a.seat) return 'notYourTurn';
       if (s.phase !== 'drawn') return 'wrongPhase';
       if (mustPlayDrawn(s, me.hand)) return 'mustPlay';
+      me.called = false;
       ev.push({ t: 'keep', seat: a.seat });
       passTurn(s, a.seat, 1, ev);
       return null;
@@ -465,7 +473,10 @@ function play(s: GameState, a: Extract<Action, { type: 'play' }>, ev: GameEvent[
   me.exposed = false;
   if (me.hand.length === 1) {
     me.exposed = !me.called;
+    if (me.called) ev.push({ t: 'anun', seat: a.seat });
   } else me.called = false;
+  // Whoever was ready to go down to one card has another card to answer now.
+  for (const other of s.seats) if (other !== me && other.hand.length > 1) other.called = false;
 
   const next = seatAfter(s, a.seat);
 
@@ -519,7 +530,8 @@ export function viewFor(s: GameState, seat: number): PlayerView {
     rules: s.rules,
     hand: s.seats[seat] ? [...s.seats[seat].hand] : [],
     counts: s.seats.map((st) => st.hand.length),
-    called: s.seats.map((st) => st.called),
+    // A call that still waits for its card is nobody else's business.
+    called: s.seats.map((st, i) => st.called && (i === seat || st.hand.length === 1)),
     exposed: s.seats.map((st) => st.exposed),
     scores: s.seats.map((st) => st.score),
     drawCount: s.draw.length,

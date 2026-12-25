@@ -1,8 +1,10 @@
 import { BLOSSOM } from './blossom';
-import { HIGH, LOW, WIDE, type Point } from './brush';
+import { HIGH, LOW, WIDE, type Brush, type Point } from './brush';
+import { MINARETS, skyAbove } from './minarets';
+import { MISTY } from './misty';
 import type { ThemeId } from './palette';
 import { STREET } from './street';
-import { books, bottle, bush, cloud, fire, gear, HALF, lantern, P, panes, pillar, pine, rows, sign, suit, TALL, TAU, type Vista } from './strokes';
+import { books, bottle, bush, cloud, fire, gear, HALF, P, panes, pillar, pine, rows, sign, suit, TALL, TAU, type Vista } from './strokes';
 
 export type { Vista };
 
@@ -10,6 +12,36 @@ export type { Vista };
 
 /** Where boats lie on the lake: under everybody who stands there, see `crowd`. */
 export const PUNTS = [-14.35, -9.7, -5.85, -1.6, 2.65, 7.05, 11.25, 14.8] as const;
+
+/** What stands behind a place whose sky is no picture in the game. Only the small window in MyDesign needs one. */
+export const SKIES: Partial<Record<ThemeId, (b: Brush) => void>> = {
+  // The planet under the dock, its ring in front and behind, and a small moon.
+  orbital: (b) => {
+    b.rect(-HALF, LOW, WIDE, TALL, b.fade(HIGH, -1.6, '#0a0c24', '#141a44', '#24306c', '#3c3a80'), 'flat');
+    b.sow(12);
+    b.shine(() => rows(420).forEach((i) => b.rect(b.rnd(-HALF, HALF), b.rnd(-1.6, HIGH), P, P, i % 6 ? '#a8b8ec' : '#fff0c8', 'flat')), 'twinkle');
+    const [x, y, r, tilt] = [-1.95, 0.72, 0.92, -0.3];
+    const ring = (from: number): void => {
+      for (const [wide, paint] of [[1.72, '#c8a070'], [1.56, '#f0d0a0'], [1.4, '#a87c58']] as const) {
+        const at = (k: number): Point => {
+          const a = from + (k / 24) * Math.PI;
+          const [u, v] = [Math.cos(a) * r * wide, Math.sin(a) * r * wide * 0.24];
+          return [x + u * Math.cos(tilt) - v * Math.sin(tilt), y + u * Math.sin(tilt) + v * Math.cos(tilt)];
+        };
+        b.line(rows(25).map(at), 1.7 * P, paint, true);
+      }
+    };
+    ring(0);
+    b.disc(x, y, r, '#b0603c', r, 0, 'flat');
+    b.disc(x - 0.07, y + 0.07, r * 0.9, '#d88050', r * 0.9, 0, 'flat');
+    for (const [d, w, h, paint] of [[0.42, 0.66, 0.09, '#f0b078'], [0.1, 0.8, 0.13, '#e8a066'], [-0.3, 0.7, 0.08, '#b86440']] as const) b.disc(x - 0.08, y + d, w, paint, h, tilt * 0.4, 'flat');
+    b.disc(x - 0.3, y + 0.4, r * 0.26, '#ffd0a0', r * 0.18, 0.5, 'flat');
+    ring(Math.PI);
+    b.disc(-4.15, 1.2, 0.19, '#8c9cd0', 0.19, 0, 'flat');
+    b.disc(-4.19, 1.24, 0.13, '#c4d0f4', 0.13, 0, 'flat');
+  },
+  carpet: skyAbove,
+};
 
 export const VISTAS: Record<ThemeId, Vista> = {
   /** A hall full of people: tiers between stone pillars, long flags, a ribbon of light in the colour in play. */
@@ -584,6 +616,7 @@ export const VISTAS: Record<ThemeId, Vista> = {
 
   /** Mountains at sundown, a red gate and a garden veranda. */
   sakura: BLOSSOM,
+  ink: MISTY,
 
   /** An arcade from the old days: rows of machines and a wall of prizes. */
   arcade: {
@@ -987,41 +1020,17 @@ export const VISTAS: Record<ThemeId, Vista> = {
       b.live('sway', () => b.thing(() => b.poly([[-1.3, -1.5], [0.6, -1.5], [0.3, -1.74], [-1, -1.74]], '#a84c34', 'planks')), 'foot', 0.3);
     },
     near: (b) => {
-      b.sow(31);
-      b.ridge(-1.9, 0.12, 0.8, '#1c3820', false, 'leaves');
-      b.rect(-HALF, LOW, WIDE, 0.7, b.fade(-1.9, LOW, '#24482a', '#0c1c14'), 'leaves');
-      const tent = (x: number, w: number, h: number, body: string, dark: string): void => {
-        b.thing(() => {
-          b.poly([[x - w, -1.92], [x, -1.92 + h], [x + w, -1.92]], body, 'cloth');
-          b.poly([[x + w * 0.3, -1.92], [x, -1.92 + h], [x + w, -1.92]], dark, 'cloth');
-        });
-        b.shine(() => b.poly([[x - w * 0.5, -1.92], [x - w * 0.12, -1.92 + h * 0.74], [x + w * 0.16, -1.92]], b.fade(-1, -1.92, '#ffb84c', '#ffe89c'), 'flat'), 'fire');
-        b.glow(x - w * 0.1, -1.6, 2.4, '255,170,80', 0.9);
-        b.line([[x - w, -1.92], [x - w - 0.3, -2.02]], P, '#e8dcc0');
-      };
-      tent(-9.6, 1.1, 1.24, '#c8643c', '#8a3c28');
-      tent(11.2, 1, 1.12, '#3c8a80', '#245c58');
-      // Fires with a pot, and lights on a string.
-      for (const x of [-6, 7.4]) {
-        b.thing(() => {
-          for (const d of [-1, 1]) b.line([[x + d * 0.34, -1.95], [x, -1.18]], 2 * P, '#5a402c');
-          b.disc(x, -1.44, 0.14, '#3c4450', 0.12, 0, 'metal');
-          b.line([[x - 0.3, -1.93], [x + 0.3, -1.85]], 3 * P, '#5a3820');
-          b.line([[x + 0.3, -1.93], [x - 0.3, -1.85]], 3 * P, '#6a4428');
-        });
-        b.shine(() => {
-          b.poly([[x - 0.16, -1.86], [x - 0.1, -1.68], [x - 0.03, -1.76], [x + 0.04, -1.6], [x + 0.1, -1.72], [x + 0.17, -1.86]], '#ff8a2c', 'flat');
-          b.poly([[x - 0.08, -1.86], [x, -1.72], [x + 0.09, -1.86]], '#ffe080', 'flat');
-        }, 'fire');
-        b.glow(x, -1.7, 3, '255,140,60', 1.2);
-      }
+      // The tent and the fire are not painted: they stand in the grass beside the table, see tent.ts.
+      b.sow(31).ridge(-1.76, 0.07, 0.8, b.fade(-1.7, LOW, '#2c5030', '#24482a', '#183420', '#0c1c14'), false, 'leaves');
+      // Lights on a string between two poles.
       const row = (from: number, to: number, y: number): void => {
+        b.thing(() => [from, to].forEach((x) => b.rect(x - P, -1.95, 2 * P, y + 2.05, '#7a5030', 'flat')));
         const pts = rows(13).map((k): Point => [from + ((to - from) * k) / 12, y - Math.sin((k / 12) * Math.PI) * 0.34]);
         b.line(pts, P, '#0c1410');
         pts.forEach(([x, py], k) => k % 2 && (b.shine(() => b.disc(x, py - 0.06, 0.05, ['#ffd86c', '#ff8a6c', '#8ce0c0'][k % 3]!, 0.06, 0, 'flat'), 'twinkle'), b.glow(x, py - 0.06, 0.7, '255,200,120', 0.5)));
       };
-      row(-14.6, -10, 0.72);
-      row(9.4, 14.8, 0.66);
+      row(-15.9, -12.3, 0.5);
+      row(12.35, 15.9, 0.44);
     },
   },
 
@@ -1043,8 +1052,11 @@ export const VISTAS: Record<ThemeId, Vista> = {
         for (const [y, w] of [[-0.42, 2], [-0.6, 1.8], [-0.24, 1.9]] as const) b.rect(3.8 - w / 2, y, w, P, '#ffb06c', 'flat');
       });
       b.glow(3.8, -0.3, 6, '255,200,130', 0.7);
-      b.sow(14).ridge(-0.42, 0.44, 0.5, '#8a4070');
-      b.sow(22).ridge(-0.78, 0.28, 0.6, '#5c2c5c');
+      // Hills one behind the other, flat as they are in the haze, with the last light along their backs.
+      for (const [seed, y, high, rough, edge, body] of [[14, -0.42, 0.44, 0.5, '#e08878', '#a85478'], [22, -0.74, 0.3, 0.6, '#a85070', '#74386c'], [5, -1.06, 0.16, 1.1, '#74386c', '#4c2858']] as const) {
+        b.sow(seed).ridge(y, high, rough, edge, false, 'flat');
+        b.sow(seed).ridge(y - 1.6 * P, high, rough, body, false, 'flat');
+      }
       // Geese on their way home.
       b.live('drift', () => rows(7).forEach((k) => {
         const [x, y] = [-5.4 + Math.abs(k - 3) * 0.44 + k * 0.1, 0.62 + (k - 3) * 0.16];
@@ -1052,10 +1064,14 @@ export const VISTAS: Record<ThemeId, Vista> = {
       }));
     },
     mid: (b) => {
-      b.rect(-HALF, LOW, WIDE, 1.55, b.fade(-1.05, LOW, '#ffb478', '#d86c70', '#6c3c74', '#2c2450'), 'water');
+      // The lake itself lies on the floor: painted water higher than that would stand around it like a wall.
+      b.rect(-HALF, LOW, WIDE, 1.24, b.fade(-1.36, LOW, '#ffb478', '#d86c70', '#6c3c74', '#2c2450'), 'water');
       b.sow(19);
-      for (const _ of rows(80)) b.shine(() => b.rect(3.8 + b.rnd(-1.4, 1.4) * b.rnd(0.3, 1), b.rnd(-2.2, -1.08), b.rnd(0.14, 0.7), P, '#fff0b8', 'flat'), 'twinkle');
-      for (const _ of rows(60)) b.rect(b.rnd(-HALF, HALF), b.rnd(-2.3, -1.12), b.rnd(0.3, 1.2), P, 'rgba(255,190,150,.4)', 'flat');
+      for (const _ of rows(60)) b.shine(() => b.rect(3.8 + b.rnd(-1.4, 1.4) * b.rnd(0.3, 1), b.rnd(-2.2, -1.38), b.rnd(0.14, 0.7), P, '#fff0b8', 'flat'), 'twinkle');
+      // Bushes along the far bank, in clumps with room between them.
+      for (const [x, n] of [[-15.2, 5], [-12.9, 3], [-6.3, 5], [-2.4, 4], [0.9, 3], [5.6, 4], [8.6, 3], [12, 3], [15.2, 4]] as const) {
+        for (const k of rows(n)) b.disc(x + (k - (n - 1) / 2) * 0.34, -1.32, b.rnd(0.16, 0.3), k % 2 ? '#5c5444' : '#4a4440', b.rnd(0.12, 0.26), 0, 'leaves');
+      }
       const hut = (x: number, k: number): void => {
         b.thing(() => {
           for (const d of [-0.6, -0.2, 0.2, 0.6]) b.rect(x + d * k, -1.6, 0.07, 0.8 * k, '#4c2c2c', 'wood');
@@ -1073,23 +1089,19 @@ export const VISTAS: Record<ThemeId, Vista> = {
       hut(-8.3, 0.8);
       hut(10.4, 1);
       hut(13.2, 1.2);
-      for (const [x, sail] of [[-4.6, '#f4e0c0'], [7.2, '#e8785c']] as const) b.live('sway', () => b.thing(() => {
+      for (const [x, sail, shade] of [[-4.6, '#f8dca8', '#c8987c'], [7.2, '#e8785c', '#a84c50']] as const) b.live('sway', () => b.thing(() => {
         b.poly([[x - 0.75, -1.2], [x + 0.8, -1.2], [x + 0.5, -1.45], [x - 0.5, -1.45]], '#7a4030', 'planks');
         b.rect(x - P, -1.2, 2 * P, 1.5, '#5a3428', 'wood');
-        b.poly([[x + 0.06, 0.26], [x + 0.72, -1.02], [x + 0.06, -1.02]], sail, 'cloth');
+        b.poly([[x + 0.06, 0.26], [x + 0.72, -1.02], [x + 0.06, -1.02]], shade, 'flat');
+        b.poly([[x + 0.06, 0.26], [x + 0.46, -1.02], [x + 0.06, -1.02]], sail, 'flat');
+        // Its seams.
+        for (const [y, w] of [[-0.25, 0.28], [-0.64, 0.48]] as const) b.rect(x + 0.08, y, w, P, 'rgba(90,40,60,.99)', 'flat');
       }), 'foot', 0.4);
     },
     near: (b) => {
       b.sow(33);
-      // Reeds that come up through the water.
-      for (const x of [-12.1, -7.8, 9.1, 13.2]) for (const i of rows(17)) {
-        const [dx, h] = [b.rnd(-0.8, 0.8), b.rnd(0.4, 1.1)];
-        b.live('sway', () => {
-          b.line([[x + dx, -1.6], [x + dx * 1.06, -1.5 + h * 0.6], [x + dx * 1.18, -1.5 + h]], P * 1.4, i % 2 ? '#5c6c3c' : '#7a8444', true);
-          if (i % 3 === 0) b.round(x + dx * 1.16 - 0.045, -1.5 + h - 0.16, 0.09, 0.3, 0.04, '#6c3c28');
-        });
-      }
-      // Whoever wants to watch has come by boat, two and two, with a lantern at the end of it.
+      // Whoever wants to watch has come by boat, two and two, with a lantern at the end of it. The far half of every boat, and
+      // the reeds between them, are blocks in the water, see pond.ts.
       for (const [i, x] of PUNTS.entries()) {
         const d = i % 2 ? 1 : -1;
         b.thing(() => {
@@ -1101,96 +1113,21 @@ export const VISTAS: Record<ThemeId, Vista> = {
           b.rect(x + d * 1.12 - P, -1.05, 2 * P, 1.28, '#5a3828', 'wood');
           b.rect(Math.min(x + d * 1.12, x + d * 1.36), 0.2, 0.26, 2 * P, '#5a3828', 'wood');
         });
-        lantern(b, x + d * 1.34, -0.02, 0.15, '#f0683c', '255,170,90');
+        // Too small for `lantern`: seven pixels across.
+        const [lx, ly] = [x + d * 1.34, -0.02];
+        b.glow(lx, ly, 1.05, '255,170,90', 0.8);
+        b.live('sway', () => b.thing(() => {
+          b.shine(() => {
+            b.rect(lx - 3.5 * P, ly - 3 * P, 7 * P, 6 * P, '#e8683c', 'flat');
+            b.rect(lx - 2.5 * P, ly - 3 * P, 5 * P, 6 * P, '#ff9c4c', 'flat');
+            b.rect(lx - 1.5 * P, ly - 2 * P, 3 * P, 4 * P, '#ffe09c', 'flat');
+          });
+          for (const y of [3, -4]) b.rect(lx - 2.5 * P, ly + y * P, 5 * P, P, '#3c1c20', 'flat');
+        }), 'top', 0.5);
         for (const k of rows(4)) b.shine(() => b.rect(x + d * 1.3 + b.rnd(-0.3, 0.2), -1.5 - k * 0.06, b.rnd(0.12, 0.4), P, '#ffc070', 'flat'), 'twinkle');
       }
     },
   },
 
-  /** Roof gardens and domes above the clouds, on a night with a crescent moon. */
-  carpet: {
-    dusk: [0.8, 0.52, 0.5],
-    air: 0.12,
-    far: (b) => {
-      b.rect(-HALF, LOW, WIDE, TALL, b.fade(HIGH, -1.4, '#140c3c', '#24185c', '#44287c', '#7a3c8c', '#b85c8c'), 'flat');
-      b.sow(6);
-      b.shine(() => rows(190).forEach((i) => b.rect(b.rnd(-HALF, HALF), b.rnd(-0.3, HIGH), P, P, i % 6 ? '#dcd0ff' : '#ffe0a0', 'flat')), 'twinkle');
-      b.shine(() => b.disc(-7.6, 1.1, 0.9, '#fff0c0', 0.9, 0, 'flat'));
-      b.disc(-7.24, 1.24, 0.78, '#2c1c64', 0.78, 0, 'flat');
-      b.glow(-7.8, 1, 5, '220,200,255', 0.5);
-      // A palace far away.
-      const dome = (x: number, y: number, r: number, body: string): void => {
-        b.rect(x - r * 0.8, -1.6, r * 1.6, y + 1.6, body, 'plaster');
-        b.disc(x, y + r * 0.3, r, body, r * 1.05);
-        b.poly([[x - r * 0.34, y + r * 1.2], [x, y + r * 1.9], [x + r * 0.34, y + r * 1.2]], body);
-        b.rect(x - P / 2, y + r * 1.8, P, 0.2, '#ffd880', 'flat');
-      };
-      for (const [x, y, r] of [[1.2, -0.1, 0.72], [-0.2, -0.5, 0.42], [2.7, -0.45, 0.46], [6.5, -0.4, 0.5], [9.8, -0.2, 0.62], [12, -0.6, 0.4], [-11.8, -0.4, 0.52], [-14, -0.55, 0.4]] as const) dome(x, y, r, '#6a3c8a');
-      for (const [x, h] of [[-1.2, 1.7], [3.8, 1.9], [8.2, 1.6], [11, 1.8], [-12.9, 1.7], [-10.4, 1.5]] as const) {
-        b.rect(x - 0.1, -1.6, 0.2, h, '#7a4898', 'plaster');
-        b.rect(x - 0.17, -1.6 + h * 0.86, 0.34, 0.07, '#a868b0');
-        b.poly([[x - 0.12, -1.6 + h], [x, -1.6 + h + 0.34], [x + 0.12, -1.6 + h]], '#ffd080', 'flat');
-      }
-      for (const _ of rows(70)) b.shine(() => b.rect(b.rnd(-15, 13), b.rnd(-1.4, -0.35), P, 2 * P, '#ffd87c', 'flat'), 'twinkle');
-    },
-    mid: (b) => {
-      b.sow(15);
-      const tower = (x: number, w: number, top: number, roof: string): void => {
-        b.thing(() => {
-          b.rect(x - w, -2, w * 2, top + 2, '#a8587c', 'brick');
-          b.rect(x - w * 1.15, top - 0.12, w * 2.3, 0.12, '#e8a470');
-          b.disc(x, top + w * 0.5, w * 0.98, roof, w, 0, 'tiles');
-          b.poly([[x - w * 0.36, top + w * 1.36], [x, top + w * 2.05], [x + w * 0.36, top + w * 1.36]], roof);
-          b.rect(x - P, top + w * 1.96, 2 * P, 0.24, '#ffe09c', 'flat');
-        });
-        for (const y of rows(3)) for (const d of [-0.5, 0.5]) {
-          b.shine(() => b.arch(x + d * w - w * 0.2, -1.4 + y * 0.62, w * 0.4, 0.4, b.fade(-0.8 + y * 0.6, -1.4 + y * 0.6, '#ffb050', '#ffe8a0'), 'flat'), 'twinkle');
-        }
-        b.glow(x, -0.6, 2.6, '255,180,100', 0.7);
-      };
-      tower(-12.6, 0.74, 0.5, '#3c8a9c');
-      tower(-8.8, 0.56, 0.14, '#d8a03c');
-      tower(-5.8, 0.44, -0.2, '#3c8a9c');
-      tower(5.6, 0.5, 0, '#d8a03c');
-      tower(9.2, 0.78, 0.46, '#3c8a9c');
-      tower(13.4, 0.6, 0.2, '#d8a03c');
-      // Clouds that lie between the houses.
-      for (const k of rows(13)) cloud(b, -15 + k * 2.5, -1.62 + b.rnd(-0.1, 0.12), b.rnd(2.6, 3.8), k % 2 ? '#b49ce0' : '#d4c0f4');
-      for (const [x, y] of [[-10.6, 1.4], [-3.4, 0.7], [3.4, 1.1], [7.4, 1.6], [11.6, 1.35]] as const) lantern(b, x, y, 0.13, '#ff8a3c', '255,180,90');
-    },
-    near: (b) => {
-      b.sow(37);
-      // The parapet of a roof garden.
-      b.rect(-HALF, LOW, WIDE, 0.94, '#c87c70', 'plaster');
-      b.rect(-HALF, -1.72, WIDE, 0.12, '#f0b484');
-      b.across(1, (x, i) => {
-        b.poly([[x + 0.5, -1.86], [x + 0.74, -2.12], [x + 0.5, -2.38], [x + 0.26, -2.12]], i % 2 ? '#3c7a9c' : '#e0a840', 'tiles');
-        b.disc(x + 0.5, -2.12, 0.08, '#fff0cc', 0.08, 0, 'flat');
-      });
-      b.across(2, (x) => b.thing(() => {
-        b.rect(x + 0.1, -1.62, 0.18, 0.34, '#e09c78', 'plaster');
-        b.disc(x + 0.19, -1.2, 0.13, '#f0c080', 0.14, 0, 'metal');
-      }));
-      const palm = (x: number, h: number): void => {
-        b.thing(() => {
-          b.poly([[x - 0.3, -1.62], [x - 0.36, -1.16], [x + 0.36, -1.16], [x + 0.3, -1.62]], '#3c7a9c', 'tiles');
-          b.line([[x, -1.2], [x + 0.1, -1.2 + h * 0.5], [x + 0.04, -1.2 + h]], 0.12, '#8a5c40', true, 'wood');
-        });
-        b.live('sway', () => b.thing(() => {
-          for (const k of rows(9)) {
-            const a = 0.2 + (k / 8) * 2.74;
-            b.line([[x + 0.04, -1.2 + h], [x + 0.04 + Math.cos(a) * 0.5, -1.14 + h + Math.sin(a) * 0.32], [x + 0.04 + Math.cos(a) * 0.98, -1.28 + h + Math.sin(a) * 0.16]], P * 2.6, k % 2 ? '#3c9458' : '#2c7848', true, 'leaves');
-          }
-        }), 'foot', 0.4);
-      };
-      palm(-10.5, 1.2);
-      palm(-6.4, 0.9);
-      palm(7.4, 1.1);
-      palm(11.9, 1.3);
-      for (const x of [-12.9, -8.2, 5.2, 9.7, 14.2]) {
-        b.shine(() => b.disc(x, -1.46, 0.1, '#ffe090', 0.13, 0, 'flat'), 'fire');
-        b.glow(x, -1.44, 1.7, '255,190,100', 0.9);
-      }
-    },
-  },
+  carpet: MINARETS,
 };

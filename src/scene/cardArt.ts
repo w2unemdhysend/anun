@@ -406,6 +406,15 @@ export function drawBack(c: Ctx, back: BackId): void {
   c.restore();
 }
 
+/** A picture a player brought, printed like every other back: a pale rim, and the picture cut to fit inside it. */
+export function drawCover(c: Ctx, image: CanvasImageSource & { width: number; height: number }): void {
+  c.save();
+  plate(c, BACK_RIM, '#1c0d11');
+  const k = Math.max(DW / image.width, DH / image.height);
+  c.drawImage(image, (DW - image.width * k) / 2, (DH - image.height * k) / 2, image.width * k, image.height * k);
+  c.restore();
+}
+
 /* ------------------------------------------------------------ outputs */
 
 /** Paints a few cards at a time. Between them the page gets to breathe, so a repaint in the middle of a match never freezes it. */

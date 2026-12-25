@@ -73,6 +73,7 @@ export const anun: GameModule<GameState, Action, GameEvent, PlayerView, Rules> =
       push: (m) => director.push(m),
       deeds: (m) => reader.read(m),
       seatPx: (seat) => director.seatPx(seat),
+      room: (seat, lying) => arena.room(director.rel(seat), lying),
       key: hand.key,
       dispose: () => {
         for (const off of lazyMode) off();

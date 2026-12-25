@@ -106,8 +106,7 @@ em {
   pointer-events: none;
   padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
 }
-#fx,
-#spam {
+#fx {
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -115,9 +114,6 @@ em {
 }
 #fx {
   z-index: 20;
-}
-#spam {
-  z-index: 25;
 }
 
 /* ------------------------------------------------------------ plates and buttons */
@@ -223,7 +219,7 @@ em {
   clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
 }
 
-/* Marks in the corner of a plate: the A of the automatic theme, the count of a sticker burst. Inside the edge, never cut by it. */
+/* Marks in the corner of a plate: the A of the automatic theme, the seconds until the next sticker. Inside the edge, never cut by it. */
 .btn > .tag {
   position: absolute;
   right: 3px;
@@ -248,6 +244,37 @@ em {
 .btn.on > .tag {
   color: var(--paper);
   background: var(--ink);
+}
+/* Pressed too early: the number answers. */
+.btn > .tag b {
+  font: inherit;
+  animation: tag-answer 0.32s var(--pop);
+}
+@keyframes tag-answer {
+  40% {
+    transform: scale(1.5);
+  }
+}
+.sticker-button {
+  position: relative;
+  display: flex;
+}
+.refill {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 1px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--yellow);
+  transform-origin: 0 50%;
+  animation: refill 5s linear both;
+  pointer-events: none;
+}
+@keyframes refill {
+  from {
+    transform: scaleX(0);
+  }
 }
 .theme-button {
   position: relative;
@@ -601,6 +628,13 @@ em {
   color: #fff;
   font-size: 12px;
 }
+/* The open one grows out of the board, and a bright edge says so even where both are dark. */
+.lobby > .tabs button.on {
+  box-shadow: inset 0 4px var(--yellow);
+}
+.lobby > .tabs button.on .icon {
+  color: var(--accent-gold, var(--yellow));
+}
 .lobby > .tabs {
   grid-area: board;
   align-self: start;
@@ -670,6 +704,12 @@ em {
   height: 44px;
   margin: 1px 1px 0 4px;
   flex: none;
+}
+/* A frame reaches past the portrait on every side, and the name must not lose its first letter to it. */
+.seat-face.dressed {
+  width: 38px;
+  height: 38px;
+  margin: 3px 7px 2px 8px;
 }
 .seat-info {
   flex: 1;
@@ -798,6 +838,11 @@ em {
     width: 36px;
     height: 36px;
     margin-inline: 2px 0;
+  }
+  .seat-face.dressed {
+    width: 32px;
+    height: 32px;
+    margin-inline: 5px 4px;
   }
   .seat-info b {
     font-size: 13px;
@@ -1140,6 +1185,14 @@ em {
   .cart-plate {
     max-width: 88%;
   }
+  /* Two more lines here would cover the very thing the picture is about. */
+  .cart-plate p {
+    display: none;
+  }
+  /* Between the tag, the number of players and the name there is no room left for the shout. */
+  .cover-yell {
+    display: none;
+  }
   .cart-plate h3 {
     font-size: 13px;
   }
@@ -1156,11 +1209,6 @@ em {
   .cart {
     flex: 1 1 0;
     min-width: 0;
-  }
-}
-@container cart (max-width: 175px) {
-  .cart-plate p {
-    display: none;
   }
 }
 @container cart (max-width: 200px) {
@@ -1312,25 +1360,6 @@ em {
 
 /* ------------------------------------------------------------ style picker */
 
-.look {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 370px), 1fr));
-  gap: 20px;
-  color: var(--text-primary);
-}
-.look > :first-child,
-.look > :last-child {
-  grid-column: 1 / -1;
-}
-.look h3 {
-  margin-bottom: 9px;
-  font-size: 16px;
-}
-.look p {
-  margin-top: 7px;
-  font-size: 14px;
-  color: var(--text-muted);
-}
 .look-row {
   display: flex;
   flex-wrap: wrap;
@@ -1478,6 +1507,23 @@ em {
   background: var(--bg-hud);
   clip-path: polygon(0 0, 100% 0, calc(100% - var(--a) * 0.1) 100%, 0 100%);
 }
+.badge-name .fuse {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--yellow);
+  transform-origin: 0 0;
+  animation: fuse linear forwards;
+}
+@keyframes fuse {
+  70% {
+    background: var(--yellow);
+  }
+  to {
+    background: #ff8a6b;
+    transform: scaleX(0);
+  }
+}
 /* A little smaller than its place, so that an ornate frame still ends inside the badge. */
 .badge-head {
   position: absolute;
@@ -1485,6 +1531,15 @@ em {
   bottom: calc(var(--a) * 0.04);
   width: calc(var(--a) * 0.93);
   height: calc(var(--a) * 0.93);
+}
+/* Ears, horns and crowns need room between the portrait and the name. */
+.badge.dressed .badge-head {
+  left: calc(var(--a) * 0.09);
+  width: calc(var(--a) * 0.84);
+  height: calc(var(--a) * 0.84);
+}
+.badge.dressed :is(.badge-name, .badge-count) {
+  translate: 0 calc(var(--a) * -0.06);
 }
 .badge-face {
   position: absolute;
@@ -1572,6 +1627,9 @@ em {
 .badge.rival .badge-head {
   left: calc(50% - var(--a) * 0.465);
 }
+.badge.rival.dressed .badge-head {
+  left: calc(50% - var(--a) * 0.42);
+}
 .badge.rival .badge-count {
   position: relative;
   order: 1;
@@ -1619,36 +1677,6 @@ em {
     transform: scale(1.05);
   }
 }
-.turn-frame {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  fill: none;
-  stroke-width: 8;
-}
-.turn-frame .rail {
-  stroke: var(--paper);
-}
-.turn-frame .fuse {
-  stroke: var(--red);
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: fuse linear forwards;
-}
-@keyframes fuse {
-  0% {
-    stroke-dashoffset: 1;
-    stroke: var(--yellow);
-  }
-  70% {
-    stroke: var(--yellow);
-  }
-  100% {
-    stroke-dashoffset: 0;
-    stroke: var(--red);
-  }
-}
 .badge.away .avatar {
   filter: grayscale(1) brightness(0.6);
 }
@@ -1691,6 +1719,15 @@ em {
   position: relative;
   flex: none;
   --a: min(118px, calc((var(--dock) - 16px) / 1.72), calc((var(--dock-h) - 40px) / 1.34));
+}
+/* A frame reaches past the portrait, and the corner of the screen must not cut it. */
+.badge.self.dressed {
+  --a: min(114px, calc((var(--dock) - 16px) / 1.84), calc((var(--dock-h) - 40px) / 1.46));
+  margin: 0 0 calc(var(--a) * 0.12) calc(var(--a) * 0.12);
+}
+/* The name stays in line with the plate above it. */
+.hud:not(.portrait) .badge.self.dressed .badge-name {
+  left: calc(var(--a) * -0.12);
 }
 .own-turn {
   order: -1;
@@ -1847,11 +1884,29 @@ em {
   display: grid;
   height: var(--shout);
 }
-.shout-box.ready {
-  filter: drop-shadow(0 0 calc(17px * var(--glow)) rgb(255 176 58 / calc(0.9 * var(--glow))));
+/* There only while there is something to call. It comes in over the other keys, which keep their places. */
+.shout-box {
+  transform-origin: 100% 100%;
+  animation: shout-in 0.42s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+@keyframes shout-in {
+  from {
+    transform: translateY(40%) scale(0.2) rotate(9deg);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.shout-box:is(.ready, .late) {
+  filter: drop-shadow(0 0 calc(15px * var(--glow)) rgb(255 176 58 / calc(0.8 * var(--glow))));
 }
 .shout {
   position: relative;
+  display: grid;
+  place-content: center;
+  gap: 3px;
+  overflow: hidden;
   min-width: 0;
   padding: 4px 8px 12px;
   background: linear-gradient(#5b3a38 0 calc(100% - 8px), #33191b 0);
@@ -1860,25 +1915,54 @@ em {
   font: 900 clamp(16px, calc(var(--shout) * 0.35), 27px) / 1 var(--display);
   transition: color 0.15s;
 }
-.shout.said {
-  background: linear-gradient(var(--green) 0 calc(100% - 8px), var(--green-d) 0);
-  color: #fff;
+.shout small {
+  font: 800 clamp(9px, calc(var(--shout) * 0.17), 12px) / 1 var(--body);
 }
-.shout.ready {
+/* Pressed and held down: it lets go together with the card. */
+.shout.armed {
+  padding-block: 9px 7px;
+  background: linear-gradient(var(--green) 0 calc(100% - 3px), var(--green-d) 0);
+  color: #fff;
+  font-size: clamp(14px, calc(var(--shout) * 0.29), 22px);
+  animation: shout-set 0.2s ease-out;
+}
+@keyframes shout-set {
+  from {
+    transform: scale(0.94);
+    filter: brightness(1.5);
+  }
+}
+.shout:is(.ready, .late) {
   background: linear-gradient(100deg, var(--red) 25%, var(--yellow) 25.4% 50%, var(--green) 50.4% 75%, var(--blue) 75.4%);
   color: #fff;
-  animation: shout 0.4s ease-in-out infinite alternate;
+  animation: shout 1.1s ease-in-out infinite;
 }
-.shout.ready span {
+.shout:is(.ready, .late) span {
   -webkit-text-stroke: 7px var(--ink);
   paint-order: stroke fill;
 }
+/* The card is down and nobody has noticed yet. */
+.shout.late {
+  animation-duration: 0.5s;
+}
 @keyframes shout {
-  from {
-    transform: rotate(-1.4deg);
+  50% {
+    transform: scale(1.05);
   }
-  to {
-    transform: scale(1.08) rotate(1.4deg);
+}
+/* A light that runs across it now and then. */
+.shout:is(.ready, .late)::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 -40%;
+  width: 26%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  transform: skewX(-18deg);
+  animation: shout-shine 2.2s ease-in-out infinite;
+}
+@keyframes shout-shine {
+  45%, 100% {
+    left: 130%;
   }
 }
 .shout:active:not(:disabled) {
@@ -1913,6 +1997,13 @@ em {
 .suit-chip.loud {
   border-width: 4px;
   border-radius: 10px;
+}
+/* The ANUN! word stands here for a moment. */
+.pile-hit i, .suit-chip {
+  transition: opacity 0.2s;
+}
+.covered {
+  opacity: 0;
 }
 .danger {
   position: absolute;
@@ -2179,6 +2270,25 @@ em {
   background: var(--bg-sunken);
   border-radius: 10px;
 }
+.tray.resting :is(.pinned, button) img {
+  opacity: 0.38;
+  filter: saturate(0.4);
+}
+.tray.resting button {
+  cursor: default;
+}
+.tray-wait {
+  position: relative;
+  flex: none;
+  margin: 4px 4px 0 0;
+  padding: 4px 2px 7px;
+  font: 700 12.5px/1.2 var(--body, inherit);
+  font-variant-numeric: tabular-nums;
+}
+.tray-wait .refill {
+  left: 0;
+  right: 0;
+}
 .credit {
   align-self: flex-end;
   flex: none;
@@ -2306,6 +2416,7 @@ em {
 }
 .portrait .badge.self {
   --a: 43px;
+  margin: 0;
 }
 .portrait .acts {
   left: 90px;
@@ -2326,6 +2437,10 @@ em {
 }
 .portrait .shout-box {
   flex: 0 0 auto;
+  order: 1;
+}
+.portrait .lazy {
+  order: 2;
 }
 /* Everything in one line: a picture with a small word under it takes the least of it. */
 .portrait .hands {
@@ -2444,7 +2559,7 @@ em {
   gap: var(--gap);
 }
 .short .badge.self {
-  --a: min(60px, calc((var(--dock) - 14px) / 1.72), calc((var(--dock-h) - 64px) / 1.34));
+  --a: min(60px, calc((var(--dock) - 14px) / 1.84), calc((var(--dock-h) - 64px) / 1.46));
 }
 .print.low .round-tag small {
   display: none;
@@ -2581,9 +2696,6 @@ em {
 .panel h3 {
   margin: 20px 0 10px;
   font-size: 16px;
-}
-.panel .look h3 {
-  margin-top: 0;
 }
 .stack {
   display: grid;
@@ -3148,6 +3260,11 @@ input[type='range']::-moz-range-thumb {
   flex: none;
   margin-top: 22px;
 }
+/* The frame takes its room from the portrait, so that it stays off the headline. */
+.score-champ > .framed:not(.f-none) {
+  scale: 0.8;
+  transform-origin: 35% 30%;
+}
 .score-champ .icon {
   position: absolute;
   left: 50%;
@@ -3428,39 +3545,13 @@ input[type='range']::-moz-range-thumb {
   stroke-linejoin: miter;
 }
 
-.sticker-bit {
-  position: absolute;
-  left: 0;
-  top: 0;
-  display: none;
-  will-change: transform;
-}
-.sticker-bit img {
-  width: 100%;
-  height: 100%;
+.fx-note img {
+  display: block;
+  width: 58px;
+  height: 58px;
   object-fit: contain;
-}
-.sticker-combo {
-  position: absolute;
-  opacity: 0;
-  font: 900 34px/1 var(--display);
-  color: var(--yellow-l);
-  -webkit-text-stroke: 9px var(--ink);
-  paint-order: stroke fill;
-}
-.sticker-combo[data-tier='2'] {
-  color: #ff8f3d;
-  font-size: 42px;
-}
-.sticker-combo[data-tier='3'] {
-  color: #ff5145;
-  font-size: 52px;
-}
-.sticker-mini {
-  position: absolute;
-  width: 46px;
-  height: 46px;
-  opacity: 0;
+  /* The white edge of a sticker, and its shadow. */
+  filter: drop-shadow(2px 0 0 #fffdf8) drop-shadow(-2px 0 0 #fffdf8) drop-shadow(0 2px 0 #fffdf8) drop-shadow(0 -2px 0 #fffdf8) drop-shadow(0 4px 5px rgb(10 0 2 / 0.45));
 }
 .fatal {
   position: fixed;
@@ -3947,7 +4038,13 @@ input[type='range']::-moz-range-thumb {
 [data-calm] .acts :is(.catch, .btn.urge) {
   box-shadow: inset 0 0 0 4px var(--paper);
 }
-[data-calm] .shout-box.ready {
+[data-calm] .shout::after {
+  display: none;
+}
+[data-calm] .shout-box {
+  animation: veil 0.2s;
+}
+[data-calm] .shout-box:is(.ready, .late) {
   filter: drop-shadow(3px 0 0 var(--yellow-l)) drop-shadow(-3px 0 0 var(--yellow-l)) drop-shadow(0 3px 0 var(--yellow-l)) drop-shadow(0 -3px 0 var(--yellow-l));
 }
 [data-calm] :is(.veil, .wheel-veil) {

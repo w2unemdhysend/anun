@@ -121,6 +121,20 @@ describe('table layout', () => {
     }
   });
 
+  it.each([[320, 568], [360, 640], [375, 812], [390, 844], [430, 932], [768, 1024]])('is a round table on an upright screen, and all of it is to be seen (%i x %i)', (W, H) => {
+    for (const n of RIVALS) {
+      const l = solve(W, H, n);
+      const xs = l.rail.map((p) => p.x);
+      const ys = l.rail.map((p) => p.y);
+      const [w, h] = [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+      // Seen from a chair a round table is wider than high. Not an egg, not a bowling lane.
+      expect(h / w, `${n} rivals`).toBeLessThan(0.95);
+      expect(h / w, `${n} rivals`).toBeGreaterThan(0.72);
+      expect(Math.min(...xs), `${n} rivals`).toBeGreaterThanOrEqual(-W * 0.03);
+      expect(w, `${n} rivals`).toBeGreaterThan(W * 0.62);
+    }
+  });
+
   it('keeps out of the notch and the home bar', () => {
     const l = solveLayout(new PerspectiveCamera(), 844, 390, 11, { t: 0, r: 47, b: 21, l: 47 });
     for (const s of l.seats) {

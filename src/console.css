@@ -710,9 +710,198 @@ button.plate:active {
   gap: 7px;
   margin-inline: auto 0;
 }
-.look .slots {
-  max-width: 640px;
-  margin-bottom: 14px;
+
+/* ------------------------------------------------------------ MyDesign from elsewhere */
+
+/* One wide plate: the arena with the cards that are on it, and what is behind it. */
+.design-link {
+  display: grid;
+  grid-template-columns: clamp(142px, 36%, 250px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  margin-bottom: 20px;
+  padding: 0 16px 0 0;
+  overflow: hidden;
+  text-align: left;
+  color: var(--text-primary);
+  background: var(--bg-raised);
+  border-radius: 16px;
+  box-shadow: 0 0 0 2px var(--edge-raised), 0 6px 0 var(--edge-raised);
+  transition: transform 0.2s var(--pop), box-shadow 0.2s;
+}
+.design-link:hover,
+.design-link:focus-visible {
+  transform: translateY(-3px);
+  box-shadow: 0 0 0 3px var(--border-selected), 0 9px 0 var(--border-selected);
+}
+.design-link:active {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 3px var(--border-selected), 0 3px 0 var(--border-selected);
+}
+.design-link-art {
+  position: relative;
+  align-self: stretch;
+  display: block;
+  min-height: 118px;
+  overflow: hidden;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%);
+}
+.design-link-art > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.design-link-art > span {
+  position: absolute;
+  inset: 0 14px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  translate: 0 14px;
+}
+.design-link-art .card-thumb {
+  filter: drop-shadow(0 4px 5px rgb(10 0 2 / 0.45));
+  transition: rotate 0.25s var(--pop), translate 0.25s var(--pop);
+}
+.design-link-art .card-thumb:nth-child(1) {
+  rotate: -14deg;
+  margin: 12px -17px 0 0;
+}
+.design-link-art .card-thumb:nth-child(2) {
+  z-index: 1;
+}
+.design-link-art .card-thumb:nth-child(3) {
+  rotate: 14deg;
+  margin: 12px 0 0 -17px;
+}
+.design-link:is(:hover, :focus-visible) .card-thumb:nth-child(1) {
+  rotate: -21deg;
+  translate: -5px -2px;
+}
+.design-link:is(:hover, :focus-visible) .card-thumb:nth-child(2) {
+  translate: 0 -6px;
+}
+.design-link:is(:hover, :focus-visible) .card-thumb:nth-child(3) {
+  rotate: 21deg;
+  translate: 5px -2px;
+}
+/* The same arrow as on every back button, the other way round. */
+.design-link-go {
+  display: grid;
+  scale: -1 1;
+}
+.design-link-text {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+}
+.design-link-text b {
+  font: 900 clamp(20px, 2.1vw, 27px)/1 var(--display);
+}
+.design-link-text span {
+  font: 700 15px/1.2 var(--display);
+  color: var(--accent-info, var(--text-primary));
+}
+.design-link-text small {
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--text-muted);
+}
+
+/* The tab in the lobby: the sheet of the studio, and the lit table where the rest of the board would be. */
+.mydesign {
+  height: 100%;
+  min-height: 0;
+}
+/* The table is what this is about: nothing lies over it, and the short bar of designs would only repeat what is above. */
+.lobby:has(.mydesign.roomy) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--wall-mid) 82%, transparent), transparent 62%), linear-gradient(transparent 82%, color-mix(in srgb, var(--wall-mid) 80%, transparent));
+}
+.lobby[data-tab='look'] .foot-design {
+  display: none;
+}
+.board.styled {
+  overflow: hidden auto;
+}
+.board.styled:has(.roomy) {
+  padding: 0;
+  overflow: hidden;
+  background: none;
+}
+.mydesign.roomy {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / clamp(350px, 47%, 640px) minmax(0, 1fr);
+  grid-template-areas: 'sheet table' 'sheet acts';
+}
+.mydesign .sheet {
+  padding: 12px 0 0;
+  box-shadow: 6px 0 0 var(--edge-panel);
+}
+.mydesign .table-window {
+  grid-area: table;
+  margin-left: 6px;
+}
+.design-short {
+  display: grid;
+  gap: 12px;
+  max-width: 720px;
+  margin-inline: auto;
+}
+.design-short .design-link {
+  margin-bottom: 6px;
+}
+.design-short h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+/* ------------------------------------------------------------ a card back of one's own */
+
+/* The same rim and corners as on the table. */
+.card-thumb.made {
+  object-fit: cover;
+  background: #e9dac0;
+  border: calc(0.045 * var(--w)) solid #e9dac0;
+  border-radius: calc(0.095 * var(--w));
+}
+.own-drop {
+  height: 100%;
+  min-height: 148px;
+  width: 100%;
+  padding: 10px 8px;
+}
+.own-drop b {
+  font-size: 13px;
+}
+.own-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.own-acts .btn,
+.own-swap {
+  min-height: 46px;
+}
+.own-swap {
+  grid-auto-flow: column;
+  gap: 8px;
+  padding: 0 16px;
+  border-width: 2px;
+}
+.seat-back .card-thumb + .card-thumb {
+  position: absolute;
+  inset: 0 auto auto 0;
+  rotate: 9deg;
+  translate: 5px 3px;
+}
+.seat-back .card-thumb:first-child {
+  rotate: -9deg;
+  translate: -5px 0;
 }
 
 /* ------------------------------------------------------------ the studio */
@@ -731,7 +920,8 @@ button.plate:active {
   pointer-events: auto;
 }
 /* The screen it was opened from waits behind the table. */
-main:has(~ .studio) {
+main:has(~ .studio),
+.hud:has(~ .studio) {
   visibility: hidden;
 }
 .studio:focus-visible {
@@ -1984,4 +2174,18 @@ main:has(~ .studio) {
   to {
     transform: translate3d(0, 106vh, 0);
   }
+}
+
+/* The match is waiting for this player: the way back to the table asks for attention, calmly. */
+.studio-acts .btn.called {
+  animation: called 0.9s ease-in-out infinite alternate;
+}
+@keyframes called {
+  to {
+    filter: brightness(1.22);
+    transform: translateY(-3px);
+  }
+}
+:is([data-calm], [data-tier='lite'], [data-tier='low']) .studio-acts .btn.called {
+  animation: none;
 }

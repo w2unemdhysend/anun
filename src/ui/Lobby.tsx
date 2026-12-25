@@ -8,10 +8,11 @@ import { Logo } from './art';
 import { Btn, LangSwitch, NetSign, SoundButton, ThemeButton } from './bits';
 import { Icon } from './icons';
 import { InviteButton } from './Invite';
-import { LookPanel, SlotBar } from './Look';
+import { SlotBar } from './Look';
 import { ProfileCard } from './Profile';
 import { LEVELS, SeatTile } from './SeatTile';
 import { Shelf } from './Shelf';
+import { DesignBoard } from './Studio';
 
 /** How many opponents a game on this device has and how well they all play. */
 const Rivals = ({ seats, max, teams }: { seats: readonly LobbySeat[]; max: number; teams?: { title: string; text: string } | undefined }) => {
@@ -143,8 +144,8 @@ export const Lobby = () => {
         )}
       </section>
 
-      <section class="board">
-        {tab === 'look' ? <LookPanel /> : <game.RuleCards rules={room.rules} locked={!hosting} set={setRules} />}
+      <section class={`board ${tab === 'look' ? 'styled' : ''}`}>
+        {tab === 'look' ? <DesignBoard /> : <game.RuleCards rules={room.rules} locked={!hosting} set={setRules} />}
       </section>
 
       <footer class="lobby-foot">

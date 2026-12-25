@@ -117,10 +117,15 @@ const BLOCKS = `
   int lifeOf(ivec2 i) { return int(mod(texelFetch(uRelief, i, 0).a * 255.0 + 0.5, 16.0)); }
   /** The pixel of the picture that is seen at a place of the wall: what is alive is not always where it was painted. */
   ivec2 wrap(vec2 c) {
+    #ifdef SLIDE
+    // A picture that goes by: where it ends it begins again.
+    ivec2 i = ivec2(mod(c.x, uSize.x), clamp(c.y, 0.0, uSize.y - 1.0));
+    #else
     // Water moves whole rows of pixels; a wall longer than its picture goes on with the mirror image.
     float x = c.x + floor(sin(c.y * 0.21 + uT * 0.9) * 1.5 * uSwell + 0.5);
     x = mod(x, 2.0 * uSize.x);
     ivec2 i = ivec2(x < uSize.x ? x : 2.0 * uSize.x - 1.0 - x, clamp(c.y, 0.0, uSize.y - 1.0));
+    #endif
     int kind = lifeOf(i);
     if (kind == 0) return i;
     vec4 l = texelFetch(uLife, i, 0);
@@ -184,6 +189,8 @@ type Shape = (paint: ShaderMaterial) => BufferGeometry;
 
 export class Scenery {
   private shapes: Shape[] = [];
+  /** Pictures that go by: how far each has come, in pixels. */
+  private slides: { at: { value: number }; pace: number; w: number }[] = [];
   readonly group = new Group();
   private readonly clock = { value: 0 };
   /** When something last happened, where along the wall, and how big it was. */
@@ -293,6 +300,12 @@ export class Scenery {
     return map;
   }
 
+  private passing(w: number, pace?: number): { value: number } {
+    const at = { value: 0 };
+    if (pace) this.slides.push({ at, pace, w });
+    return at;
+  }
+
   private wall(oval: Oval, paint: ShaderMaterial): BufferGeometry {
     const far = stretchOf(oval);
     paint.uniforms.uEnd!.value = far / WIDE;
@@ -322,8 +335,8 @@ export class Scenery {
   private wallPaint(b: Picture, feel: Place['feel'], layer: number, level: number): ShaderMaterial {
     return new ShaderMaterial({
       side: DoubleSide,
-      transparent: layer > 0,
-      depthWrite: layer === 0,
+      transparent: layer > 0 || !!feel.slide,
+      depthWrite: layer === 0 && !feel.slide,
       uniforms: {
         uMap: { value: this.picture(b.px, b.w, b.h) },
         uRelief: { value: this.picture(b.body, b.w, b.h, true) },
@@ -333,6 +346,7 @@ export class Scenery {
         uTop: { value: Math.min(TALL, b.top + 0.1) },
         uHand: this.hand,
         uSwell: { value: (feel.swell ?? 0) * (1 - layer * 0.3) },
+        uSlide: this.passing(b.w, feel.slide?.[layer]),
         uHaze: { value: (feel.air ?? 0.1) * (1 - layer * 0.5) },
         uEnd: { value: 1 },
         uT: this.clock,
@@ -345,7 +359,7 @@ export class Scenery {
         uBand: { value: feel.ribbon ?? [0, 0] },
         ...light,
       },
-      defines: { GRID: GRID.toFixed(1), STEPS: level > 1 ? 22 : 14, RAYS: level > 1 ? 4 : 2 },
+      defines: { GRID: GRID.toFixed(1), STEPS: level > 1 ? 22 : 14, RAYS: level > 1 ? 4 : 2, ...(feel.slide && { SLIDE: 1 }) },
       vertexShader: `attribute vec3 aRight; varying vec2 vUv; varying vec3 vEye, vTable; varying vec4 vClip;
         void main() {
           vUv = uv;
@@ -358,7 +372,7 @@ export class Scenery {
           // In z: how much wider than high the picture is.
           vClip = vec4(gl_Position.xy, projectionMatrix[1][1] / projectionMatrix[0][0], gl_Position.w);
         }`,
-      fragmentShader: `varying vec2 vUv; varying vec3 vEye, vTable; varying vec4 vClip; uniform sampler2D uMap, uRelief, uLife; uniform vec4 uWheels[${WHEELS}]; uniform vec2 uSize, uBand, uHand; uniform vec3 uCheer, uFog, uAir, uTone; uniform float uSwell, uHaze, uEnd, uT, uTurn, uGlowK, uHdr, uCalm, uBeams, uTop, uIn;
+      fragmentShader: `varying vec2 vUv; varying vec3 vEye, vTable; varying vec4 vClip; uniform sampler2D uMap, uRelief, uLife; uniform vec4 uWheels[${WHEELS}]; uniform vec2 uSize, uBand, uHand; uniform vec3 uCheer, uFog, uAir, uTone; uniform float uSwell, uSlide, uHaze, uEnd, uT, uTurn, uGlowK, uHdr, uCalm, uBeams, uTop, uIn;
         ${STEPPED} ${JOY} ${ALIVE} ${BLOCKS}
         float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 
@@ -370,12 +384,16 @@ export class Scenery {
           vec4 t = texelFetch(uMap, i, 0), body = texelFetch(uRelief, i, 0);
           float lamp = step(0.9, t.a), front = face.z;
           vec3 n = mix(face, normalize(vec3(body.rg * 2.0 - 1.0, 0.0) + vec3(0.0, 0.0, 1.0) * sqrt(max(1.0 - dot(body.rg * 2.0 - 1.0, body.rg * 2.0 - 1.0), 0.05))), front);
-          vec2 at = vec2(((cell.x + 0.5) / uSize.x - 0.5) * ${WIDE.toFixed(1)}, ${LOW.toFixed(1)} + (cell.y + 0.5) / uSize.y * ${(HIGH - LOW).toFixed(1)});
+          vec2 at = vec2(((cell.x + 0.5 - uSlide) / uSize.x - 0.5) * ${WIDE.toFixed(1)}, ${LOW.toFixed(1)} + (cell.y + 0.5) / uSize.y * ${(HIGH - LOW).toFixed(1)});
           float away = abs(at.x - uCheer.y), since = uT - uCheer.x;
           float joy = min(joyOf(since, away, uCheer.z), 1.0) * (1.0 - uCalm);
           // The sides of a block: light falls on its top, not on its flanks. What lies deeper is darker.
           vec3 c = t.rgb * (front > 0.5 ? 0.84 + 0.2 * high / uTop : face.y > 0.0 ? 1.28 : 0.6);
 
+          #ifdef SLIDE
+          // From here on it is the picture that counts, not the wall it goes by on.
+          cell = vec2(i);
+          #endif
           // The table throws the colour in play at everything that faces it.
           vec3 l = normalize(vTable);
           float lit = max(dot(n, l), 0.0);
@@ -406,7 +424,11 @@ export class Scenery {
         void main() {
           off = (uHand - vClip.xy / vClip.w) * vec2(vClip.z, 1.0) / 0.5;
           vec3 eye = normalize(vEye);
-          vec2 p = vUv * uSize, slope = clamp(eye.xy / max(eye.z, 0.18), -2.5, 2.5);
+          vec2 p = vUv * uSize + vec2(uSlide, 0.0), slope = clamp(eye.xy / max(eye.z, 0.18), -2.5, 2.5);
+          #ifdef SLIDE
+          // Behind this picture is the open sky, so every ray has to reach its ground: seen from the side it stands out less.
+          slope *= min(1.0, float(STEPS - 2) / max((abs(slope.x) + abs(slope.y)) * uTop, 1.0));
+          #endif
           vec2 dx = dFdx(p), dy = dFdy(p);
           vec4 sum = vec4(0.0);
           for (int i = 0; i < RAYS; i++) {
@@ -415,7 +437,7 @@ export class Scenery {
             vec2 cell; vec3 face; float high;
             if (meet(p + o.x * dx + o.y * dy + slope * uTop, -slope, cell, face, high)) sum += vec4(block(cell, face, high, eye), 1.0);
             // Its shadow falls on whatever is behind it.
-            ${layer ? 'else sum.a += texelFetch(uMap, wrap(floor(p + o.x * dx + o.y * dy + vec2(-4.0, 5.0))), 0).a > 0.1 ? 0.42 : 0.0;' : ''}
+            ${layer && !feel.slide ? 'else sum.a += texelFetch(uMap, wrap(floor(p + o.x * dx + o.y * dy + vec2(-4.0, 5.0))), 0).a > 0.1 ? 0.42 : 0.0;' : ''}
           }
           sum /= float(RAYS);
           if (sum.a < 0.01) discard;
@@ -423,7 +445,13 @@ export class Scenery {
           // It comes out of the dark at the floor, overhead and at both ends.
           float seen = smoothstep(0.0, 0.16, vUv.y) * smoothstep(1.0, 0.76, vUv.y) * smoothstep(uEnd, uEnd - 0.16, abs(vUv.x - 0.5)) * uIn;
           c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), 0.18 * uCalm) * (1.0 - 0.2 * uCalm);
-          ${layer ? 'gl_FragColor = vec4(mix(uFog * min(dot(sum.rgb, vec3(99.0)), 1.0), c, 0.25 + 0.75 * seen), sum.a * smoothstep(0.0, 0.3, seen));' : 'gl_FragColor = vec4(mix(uFog, c, seen), 1.0);'}
+          ${feel.slide ? `// Its foot falls apart into single pixels, and the clouds below go on from there.
+          // Beside the table the wall would be seen almost along its face: by then it is gone in the same way.
+          float left = smoothstep(0.03, 0.17, vUv.y) * smoothstep(uEnd - 0.14, uEnd - 0.22, abs(vUv.x - 0.5));
+          if (bayer(floor(p)) >= left) discard;
+          // The last pixels are hardly brighter than the night, so none of them sparkles alone.
+          c = mix(vec3(0.07, 0.035, 0.2), c, smoothstep(0.0, 0.85, left));
+          gl_FragColor = vec4(c * (0.8 + 0.2 * uGlowK), sum.a * uIn);` : layer ? 'gl_FragColor = vec4(mix(uFog * min(dot(sum.rgb, vec3(99.0)), 1.0), c, 0.25 + 0.75 * seen), sum.a * smoothstep(0.0, 0.3, seen));' : 'gl_FragColor = vec4(mix(uFog, c, seen), 1.0);'}
           #include <colorspace_fragment>
         }`,
     });
@@ -454,7 +482,7 @@ export class Scenery {
     return g;
   }
 
-  private folkPaint({ folk: { px, body, kinds } }: Place): ShaderMaterial {
+  private folkPaint({ folk: { px, body, kinds }, feel }: Place): ShaderMaterial {
     const [w, h] = [CELL * FRAMES, CELL * kinds];
     return new ShaderMaterial({
       side: DoubleSide,
@@ -533,6 +561,7 @@ export class Scenery {
           vec3 c = t.rgb * (0.42 + uAir * 0.34 * max(n.y + 0.55, 0.0) + uTone * steps(lit * lit * (0.2 + 0.62 * vJoy), cell, 6.0) + vec3(1.0, 0.83, 0.62) * steps(max(dot(n, hand), 0.0) * near * near * 0.8, cell, 6.0)) * (0.62 + 0.38 * smoothstep(0.1, 0.7, vP.y));
           c += (uTone * 0.6 + uAir * 0.4) * steps(pow(max(dot(n, normalize(l + eye)), 0.0), mix(6.0, 34.0, body.a)) * body.a, cell, 5.0) * 0.4;
           c += edge * (uAir * 0.26 + uTone * 0.12) * (0.4 + 0.6 * vJoy) * (0.4 + 0.6 * uGlowK);
+          ${feel.slide ? '// Out in the open the moon shows their colours, and draws its line along everything that looks up.\n          c = max(c, t.rgb * (0.66 + 0.3 * lit)); c = mix(c, vec3(0.62, 0.6, 0.86), edge * 0.62);' : ''}
           c = mix(c, t.rgb * (0.7 + 0.4 * uHdr * uGlowK), lamp);
           c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), 0.18 * uCalm) * (1.0 - 0.2 * uCalm);
           gl_FragColor = vec4(c * own / all, all * uIn);
@@ -581,7 +610,9 @@ export class Scenery {
     this.hand.value.set(x, y);
     if (this.group.children.length) this.risen.value = Math.min(1, this.risen.value + dt * 1.6);
     this.tone.value.lerp(tone, 1 - Math.exp(-dt * 3));
-    this.clock.value += dt * (1 - 0.5 * light.uCalm.value);
+    const go = dt * (1 - 0.5 * light.uCalm.value);
+    this.clock.value += go;
+    for (const { at, pace, w } of this.slides) at.value = (at.value + go * pace * GRID) % w;
   }
 
   dispose(): void {
@@ -595,6 +626,7 @@ export class Scenery {
       this.group.remove(m);
     }
     this.shapes = [];
+    this.slides = [];
     this.group.removeFromParent();
     this.people = [];
     this.poked = null;

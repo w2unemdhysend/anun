@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { plan } from '../../../app/perf';
 import { t } from '../../../app/settings';
 import { layout, lobby, pictures } from '../../../app/state';
 import { headOf } from '../../../scene/layout';
@@ -8,8 +9,8 @@ import { Btn } from '../../../ui/bits';
 import { Frame } from '../../../ui/frames';
 import { Icon } from '../../../ui/icons';
 import { canStack, colorOf, mustPlayDrawn, type Color } from '../engine';
-import { callAnun, canCall, catchable, catchThem, challenge, chooseColor, chooseTarget, draw, isMyTurn, keep, playable, tryPlay } from '../play';
-import { clock, hud, pileAt, prompt, signAbove, tx } from '../state';
+import { callAnun, calling, catchable, catchThem, challenge, chooseColor, chooseTarget, draw, isMyTurn, keep, playable, tryPlay } from '../play';
+import { clock, hud, pileAt, prompt, tx, wordAbove } from '../state';
 import { LazyKeys, LazyPill } from './Lazy';
 import { Intro, Note } from './Rules';
 
@@ -28,18 +29,11 @@ export const SuitMark = ({ c, size = 20 }: { c: number; size?: number }) => (
   </svg>
 );
 
-/** Frame around an avatar that drains as the turn runs out. CSS does the counting. */
-const TurnFrame = () => {
+/** The colour behind the name drains as the turn runs out. CSS does the counting. The portrait and its frame stay free. */
+const Fuse = () => {
   const c = clock.value;
-  const left = c ? c.end - performance.now() : 0;
-  return (
-    <svg class="turn-frame" viewBox="0 0 100 100" aria-hidden="true">
-      <path class="rail" d="M50 3H97V85L85 97H3V15L15 3z" />
-      {c && c.total > 0 && (
-        <path key={c.end} class="fuse" pathLength={1} d="M50 3H97V85L85 97H3V15L15 3z" style={{ animationDuration: `${c.total}ms`, animationDelay: `${Math.min(0, left - c.total)}ms` }} />
-      )}
-    </svg>
-  );
+  if (!c || c.total <= 0) return null;
+  return <i key={c.end} class="fuse" style={{ animationDuration: `${c.total}ms`, animationDelay: `${Math.min(0, c.end - performance.now() - c.total)}ms` }} />;
 };
 
 const Badge = ({ seat, self }: { seat: number; self?: boolean }) => {
@@ -62,12 +56,15 @@ const Badge = ({ seat, self }: { seat: number; self?: boolean }) => {
   return (
     <Tag
       type={Tag === 'button' ? 'button' : undefined}
-      class={`badge ${self ? 'self' : 'rival'} ${active ? 'active' : ''} ${aiming ? 'aim' : ''} ${exposed ? 'exposed' : ''} ${s.online ? '' : 'away'}`}
+      class={`badge ${self ? 'self' : 'rival'} ${s.frame === 'none' ? '' : 'dressed'} ${active ? 'active' : ''} ${aiming ? 'aim' : ''} ${exposed ? 'exposed' : ''} ${s.online ? '' : 'away'}`}
       style={spot ? { left: px(spot.badge.x), top: px(spot.badge.y), width: px(spot.badge.w), height: px(spot.badge.h), '--a': px(l.avatar), '--head': px(headOf(spot.badge, l.avatar).h) } : undefined}
       aria-label={`${s.name}, ${t.value.common.cards(n)}${s.online ? '' : `, ${tr.waiting}`}${auto ? `, ${tx.value.lazy.mode}` : ''}`}
       onClick={aiming ? () => chooseTarget(seat) : exposed ? () => catchThem(seat) : undefined}
     >
-      <span class="badge-name">{s.name}</span>
+      <span class="badge-name">
+        {active && <Fuse />}
+        {s.name}
+      </span>
       <span class={`badge-head f-${s.frame} ${self || active ? '' : 'still'}`}>
         <span class="badge-face">
           <Avatar avatar={s.avatar} picture={pictures.value[s.id]} />
@@ -81,7 +78,6 @@ const Badge = ({ seat, self }: { seat: number; self?: boolean }) => {
           {auto && <i class="badge-auto">{tx.value.lazy.tag}</i>}
         </span>
         <Frame id={s.frame} />
-        {active && <TurnFrame />}
       </span>
       {/* The first card of a deal is no alarm. */}
       <span class={`badge-count ${n === 1 && h.turn >= 0 ? 'one' : n > 9 ? 'many' : ''}`}>
@@ -252,7 +248,7 @@ export const Hud = () => {
   const over = v.phase === 'roundEnd' || v.phase === 'matchEnd';
   const mine = isMyTurn();
   const stuck = mine && v.phase === 'play' && v.stack === 0 && !v.hand.some(playable);
-  const call = canCall(v) && h.settled;
+  const call = calling();
   const target = h.settled ? catchable(v) : -1;
   const p = pileAt.value;
   const suit = SUITS[h.color]!;
@@ -271,14 +267,15 @@ export const Hud = () => {
       {/* Pile, active colour, danger counter: anchored to the 3D table. */}
       <button type="button" class="pile-hit" style={{ left: px(p.x), top: px(p.y), width: px(l.ppu * 1.15), height: px(l.ppu * 1.1) }} disabled={!mine || v.phase !== 'play'} onClick={draw} aria-label={`${tr.draw}. ${tr.pile(h.pile)}`}>
         {/* Without a deck there is nothing to count. A tap on the middle still draws a card. */}
-        {l.deck && <i>{h.pile}</i>}
+        {l.deck && <i class={wordAbove.value ? 'covered' : ''}>{h.pile}</i>}
       </button>
       {!over && h.turn >= 0 && v.phase !== 'openingColor' && (
-        <span key={h.color} class={`suit-chip ${wildTop ? 'loud' : ''}`} style={{ left: px(l.centre.x), top: px(l.centre.y + l.ppu * 0.72), width: px(chip), height: px(chip), background: suit.base, color: '#fffaf0', '--deep': suit.deep }} aria-label={tx.value.colors[h.color]}>
+        <span key={h.color} class={`suit-chip ${wildTop ? 'loud' : ''} ${wordAbove.value ? 'covered' : ''}`} style={{ left: px(l.centre.x), top: px(l.centre.y + l.ppu * 0.72), width: px(chip), height: px(chip), background: suit.base, color: '#fffaf0', '--deep': suit.deep }} aria-label={tx.value.colors[h.color]}>
           <SuitMark c={h.color} size={chip * 0.54} />
         </span>
       )}
-      {h.stack > 0 && !signAbove.value && (
+      {/* On every other preset the sum stands by the pile as a thing of its own. */}
+      {h.stack > 0 && plan.value.detail === 0 && !wordAbove.value && (
         <span key={h.stack} class="danger" style={{ left: px(Math.min(l.centre.x + l.ppu * 0.72, l.zone.x + l.zone.w - alarmHalf)), top: px(l.centre.y - l.ppu * 0.5), fontSize: px(alarm) }}>
           +{h.stack}
         </span>
@@ -295,6 +292,15 @@ export const Hud = () => {
             {tr.catch}
           </Btn>
         )}
+        {/* Over the other keys: they stay where they are when it comes and goes. */}
+        {call !== 'none' && (
+          <div class={`shout-box ${call}`}>
+            <button type="button" class={`shout ${call}`} disabled={!h.settled || call === 'armed'} onClick={callAnun}>
+              <span>{tr.anun}</span>
+              {call === 'armed' && <small>{tr.armed}</small>}
+            </button>
+          </div>
+        )}
         <div class="hands">
           {mine && v.phase === 'play' && v.stack === 0 && (
             <Btn tone={stuck ? 'green' : 'paper'} cls={`take ${stuck ? 'urge' : ''}`} icon="draw" label={tr.draw} onClick={draw}>
@@ -303,13 +309,6 @@ export const Hud = () => {
           )}
           {!over && <LazyKeys />}
         </div>
-        {!over && (
-          <div class={`shout-box ${call ? 'ready' : ''}`}>
-            <button type="button" class={`shout ${call ? 'ready' : ''} ${v.called[v.me] && v.hand.length <= 2 ? 'said' : ''}`} disabled={!call} onClick={callAnun}>
-              <span>{tr.anun}</span>
-            </button>
-          </div>
-        )}
       </div>
 
       {prompt.value?.kind === 'color' && <Wheel title={tr.pickColor} onPick={chooseColor} onCancel={() => (prompt.value = null)} />}

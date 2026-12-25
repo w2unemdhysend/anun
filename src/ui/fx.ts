@@ -101,6 +101,22 @@ export function stamp(kind: 'skip' | 'caught', at: Point, size = 118): void {
   ], 800);
 }
 
+/** A small sticker next to a portrait, for a moment. */
+export function note(url: string, at: Point): void {
+  const pose = (turn: number, scale: number): string => `${C} translateY(-46px) rotate(${turn}deg) scale(${scale})`;
+  const k = calm.value ? 0.35 : 1;
+  // A portrait at the edge of a phone: the sticker stays whole.
+  const x = Math.max(38, Math.min(innerWidth - 38, at.x));
+  spawn('fx-note', `<img src="${escape(url)}" alt="">`, { x, y: at.y }, [
+    { transform: pose(-16 * k, 0.4), opacity: 0 },
+    { transform: pose(9 * k, 1.04), opacity: 1, offset: 0.1 },
+    { transform: pose(-6 * k, 1), opacity: 1, offset: 0.22 },
+    { transform: pose(3 * k, 1), opacity: 1, offset: 0.36 },
+    { transform: pose(-2 * k, 1), opacity: 1, offset: 0.84 },
+    { transform: `${pose(-22 * k, 0.7)} translateY(-14px)`, opacity: 0 },
+  ], 3200, 'ease-in-out');
+}
+
 export function floatText(text: string, at: Point, color: string, big = false): void {
   spawn(
     `fx-float${big ? ' big' : ''}`,

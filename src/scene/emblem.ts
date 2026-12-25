@@ -6,7 +6,8 @@ import { MIRROR_LAYER } from './surface';
 /**
  * The sign of a special card as a solid thing. It rises out of the card that was played, and what is meant for somebody
  * flies over to them: a glance is enough to see what happened and to whom. Every shape is cut here, built when it is first
- * needed and used again. Nothing ever waits for a sign; it only fills the time the cards take anyway.
+ * needed and used again. Nothing ever waits for a sign; it only fills the time the cards take anyway. Where there are
+ * signs, nothing flat says the same thing over them.
  */
 export type Token = 'skip' | 'reverse' | `+${number}`;
 
@@ -16,6 +17,13 @@ const RISE = 0.34;
 const READ = 0.24;
 const STAY = 1.15;
 const LEAVE = 0.22;
+/** A sum that is still due steps aside after a moment: how long that takes, where to, and how much smaller it is there. */
+const ASIDE = { after: 0.85, dur: 0.5, size: 0.66 };
+/** To the right of the pile, or in front of it where the rivals' cards leave no room there. */
+const BESIDE = new Vector3(1.12, -0.4, -0.5);
+const BEFORE = new Vector3(-0.35, -0.95, 1.95);
+/** How long a sign stands with the player it has reached. */
+const LINGER = 0.6;
 /** Height over the card and the widest it may get, in card widths: inside the turn ring. */
 const LIFT = 1.2;
 const WIDEST = 1.95;
@@ -120,6 +128,11 @@ interface Piece {
   at: Vector3;
   size: number;
   flight: Flight | null;
+  /** It stands there until somebody takes it away. */
+  stays: boolean;
+  /** From 0 over the card to 1 beside it. */
+  aside: number;
+  away: Vector3;
   wheel: { color: number; dur: number } | null;
   face: MeshStandardMaterial;
   side: MeshStandardMaterial;
@@ -150,9 +163,18 @@ export class Emblem {
   private paper: MeshStandardMaterial | null = null;
   private readonly hue = new Color();
 
-  /** Something stands over the pile right now. What is flying to somebody has left it. */
-  get above(): boolean {
-    return this.pieces.some((p) => p.token !== null && !(p.flight && p.flight.t >= 0));
+  /** This sum stands by the pile and will not leave by itself. */
+  holds(token: Token): boolean {
+    return this.pieces.some((p) => p.token === token && p.stays && !p.flight);
+  }
+
+  /** Nothing is due any more: the sum leaves, unless it is sent to somebody right now. */
+  release(): void {
+    for (const p of this.pieces) {
+      if (!p.stays || p.flight) continue;
+      p.stays = false;
+      p.t = STAY;
+    }
   }
 
   /** The cheapest preset does without. */
@@ -163,7 +185,7 @@ export class Emblem {
     this.paper = paint(0.16);
     tint(this.paper, '#fffaf0', 1);
     this.pieces = Array.from({ length: 3 }, () => {
-      const p: Piece = { group: new Group(), token: null, t: 0, at: new Vector3(), size: 1, flight: null, wheel: null, face: paint(0.32), side: paint(0.25), quarters: SUITS.map(() => paint(0.32)) };
+      const p: Piece = { group: new Group(), token: null, t: 0, at: new Vector3(), size: 1, flight: null, stays: false, aside: 0, away: BESIDE, wheel: null, face: paint(0.32), side: paint(0.25), quarters: SUITS.map(() => paint(0.32)) };
       p.group.visible = false;
       this.group.add(p.group);
       return p;
@@ -199,16 +221,18 @@ export class Emblem {
     if (!pieces.length) return null;
     const p = pieces.find((x) => x.token && !x.flight) ?? pieces.find((x) => !x.token) ?? pieces[0]!;
     p.group.clear();
-    Object.assign(p, { token, t: 0, size: SIZE, flight: null, wheel: null });
+    Object.assign(p, { token, t: 0, size: SIZE, flight: null, stays: false, aside: 0, wheel: null });
     p.at.copy(at);
     p.group.visible = false;
     return p;
   }
 
   /** It rises out of the card at `at`, in the colour of a suit. */
-  show(token: Token, at: Vector3, suit: number): boolean {
+  show(token: Token, at: Vector3, suit: number, stays = false, narrow = false): boolean {
     const p = this.take(token, at);
     if (!p) return false;
+    p.stays = stays;
+    p.away = narrow ? BEFORE : BESIDE;
     const tone = SUITS[suit] ?? SUITS[0]!;
     tint(p.face, tone.base);
     tint(p.side, tone.deep);
@@ -279,6 +303,12 @@ export class Emblem {
       let size = p.size * (calm > 0.5 ? up : pop(p.t / RISE));
       g.position.copy(p.at);
       g.position.y += LIFT * up + Math.sin(p.t * 5) * 0.025 * lively;
+      if (p.stays && !p.flight) p.aside = clamp((p.t - ASIDE.after) / ASIDE.dur);
+      if (p.aside) {
+        const k = p.aside * p.aside * (3 - 2 * p.aside);
+        g.position.addScaledVector(p.away, k);
+        size *= 1 - (1 - ASIDE.size) * k;
+      }
       if (p.wheel) {
         const v = p.t / p.wheel.dur;
         if (v >= 1) {
@@ -300,17 +330,23 @@ export class Emblem {
         const f = p.flight;
         f.from ??= g.position.clone();
         f.start ||= size;
-        const u = f.t / f.dur;
-        if (u >= 1) {
+        const over = f.t - f.dur;
+        if (over >= LINGER + LEAVE) {
           this.drop(p);
           continue;
         }
+        const u = Math.min(1, f.t / f.dur);
         g.position.lerpVectors(f.from, f.to, u ** 1.5);
         g.position.y += 2 * u * (1 - u);
         yaw = Math.PI * 2 * out(u) * lively;
         size = f.start + (f.size - f.start) * out(u);
+        if (over > 0) {
+          // It hits, gives a little, and leaves.
+          size *= (1 + 0.24 * Math.sin(Math.min(1, over / 0.26) * Math.PI) * lively) * (1 - clamp((over - LINGER) / LEAVE) ** 2);
+          yaw = Math.sin(over * 5) * 0.16 * lively;
+        }
       } else {
-        const gone = clamp((p.t - STAY) / LEAVE);
+        const gone = p.stays ? 0 : clamp((p.t - STAY) / LEAVE);
         if (gone >= 1) {
           this.drop(p);
           continue;

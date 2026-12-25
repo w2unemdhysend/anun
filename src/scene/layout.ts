@@ -226,11 +226,12 @@ interface View {
 }
 
 /** `ppu`: pixels per card width at the middle of the table. `midY`: screen height of that point. */
-/** How steeply the camera looks down. */
-const downOf = (portrait: boolean): number => ((portrait ? 56 : 44) * Math.PI) / 180;
+/** How steeply the camera looks down. Upright a little more, but still from a chair and not from the ceiling. */
+const downOf = (portrait: boolean): number => ((portrait ? 52 : 44) * Math.PI) / 180;
 
 function look(W: number, H: number, portrait: boolean, ppu: number, midY: number): View {
-  const fov = portrait ? 44 : 36;
+  // A wide lens on an upright screen would pull the near half of a round table out into an egg.
+  const fov = portrait ? 34 : 36;
   const pitch = downOf(portrait);
   const sin = Math.sin(pitch);
   const cos = Math.cos(pitch);
@@ -396,7 +397,7 @@ export function solveLayout(cam: PerspectiveCamera, W: number, H: number, oppone
   const cap = Math.round(
     phone ? MathUtils.clamp(wide * (crowd ? 0.1 : 0.125), 30, 54) : portrait ? 80 : short ? MathUtils.clamp(H * 0.11, 27, 48) : (opponents <= 3 ? 100 : opponents <= 6 ? 88 : 76) * MathUtils.clamp(unit, 0.72, 1.5),
   );
-  const tilt = portrait ? 0.829 : 0.695;
+  const tilt = Math.sin(downOf(portrait));
   const maxPpu = portrait ? Math.min(wide * 0.155, H * 0.1) : Math.min(H * 0.142, wide * 0.083);
   // On an ultrawide screen the rim follows the table instead of running off to the far corners.
   const reach = Math.min(wide, (floor - top) * 2.3);
@@ -418,13 +419,18 @@ export function solveLayout(cam: PerspectiveCamera, W: number, H: number, oppone
   const least = phone && W < 360 ? 22 : short ? 25 : 29;
   // Faces and cards both have to be read. Once they can be, more of either counts for less.
   const gain = (size: number, good: number): number => Math.log(size / good) * (size < good ? 1 : 0.35);
-  const worth = (size: Size, how: Try, ppu: number, x: number, z: number): number => {
+  const worth = (size: Size, how: Try, ppu: number, x: number, z: number, fill = 0): number => {
     const read = 2.4 * gain(size.avatar, cap * 0.75) + 3 * Math.min(0, Math.log(size.avatar / least)) + 2 * gain(size.held * ppu, cap * 0.55);
     // Rather a round table than a long one: at its sides people really sit at the side.
     const long = short ? 0 : Math.max(0, Math.log(x / z / (crowd ? 1.7 : 1.35)), Math.log(z / x / 1.4));
     // The cards in the middle are what the game is about.
     const piles = 0.7 * Math.log(ppu) + 2.4 * Math.min(0, Math.log(ppu / (maxPpu * (opponents <= 3 ? 0.66 : 0.52))));
-    return read + piles - long * (portrait && opponents > 3 ? 0.25 : 0.8) - how.over * 0.15 - (how.margin < 0 ? 0.5 : 0);
+    return read + piles - fill - long * 0.8 - how.over * 0.15 - (how.margin < 0 ? 0.5 : 0);
+  };
+  /** On an upright screen the table is as wide as the screen if it can be, and never wider: what that costs, 0 when it fits. */
+  const misfit = (ppu: number, x: number): number => {
+    const wider = Math.log((2 * (x + RAIL.wide) * ppu) / (wide * 0.97));
+    return portrait ? (wider > 0 ? 6 : -0.8) * wider : 0;
   };
   const free = [...bars, ...docks, strip, ...(nook ? [nook] : [])].map((q) => grown(q, gap - 1));
   const LOST = { overlap: 1e4, value: -1e4 } as Tried;
@@ -454,7 +460,7 @@ export function solveLayout(cam: PerspectiveCamera, W: number, H: number, oppone
     const { bh, crown, behind, ppu, low, high } = frame({ avatar, zoom, held }, how);
     if (worth({ avatar, zoom, held }, how, ppu, 1, 1) <= bar) return LOST;
     const bw = Math.max(phone && W < 360 ? 40 : 46, avatar * (compact && crowd ? 1.9 : HEAD_W));
-    const v = look(W, H, portrait, ppu, high + (low - high) * 0.5);
+    const v = look(W, H, portrait, ppu, high + (low - high) * (portrait ? 0.65 : 0.5));
 
     const middle = project(v, 0, 0, 0);
     const ring: Pt[] = Array.from({ length: 20 }, (_, i) => {
@@ -487,7 +493,7 @@ export function solveLayout(cam: PerspectiveCamera, W: number, H: number, oppone
     table.x = Math.min(table.z * (short ? 2.8 : crowd ? 2.3 : 1.9), across);
     const { x, z } = table;
     // Nothing found further on can make it better than this.
-    const value = worth({ avatar, zoom, held }, how, ppu, x, z);
+    const value = worth({ avatar, zoom, held }, how, ppu, x, z, misfit(ppu, x));
     if (value <= bar) return LOST;
     const rail = edge(RAIL.wide, RAIL.high, 64);
     const felt = edge(0, 0, 64);
@@ -628,10 +634,11 @@ export function solveLayout(cam: PerspectiveCamera, W: number, H: number, oppone
   /* ---- a coarse look at every kind of table, then the best few are made as good as they get ---- */
   const full: Size = { avatar: cap, zoom: 1, held: HELD.to };
   const keys3 = ['held', 'avatar', 'zoom'] as const;
-  const tries: Try[] = [0, 0.4, 0.7, 1].flatMap((margin) => (opponents === 2 ? [1, 0.5] : [1]).map((crest) => ({ margin, crest, over: 0, long: portrait ? 1.3 : 9 })));
+  // Upright, a table that looks round from the chair. A crowd gets a little more length to sit along.
+  const long = !portrait ? 9 : opponents > 8 ? 1.25 : 1.15;
+  const tries: Try[] = [0, 0.4, 0.7, 1].flatMap((margin) => (opponents === 2 ? [1, 0.5] : [1]).map((crest) => ({ margin, crest, over: 0, long })));
   // Where every pixel counts, portraits may lie over the rail. Never over the cloth.
-  if (portrait) tries.push(...[0.4, 1].map((margin) => ({ margin, crest: 1, over: 0, long: 9 })));
-  if (compact) tries.push(...[-1, 0, 0.5, 1].map((margin) => ({ margin, crest: 1, over: 0.9, long: 9 })));
+  if (compact) tries.push(...(portrait ? [0, 0.2, 0.4, 0.7, 1] : [-1, 0, 0.5, 1]).map((margin) => ({ margin, crest: 1, over: portrait ? 0.8 : 0.9, long })));
   interface Found {
     l: Tried;
     size: Size;

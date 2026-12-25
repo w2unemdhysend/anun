@@ -4,6 +4,8 @@ import '@fontsource-variable/unbounded';
 import './theme.css';
 import './styles.css';
 import './profile.css';
+import './frames.css';
+import './editor.css';
 import './performance.css';
 import './console.css';
 import './games/spygrid/spygrid.css';
@@ -28,14 +30,12 @@ import { Demo } from './games/anun/demo';
 import { Arena } from './scene/arena';
 import { BOARD } from './scene/boards';
 import { loadCustomStickers } from './stickers/pack';
-import { StickerSpam } from './stickers/spam';
 import { mountFx } from './ui/fx';
 import { Hub } from './ui/Hub';
 import { mountInput, pressEsc } from './ui/input';
 import { Lobby } from './ui/Lobby';
 import { Menu, Online } from './ui/Menu';
 import { Modals } from './ui/Modals';
-import { FrameDefs } from './ui/frames';
 import { NewsPlate } from './ui/News';
 import { FpsMeter } from './ui/Performance';
 import { ReportButton } from './ui/Report';
@@ -61,7 +61,6 @@ const App = () => (
     <Modals />
     <NewsPlate />
     {screen.value !== 'game' && <FpsMeter />}
-    <FrameDefs />
   </>
 );
 
@@ -70,10 +69,8 @@ function start(): void {
   const wants = perf.tier.value;
   const arena = new Arena($('stage') as HTMLCanvasElement, wants === 'high' || wants === 'ultra' ? 'high-performance' : wants === 'lite' ? 'low-power' : 'default');
   perf.meet(arena.renderer.getContext());
-  const spam = new StickerSpam($('spam'));
   mountFx($('fx'));
   live.arena = arena;
-  live.spam = spam;
   live.demo = new Demo(arena);
 
   arena.onLayout = (l) => void (layout.value = l);
@@ -93,8 +90,8 @@ function start(): void {
   table.onGame = (game, m) => {
     if (live.stage && running !== game) table.onLeave();
     running = game;
-    // The studio may still have been open over the lobby.
-    arena.frameIn(null);
+    // The studio may still have been open over the lobby. During a match it can be open, too.
+    if (!live.stage) arena.frameIn(null);
     live.stage ??= gameOf(game).mount(arena);
     const deeds = live.stage.deeds?.(m);
     if (deeds) profile.credit(deeds, gameOf(game).seconds(m.events, m.view) * 1000);
@@ -111,9 +108,9 @@ function start(): void {
   };
 
   effect(() => {
-    const { theme: place, world, piles, skin, vfx, back } = profile.shown.value;
+    const { theme: place, world, piles, skin, vfx } = profile.shown.value;
     arena.setLook({ theme: place, world, piles, skin, vfx, symbols: settings.value.symbols });
-    if (arena.menu) arena.dress(back);
+    if (arena.menu) arena.dress(profile.wear.value);
     document.documentElement.dataset.arena = place;
   });
   effect(() => {
@@ -127,14 +124,13 @@ function start(): void {
     root.toggleAttribute('data-recolour', false);
   });
   // A game without cards keeps the table clear, except while the studio shows what the cards look like.
-  effect(() => live.demo!.hide(gameOf(settings.value.game).ownScreen === true && !studio.value));
+  effect(() => live.demo!.hide(gameOf(settings.value.game).ownScreen === true && !studio.value && !state.styling.value));
   // The shelf of cartridges is quiet: a tune belongs to the game that has been put in.
   effect(() => music.play(screen.value === 'hub' ? null : (trial.value?.music ?? profile.outfit.value.music)));
   // Where it rains it is heard, too.
   effect(() => rainfall.play(screen.value !== 'hub' && BOARD[profile.shown.value.theme].floor?.art === 'wet', () => arena.downpour));
   effect(() => {
     arena.setLight(glow.value, calm.value, settings.value.cardGlow);
-    spam.calm = calm.value;
     const root = document.documentElement;
     root.style.setProperty('--glow', String(glow.value));
     root.toggleAttribute('data-calm', calm.value);
@@ -142,7 +138,6 @@ function start(): void {
   effect(() => {
     const p = perf.plan.value;
     arena.setPlan(p);
-    spam.setLimits(p.stickers, p.fps);
     const { dataset } = document.documentElement;
     dataset.tier = p.tier;
     dataset.glass = p.glass ? 'on' : 'off';

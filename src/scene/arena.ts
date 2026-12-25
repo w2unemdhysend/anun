@@ -34,10 +34,12 @@ import { FrameGate } from '../perf/pace';
 import { pixelRatio, type Plan } from '../perf/tiers';
 import { BOARD, picturesOf, setsOf, SHARED, type Finish } from './boards';
 import { backCell, drawAtlas } from './cardArt';
+import { GuestSheet, loadCover, type Cover } from './guests';
 import { fontsReady } from './cardInk';
-import { atlasTexture, Card3D, CardLayer, cardMaterial, cardUniforms, THICK, type CardMaterial, type Flight } from './cardMesh';
+import { atlasTexture, Card3D, CardLayer, cardMaterial, cardUniforms, guestCode, THICK, type CardMaterial, type Flight } from './cardMesh';
 import { FORM_ID } from './outline';
-import { Callout, ContactShade, Particles, TurnRing } from './effects';
+import { Callout } from './callout';
+import { ContactShade, Particles, TurnRing } from './effects';
 import { DeckGlow } from './deckGlow';
 import { Emblem, type Token } from './emblem';
 import { hold, sliceOf, splayOf } from './fan';
@@ -50,6 +52,7 @@ import { CARD_H, CARD_W, NO_INSET, pickHand, planHand, solveLayout, type HandPla
 import { COVER, EXPOSURE, HDR, light } from './light';
 import { SUITS, THEME, type BackId, type SkinId, type ThemeId } from './palette';
 import { MOODS, Reaction, type Mood } from './reaction';
+import { Stickers, type Throw } from './stickers';
 import { BEFORE, Comet, HEAD } from './rim';
 import { Rig } from './rig';
 import { placeOf } from './places';
@@ -65,10 +68,18 @@ import { Trails } from './trails';
 import { Vfx, type Moment } from './vfx';
 import { Site, Sites } from './site';
 import { dissolve } from './veil';
+import { landing, tableRoom, type Landing, type Room } from './landing';
 import { placePiles, type SpreadId } from './piles';
 import { freeSpots } from './yard';
 import type { VfxId, WorldId } from '../profile/design';
 import type { ArtId } from './synth';
+
+/** How the cards of one player look to everybody. `skin` is the deck, where it is known; `cover` a back they have made. */
+export interface Wear {
+  back: BackId;
+  skin?: SkinId | null;
+  cover?: Cover | null;
+}
 
 export interface Look {
   theme: ThemeId;
@@ -180,6 +191,7 @@ export class Arena {
   readonly callout = new Callout();
   private readonly vfx = new Vfx(this.scene, this.particles);
   readonly reaction: Reaction;
+  readonly stickers: Stickers;
   private readonly baseCam = new PerspectiveCamera();
   private readonly rig = new Rig(this.scene);
   /** The arena on stage, with everything that belongs to it alone. At the very beginning it is an empty one. */
@@ -223,9 +235,6 @@ export class Arena {
   inset: () => Inset = () => NO_INSET;
   /** Called after every relayout so the DOM HUD can follow the seats. */
   onLayout: (l: TableLayout) => void = () => {};
-  /** A sign has risen over the played cards, or the place over them is free again. */
-  onAbove: (up: boolean) => void = () => {};
-  private above = false;
   /** Called with the time between two drawn frames. */
   onFrame: (ms: number) => void = () => {};
   onContextLost: () => void = () => {};
@@ -240,6 +249,9 @@ export class Arena {
   /** Every hand as one thing around its grip: how it stands, and how much it still gives after a card came or went. */
   private readonly grips: Grip[] = [];
   private backs: number[] = [54];
+  private wears: readonly Wear[] = [];
+  /** Prints of the players whose cards look different from the viewer's. */
+  private readonly guests: GuestSheet;
   private readonly recycled: Card3D[] = [];
 
   /** Seats whose cards are grey right now, each with the mark of whoever greyed them last. */
@@ -322,7 +334,9 @@ export class Arena {
     this.trails.mesh.layers.enable(MIRROR_LAYER);
     this.scene.add(this.surface.mesh, this.ring.mesh, this.tableCards.mesh, this.handCards.mesh, this.halo, this.handShade, this.handGround);
     this.scene.add(this.contact.mesh, this.particles.mesh, this.trails.mesh, this.callout.group, this.emblem.group, this.comet.mesh, this.deckGlow.group);
+    this.guests = new GuestSheet(this.renderer);
     this.reaction = new Reaction(this.scene, this.renderer);
+    this.stickers = new Stickers(this.scene, this.renderer);
     // three.js rebuilds its own state after a lost context, and it listens first. What was only ever on the GPU is up to us.
     canvas.addEventListener('webglcontextlost', () => {
       this.lost = true;
@@ -340,7 +354,7 @@ export class Arena {
       this.site = this.found(this.look.theme, this.look.world);
       this.scene.add(this.site.root);
       this.furnish();
-      void this.paintCards();
+      void this.paintCards(true);
       this.gate.reset();
     });
     document.addEventListener('visibilitychange', () => (document.hidden ? cancelAnimationFrame(this.raf) : this.start()));
@@ -488,7 +502,8 @@ export class Arena {
     this.scene.fog = plan.tex ? (this.mist ??= new Fog(0)) : null;
     this.vfx.set(this.look.vfx, plan.detail);
     this.signature.set(plan.detail > 0, has('shock'));
-    this.emblem.set(plan.detail > 0);
+    this.solid = plan.detail > 0;
+    this.emblem.set(this.solid);
     this.particles.setSpark(has('spark'));
     cardUniforms.uLinen.value = plan.coat ? has('linen') : null;
     cardUniforms.uFoil.value = plan.coat ? has('foil') : null;
@@ -801,12 +816,13 @@ export class Arena {
    * Paints all cards at the size the plan asks for and swaps the texture once it is complete. A newer call wins.
    * The canvas is emptied after the upload: on a phone it would hold as much memory as the texture itself.
    */
-  private async paintCards(): Promise<void> {
+  private async paintCards(anew = false): Promise<void> {
     const ticket = ++this.painting;
     const stale = (): boolean => ticket !== this.painting;
     await fontsReady();
     if (stale() || !this.plan) return;
     const { cell } = this.plan;
+    void this.guests.setup(Math.min(cell, 256), this.look.symbols, anew);
     const { maxTextureSize, getMaxAnisotropy } = this.renderer.capabilities;
     const sheet = document.createElement('canvas');
     await drawAtlas(sheet, this.look.skin, this.look.symbols, maxTextureSize < 8192 ? Math.min(cell, 256) : cell, stale);
@@ -831,7 +847,7 @@ export class Arena {
   setLight(glow: number, calm: boolean, highlight: Highlight): void {
     this.glowTo = glow;
     this.highlight = highlight;
-    this.calm = this.particles.calm = this.ring.calm = calm;
+    this.calm = this.particles.calm = this.ring.calm = this.stickers.calm = calm;
     if (calm) this.shake = 0;
     if (this.lightSet) return;
     this.lightSet = true;
@@ -882,6 +898,7 @@ export class Arena {
       this.contact.power = plan.shadow ? 0.34 : 0.5;
     }
     if (changed('lamps')) this.rig.setLamps(plan.lamps);
+    if (changed('stickers', 'detail')) this.stickers.setRoom(plan.stickers, plan.detail > 1 ? 384 : plan.detail ? 256 : 160);
     if (changed('trails')) this.trails.setRoom(plan.trails);
     if (changed('particles')) this.particles.setRoom(plan.particles);
     if (changed('cell')) void this.paintCards();
@@ -984,6 +1001,8 @@ export class Arena {
     this.haze();
     this.fit(x, z);
     this.relayout(true);
+    // What lay in a free place a moment ago may now lie under somebody's cards.
+    this.stickers.clear();
     this.onLayout(l);
   }
 
@@ -1038,36 +1057,60 @@ export class Arena {
     c.glow = c.dim = c.occ = c.flash = c.bend = c.tGlow = c.tDim = c.tOcc = c.splay = 0;
     c.k = 13;
     c.thin = 1;
-    c.dye = -1;
+    c.dye = c.print = -1;
     c.local = c.spare = false;
     c.flight = null;
     return c;
   }
 
-  setBacks(backs: BackId[]): void {
-    this.backs = backs.map(backCell);
+  /** Dresses the cards of every seat, the viewer's first. A picture that is new here shows as soon as it is decoded. */
+  wear(wears: readonly Wear[]): void {
+    this.wears = wears;
+    this.backs.length = wears.length;
+    this.guests.loosen();
+    wears.forEach(({ back, cover }, seat) => {
+      const plain = backCell(back);
+      if (!cover) return this.putOn(seat, plain);
+      const own = (image?: HTMLImageElement): void => this.putOn(seat, guestCode(this.guests.cover(cover.id, image)) + plain);
+      if (this.guests.hasCover(cover.id)) return own();
+      this.putOn(seat, plain);
+      void loadCover(cover).then((image) => image && this.wears === wears && own(image));
+    });
   }
 
-  /** Puts one back on every card there is. */
-  dress(back: BackId): void {
-    this.setBacks(this.hands.map(() => back));
-    for (const c of this.everyCard()) c.back = this.backs[0]!;
+  private putOn(seat: number, back: number): void {
+    this.backs[seat] = back;
+    for (const c of this.hands[seat] ?? []) c.back = back;
+    // The deck on the table is the viewer's own.
+    if (!seat) for (const c of this.pile) c.back = back;
+  }
+
+  /** The same for every seat, on a table where nobody else plays. */
+  dress(wear: Wear): void {
+    this.wear(this.hands.map(() => wear));
+  }
+
+  /** The face of a card as its owner has it. Where that is the viewer's own deck, no second print is needed. */
+  private printOf(seat: number, face: number): number {
+    const skin = seat ? this.wears[seat]?.skin : null;
+    return skin && skin !== this.look.skin ? this.guests.face(face, skin) : -1;
   }
 
   /** Clears the table for `n` seats. */
-  reset(n: number, backs: BackId[]): void {
+  reset(n: number, wears: readonly Wear[]): void {
     this.seats = n;
-    this.setBacks(backs);
     this.hands = Array.from({ length: n }, () => []);
     this.grips.length = 0;
     this.suit = null;
     this.relight();
     this.pile = [];
     this.discard = [];
+    this.wear(wears);
     this.loose.clear();
     this.tweens.forEach((t) => t.done());
     this.tweens = [];
     this.reaction.stop();
+    this.stickers.clear();
     this.emblem.clear();
     this.stunned.clear();
     this.closed = false;
@@ -1614,7 +1657,9 @@ export class Arena {
     hand.forEach((d, i) => (d.k -= Math.min(8, Math.abs(i + 0.5 - at) * 1.3)));
     // Cards that hurt are brought down hard, the others are tossed.
     const face = faceIndex(id);
-    return this.land(c, id, { hand: face >= 52 || face % 13 === DRAW2 ? 'slap' : 'toss', side: this.sweep(c.p, this.layout.discardPos, 0.55), ...o });
+    const landing = this.land(c, id, { hand: face >= 52 || face % 13 === DRAW2 ? 'slap' : 'toss', side: this.sweep(c.p, this.layout.discardPos, 0.55), ...o });
+    c.print = this.printOf(seat, face);
+    return landing;
   }
 
   /** Any loose card onto the discard pile. */
@@ -1623,7 +1668,7 @@ export class Arena {
     c.id = id;
     c.face = faceIndex(id);
     c.tGlow = c.tDim = c.glow = c.dim = c.tOcc = c.occ = 0;
-    c.dye = -1;
+    c.dye = c.print = -1;
     this.discard.push(c);
     this.discard.forEach((d, i) => {
       // Sink older cards instead of growing the heap forever.
@@ -1736,6 +1781,7 @@ export class Arena {
         c.local = c.spare = false;
         c.id = ids[i]!;
         c.face = faceIndex(ids[i]!);
+        c.print = this.printOf(seat, c.face);
         const u = i - (n - 1) / 2;
         this.toHandSpace(stage.x + stage.w / 2 + u * step, stage.y + stage.h * 0.36 + Math.min(u * u * 1.2, stage.h * 0.12), depth - i * 0.02, c.tp);
         c.tq.copy(this.baseCam.quaternion).multiply(new Quaternion().setFromAxisAngle(Z, -u * 0.03));
@@ -1754,6 +1800,7 @@ export class Arena {
       state.forEach(({ c, id, face }) => {
         c.id = seat === 0 ? c.id : id;
         if (seat !== 0) c.face = face;
+        c.print = -1;
         c.tGlow = c.tDim = 0;
       });
       this.arrange(seat);
@@ -1817,11 +1864,17 @@ export class Arena {
     if (seat !== null) this.spotTo.copy(this.seatPoint(seat, 0));
   }
 
-  /** The sign of the card just played rises out of it. False on the preset that has to do without. */
-  sign(token: Token, suit: number): boolean {
-    const up = this.emblem.show(token, this.layout.discardPos, suit);
-    this.watchSigns();
-    return up;
+  /** Signs of cards are things on the table here. The cheapest preset has none, and says it on the flat screen instead. */
+  solid = false;
+
+  /** The sign of the card just played rises out of it. False on the preset that has to do without. A sum stays until it is taken. */
+  sign(token: Token, suit: number, stays = false): boolean {
+    return this.emblem.show(token, this.layout.discardPos, suit, stays, this.layout.portrait);
+  }
+
+  /** The sum that is due stands by the pile, also for somebody who has just come back. */
+  hold(token: Token, suit: number): void {
+    if (!this.emblem.holds(token)) this.sign(token, suit, true);
   }
 
   /** The sign over the pile flies to a player. False if there is none, and then nothing has to be waited for. */
@@ -1832,14 +1885,7 @@ export class Arena {
 
   /** The colour wheel of a wild card, as a thing on the table. False on the preset that has to do without. */
   wheel(suit: number, seconds: number): boolean {
-    const up = this.emblem.wheel(this.layout.discardPos, suit, seconds);
-    this.watchSigns();
-    return up;
-  }
-
-  private watchSigns(): void {
-    if (this.above === this.emblem.above) return;
-    this.onAbove((this.above = !this.above));
+    return this.emblem.wheel(this.layout.discardPos, suit, seconds);
   }
 
   /** Light under the deck: there is nothing to play, so a card has to be taken. */
@@ -1881,16 +1927,6 @@ export class Arena {
     else if (moment === 'reverse') this.signature.reverse(CENTRE, tone, dir, this.layout.ringR, 0.6 + 0.4 * power);
     else if (moment === 'stack') this.signature.stack();
     else if (moment === 'play') this.signature.thud(at, tone, count > 20 ? 0.8 : 0.35);
-    else if (moment === 'skip') {
-      const spot = this.layout.seats.reduce<{ d: number; s: number }>((best, s) => {
-        const d = Math.hypot(s.pos.x - at.x, s.pos.z - at.z);
-        return d < best.d ? { d, s: s.scale } : best;
-      }, { d: 1, s: 0 });
-      // Over a rival's fan, and a little nearer than it. The viewer's own sign stands on the table in front of the hand.
-      const [size, up] = spot.s ? [spot.s * 1.05, 0] : [0.8, 0.3];
-      EYE.copy(this.baseCam.position).sub(at).normalize().multiplyScalar(0.55 * size);
-      this.signature.skip(EYE.add(at).setY(EYE.y + up), tone, size);
-    }
     // Whoever is around sees it, first those behind it.
     this.site.scenery.cheer(moment === 'play' ? (count > 20 ? 0.7 : 0.3) : GLAD[moment], at.x * 1.5);
     this.rig.strike(moment === 'play' ? (count > 20 ? 0.55 : 0.3) : moment === 'color' || moment === 'call' ? 1 : 0.7);
@@ -1900,7 +1936,10 @@ export class Arena {
   greet(px: number, py: number): boolean {
     const r = this.canvas.getBoundingClientRect();
     const at = this.site.scenery.poke(((px - r.left) / r.width) * 2 - 1, 1 - ((py - r.top) / r.height) * 2, this.camera);
-    if (!at) return false;
+    if (!at) {
+      this.site.diorama.touch(px, py, r, this.camera);
+      return false;
+    }
     if (!this.calm) this.particles.emit({ at, count: 9, colors: SUITS.map((s) => s.light), sprite: 'star', speed: 1.7, up: 0.8, gravity: 2.4, size: 0.1, life: 0.8 });
     return true;
   }
@@ -1911,6 +1950,7 @@ export class Arena {
   }
 
   setDanger(stack: number): void {
+    if (stack <= 0) this.emblem.release();
     this.dangerTo = stack <= 0 ? 0 : Math.min(1, 0.25 + stack * 0.07);
   }
 
@@ -1944,6 +1984,33 @@ export class Arena {
       },
       onLeave: () => this.particles.emit({ at: middle().setY(size * 0.8), count: 22, colors: sparks, sprite: 'star', speed: 2.6, up: 0.3, gravity: 1.2, size: 0.12, life: 0.75, radius: size * 0.12 }),
     });
+  }
+
+  /** Where the sticker of a seat may lie on the table. Seats are counted from the player's own. */
+  room(seat: number, lying: readonly Landing[]): Room {
+    return tableRoom(this.layout, this.baseCam, seat, lying);
+  }
+
+  /** How much the ground is foreshortened in the middle of the picture. */
+  get flat(): number {
+    const { x, z } = this.layout.discardPos;
+    const at = (dx: number, dz: number): { x: number; y: number } => this.toScreen(new Vector3(x + dx, 0, z + dz));
+    return Math.abs(at(0, 0.5).y - at(0, -0.5).y) / Math.abs(at(0.5, 0).x - at(-0.5, 0).x);
+  }
+
+  /**
+   * Throws a sticker from a portrait to a free place on the ground. Where all of them are taken, the oldest sticker makes
+   * room. False when there is no place even so.
+   */
+  stick(who: Pick<Throw, 'seat' | 'url' | 'onLand' | 'onLeave'>, portrait: { x: number; y: number }, room: (lying: readonly Landing[]) => Room, over = false): boolean {
+    this.stickers.dismiss(who.seat);
+    let spot = landing(room(this.stickers.lying));
+    while (!spot && this.stickers.dismiss()) spot = landing(room(this.stickers.lying));
+    if (!spot) return false;
+    const to = this.groundAt(spot.x, spot.y);
+    const size = spot.size / Math.max(1, this.toScreen(to.clone().setX(to.x + 1)).x - this.toScreen(to).x);
+    this.stickers.put({ ...who, from: this.groundAt(portrait.x, portrait.y), to, size, spot, over });
+    return true;
   }
 
   /** The clearest place near a hand: towards the middle, off both piles and the portrait, inside the screen. */
@@ -2156,15 +2223,15 @@ export class Arena {
     site.scenery.update(dt, this.surface.lineColor, this.pointer.sx, -this.pointer.sy);
     this.rig.update(dt, this.time, this.show, light.uCalm.value, this.surface.lineColor, { x: spot.x, y: spot.y, w: spot.w });
     this.vfx.update(dt);
-    this.signature.update(dt, this.camera, this.danger, this.layout.ringR, light.uCalm.value);
+    this.signature.update(dt, this.danger, this.layout.ringR, light.uCalm.value);
     this.emblem.update(dt, this.camera, light.uCalm.value);
-    this.watchSigns();
     this.deckGlow.update(dt, this.layout, this.away ? 0 : this.pile.length * this.pileGap(), light.uCalm.value);
     this.trails.update(dt);
     this.particles.update(dt);
     this.reaction.update(dt, this.time, this.camera);
+    this.stickers.update(dt);
     const { W, H, portrait, stage } = this.layout;
-    this.callout.update(dt, this.camera, W, H, Math.min(stage.w * 0.94, stage.h * 2.6, W * (portrait ? 0.86 : 0.46), 860), (stage.y + stage.h * 0.44) / H);
+    this.callout.update(dt, this.camera, H, Math.min(stage.w * 0.94, stage.h * 2.6, W * (portrait ? 0.86 : 0.46), 860), (stage.y + stage.h * 0.44) / H);
 
     // Behind an opaque screen, or without a context, the game's own clock runs on and nothing is drawn.
     // The first few frames are drawn all the same: shaders are then ready before the table is first seen.
@@ -2177,6 +2244,7 @@ export class Arena {
     this.unseen--;
     this.ground();
     this.site.rain.flow(this.renderer);
+    this.site.diorama.flow(this.renderer);
     this.surface.renderMirror(this.renderer, this.scene, this.camera);
     if (this.film) this.film.render(this.show.bloom, 0.62);
     else {

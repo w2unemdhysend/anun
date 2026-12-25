@@ -23,10 +23,12 @@ export const SPOTS: readonly (readonly [angle: number, out: number])[] = [
 /** The visible part of one piece: half its width, and from where to where it reaches above the table. */
 const SIZE: Partial<Record<PropKind, { r: number; from: number; to: number }>> = {
   pylons: { r: 0.25, from: -2.6, to: -1.4 },
+  signs: { r: 0.72, from: -2.6, to: 0.75 },
   crystals: { r: 0.8, from: 0, to: 0.9 },
   lanterns: { r: 0.6, from: 0.2, to: 1.85 },
   candles: { r: 0.5, from: -0.3, to: 1 },
-  prisms: { r: 0.6, from: 0, to: 1.75 },
+  holograms: { r: 0.7, from: -0.05, to: 1.55 },
+  brushwork: { r: 0.9, from: -0.2, to: 1.5 },
   grove: { r: 1.2, from: 0, to: 0.95 },
   campfire: { r: 0.8, from: -1.3, to: -0.4 },
 };

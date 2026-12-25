@@ -1,218 +1,4 @@
-/* Player profile: framed avatars, the player card, the three-tab profile screen and medal news. */
-
-/* ------------------------------------------------------------ framed avatar */
-
-.framed {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.frame {
-  position: absolute;
-  inset: -14%;
-  width: 128%;
-  height: 128%;
-  overflow: visible;
-  pointer-events: none;
-}
-.fr-defs {
-  position: absolute;
-}
-.frame :is(.fr-cog, .fr-petal, .fr-tongue, .fr-glint) {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.f-neon .frame {
-  filter: drop-shadow(0 0 calc(5px * var(--glow)) rgb(255 61 94 / calc(0.9 * var(--glow))));
-}
-.f-flame .frame {
-  filter: drop-shadow(0 0 calc(6px * var(--glow)) rgb(255 138 31 / calc(0.75 * var(--glow))));
-}
-.f-arcane .frame,
-.f-royal .frame {
-  filter: drop-shadow(0 0 calc(5px * var(--glow)) rgb(255 200 61 / calc(0.6 * var(--glow))));
-}
-.f-comet .frame {
-  filter: drop-shadow(0 0 calc(5px * var(--glow)) rgb(109 134 255 / calc(0.7 * var(--glow))));
-}
-.fr-run,
-.fr-orbit {
-  animation: fr-around 3.4s linear infinite;
-}
-.fr-run {
-  opacity: 0.8;
-}
-.fr-run.slow,
-.fr-orbit.slow {
-  animation-duration: 6s;
-}
-/* Head and tail of the comet end at the same point, so the longer ones start earlier. */
-.fr-orbit.t2 {
-  animation-delay: -0.306s;
-}
-.fr-orbit.t1 {
-  animation-delay: -0.578s;
-}
-.fr-orbit.t1.slow {
-  animation-delay: 0s;
-}
-@keyframes fr-around {
-  from {
-    stroke-dashoffset: 100;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-.fr-pulse {
-  animation: fr-pulse 2.2s linear infinite;
-}
-@keyframes fr-pulse {
-  from {
-    stroke-dashoffset: 25;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-.fr-march {
-  animation: fr-march 0.9s steps(4) infinite;
-}
-@keyframes fr-march {
-  to {
-    stroke-dashoffset: -20;
-  }
-}
-.fr-march.odd {
-  animation-name: fr-march-odd;
-}
-@keyframes fr-march-odd {
-  to {
-    stroke-dashoffset: -10;
-  }
-}
-.fr-glint {
-  animation: fr-glint 2.6s ease-in-out infinite;
-  animation-delay: calc(var(--i) * 0.85s);
-}
-@keyframes fr-glint {
-  0%,
-  60%,
-  100% {
-    transform: scale(0.2) rotate(0deg);
-    opacity: 0;
-  }
-  78% {
-    transform: scale(1) rotate(45deg);
-    opacity: 1;
-  }
-}
-.fr-neon {
-  animation: fr-neon 4s linear infinite;
-}
-.fr-neon.red {
-  animation-delay: -1.7s;
-}
-@keyframes fr-neon {
-  0%,
-  91%,
-  95%,
-  100% {
-    opacity: 1;
-  }
-  93%,
-  96.5% {
-    opacity: 0.45;
-  }
-}
-.fr-sway {
-  transform-origin: 64px 64px;
-  animation: fr-sway 3.2s ease-in-out infinite alternate;
-}
-.fr-sway.late {
-  animation-delay: -1.6s;
-}
-@keyframes fr-sway {
-  from {
-    transform: rotate(-0.9deg) scale(0.99);
-  }
-  to {
-    transform: rotate(0.9deg) scale(1.012);
-  }
-}
-.fr-wave {
-  animation: fr-wave 4s linear infinite;
-}
-.fr-wave.near {
-  animation-duration: 2.6s;
-  animation-direction: reverse;
-}
-@keyframes fr-wave {
-  to {
-    transform: translateX(40px);
-  }
-}
-.fr-petal {
-  animation: fr-petal 4.6s linear infinite;
-  animation-delay: calc(var(--i) * -1.15s);
-}
-@keyframes fr-petal {
-  0% {
-    transform: translate(0, -6px) rotate(0deg);
-    opacity: 0;
-  }
-  15%,
-  75% {
-    opacity: 1;
-  }
-  100% {
-    transform: translate(-16px, 58px) rotate(320deg);
-    opacity: 0;
-  }
-}
-.fr-led {
-  animation: fr-led 1.1s steps(1) infinite;
-}
-@keyframes fr-led {
-  50% {
-    opacity: 0.25;
-  }
-}
-.fr-cog {
-  animation: fr-cog 7s linear infinite;
-}
-.fr-cog.back {
-  animation-duration: 5s;
-  animation-direction: reverse;
-}
-@keyframes fr-cog {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.frame .fr-tongue {
-  transform-origin: 50% 100%;
-  animation: fr-tongue 0.62s ease-in-out infinite alternate;
-  animation-delay: calc(var(--i) * -0.17s);
-}
-@keyframes fr-tongue {
-  from {
-    transform: scale(1.06, 0.82) skewX(-5deg);
-  }
-  to {
-    transform: scale(0.94, 1.14) skewX(5deg);
-  }
-}
-.still .frame * {
-  animation-play-state: paused;
-}
-.f-arcane .fr-orbit.slow {
-  opacity: 0.55;
-}
-.f-royal .fr-run.slow {
-  opacity: 0.45;
-}
+/* Player profile: the player card, the three-tab profile screen and medal news. */
 
 /* Tabs and segments cut the icon's detail in their own colour. */
 .profile > .tabs button {
@@ -224,20 +10,6 @@
 
 }
 .parts button.on {
-}
-
-/* Comfort: what flickers or blinks stands still, the rest moves slowly. */
-[data-calm] .frame :is(.fr-neon, .fr-led, .fr-glint, .fr-march, .fr-tongue) {
-  animation: none;
-}
-[data-calm] .frame :is(.fr-run, .fr-orbit, .fr-pulse, .fr-cog, .fr-wave, .fr-petal, .fr-sway) {
-  animation-duration: 14s;
-}
-[data-calm] .frame .fr-orbit.t2 {
-  animation-delay: -1.26s;
-}
-[data-calm] .frame .fr-orbit.t1 {
-  animation-delay: -2.38s;
 }
 
 /* ------------------------------------------------------------ level, experience, coins */
@@ -278,6 +50,14 @@
 .medal-art {
   flex: none;
   display: block;
+}
+/* A pin lies on whatever it is shown on. */
+.medal-art {
+  filter: drop-shadow(0 2px 1.5px rgb(20 5 10 / 0.38));
+}
+.medal-art.t0 {
+  opacity: 0.6;
+  filter: none;
 }
 
 /* ------------------------------------------------------------ player card */
@@ -453,6 +233,10 @@
   position: relative;
   width: 128px;
   height: 128px;
+}
+/* A frame reaches about a quarter beyond the portrait: it takes that room from the portrait, not from the name. */
+.ov-face > .framed:not(.f-none) {
+  scale: 0.84;
 }
 .ov-face > i {
   position: absolute;
@@ -765,9 +549,9 @@
 .frame-tile > button {
   display: grid;
   justify-items: center;
-  gap: 18px;
+  gap: 25px;
   width: 100%;
-  padding: 24px 8px 13px;
+  padding: 27px 8px 13px;
 }
 .frame-tile > button > span {
   width: 84px;
@@ -1028,6 +812,7 @@
 }
 .mcard-way .xpbar {
   height: 12px;
+  background: color-mix(in srgb, currentColor 20%, transparent);
 }
 .mcard small {
   font-size: 13px;

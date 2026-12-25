@@ -21,8 +21,10 @@ export const patchHud = (p: Partial<Hud>): void => {
 export const clock = signal<{ end: number; total: number } | null>(null);
 export const prompt = signal<{ kind: 'color' | 'target'; card: number } | null>(null);
 export const scoreboard = signal(false);
-/** A sign stands over the played cards. It says the sum itself, so the small counter beside them waits until it is gone. */
-export const signAbove = signal(false);
+/** The decision for which ANUN! has just been pressed, so that the button answers before the host does. */
+export const calledAt = signal('');
+/** The ANUN! word stands in the middle: the small labels on the piles stay out of its way. */
+export const wordAbove = signal(false);
 /** Where the draw pile is on screen. */
 export const pileAt = signal({ x: 0, y: 0 });
 

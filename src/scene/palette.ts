@@ -3,7 +3,7 @@
 /** New names go to the end of a list: a card back's place in it is also its place in the card texture. */
 export const SKINS = ['prism', 'bloc', 'noir', 'manga', 'pixel', 'hud', 'tarot', 'pop', 'ink', 'ice', 'bolt', 'glow'] as const;
 export const BACKS = ['ember', 'orbit', 'lattice', 'tide', 'petals', 'signal', 'manga', 'pixel', 'hud', 'tarot', 'pop', 'ink', 'ice', 'bolt', 'glow', 'velvet', 'hearth', 'cosmos'] as const;
-export const THEMES = ['arena', 'neon', 'club', 'frost', 'reef', 'foundry', 'sakura', 'arcade', 'tavern', 'orbital', 'rain', 'glade', 'camp', 'raft', 'carpet'] as const;
+export const THEMES = ['arena', 'neon', 'club', 'frost', 'reef', 'foundry', 'sakura', 'arcade', 'tavern', 'orbital', 'rain', 'glade', 'camp', 'raft', 'carpet', 'ink'] as const;
 export type SkinId = (typeof SKINS)[number];
 export type BackId = (typeof BACKS)[number];
 export type ThemeId = (typeof THEMES)[number];
@@ -33,8 +33,8 @@ export interface Mood {
 
 export interface Theme {
   id: ThemeId;
-  /** Shader pattern: 0 facets, 1 neon grid, 2 club inlay, 3 frosted panes, 4 lacquer, 5 synthwave, 6 planks and runes, 7 glass over space, 8 wet desk, 9 picnic blanket, 10 cut trunk, 11 raft, 12 rug. */
-  pattern: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+  /** Shader pattern: 0 facets, 1 neon grid, 2 club inlay, 3 frosted panes, 4 lacquer, 5 synthwave, 6 planks and runes, 7 glass over space, 8 wet desk, 9 picnic blanket, 10 cut trunk, 11 raft, 12 rug, 13 ink on paper. */
+  pattern: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
   idle: Mood;
   suits: readonly [Mood, Mood, Mood, Mood];
   /** Key light tint and how strongly cards mirror in the surface. */
@@ -253,5 +253,19 @@ export const THEME: Record<ThemeId, Theme> = {
     key: '#e4dcff',
     mirror: 0.1,
     air: 'motes',
+  },
+  // Pigments, not lamps: `mid` is what dissolves in the water. See inkwash.ts.
+  ink: {
+    id: 'ink',
+    pattern: 13,
+    idle: { edge: '#232327', mid: '#7e7d7c', hot: '#b4b0a6', line: '#ece4d2' },
+    suits: [
+      { edge: '#32100e', mid: '#cc3a2c', hot: '#e8826e', line: '#ff6a52' },
+      { edge: '#101a34', mid: '#2c6ede', hot: '#7eaaf0', line: '#6cb0ff' },
+      { edge: '#10261a', mid: '#3cae58', hot: '#8ad296', line: '#66dc80' },
+      { edge: '#33260a', mid: '#fbdc26', hot: '#fbe68a', line: '#ffcf3c' },
+    ],
+    key: '#fff8ea',
+    mirror: 0.08,
   },
 };

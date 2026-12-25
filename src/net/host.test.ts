@@ -5,8 +5,8 @@ import type { GameCore } from '../games/types';
 import type { HostPort, Link } from './adapter';
 import { HostGame, inherited, savedHost } from './host';
 import { stickerId } from '../stickers/custom';
-import { backOf, callOf, OLD_BACKS, PROTOCOL, wireBack, type LobbyState, type Profile, type ToGuest } from './protocol';
-import { BACKS } from '../scene/palette';
+import { backOf, callOf, coverOf, shoutOf, skinOf, OLD_BACKS, PROTOCOL, wireBack, type LobbyState, type Profile, type ToGuest } from './protocol';
+import { BACKS, SKINS } from '../scene/palette';
 
 /* A tiny hidden-role game. Two captains share a key card, everybody else has to do without. */
 interface Spy {
@@ -428,6 +428,20 @@ describe('a table that can move to another player', () => {
     next.close();
   });
 
+  it('does the same with card backs that players have made themselves', () => {
+    const { host, join } = room();
+    const guest = join('Ann', ann);
+    const cover = `data:image/webp;base64,${'B'.repeat(40)}`;
+    guest.say({ t: 'profile', profile: { ...profile('Ann'), cover } });
+    const copy = host.copy();
+    expect(JSON.stringify(copy)).not.toContain(cover);
+    const next = new HostGame('ROOM42', null, { game: 'anun', rules: {} }, inherited(copy, copy.seats[0]!.id, {}, { [guest.id()!]: cover }), shelf);
+    const got: ToGuest[] = [];
+    next.attachLocal('host-token', profile('Host'), (m) => void got.push(m));
+    expect(got).toContainEqual({ t: 'cover', id: guest.id(), data: cover });
+    next.close();
+  });
+
   it('waits a moment for those who were just there, then lets a bot mind their seats', () => {
     const { host, join } = room();
     const [a, b, c] = [join('Ann', ann), join('Bob', bob), join('Cat')];
@@ -667,18 +681,34 @@ describe('custom stickers and identity', () => {
   };
   const kinds = (box: { got: ToGuest[] }) => box.got.filter((m) => m.t === 'art' || m.t === 'sticker').map((m) => m.t);
 
-  it('delivers a picture to every friend once, however fast it is thrown', () => {
+  it('delivers a picture to every friend once, however often it is thrown', () => {
     const { host, me, join } = room();
     const [ann, bob] = [join('Ann'), join('Bob')];
     host.start();
     const cat = art('cat');
     ann.say(cat);
-    for (let i = 0; i < 20; i++) ann.say({ t: 'sticker', s: cat.id });
+    for (let s = 0; s <= 30; s++) {
+      if ([0, 5, 15, 30].includes(s)) ann.say({ t: 'sticker', s: cat.id });
+      vi.advanceTimersByTime(1000);
+      for (const p of [ann, bob]) p.say({ t: 'ping' });
+    }
     for (const box of [me, bob]) {
-      expect(kinds(box)).toEqual(['art', ...Array<string>(20).fill('sticker')]);
+      expect(kinds(box)).toEqual(['art', ...Array<string>(4).fill('sticker')]);
       expect(box.got.filter((m) => m.t === 'sticker').at(-1)).toEqual({ t: 'sticker', seat: 1, s: cat.id });
     }
     expect(kinds(ann)).toEqual([]);
+  });
+
+  it('passes on one sticker of a player at a time and drops a flood, without silencing anybody else', () => {
+    const { host, me, join } = room();
+    const [ann, bob] = [join('Ann'), join('Bob')];
+    host.start();
+    for (let i = 0; i < 20; i++) ann.say({ t: 'sticker', s: i });
+    bob.say({ t: 'sticker', s: 3 });
+    expect(me.got.filter((m) => m.t === 'sticker')).toEqual([{ t: 'sticker', seat: 1, s: 0 }, { t: 'sticker', seat: 2, s: 3 }]);
+    vi.advanceTimersByTime(5000);
+    ann.say({ t: 'sticker', s: 7 });
+    expect(me.got.filter((m) => m.t === 'sticker').at(-1)).toEqual({ t: 'sticker', seat: 1, s: 7 });
   });
 
   it('gives the picture to somebody who comes back later, on the next throw', () => {
@@ -692,6 +722,7 @@ describe('custom stickers and identity', () => {
     bob.hangUp();
     const again = join('Bob');
     expect(kinds(again)).toEqual([]);
+    vi.advanceTimersByTime(5000);
     ann.say({ t: 'sticker', s: cat.id });
     expect(kinds(again)).toEqual(['art', 'sticker']);
   });
@@ -707,8 +738,11 @@ describe('custom stickers and identity', () => {
     expect(kinds(me)).toEqual([]);
     const many = Array.from({ length: 17 }, (_, i) => art(`pic${i}`));
     many.forEach((a) => ann.say(a));
-    many.forEach((a) => ann.say({ t: 'sticker', s: a.id }));
-    expect(me.got.filter((m) => m.t === 'sticker')).toHaveLength(16);
+    // What nobody gets to see does not cost the player a pause either.
+    ann.say({ t: 'sticker', s: many[16]!.id });
+    expect(kinds(me)).toEqual([]);
+    ann.say({ t: 'sticker', s: many[15]!.id });
+    expect(kinds(me)).toEqual(['art', 'sticker']);
   });
 
   it('shows everybody the frame, title, level and medal, and nothing invented', () => {
@@ -726,11 +760,12 @@ describe('designs across versions', () => {
   it('shows a new card back and call to everybody who knows them, and an old back to everybody else', () => {
     const { me, join } = room();
     const ann = join('Ann');
-    ann.say({ t: 'profile', profile: { ...profile('Ann'), back: wireBack('tarot'), style: { back: 'tarot', call: 'horn' } } });
+    ann.say({ t: 'profile', profile: { ...profile('Ann'), back: wireBack('tarot'), style: { back: 'tarot', call: 'horn', shout: 'neon' } } });
     const seat = me.lobby().seats[1]!;
     expect(OLD_BACKS).toContain(seat.back);
     expect(backOf(seat)).toBe('tarot');
     expect(callOf(seat)).toBe('horn');
+    expect(shoutOf(seat)).toBe('neon');
   });
 
   it('seats a guest whose tab is older than calls and new backs', () => {
@@ -755,10 +790,11 @@ describe('designs across versions', () => {
   it('drops a back or a call it has never heard of', () => {
     const { me, join } = room();
     const ann = join('Ann');
-    ann.say({ t: 'profile', profile: { ...profile('Ann'), back: 'tide', style: { back: 'hologram', call: 'airhorn', extra: 'x'.repeat(9000) } } });
+    ann.say({ t: 'profile', profile: { ...profile('Ann'), back: 'tide', style: { back: 'hologram', call: 'airhorn', shout: 'laser' as never, extra: 'x'.repeat(9000) } } });
     const seat = me.lobby().seats[1]!;
     expect(backOf(seat)).toBe('tide');
     expect(callOf(seat)).toBe('fanfare');
+    expect(shoutOf(seat)).toBe('mix');
     expect(JSON.stringify(seat)).not.toContain('xxx');
     // A lobby from a newer host is read just as carefully.
     expect(backOf({ ...seat, back: 'hologram' as never })).toBe('ember');
@@ -772,7 +808,56 @@ describe('designs across versions', () => {
     for (const seat of me.lobby().seats) {
       expect(OLD_BACKS).toContain(seat.back);
       expect(BACKS).toContain(backOf(seat));
+      if (seat.bot) expect(SKINS).toContain(skinOf(seat));
     }
+  });
+
+  it('tells everybody which deck a player plays with, and nothing where that is not known', () => {
+    const { me, join } = room();
+    const ann = join('Ann');
+    expect(skinOf(me.lobby().seats[1]!)).toBeNull();
+    ann.say({ t: 'profile', profile: { ...profile('Ann'), style: { skin: 'tarot' } } });
+    expect(skinOf(me.lobby().seats[1]!)).toBe('tarot');
+    ann.say({ t: 'profile', profile: { ...profile('Ann'), style: { skin: 'hologram' as never } } });
+    expect(skinOf(me.lobby().seats[1]!)).toBeNull();
+  });
+});
+
+describe('a card back that a player has made', () => {
+  const cover = `data:image/webp;base64,${'B'.repeat(400)}`;
+  const covers = (got: ToGuest[]) => got.filter((m) => m.t === 'cover');
+
+  it('is sent once to everybody at the table, and to whoever comes later', () => {
+    const { me, join } = room();
+    const ann = join('Ann');
+    ann.say({ t: 'profile', profile: { ...profile('Ann'), cover } });
+    ann.say({ t: 'profile', profile: { ...profile('Ann'), level: 3, cover } });
+    const bob = join('Bob');
+    for (const box of [me, ann, bob]) expect(covers(box.got)).toEqual([{ t: 'cover', id: ann.id(), data: cover }]);
+    // The lobby goes out all the time, so it only carries the name of the picture.
+    const seat = bob.lobby().seats[1]!;
+    expect(coverOf(seat)).toBe(stickerId(cover));
+    expect(JSON.stringify(seat)).not.toContain('BBBB');
+  });
+
+  it('comes off again', () => {
+    const { me, join } = room();
+    const ann = join('Ann');
+    ann.say({ t: 'profile', profile: { ...profile('Ann'), cover } });
+    ann.say({ t: 'profile', profile: profile('Ann') });
+    expect(coverOf(me.lobby().seats[1]!)).toBeNull();
+    expect(covers(join('Bob').got)).toEqual([]);
+  });
+
+  it('has to be a small picture, and nobody can name one they have not sent', () => {
+    const { me, join } = room();
+    const ann = join('Ann');
+    for (const bad of ['https://example.com/a.webp', 'data:image/svg+xml;base64,AAAA', `data:image/webp;base64,${'B'.repeat(200_000)}`, 7]) {
+      ann.say({ t: 'profile', profile: { ...profile('Ann'), cover: bad, style: { back: 'tide', cover: stickerId(cover) } } });
+      expect(coverOf(me.lobby().seats[1]!)).toBeNull();
+      expect(backOf(me.lobby().seats[1]!)).toBe('tide');
+    }
+    expect(covers(me.got)).toEqual([]);
   });
 });
 

@@ -32,11 +32,12 @@ const table = new Proxy({} as Record<string | symbol, unknown>, {
   get: (own, key) => {
     if (key in own) return own[key];
     if (key === 'timeScale') return 1;
+    if (key === 'solid') return signs;
     if (key === 'layout') return layout;
     if (key === 'hands') return [[], [], [], []];
     if (key === 'reaction') return { load() {} };
     if (key === 'particles') return { emit() {} };
-    if (key === 'callout') return { play() {} };
+    if (key === 'callout') return { play: (...a: unknown[]) => void calls.push({ what: 'word', with: a, at: Date.now() }) };
     if (key === 'ring') return { visible() {}, setDir() {} };
     return (...a: never[]) => {
       calls.push({ what: String(key), with: a, at: Date.now() });
@@ -115,6 +116,15 @@ describe('what a move looks like', () => {
     expect(seen('numb')[0]!.at).toBeGreaterThan(sent!.at);
   });
 
+  it('the shout is heard once the card is down, looks as its player chose, and comes before what the card does', async () => {
+    await play([{ t: 'play', seat: 1, card: cardId(1, SKIP), left: 1, jump: false, stack: 0 }, { t: 'anun', seat: 1 }, { t: 'skip', seat: 2 }, { t: 'turn', seat: 3 }]);
+    const [thrown, word, sent] = [seen('throwCard')[0]!, seen('word')[0]!, seen('send')[0]!];
+    expect(word.at).toBeGreaterThan(thrown.at + 200);
+    expect(sent.at - word.at).toBeGreaterThan(700);
+    expect(word.with[0]).toBe('mix');
+    expect(Number.isInteger(word.with[1])).toBe(true);
+  });
+
   it('a penalty that was taken stops its victim at once: no second sign has to fly for that', async () => {
     await play([{ t: 'draw', seat: 1, count: 2, reason: 'penalty' }, { t: 'skip', seat: 1 }, { t: 'turn', seat: 2 }]);
     expect(seen('sign').map((c) => c.with[0])).toEqual(['+2']);
@@ -139,7 +149,7 @@ describe('what a move looks like', () => {
   it('+4 shows its colour first and its number after that, in the colour that was named', async () => {
     await play([{ t: 'play', seat: 1, card: cardId(null, WILD4), left: 3, jump: false, stack: 4 }, { t: 'color', seat: 1, color: 2, wild: true }, { t: 'turn', seat: 2 }]);
     expect(seen('sign')).toHaveLength(1);
-    expect(seen('sign')[0]!.with).toEqual(['+4', 2]);
+    expect(seen('sign')[0]!.with).toEqual(['+4', 2, true]);
     expect(seen('wheel')[0]!.with[0]).toBe(2);
     expect(seen('sign')[0]!.at).toBeGreaterThan(seen('wheel')[0]!.at);
   });
@@ -161,7 +171,26 @@ describe('what a move looks like', () => {
 
   it('a growing penalty shows the sum', async () => {
     await play([{ t: 'play', seat: 1, card: cardId(3, DRAW2), left: 3, jump: false, stack: 6 }, { t: 'color', seat: 1, color: 3, wild: false }, { t: 'turn', seat: 2 }]);
-    expect(seen('sign').map((c) => c.with)).toEqual([['+6', 3]]);
+    expect(seen('sign').map((c) => c.with)).toEqual([['+6', 3, true]]);
+  });
+
+  it('a penalty and a skip are said once: by the thing that flies over, with nothing flat on top of it', async () => {
+    const taken: GameEvent[] = [{ t: 'draw', seat: 1, count: 2, reason: 'penalty' }, { t: 'skip', seat: 1 }, { t: 'turn', seat: 2 }];
+    const stopped: GameEvent[] = [{ t: 'play', seat: 0, card: cardId(1, SKIP), left: 5, jump: false, stack: 0 }, { t: 'skip', seat: 1 }, { t: 'turn', seat: 2 }];
+    await play(taken);
+    expect(words).toEqual([]);
+    await play(stopped);
+    expect(words).toEqual([]);
+    signs = false;
+    await play(taken);
+    expect(words).toEqual(['floatText', 'stamp']);
+    await play(stopped);
+    expect(words).toEqual(['stamp']);
+  });
+
+  it('whoever comes back in the middle of a penalty finds its sum standing there', async () => {
+    await play([], { stack: 4, color: 1 });
+    expect(seen('hold').at(-1)!.with).toEqual(['+4', 1]);
   });
 
   it('the deck calls only for somebody who has nothing to play', async () => {

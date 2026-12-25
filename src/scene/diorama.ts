@@ -12,24 +12,32 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  OctahedronGeometry,
   RingGeometry,
   ShaderMaterial,
   SphereGeometry,
   Vector2,
   Vector3,
+  type BufferGeometry,
   type Object3D,
+  type PerspectiveCamera,
+  type WebGLRenderer,
 } from 'three';
 import type { Board, PropKind } from './boards';
+import { Finger, type Frame } from './finger';
 import { clear, finish, furniture, lit, metal, sconces, type Kit, type Oval } from './furniture';
-import { cluster, crust, frostings, glints } from './ice';
+import { cluster, crust, glints } from './ice';
 import { flames, glow, halo, many, pools } from './lamps';
 import { light } from './light';
 import type { Shared } from './meadow';
 import { airOf, groundOf, OUTDOORS } from './outdoors';
 import { crystal } from './shapes';
+import { shallows } from './shallows';
 import type { Show } from './show';
+import { holograms } from './hologram';
+import { signs } from './signs';
+import { brushwork } from './brushwork';
 import { smoke } from './smoke';
+import { snow } from './snow';
 import { lampPosts } from './streetLamp';
 import { MIRROR_LAYER } from './surface';
 import { SETS, wax, waxMaterial } from './wax';
@@ -46,20 +54,29 @@ export interface Lamp {
   flicker: number;
 }
 
-/** See-through things with light on their edges: ice, crystal, holograms. */
-function gem(a: string | { value: Color }, b: string, clock: { value: number }, holo: boolean, grown = false, ground = -99): ShaderMaterial {
+/** A floor that is more than its material: water stands on it, or snow lies on it. */
+export interface Living {
+  meshes: Mesh[];
+  /** What crystals leave on a wet floor, made of the same pieces. */
+  mirror?: (shape: BufferGeometry, pieces: Parameters<typeof many>[2]) => InstancedMesh[];
+  update?: (dt: number, show: Show) => void;
+  /** Work for the graphics card before the picture is drawn. */
+  flow?: (renderer: WebGLRenderer) => void;
+  /** Somebody draws a line over it with a finger; a tap is a line without length. */
+  press?: (from: Vector3, to: Vector3) => void;
+  dispose: () => void;
+}
+const FLOORS: Partial<Record<string, (y: Yard) => Generator<void, Living>>> = { shallows, snow };
+
+/** See-through things with light on their edges: ice and crystal. */
+function gem(a: string | { value: Color }, b: string, clock: { value: number }, grown: boolean, ground: number): ShaderMaterial {
   return new ShaderMaterial({
     side: DoubleSide,
-    ...(holo && glow),
     uniforms: { uA: typeof a === 'string' ? { value: new Color(a) } : a, uB: { value: new Color(b) }, uT: clock, uGround: { value: ground }, ...light },
-    vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vW; uniform float uT, uTurn;
+    vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vW;
       void main() {
-        vec4 w = vec4(position, 1.0);
-        ${holo ? 'float i = instanceMatrix[3].x; float s = sin(uTurn * 0.7 + i), c = cos(uTurn * 0.7 + i); w.xz = mat2(c, s, -s, c) * w.xz;' : ''}
-        vec3 n = normal; ${holo ? 'n.xz = mat2(c, s, -s, c) * n.xz;' : ''}
-        w = instanceMatrix * w;
-        ${holo ? 'w.y += sin(uT * 0.6 + i * 3.0) * 0.14;' : ''}
-        vec4 mv = modelViewMatrix * w; vN = normalMatrix * mat3(instanceMatrix) * n; vV = -mv.xyz; vW = w.xyz;
+        vec4 w = instanceMatrix * vec4(position, 1.0);
+        vec4 mv = modelViewMatrix * w; vN = normalMatrix * mat3(instanceMatrix) * normal; vV = -mv.xyz; vW = w.xyz;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `varying vec3 vN; varying vec3 vV; varying vec3 vW; uniform vec3 uA, uB; uniform float uT, uGlowK, uHdr, uCalm, uGround;
@@ -75,12 +92,8 @@ function gem(a: string | { value: Color }, b: string, clock: { value: number }, 
         vec3 n = normalize(cross(dFdx(vV), dFdy(vV)));
         float f = abs(dot(n, normalize(vV))), rim = pow(1.0 - f, 2.0);
         ${
-          holo
-            ? `float scan = 0.72 + 0.28 * sin(vW.y * 46.0 - uT * 4.0 * (1.0 - uCalm));
-        vec3 rainbow = 0.5 + 0.5 * cos(6.2832 * (f * 1.3 + vec3(0.0, 0.33, 0.67)) + uT * 0.4);
-        gl_FragColor = vec4((mix(uA, rainbow, 0.45) * (0.1 + rim * 0.9) + uB * 0.06) * scan * (0.3 + 0.55 * uGlowK * mix(1.0, 1.7, step(1.01, uHdr))) * (1.0 - 0.3 * uCalm), 0.0);`
-            : grown
-              ? `// Grown stone keeps its own colour: every facet has its own light, the foot is deep, the tip is clear, and veins run up inside.
+          grown
+            ? `// Grown stone keeps its own colour: every facet has its own light, the foot is deep, the tip is clear, and veins run up inside.
         float up = clamp(vW.y / 2.2 + 0.1, 0.0, 1.0);
         float facet = fract(sin(dot(floor(n * 5.0 + 0.5), vec3(12.99, 78.23, 37.72))) * 43758.5);
         float vein = smoothstep(0.72, 1.0, sin(vW.x * 9.0 + vW.z * 7.0 + vW.y * 3.4 + facet * 6.0)) * (1.0 - f) * 0.6;
@@ -97,7 +110,7 @@ function gem(a: string | { value: Color }, b: string, clock: { value: number }, 
         c += uB * exp(-gleam * gleam) * (0.25 + 0.75 * f) * (0.12 + 0.3 * uGlowK);
         c = rooted(c, n);
         gl_FragColor = vec4(c * (1.0 - 0.25 * uCalm), 1.0);`
-              : `vec3 c = uB * (0.1 + 0.5 * max(n.y, 0.0) + 0.3 * f) + uA * rim * (0.35 + 0.9 * uGlowK) + uA * pow(f, 14.0) * 0.6;
+            : `vec3 c = uB * (0.1 + 0.5 * max(n.y, 0.0) + 0.3 * f) + uA * rim * (0.35 + 0.9 * uGlowK) + uA * pow(f, 14.0) * 0.6;
         c = rooted(c, n);
         gl_FragColor = vec4(c * (1.0 - 0.25 * uCalm), 1.0);`
         }
@@ -119,12 +132,18 @@ export interface Yard {
   spots: readonly number[];
   /** Sun and wind, where there is no room around the table. */
   open: Shared | null;
+  /** Where crystals grow out of the floor. */
+  feet: readonly Vector3[];
+  floor: Living | null;
 }
 
 const line = (kit: Kit): { value: Color } => kit.uniforms.bLine as { value: Color };
 
 const PROPS: Record<PropKind, (y: Yard) => Built> = {
   ...OUTDOORS,
+  signs,
+  holograms,
+  brushwork,
   /** Lights let into the rail. They wash over the floor around the table. */
   sconces({ board, oval, kit, clock }) {
     const drop = board.floor?.drop ?? 2.6;
@@ -171,7 +190,7 @@ const PROPS: Record<PropKind, (y: Yard) => Built> = {
       lamps: slit.map(({ p }) => ({ at: p.clone().setY(-0.6), color: '', power: 9, flicker: 0 })),
     };
   },
-  crystals({ board, oval, kit, clock, spots }) {
+  crystals({ board, oval, kit, clock, spots, floor }) {
     const drop = board.floor?.drop ?? 2.6;
     const grown = kit.plan.scenery > 0;
     const g = grown ? crystal() : new ConeGeometry(0.34, 1, 6, 1).translate(0, 0.5, 0);
@@ -189,12 +208,13 @@ const PROPS: Record<PropKind, (y: Yard) => Built> = {
       tops.push(c.clone().setY(0));
     }
     const hue = board.art === 'ice' ? '#b8d8f4' : '#0c6a70';
-    const stone = gem(line(kit), hue, clock, false, grown, -drop);
+    const stone = gem(line(kit), hue, clock, grown, -drop);
     const parts = [many(g, stone, pieces), halo(tops, line(kit), 3.2, 0.22, clock, 0)];
     if (kit.plan.detail) {
       const feet = tops.map((p) => p.clone().setY(-drop));
       const tips = grown ? pieces.flatMap(({ p, s, turn, tilt = 0 }, k) => (k % 11 > 5 ? [] : [new Vector3(0.07, 1, 0.02), new Vector3(0.26, 0.68, 0.1)].map((v) => v.multiply(s).applyEuler(new Euler(0, turn, tilt)).add(p)))) : [];
-      parts.push(many(crust(), stone, feet.map((p, i) => ({ p, turn: i * 2.1 }))), frostings(feet.map((p) => p.clone().setY(0.012 - drop)), hue, line(kit), 6));
+      parts.push(many(crust(), stone, feet.map((p, i) => ({ p, turn: i * 2.1 }))));
+      if (floor?.mirror) parts.push(...floor.mirror(g, pieces));
       if (tips.length) parts.push(glints(tips, hue, clock));
     }
     return { parts, lamps: tops.map((at) => ({ at: at.clone().setY(0.6), color: '', power: 8, flicker: 0 })) };
@@ -266,31 +286,6 @@ const PROPS: Record<PropKind, (y: Yard) => Built> = {
       ],
       lamps: posts.map((p) => ({ at: p.clone().setY(top + 1.15), color: '#ffa04a', power: 22, flicker: 1 })),
     };
-  },
-  /** Low-poly solids of light above their projectors. */
-  prisms({ board, oval, kit, clock, spots }) {
-    const drop = board.floor?.drop ?? 2.6;
-    const at = spots.map((i) => place(oval, i, 0.55 + 0.4 * Math.abs(Math.sin(i * 1.7))));
-    const half = at.filter((_, i) => i % 2 === 0);
-    const rest = at.filter((_, i) => i % 2);
-    const base = at.map((p) => p.clone().setY(-drop + 0.16));
-    const tall = new CylinderGeometry(0.42, 0.42, 1.1, 3);
-    const beam = new CylinderGeometry(0.5, 0.2, drop + 0.4, 20, 1, true);
-    const ray = new ShaderMaterial({
-      ...glow,
-      side: DoubleSide,
-      uniforms: { uTone: line(kit), uT: clock, ...light },
-      vertexShader: 'varying float vY; void main() { vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'varying float vY; uniform vec3 uTone; uniform float uT, uGlowK, uCalm; void main() { gl_FragColor = vec4(uTone * (1.0 - vY) * 0.16 * (0.8 + 0.2 * sin(vY * 40.0 - uT * 5.0 * (1.0 - uCalm))) * uGlowK, 0.0);\n#include <colorspace_fragment>\n}',
-    });
-    const parts: Built['parts'] = [
-      many(new OctahedronGeometry(0.62), gem(line(kit), '#5b2fd0', clock, true), half.map((p) => ({ p, s: new Vector3(1, 1.35, 1) }))),
-      many(new CylinderGeometry(0.46, 0.6, 0.3, 6), finish({ ...board.rail, coat: 0 }, kit), base.map((p) => ({ p }))),
-      many(beam, ray, base.map((p) => ({ p: p.clone().setY(p.y + (drop + 0.4) / 2) }))),
-      halo(at, line(kit), 2.6, 0.2, clock, 0),
-    ];
-    if (rest.length) parts.push(many(tall, gem('#ff5ad0', '#2fd0ff', clock, true), rest.map((p) => ({ p }))));
-    return { parts, lamps: at.map((p) => ({ at: p, color: '#b06cff', power: 8, flicker: 0 })) };
   },
   /** The table hangs over a world that turns slowly below it, with the nebula all around. */
   planet({ kit, clock, oval }) {
@@ -436,6 +431,8 @@ export class Diorama {
   private free = '';
   private gloss = 1;
   private readonly clock = { value: 0 };
+  private floor: Living | null = null;
+  private finger: Finger | null = null;
 
   constructor(private readonly scene: Object3D) {}
 
@@ -454,17 +451,27 @@ export class Diorama {
     const body = furniture(board, oval, kit);
     const props = new Group();
     let lamps: Lamp[] = [];
+    let floor: Living | null = null;
     // Another size may have been asked for in the meantime: then this one is for nobody.
     const late = (): boolean => {
       if (this.wanted === key) return false;
       clear(body);
       clear(props);
+      floor?.dispose();
       return true;
     };
     yield;
     const open = airOf({ board, oval, kit, clock: this.clock });
-    const yard: Yard = { board, oval, kit, clock: this.clock, spots, open };
+    const feet = board.props === 'crystals' && plan.props ? spots.map((i) => place(oval, i, -board.floor!.drop)) : [];
+    const yard: Yard = { board, oval, kit, clock: this.clock, spots, open, feet, floor: null };
     if (open) body.add(...groundOf(yard, open));
+    const lay = FLOORS[board.floor?.art ?? ''];
+    if (lay) {
+      floor = yard.floor = yield* lay(yard);
+      body.add(...floor.meshes);
+      yield;
+      if (late()) return;
+    }
     const mist = smoke(board, oval, kit, this.clock);
     if (mist) body.add(mist);
     yield;
@@ -483,7 +490,8 @@ export class Diorama {
     this.dispose();
     this.wanted = this.key = key;
     this.free = free.join('.');
-    [this.body, this.props, this.lamps] = [body, props, lamps];
+    [this.body, this.props, this.lamps, this.floor] = [body, props, lamps, floor];
+    this.finger = floor?.press ? new Finger({ x: oval.x + board.rail.wide, z: oval.z + board.rail.wide, form: board.form }, board.floor!.drop, floor.press) : null;
     this.scene.add(body, props);
     this.stretch(1, 1);
     if (this.gloss < 1) this.polish();
@@ -502,9 +510,20 @@ export class Diorama {
 
   update(dt: number, show: Show): void {
     this.clock.value += dt * show.drift;
+    this.floor?.update?.(dt, show);
     if (Math.abs(show.gloss - this.gloss) < 0.01) return;
     this.gloss = show.gloss;
     this.polish();
+  }
+
+  /** Somebody touches what is beside the table: a place of the page, where the picture is on it, and the eye that sees it. */
+  touch(px: number, py: number, box: Frame, eye: PerspectiveCamera): void {
+    this.finger?.down(px, py, box, eye);
+  }
+
+  /** Lets time pass in what the floor works out on the graphics card. Only for pictures that are really drawn. */
+  flow(renderer: WebGLRenderer): void {
+    this.floor?.flow?.(renderer);
   }
 
   /** Metal and lacquer shine less in Eye-Comfort. */
@@ -522,6 +541,9 @@ export class Diorama {
   dispose(): void {
     clear(this.body);
     clear(this.props);
+    this.finger?.up();
+    this.floor?.dispose();
+    this.floor = this.finger = null;
     this.lamps = [];
     this.key = this.wanted = '';
   }

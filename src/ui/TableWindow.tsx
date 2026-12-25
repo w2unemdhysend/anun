@@ -52,7 +52,8 @@ export const TableWindow = () => {
       onPointerLeave={() => live.arena?.menu && live.arena.setFocus(-1)}
       onClick={(e) => {
         const at = over(e);
-        if (at >= 0) void live.demo?.play(at);
+        // The cards of a match are played on its own screen.
+        if (at >= 0) void (live.arena?.menu && live.demo?.play(at));
         else if (live.arena?.greet(e.clientX, e.clientY)) sfx.pop(2, (e.clientX / innerWidth) * 2 - 1);
       }}
     >

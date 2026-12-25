@@ -26,7 +26,7 @@ export const POSES = [0, 1, 2, 3, 5] as const;
 export const FRAMES = POSES.length;
 
 export type Point = readonly [x: number, y: number];
-export type Stuff = 'flat' | 'smooth' | 'brick' | 'stone' | 'planks' | 'wood' | 'tiles' | 'leaves' | 'cloth' | 'metal' | 'snow' | 'plaster' | 'glass' | 'water' | 'rock';
+export type Stuff = 'flat' | 'smooth' | 'brick' | 'stone' | 'planks' | 'wood' | 'tiles' | 'leaves' | 'cloth' | 'metal' | 'snow' | 'plaster' | 'glass' | 'water' | 'rock' | 'mist';
 /** Several colours from one height to another; the steps between them are dithered. */
 export interface Fade {
   y0: number;
@@ -65,6 +65,8 @@ const cloudy = (x: number, y: number, kx: number, ky = kx): number => {
 /** Light and shade a material has by itself, around 0. Coordinates are pixels, y down. */
 const STUFF: Record<Stuff, (x: number, y: number) => number> = {
   flat: () => 0,
+  // Closes over whatever is painted already, and has no surface of its own.
+  mist: () => 0,
   smooth: () => 0,
   brick: (x, y) => {
     const row = Math.floor(y / 4);
@@ -113,6 +115,7 @@ const STUFF: Record<Stuff, (x: number, y: number) => number> = {
 /** How a material feels: how far its own pattern stands out, how many pixels its edges are rounded over, and how it shines. */
 const FEEL: Record<Stuff, readonly [bump: number, round: number, gloss: number]> = {
   flat: [0, 0, 0.15],
+  mist: [0, 0, 0.05],
   smooth: [0, 6, 0.3],
   brick: [5.5, 1.5, 0.1],
   stone: [6, 2, 0.18],
@@ -132,7 +135,7 @@ const FEEL: Record<Stuff, readonly [bump: number, round: number, gloss: number]>
 const KEY = [-0.48, 0.66, 0.58] as const;
 
 /** These have a surface of their own up to the rim: no polished edge. */
-const RAGGED: ReadonlySet<Stuff> = new Set<Stuff>(['leaves', 'snow', 'flat']);
+const RAGGED: ReadonlySet<Stuff> = new Set<Stuff>(['leaves', 'snow', 'flat', 'mist']);
 
 const known = new Map<string, readonly [RGB, number]>();
 function parse(paint: string): readonly [RGB, number] {

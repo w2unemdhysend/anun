@@ -24,8 +24,8 @@ export interface Finish {
 export type Panel = readonly [color: string, power: number, wide: number, high: number, at: readonly [number, number, number]];
 
 /** What is drawn into the playing surface. Each has its own block in tabletop.ts. */
-export type TopArt = 'sun' | 'grid' | 'diamond' | 'ice' | 'facet' | 'forge' | 'blossom' | 'circuit' | 'rune' | 'glass' | 'desk' | 'plaid' | 'rings' | 'planks' | 'rug';
-export type PropKind = 'sconces' | 'pylons' | 'crystals' | 'lanterns' | 'candles' | 'prisms' | 'planet' | 'lamp' | 'grove' | 'campfire' | 'afloat' | 'clouds';
+export type TopArt = 'sun' | 'grid' | 'diamond' | 'ice' | 'facet' | 'forge' | 'blossom' | 'circuit' | 'rune' | 'glass' | 'desk' | 'plaid' | 'rings' | 'planks' | 'rug' | 'sheet';
+export type PropKind = 'sconces' | 'pylons' | 'signs' | 'crystals' | 'lanterns' | 'candles' | 'holograms' | 'planet' | 'lamp' | 'grove' | 'campfire' | 'afloat' | 'clouds' | 'brushwork';
 
 export interface Board {
   art: TopArt;
@@ -40,13 +40,14 @@ export interface Board {
   /** A second surface laid into the middle. */
   mat?: Finish;
   rail: Finish & { shape: 'bolster' | 'bevel' | 'slab' | 'hem' | 'bark'; wide: number; high: number };
-  trim: { color: string; rough: number; set?: SetId };
+  /** `rope` is laid rope instead of metal: a bead of it along the edge, and lashings where others have brackets, see rope.ts. */
+  trim: { color: string; rough: number; set?: SetId; rope?: boolean };
   /** A strip of light set into the rail. */
   neon?: number;
   brackets: number;
   studs?: boolean;
-  /** `wet` lies in the rain: it brings puddles, and the rain itself. `grass` grows, see meadow.ts, and `lake` is water, see lake.ts. */
-  floor: (Finish & { drop: number; art?: 'grid' | 'wet' | 'grass' | 'lake' }) | null;
+  /** `wet` lies in the rain: it brings puddles, and the rain itself. `grass` grows, see meadow.ts, and `lake` is water, see lake.ts. `alley` is a street of its own, see alley.ts, and `scroll` a painting, see inkwash.ts. `shallows` are stones with clear water on them, see shallows.ts, and `snow` lies on them in snow.ts. */
+  floor: (Finish & { drop: number; art?: 'grid' | 'wet' | 'grass' | 'lake' | 'alley' | 'scroll' | 'shallows' | 'snow' }) | null;
   /** What drifts over the floor around the table, see smoke.ts: its shade, its crests, and how much of the floor it hides. */
   smoke?: { dark: string; light: string; thick: number };
   /** The air far away. */
@@ -86,12 +87,12 @@ export const BOARD: Record<ThemeId, Board> = {
     trim: { color: '#9fb4d8', rough: 0.22 },
     neon: 1,
     brackets: 16,
-    floor: { set: 'hull', tile: 4, tint: '#4a587e', drop: 2.6, rough: 0.1, env: 0.4 },
+    floor: { set: 'leather', tile: 1.9, tint: '#ffffff', drop: 2.6, env: 0.5, art: 'alley' },
     fog: '#02030a',
     haze: '#142452',
     room: { sky: 'studio', tint: '#a8c4ff', power: 0.7, panels: [['#dfe9ff', 8, 8, 2, [-4, 8, 2]], ['#38e1ff', 6, 1.4, 10, [9, 3, 0]], ['#6a4cff', 5, 1.4, 10, [-9, 3, -2]]] },
     sky: ['#9db8ff', '#06081a', 0.4],
-    props: 'pylons',
+    props: 'signs',
   },
   club: {
     art: 'diamond',
@@ -113,7 +114,7 @@ export const BOARD: Record<ThemeId, Board> = {
     rail: { shape: 'bevel', wide: 0.56, high: 0.24, set: 'titanium', tile: 2, tint: '#e6f0fb', gain: 1.5, bump: 0.8, rough: -0.06, env: 1.3 },
     trim: { color: '#f4f9ff', rough: 0.1 },
     brackets: 12,
-    floor: { set: 'flagstone', tile: 5, tint: '#a9c6e4', gain: 1.6, drop: 2.6, rough: -0.2, env: 0.6 },
+    floor: { set: 'flagstone', tile: 5, tint: '#a9c6e4', gain: 1.6, drop: 2.6, rough: -0.2, env: 0.6, art: 'snow' },
     fog: '#0e1a2a',
     haze: '#5a7ea6',
     room: { sky: 'studio', tint: '#d8ebff', power: 1.2, panels: [['#ffffff', 9, 8, 3, [-5, 8, 3]], ['#bfe0ff', 6, 3, 8, [9, 3, 0]], ['#ffffff', 5, 9, 2, [0, 4, -9]]] },
@@ -126,7 +127,7 @@ export const BOARD: Record<ThemeId, Board> = {
     rail: { shape: 'bevel', wide: 0.58, high: 0.24, set: 'brass', tile: 1.6, tint: '#f6d9a0', bump: 0.8, rough: 0.02, env: 1.2 },
     trim: { color: '#ffdf9c', rough: 0.18 },
     brackets: 10,
-    floor: { set: 'flagstone', tile: 4.5, tint: '#4f8f92', gain: 1.4, drop: 2.6, rough: -0.3, env: 0.7 },
+    floor: { set: 'flagstone', tile: 4.5, tint: '#4f8f92', gain: 1.4, drop: 2.6, rough: -0.3, env: 0.7, art: 'shallows' },
     fog: '#01090c',
     haze: '#0f454c',
     room: { sky: 'studio', tint: '#c4fff0', power: 0.9, panels: [['#e6fff8', 9, 7, 3, [-5, 8, 3]], ['#3fe0d0', 6, 2, 9, [9, 3, 0]], ['#ffd79a', 4, 9, 2, [0, 4, -9]]] },
@@ -176,7 +177,7 @@ export const BOARD: Record<ThemeId, Board> = {
     haze: '#38186e',
     room: { sky: 'studio', tint: '#b49cff', power: 0.6, panels: [['#eadcff', 7, 7, 2.4, [-4, 8, 3]], ['#ff3fc4', 8, 1.6, 10, [9, 3, -1]], ['#2fd0ff', 7, 1.6, 10, [-9, 3, -2]]] },
     sky: ['#c8a8ff', '#0e0430', 0.4],
-    props: 'prisms',
+    props: 'holograms',
   },
   tavern: {
     art: 'rune',
@@ -260,7 +261,7 @@ export const BOARD: Record<ThemeId, Board> = {
     form: 'square',
     top: { set: 'timber', tile: 4.2, tint: '#ffd8b0', gain: 1.6, bump: 1.4, rough: 0.05, dye: 0.4, gloss: 0.12, env: 0.35 },
     rail: { shape: 'bolster', wide: 0.5, high: 0.2, set: 'cedar', tile: 2.6, tint: '#a8785a', gain: 1.2, bump: 1.6, rough: 0.1, env: 0.4 },
-    trim: { color: '#e4c896', rough: 0.9, set: 'baize' },
+    trim: { color: '#e4c896', rough: 0.9, set: 'baize', rope: true },
     brackets: 16,
     floor: { set: 'felt', tile: 3, tint: '#1c4448', drop: 0.55, rough: 0.2, env: 0.1, art: 'lake' },
     fog: '#0c1a24',
@@ -285,6 +286,22 @@ export const BOARD: Record<ThemeId, Board> = {
     sky: ['#e0e0ff', '#2c2c68', 0.55],
     props: 'clouds',
     rims: ['#c0c8ff', '#ffc888'],
+  },
+  ink: {
+    art: 'sheet',
+    form: 'square',
+    top: { set: 'baize', tile: 2.2, tint: '#ffffff', gain: 1.7, bump: 0.4, rough: 0.2, dye: 0, gloss: 0.2, env: 0.25 },
+    rail: { shape: 'slab', wide: 0.42, high: 0.16, set: 'leather', tile: 3, tint: '#7c8090', gain: 0.5, bump: 0.12, rough: -0.3, coat: 1, env: 0.55 },
+    trim: { color: '#3a3835', rough: 0.5 },
+    brackets: 0,
+    floor: { set: 'baize', tile: 4, tint: '#ffffff', drop: 2.6, env: 0.2, art: 'scroll' },
+    // Mist, not darkness: the walls of the pixel world end in it.
+    fog: '#7d786e',
+    haze: '#8a867c',
+    room: { sky: 'studio', tint: '#f4efe4', power: 0.9, panels: [['#fff8ea', 9, 8, 5, [-4, 9, 2]], ['#d8dce4', 4, 3, 8, [9, 4, 0]], ['#e4e0d8', 3, 9, 2, [0, 4, -9]]] },
+    sky: ['#fbf6ea', '#6a675f', 0.6],
+    props: 'brushwork',
+    rims: ['#fff4e0', '#cfd8e6'],
   },
 };
 

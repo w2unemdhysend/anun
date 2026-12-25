@@ -1,4 +1,4 @@
-import { shown } from '../../app/profile';
+import { shown, wear } from '../../app/profile';
 import { calm } from '../../app/settings';
 import { sfx } from '../../audio/sfx';
 import type { Arena } from '../../scene/arena';
@@ -18,6 +18,7 @@ export class Demo {
   private busy = false;
   private drawn = 0;
   private test = 0;
+  private shouts = 0;
   private color: Color = 0;
   private dir: 1 | -1 = 1;
   private mood = 0;
@@ -35,10 +36,9 @@ export class Demo {
 
   open(): void {
     const a = this.arena;
-    const { back } = shown.peek();
     this.deal++;
     this.busy = false;
-    a.reset(4, [back, back, back, back]);
+    a.reset(4, Array(4).fill(wear.peek()));
     a.menu = true;
     a.ring.visible(!this.bare);
     a.spotlight(null);
@@ -96,7 +96,8 @@ export class Demo {
   }
 
   testCall(): void {
-    shouted(this.arena, shown.peek().call, calm.peek());
+    const { call, shout } = shown.peek();
+    shouted(this.arena, call, shout, this.shouts++, calm.peek());
   }
 
   private show(moment: (typeof TESTS)[number]): void {

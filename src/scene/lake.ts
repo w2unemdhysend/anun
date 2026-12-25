@@ -103,8 +103,8 @@ function pad(): BufferGeometry {
   return g;
 }
 
-/** Lily pads. `at` holds x, z, which way they are turned and their own chance. */
-export const pads = (at: Float32Array, open: Shared, size: number): Mesh =>
+/** Lily pads. `at` holds x, z, which way they are turned and their radius, see lilies.ts. */
+export const pads = (at: Float32Array, open: Shared): Mesh =>
   strewn(
     pad(),
     at,
@@ -113,7 +113,7 @@ export const pads = (at: Float32Array, open: Shared, size: number): Mesh =>
       uniforms: { ...open },
       vertexShader: `attribute vec4 iAt; varying vec3 vN, vP; varying vec2 q; varying float vS; ${OPEN}
         void main() {
-          float s = ${size.toFixed(2)} * (0.55 + 0.75 * iAt.w), a = iAt.z + sin(uT * 0.2 + iAt.w * 40.0) * 0.08; vec2 c = vec2(cos(a), sin(a)); q = position.xz; vS = iAt.w;
+          float s = iAt.w * 0.98, a = iAt.z + sin(uT * 0.2 + iAt.w * 40.0) * 0.08; vec2 c = vec2(cos(a), sin(a)); q = position.xz; vS = iAt.w;
           float d = length(iAt.xy - uOrigin) - uWave, lift = exp(-d * d * 0.7) * uPower * 0.16 * (1.0 - uCalm) * (1.0 - smoothstep(9.0, 18.0, uWave));
           vec3 p = vec3(position.x * c.x - position.z * c.y, position.y, position.x * c.y + position.z * c.x) * s;
           vN = normalize(vec3(normal.x * c.x - normal.z * c.y, abs(normal.y), normal.x * c.y + normal.z * c.x));
@@ -181,8 +181,8 @@ export function carp(count: number, open: Shared): Mesh {
   return m;
 }
 
-/** Paper lanterns that drift, or rise: a box of light with a shadow of its frame. `up` lets them float in the air. */
-export function lanterns(at: Float32Array, open: Shared, tones: readonly [string, string], size: number, up: readonly [number, number] | null): Mesh {
+/** Paper lanterns that drift, or rise: a box of light with a shadow of its frame. `up` lets them float in the air, or is a `floatAt` of their own. */
+export function lanterns(at: Float32Array, open: Shared, tones: readonly [string, string], size: number, up: Up): Mesh {
   const pos: number[] = [];
   const uv: number[] = [];
   const nor: number[] = [];
@@ -235,7 +235,8 @@ export function lanterns(at: Float32Array, open: Shared, tones: readonly [string
 }
 
 /** Where a lantern is right now. Its light uses the same sum, so both always go together. */
-export const FLOAT = (up: readonly [number, number] | null): string => `vec3 floatAt(vec4 s) {
+export type Up = readonly [number, number] | string | null;
+export const FLOAT = (up: Up): string => typeof up === 'string' ? up : `vec3 floatAt(vec4 s) {
   float t = uT; vec3 p = vec3(s.x, -uDrop - 0.04, s.y); p.xz += vec2(sin(t * 0.11 + s.w * 30.0), cos(t * 0.09 + s.w * 50.0)) * 0.3;
   ${up ? `p.y = mix(${up[0].toFixed(2)}, ${up[1].toFixed(2)}, 0.5 + 0.5 * sin(t * 0.13 + s.w * 40.0));` : `float d = length(s.xy - uOrigin) - uWave; p.y += 0.02 * sin(t * 1.1 + s.w * 20.0) + exp(-d * d * 0.7) * uPower * 0.2 * (1.0 - uCalm) * (1.0 - smoothstep(9.0, 18.0, uWave));`}
   return p;

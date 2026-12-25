@@ -104,7 +104,13 @@ export const Avatar = ({ avatar, picture }: { avatar: string; picture?: string |
 
 /* ------------------------------------------------------------ real card artwork on a small canvas */
 
-export const CardThumb = (p: { width: number; face?: number; skin?: SkinId; symbols?: boolean; back?: BackId }) => {
+/** With `cover` it is a back somebody has made, as a data URL. */
+export const CardThumb = (p: { width: number; face?: number; skin?: SkinId; symbols?: boolean; back?: BackId; cover?: string | null | undefined }) => {
+  if (p.cover) return <img class="card-thumb made" src={p.cover} alt="" draggable={false} style={{ width: `${p.width}px`, height: `${p.width * 1.5}px`, '--w': `${p.width}px` }} />;
+  return <PaintedCard {...p} />;
+};
+
+const PaintedCard = (p: { width: number; face?: number; skin?: SkinId; symbols?: boolean; back?: BackId }) => {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let live = true;

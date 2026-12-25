@@ -5,3 +5,4 @@ dist
 .vite
 .claude
 figma-export/*.html
+__pycache__

@@ -11,80 +11,56 @@ export const StackingDiagram = ({ v }: { v: Rules['stacking'] }) => (
   <Stage story={`st-${v === 'off' ? 'take' : v}`}>
     {v === 'off' ? (
       <>
-        <Card x={62} y={66} r={-8} tone={BLUE} label="+2" s={1.35} cls="c0" />
-        <Arrow d="M96 66H131" tip={[130.7, 66, 0, 0.87]} color={PAPER} cls="a0" />
+        <Arrow d="M58 64C76.2 41.2 97.9 34.6 123.8 44.9" s={0.9} color={PAPER} cls="a0" />
+        <Card x={56} y={66} r={-8} tone={BLUE} label="+2" s={1.35} cls="c0" />
         <Fan x={188} y={62} r={2} n={5} tone={RED.dark} s={1.25} cls="hand" />
         <Tick x={186} y={106} ok={false} />
       </>
     ) : v === 'same' ? (
       <>
-        <Card x={40} y={82} r={-9} tone={BLUE} label="+2" s={1.1} cls="c0" />
-        <Arrow d="M62 73C69 71.800 70 59.600 78.300 59.400" tip={[78.3, 59.4, -2, 0.63]} cls="a0" />
-        <Card x={112} y={68} r={3} tone={GREEN} label="+2" s={1.22} cls="c1" />
-        <Arrow d="M138 58.200C151 58.800 155 46.500 165 50" tip={[165, 50.1, 17]} cls="a1" />
+        {/* Whatever comes later starts out from below what was there before. */}
+        <Arrow d="M36 84C44.6 59.3 61.6 46.8 80.9 48.4" s={0.7} cls="a0" />
+        <Arrow d="M122 60C133.9 40.7 147.9 33.5 161.8 39.3" s={0.7} cls="a1" />
+        <Card x={118} y={68} r={3} tone={GREEN} label="+2" s={1.22} cls="c1" />
+        <Card x={36} y={84} r={-9} tone={BLUE} label="+2" s={1.1} cls="c0" />
         <Total x={202} y={58} r={-4} text="+4" was={['+2']} />
       </>
     ) : (
       <>
-        <Arrow d="M45.400 89.100C51 88.100 51.500 78.200 58.100 78.100" tip={[58.1, 78.1, -2, 0.5]} w={3.25} cls="a0" />
-        <Card x={30} y={92} r={-10} tone={BLUE} label="+2" s={0.95} cls="c0" />
-        <Card x={86} y={78} r={-3} tone={YELLOW} label="+2" s={1.08} cls="c1" />
-        <Arrow d="M107.100 64.900C112.700 63.900 113.100 54 119.800 53.900" tip={[119.8, 53.9, -2, 0.5]} w={3.25} cls="a1" />
-        <Card x={150} y={62} r={5} tone="wild" label="+4" s={1.26} cls="c2" />
+        <Arrow d="M25 96C30.4 73.2 43.4 61.2 57.8 61.7" s={0.56} cls="a0" />
+        <Arrow d="M87 80C93.2 56.2 106.2 43.3 120.3 42.6" s={0.56} cls="a1" />
+        <Card x={152} y={63} r={5} tone="wild" label="+4" s={1.14} cls="c2" />
+        <Card x={87} y={80} r={-3} tone={YELLOW} label="+2" s={0.98} cls="c1" />
+        <Card x={25} y={96} r={-10} tone={BLUE} label="+2" s={0.85} cls="c0" />
         <Total x={208} y={43.4} r={-7.7} text="+8" was={['+2', '+4']} hot />
       </>
     )}
   </Stage>
 );
 
+/** One table for both cards. With the rule a seven swaps two hands, and a zero that lands on it moves all four of them. */
 export const SevenZeroDiagram = ({ v }: { v: boolean }) => (
   <Stage story={v ? 'st-swap' : 'st-plain'}>
-    <g opacity={v ? 1 : 0.55}>
-      {/* Seven: both hands follow the arrows behind the card and come out on the other side. */}
-      {v ? (
-        <>
-          <Arrow d="M24.500 77.500C24.500 56 4 36 26.500 34.500" tip={[27, 34.5, 0, 0.75]} color={PAPER} cls="push" />
-          <Arrow d="M90.800 77.500C90.800 56 111 36 88.500 34.500" tip={[88.5, 34.5, 180, 0.75]} color={PAPER} cls="push" />
-          <g class="red-x">
-            <g class="hand-y">
-              <Fan x={31.6} y={100.4} r={10} n={4} tone={RED.base} s={0.83} cls="hand-s" />
-            </g>
-          </g>
-          <g class="blue-x">
-            <g class="hand-y">
-              <Fan x={91.8} y={99.9} r={-4.5} n={2} tone={BLUE.base} s={0.9} cls="hand-s" />
-            </g>
-          </g>
-          <Card x={57.8} y={44} tone={YELLOW} label="7" s={1.04} cls="seven" />
-        </>
-      ) : (
-        <>
-          <Fan x={29} y={92} n={4} tone={RED.base} s={0.9} />
-          <Fan x={89} y={92} n={2} tone={BLUE.base} s={0.9} />
-          <Card x={59} y={35} tone={YELLOW} label="7" s={1.04} cls="seven" />
-        </>
-      )}
-      <path d="M116 14v104" stroke={INK} stroke-width="3" stroke-dasharray="3 7" opacity=".5" />
-      {/* Zero: every hand moves one seat round. */}
-      <g transform="translate(178 66)">
-        {v && (
-          <g class="ring">
-            {[0, 90, 180, 270].map((a) => (
-              <g key={a} transform={`rotate(${a})`}>
-                <path d="M23.700-39.500A46 46 0 0 1 39.500-23.700" fill="none" stroke={PAPER} stroke-width="6.500" stroke-linecap="round" />
-                <path d="M46.500-27.500L45.500-10.500 31.500-20.500z" fill={PAPER} />
-              </g>
-            ))}
-          </g>
-        )}
-        <g class="seats">
-          <Fan x={0} y={-44} n={3} tone={GREEN.base} s={0.68} cls="upright" />
-          <Fan x={42.8} y={1.2} r={-6} n={2} tone={RED.base} s={0.68} cls="upright" />
-          <Fan x={0} y={46} n={4} tone={YELLOW.base} s={0.68} cls="upright" />
-          <Fan x={-40.4} y={0.3} r={8} n={3} tone={BLUE.base} s={0.68} cls="upright" />
+    {v && (
+      <>
+        {/* The swap is over by the time the picture is finished. */}
+        <g opacity="0" class="swap">
+          <Arrow d="M42 66C42 42.2 76.9 23 120 23C144.8 23 166.9 29.4 181.1 39.3" s={0.86} color={PAPER} cls="two" />
+          <Arrow d="M198 66C198 89.8 163.1 109 120 109C95.2 109 73.1 102.6 58.9 92.7" s={0.86} color={PAPER} cls="two" />
         </g>
-        <Card x={0} y={1} tone={BLUE} label="0" s={0.86} cls="zero" />
-      </g>
+        <Arrow d="M42 66C42 48.6 60.8 33.6 87.8 26.8" s={0.8} color={PAPER} cls="ring" />
+        <Arrow d="M120 23C144.8 23 166.9 29.4 181.1 39.3" s={0.8} color={PAPER} cls="ring" />
+        <Arrow d="M198 66C198 83.4 179.2 98.4 152.2 105.2" s={0.8} color={PAPER} cls="ring" />
+        <Arrow d="M120 109C95.2 109 73.1 102.6 58.9 92.7" s={0.8} color={PAPER} cls="ring" />
+      </>
+    )}
+    <g opacity={v ? 1 : 0.55}>
+      <Fan x={42} y={66} n={3} tone={RED.base} s={0.8} cls="red" />
+      <Fan x={120} y={23} n={3} tone={GREEN.base} s={0.8} cls="green" />
+      <Fan x={198} y={66} n={3} tone={BLUE.base} s={0.8} cls="blue" />
+      <Fan x={120} y={109} n={3} tone={YELLOW.base} s={0.8} cls="yellow" />
+      <Card x={106} y={67} r={-10} tone={YELLOW} label="7" s={0.8} cls="seven" />
+      <Card x={134} y={66} r={9} tone={BLUE} label="0" s={0.8} cls="zero" />
     </g>
   </Stage>
 );
@@ -114,13 +90,14 @@ export const JumpInDiagram = ({ v }: { v: boolean }) => (
 
 export const DrawMatchDiagram = ({ v }: { v: boolean }) => (
   <Stage story={v ? 'st-search' : 'st-one'}>
-    <Pile x={36} y={70} />
+    {!v && <Arrow d="M34 62C52.4 43.6 81.3 34.7 110.8 41.6" s={0.95} color={PAPER} cls="a0" />}
+    <Pile x={34} y={62} />
     {v ? (
       <>
-        <Card x={90} y={72} r={-4} tone={RED} label="3" s={0.95} cls="c0" />
-        <Card x={124} y={68} r={1} tone={YELLOW} label="8" s={0.95} cls="c1" />
-        <Card x={158} y={66} r={4} tone={RED} label="1" s={0.95} cls="c2" />
-        <Card x={204} y={58} r={8} tone={BLUE} label="6" s={1.3} cls="c3" />
+        <Card x={90} y={72} r={-4} tone={RED} label="3" s={0.95} cls="c0" turns />
+        <Card x={124} y={68} r={1} tone={YELLOW} label="8" s={0.95} cls="c1" turns />
+        <Card x={158} y={66} r={4} tone={RED} label="1" s={0.95} cls="c2" turns />
+        <Card x={204} y={58} r={8} tone={BLUE} label="6" s={1.3} cls="c3" turns />
         <Tick x={198} y={111} ok />
         {[90, 124, 158].map((x, i) => (
           <g key={x} transform={`translate(${x} 114)`} opacity=".7">
@@ -130,8 +107,7 @@ export const DrawMatchDiagram = ({ v }: { v: boolean }) => (
       </>
     ) : (
       <>
-        <Arrow d="M74 68H112" tip={[112, 68, 0]} color={PAPER} cls="a0" />
-        <Card x={156} y={66} r={5} tone={RED} label="3" s={1.3} cls="c0" />
+        <Card x={156} y={66} r={5} tone={RED} label="3" s={1.3} cls="c0" turns />
         <g transform="translate(212 67)">
           <text class="dg-num count" y="9" font-size="26" text-anchor="middle" fill={PAPER} stroke={INK} stroke-width="6" paint-order="stroke">
             1
@@ -146,25 +122,22 @@ export const ForcePlayDiagram = ({ v }: { v: boolean }) => (
   <Stage story={v ? 'st-must' : 'st-keep'}>
     {v ? (
       <>
-        <Pile x={52.5} y={69.8} s={1.56} />
-        <Arrow d="M72 55.700Q109 2 152 37" tip={[151, 36, 41, 0.76]} cls="a0" />
-        <path class="spot" d="M130 104L180 80 234 98 184 124z" fill={INK} opacity=".35" />
-        <Card x={181.6} y={75.2} r={-6} tone={GREEN} label="4" s={1.19} cls="c0" />
-        <path class="sparks" d="M146 97.700l-11-3.700M148.500 110.500l-11.300 4.500M214.500 92.800l11-5M218 107.500l9.300 2.300" stroke={YELLOW.base} stroke-width="5" />
-        {/* The drawn card, seen only in flight: it lands exactly on the one above. */}
-        <g class="fly-x">
-          <g class="fly-y">
-            <Card x={181.6} y={75.2} r={-6} tone={GREEN} label="4" s={1.19} cls="flier" />
-          </g>
-        </g>
+        <Arrow d="M46 60C68.4 42.9 100.3 33.6 132.3 42.9" s={0.95} cls="a0" />
+        <Pile x={46} y={60} s={1.24} />
+        {/* What lies on the table, and the drawn card that fits it. */}
+        <Card x={185} y={77} r={13} tone={BLUE} label="4" s={1.24} cls="under" />
+        <Card x={181} y={74} r={-6} tone={GREEN} label="4" s={1.24} cls="c0" turns />
+        <path class="sparks" d="M146 92l-11-4.500M147 107l-10.500 5M221 72l11-4.500M222 88l10.500 3" stroke={YELLOW.base} stroke-width="5" />
       </>
     ) : (
       <>
-        <Pile x={38} y={53} />
-        <Arrow d="M68 62H96" tip={[95.5, 62, 0, 0.81]} color={PAPER} cls="a0" />
-        <Arrow d="M148 62H176" tip={[175.5, 62, 0, 0.81]} color={PAPER} cls="a1" />
-        <Card x={126.8} y={61.2} r={-4} tone={GREEN} label="4" s={0.81} cls="c0" />
-        <Fan x={209.2} y={61.9} r={-90} n={5} tone={RED.dark} s={0.95} cls="hand" />
+        <Arrow d="M34 62C50.5 38 87.2 23 123.2 38.1" s={0.9} color={PAPER} cls="a0" />
+        <Pile x={34} y={62} />
+        {/* The own hand. It opens where the drawn card slides in. */}
+        <Card x={135.7} y={80.7} r={-27} tone={RED} label="2" s={0.88} cls="h0" />
+        <Card x={158.1} y={64.1} r={-9} tone={GREEN} label="4" s={0.88} cls="c0" turns />
+        <Card x={184.5} y={73.0} r={9} tone={YELLOW} label="7" s={0.88} cls="h1" />
+        <Card x={208.3} y={80.7} r={27} tone={BLUE} label="1" s={0.88} cls="h2" />
       </>
     )}
   </Stage>
@@ -231,10 +204,16 @@ const MatchDiagram = ({ v }: { v: Rules['format'] }) => (
   <Stage story={v === 'quick' ? 'st-last' : 'st-race'}>
     {v === 'quick' ? (
       <>
-        <Card x={60} y={66} r={-8} tone={BLUE} label="9" s={1.35} cls="c0" />
-        <Arrow d="M94 66H130" tip={[130, 66, 0]} color={PAPER} cls="a0" />
+        {/* Nothing is left where the last card was. */}
+        <rect x="-18" y="-28" width="36" height="55" rx="6" fill={INK} fill-opacity=".16" stroke={INK} stroke-opacity=".5" stroke-width="2.500" stroke-dasharray="7 5" transform="translate(35 85) rotate(-10)" />
+        <Arrow d="M35 85C39.3 55.2 54.2 39.1 71.2 41.6" s={0.8} color={PAPER} cls="a0" />
+        <Card x={109} y={73} r={13} tone={RED} label="9" s={1.18} cls="under" />
+        <Card x={104} y={71} r={-6} tone={BLUE} label="9" s={1.18} cls="c0" />
         {/* Zero is the foot of the cup, so it can jump and land. */}
-        <g transform="translate(177.200 98.100) scale(.83)">
+        <g transform="translate(187 101) scale(.86)">
+          <g transform="translate(0 -44)">
+            <path class="rays" d="M-43-30l-8-6M-48-4h-9M-41 21l-8 6M43-30l8-6M48-4h9M41 21l8 6" stroke={PAPER} stroke-width="5" />
+          </g>
           <g class="cup">
             <g transform="translate(0 -41)">
               <path d="M-24-34h48V-8a24 24 0 0 1-48 0z" fill={YELLOW.base} stroke={INK} stroke-width="4.800" />

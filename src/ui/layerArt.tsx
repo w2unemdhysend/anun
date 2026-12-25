@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX } from 'preact';
-import type { CallId, TuneId, VfxId } from '../profile/design';
+import type { CallId, ShoutId, TuneId, VfxId } from '../profile/design';
 import { BLUE, GREEN, INK, PAPER, RED, YELLOW } from './diagrams';
 
 /** Small pictures for the layers that cannot be shown as they are: effects, tunes and calls. */
@@ -199,6 +199,14 @@ export const TUNE_ART: Record<TuneId, () => JSX.Element> = {
       <path d="M62 48h16v12H62zM78 51h5v6h-5" fill={PAPER} stroke={PAPER} stroke-width="1" />
     </Tile>
   ),
+  ink: () => (
+    <Tile back="#d8d0bf">
+      <path d="M0 58c14-14 22-22 30-12 8-20 18-22 26-4 10-10 22-8 40 12v18H0z" fill="#a9a599" opacity=".6" />
+      <path d="M56 13C36 8 22 20 23 37c1 15 13 24 27 22 15-2 24-14 21-28-1-6-4-10-8-13" fill="none" stroke="#1c1b24" stroke-width="6" stroke-linecap="round" />
+      <path d="M36 0v72M47 0v72M58 0v72" stroke="#1c1b24" stroke-width="1" opacity=".55" />
+      <path d="M78 54h9v9h-9z" fill="#b3261c" />
+    </Tile>
+  ),
 };
 
 export const CALL_ART: Record<CallId, () => JSX.Element> = {
@@ -343,6 +351,88 @@ export const CALL_ART: Record<CallId, () => JSX.Element> = {
         <path d="M-10-15h20v30h-20z" fill={PAPER} />
         <path d="M-7.500-12.500h15v25h-15z" fill={GREEN.base} />
       </g>
+    </Tile>
+  ),
+};
+
+/** The four letters and the mark as people know them from the wordmark, small enough for a tile. */
+const Word = ({ y = 26, h = 20, glow }: { y?: number; h?: number; glow?: boolean }) => {
+  const tones = [RED, YELLOW, GREEN, BLUE];
+  const k = h / 20;
+  const paths = ['M0 20L6 0h4l6 20M4 13h8', 'M1 20V1l13 18V0', 'M1 0v12c0 10 13 10 13 0V0', 'M1 20V1l13 18V0'];
+  return (
+    <g transform={`translate(${48 - 38 * k} ${y}) scale(${k})`} fill="none" stroke-linejoin="round" stroke-linecap="round">
+      {[...paths, 'M2 0v12M2 19v1'].map((d, i) => (
+        <g key={i} transform={`translate(${i * 18})`}>
+          {!glow && <path d={d} stroke={INK} stroke-width="8" />}
+          {glow && <path d={d} stroke={tones[i]?.base ?? PAPER} stroke-width="8" opacity=".35" />}
+          <path d={d} stroke={tones[i]?.[glow ? 'light' : 'base'] ?? PAPER} stroke-width={glow ? 2.5 : 4.5} />
+        </g>
+      ))}
+    </g>
+  );
+};
+const [R, Y, G, B] = [RED.base, YELLOW.base, GREEN.base, BLUE.base];
+
+export const SHOUT_ART: Record<ShoutId, () => JSX.Element> = {
+  mix: () => (
+    <Tile back={INK}>
+      <path d="M0 0h32v36H0z" fill={R} />
+      <path d="M32 0h32v36H32z" fill={YELLOW.dark} />
+      <path d="M64 0h32v36H64z" fill={G} />
+      <path d="M0 36h32v36H0z" fill={B} />
+      <path d="M32 36h32v36H32z" fill="#5a35a8" />
+      <path d="M64 36h32v36H64z" fill="#c2410c" />
+      <Word h={18} y={27} />
+    </Tile>
+  ),
+  burst: () => (
+    <Tile back="#7a1720">
+      <path d="M48 2l9 15 20-9-3 17 21 3-15 12 13 13-20 1-1 16-15-10-9 12-9-12-15 10-1-16-20-1 13-13L1 28l21-3-3-17 20 9z" fill={YELLOW.base} />
+      <Word h={17} y={27} />
+    </Tile>
+  ),
+  deal: () => (
+    <Tile back="#14402a">
+      {[R, Y, G, B].map((c, i) => (
+        <g key={c} transform={`rotate(${(i - 1.5) * 10} 48 150)`}>
+          <path d="M38 16h20v34h-20z" fill={PAPER} stroke={INK} stroke-width="1.5" />
+          <path d="M40.5 18.5h15v29h-15z" fill={c} />
+          <path d={['M4 14l5-14 5 14M6 9h6', 'M4 14V0l9 14V0', 'M4 0v9c0 7 9 7 9 0V0', 'M4 14V0l9 14V0'][i]} transform={`translate(${i === 0 ? 39 : 43.5} 26)`} fill="none" stroke={PAPER} stroke-width="3" stroke-linejoin="round" />
+        </g>
+      ))}
+    </Tile>
+  ),
+  stomp: () => (
+    <Tile back="#c2410c">
+      <path d="M22 4v12M40 2v12M58 2v12M76 4v12" stroke={PAPER} stroke-width="3" opacity=".5" />
+      <Word y={26} />
+      <path d="M6 52q42 9 84 0v7q-42 9-84 0z" fill={INK} />
+      <path d="M8 48q-6 0-6-5t7-3M88 48q6 0 6-5t-7-3" fill={PAPER} opacity=".85" />
+    </Tile>
+  ),
+  mosaic: () => (
+    <Tile back="#16323a">
+      {['.#. #..# #..# #..# #', '#.# ##.# #..# ##.# #', '### #.## #..# #.## #', '#.# #..# #..# #..# .', '#.# #..# .##. #..# #'].flatMap((row, y) =>
+        [...row].map((c, x) => c === '#' && <path key={`${x}.${y}`} d={`M${8 + x * 4.1} ${22 + y * 5.7}h3.7v5h-3.7z`} fill={[R, Y, G, B, PAPER][row.slice(0, x).split(' ').length - 1]} />),
+      )}
+      <path d="M12 12h4v4h-4zM30 8h4v4h-4zM70 10h4v4h-4zM84 58h4v4h-4zM24 60h4v4h-4zM54 61h4v4h-4z" fill={PAPER} opacity=".45" />
+    </Tile>
+  ),
+  neon: () => (
+    <Tile back="#2a0c1e">
+      <path d="M20 0v18M76 0v18" stroke="#8a5a6a" stroke-width="2" />
+      <path d="M6 18h84v38H6z" fill="#120610" stroke="#8a3a52" stroke-width="2.5" />
+      <Word glow h={17} y={28} />
+    </Tile>
+  ),
+  ribbon: () => (
+    <Tile back="#dbe7f5">
+      <path d="M4 24q12-8 22 0v26q-10-8-22 0l6-13z" fill={R} />
+      <path d="M26 24q12 8 22 0v26q-10 8-22 0z" fill={Y} />
+      <path d="M48 24q12-8 22 0v26q-10-8-22 0z" fill={G} />
+      <path d="M70 24q12 8 22 0l-6 13 6 13q-10 8-22 0z" fill={B} />
+      <Word h={16} y={29} />
     </Tile>
   ),
 };

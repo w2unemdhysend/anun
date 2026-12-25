@@ -213,9 +213,16 @@ const hood = (tone: string): Hat => (b, y) => {
   dot(b, -6, y - 7, 2, 10, tone);
   dot(b, 4, y - 7, 2, 10, tone);
 };
-const straw: Hat = (b, y) => {
-  b.poly([[-9 * P, y * P], [9 * P, y * P], [0, (y + 7) * P]], '#e0b868', 'planks');
+const turban = (tone: string, gem: string): Hat => (b, y) => {
+  b.round(-6 * P, y * P, 12 * P, 6 * P, 3 * P, tone, 'cloth');
+  b.round(-4 * P, (y + 4) * P, 8 * P, 4 * P, 2 * P, tone, 'cloth');
+  dot(b, -1, y + 2, 2, 2, gem, 'flat');
+  dot(b, 0, y + 4, 1, 4, '#fff6e0', 'flat');
 };
+const woven = (tone: string): Hat => (b, y) => {
+  b.poly([[-9 * P, y * P], [9 * P, y * P], [0, (y + 7) * P]], tone, 'planks');
+};
+const straw = woven('#e0b868');
 
 /* ---- things in hands ---- */
 const light: Held = (b, x, y) => {
@@ -478,6 +485,59 @@ const crane = being(1.35, (b, f, joy, w) => {
   b.rect(-0.155, y, 0.03, 0.03, INK, 'flat');
 });
 
+/**
+ * Somebody on a flying carpet of their own, seen a little from above like the one the game is on: border, pattern and fringe
+ * show on both sides of whoever sits there with crossed legs. The cloth ripples in the wind. `more` is drawn beside the rider.
+ */
+const rider = ({ draw }: Figure, [cloth, lit, band]: readonly [string, string, string], robe: string, more?: (b: Brush, f: number) => void): Figure => ({
+  k: 1,
+  draw: (b, f) => {
+    // Whoever stood until now sits down: these rows go, so what is higher up is drawn as much higher.
+    const [gone, from] = [6, 2];
+    const rug = (back: number, up: number): void => {
+      for (let y = back; y >= -1; y--) {
+        const half = 14 + Math.round((10 - y) * 0.36);
+        for (let x = -half - 3; x < half + 3; x++) {
+          const [u, far] = [x + 0.5, Math.abs(x + 0.5)];
+          const wave = far > 8 ? Math.round(Math.sin(u * 0.42 + f * 1.7) * 0.75) : 0;
+          if (y + wave < -2) continue;
+          const side = half - far;
+          const seam = side < 1 || y === 10 || y < 0;
+          const lace = !seam && (side < 2 || y === 0);
+          // A star left and right of the rider.
+          const star = Math.abs(far - 11.5) + Math.abs(y - 5) < 2.6;
+          const tone = side < 0 ? ((y + f) % 2 ? null : '#fff0cc') : seam ? cloth : lace || star ? band : far < 10 && y < 7 ? cloth : lit;
+          if (tone) dot(b, x, y + wave < from ? y + wave : y + wave + up, 1, 1, tone, 'flat');
+        }
+      }
+    };
+    rug(10, gone);
+    draw(b, f);
+    more?.(b, f);
+    for (let i = 0; i < gone; i++) b.sink((from + 1.5) * P);
+    // The front of the carpet lies before the knees.
+    rug(3, 0);
+    b.thing(() => {
+      b.poly([[-9, 3], [-7, 7], [7, 7], [9, 3], [5, 2], [-5, 2]].map(([x, y]): Point => [x! * P, y! * P]), robe, 'cloth');
+      for (const d of [-1, 1]) dot(b, d < 0 ? -9 : 6, 3, 3, 2, '#7a4a44', 'smooth');
+    }, true);
+  },
+});
+/** A small cat that sits at the edge of the carpet and looks down. */
+const kitten = (coat: string, pale: string) => (b: Brush, f: number): void => b.thing(() => {
+  const [y, tail] = [10, f % 2];
+  dot(b, -18, y, 7, 6, coat);
+  dot(b, -16, y, 3, 3, pale, 'flat');
+  dot(b, -12 + tail, y + 1, 3, 2, coat);
+  dot(b, -10 + tail, y + 2, 2, 5, coat);
+  b.thing(() => {
+    dot(b, -19, y + 5, 8, 6, coat);
+    for (const x of [-19, -13]) dot(b, x, y + 10, 2, 3, coat);
+    for (const x of [-18, -14]) dot(b, x, y + 7, 1, f === 1 ? 1 : 2, f === 1 ? INK : '#ffe27a', 'flat');
+    dot(b, -16, y + 6, 1, 1, '#ff8a9a', 'flat');
+  }, true);
+}, true);
+
 /* ------------------------------------------------------------ who lives where */
 
 const SKIN = ['#f0c09a', '#c88a62', '#8a5a3c', '#e0a47c'] as const;
@@ -526,6 +586,14 @@ export const FOLK: Record<ThemeId, readonly Figure[]> = {
     robot('#7a8a9c', '#c8d4e0', '#ffb43c'),
     p(3, '#a84a24', '#a85a30', '#f0d8a0', { hat: hard('#ff7a2c'), style: 'long', wear: 'vest' }),
     p(2, '#241818', '#6a7060', '#e8a02c', { hat: hard('#e8e0d0'), held: light }),
+  ],
+  // One stick of ink for all of them.
+  ink: [
+    p(0, '#1c1b24', '#5a5c66', '#d8d0bf', { style: 'bun', wear: 'robe', held: brolly('#8e8e8d', '#e2d9c5') }),
+    crane,
+    p(3, '#282832', '#33343d', '#a9a599', { wear: 'robe', hat: woven('#b9b4a6') }),
+    p(1, '#c9c4b8', '#8e8e8d', '#33343d', { style: 'beard', wear: 'robe' }),
+    cat('#3a3a44', '#d8d0bf'),
   ],
   sakura: [
     p(0, '#2a2028', '#c04a80', '#ffd8a0', { style: 'bun', wear: 'robe', held: brolly('#e0503c', '#ffd8a0') }),
@@ -584,11 +652,10 @@ export const FOLK: Record<ThemeId, readonly Figure[]> = {
     p(2, '#2a1a1c', '#c85a6c', '#ffe8c8', { hat: straw, style: 'bun', held: light }),
   ],
   carpet: [
-    p(3, '#2a1c1c', '#7a3a9c', '#f0c860', { hat: fur('#f0c860'), style: 'beard', wear: 'robe' }),
-    cat('#3c3a68', '#c8c0f0'),
-    p(1, '#241820', '#2c7a8c', '#ffd890', { style: 'long', wear: 'robe', held: light }),
-    p(2, '#1c1418', '#c04a5c', '#ffd890', { hat: wizard, wear: 'robe' }),
-    p(0, '#5a3020', '#3c58a8', '#ffd890', { style: 'bun', wear: 'robe', held: flag(3) }),
+    rider(p(3, '#3a2820', '#f0a040', '#fff0c8', { hat: turban('#fff6e4', '#e0485c'), style: 'beard', wear: 'robe' }), ['#a82c48', '#d84a58', '#ffd27c'], '#f0a040'),
+    rider(p(1, '#3a2430', '#38b8b4', '#ffe6a8', { style: 'long', wear: 'robe', scarf: '#ff9a7c' }), ['#b85a34', '#ec8c4c', '#fff0c8'], '#38b8b4', kitten('#f0ece4', '#ffffff')),
+    rider(p(2, '#2a1c20', '#f06a5c', '#ffe6a8', { hat: turban('#ffcc58', '#5ce0d8'), wear: 'robe' }), ['#1c7c80', '#34aca4', '#ffe2a0'], '#f06a5c'),
+    rider(p(0, '#8a4a2c', '#f4e6c8', '#e0a040', { style: 'bun', wear: 'robe', held: flag(3) }), ['#2c5cb4', '#4c8ce0', '#ffe2a0'], '#f4e6c8'),
   ],
 };
 
@@ -597,8 +664,12 @@ const rnd = (n: number): number => {
   return s - Math.floor(s);
 };
 
-/** Who swims or floats, at what height the others stand, how closely together, and how far from the edge. */
-const PLACE: Partial<Record<ThemeId, { y?: number; step?: number; roam?: number; deep?: number }>> = {
+/** Those who fly about on their own are few, and each has a place: along the wall, how high, how deep. They keep clear of the portraits. */
+const ALOFT: Partial<Record<ThemeId, readonly (readonly [x: number, y: number, deep: number])[]>> = {
+  carpet: [[-11, -1.2, 0.5], [-5.3, -0.7, 1], [2.3, -1, 0.1], [10.6, -0.85, -0.2]],
+};
+/** Who swims or floats, at what height the others stand, how closely together, and how far from the edge; `at` is for those who have places of their own. */
+const PLACE: Partial<Record<ThemeId, { y?: number; step?: number; roam?: number; deep?: number; at?: readonly number[] }>> = {
   arena: { y: -1.72, step: 0.78 },
   neon: { y: -1.8 },
   frost: { y: -1.72 },
@@ -610,14 +681,16 @@ const PLACE: Partial<Record<ThemeId, { y?: number; step?: number; roam?: number;
   club: { y: -1.75 },
   // The grass there is as high as a knee.
   glade: { y: 0.08 },
-  camp: { y: -1.74 },
-  raft: { y: -1.16 },
-  carpet: { y: -1.7 },
+  // Nobody where the tent may stand: behind the table on the right, or beside it (see `pitchOf` in tent.ts).
+  camp: { y: -1.74, at: [-14.9, -13.85, -10.29, -9.11, -6.37, -5.32, -2.16, -1.05, 3.9, 4.95, 12.95, 14.05] },
+  // On the floor of a boat, see `puntBlocks` in pond.ts.
+  raft: { y: -1.28 },
+  carpet: { roam: 0.35 },
 };
 
 /** Everybody around one table, always in the same places. */
 export function crowd(theme: ThemeId): Someone[] {
-  const { y = -1.74, step = 1.7, roam = 0, deep = 0.2 } = PLACE[theme] ?? {};
+  const { y = -1.74, step = 1.7, roam = 0, deep = 0.2, at } = PLACE[theme] ?? {};
   const kinds = FOLK[theme].length;
   const out: Someone[] = [];
   const add = (x: number, up: number, deep: number, i: number): void => {
@@ -626,9 +699,15 @@ export function crowd(theme: ThemeId): Someone[] {
     if (last?.who === who) who = (who + 1) % kinds;
     out.push({ who, x, y: up, deep, flip: rnd(i + 0.8) < 0.5, roam });
   };
+  const aloft = ALOFT[theme];
+  if (aloft) return aloft.map(([x, y, deep], who) => ({ who, x, y, deep, flip: false, roam }));
   if (theme === 'arena') {
     // Two rows of the stand right behind the rail.
     for (const row of [1, 0]) for (let x = -WIDE / 2 + 0.6 + row * step * 0.5, i = 0; x < WIDE / 2 - 0.4; x += step, i++) add(x + (rnd(i + row * 50) - 0.5) * 0.16, y + row * 0.46, 0.15 + row * 0.35, i + row * 100);
+    return out;
+  }
+  if (at) {
+    at.forEach((x, i) => add(x, y, deep + rnd(i + 0.55) * 0.4, i));
     return out;
   }
   for (let x = -WIDE / 2 + 1.1, i = 0; x < WIDE / 2 - 0.8; x += step * (i % 2 ? 1.5 + rnd(i) * 0.6 : 0.6 + rnd(i) * 0.15) * (roam ? 0.9 : 1), i++) {

@@ -38,7 +38,7 @@ describe('what stands around a table', () => {
   const SCREENS = [[1920, 1080], [1280, 720], [2560, 1080], [375, 812], [844, 390]] as const;
   it.each(SCREENS)('keeps clear of cards and portraits at %i x %i', (W, H) => {
     let used = 0;
-    for (const kind of ['pylons', 'crystals', 'lanterns', 'candles', 'prisms'] as const) {
+    for (const kind of ['pylons', 'signs', 'crystals', 'lanterns', 'candles', 'holograms'] as const) {
       for (const rivals of [1, 2, 3, 5, 8, 11]) {
         const cam = new PerspectiveCamera();
         const l = solveLayout(cam, W, H, rivals);

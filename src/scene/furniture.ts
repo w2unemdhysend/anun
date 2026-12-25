@@ -19,9 +19,12 @@ import {
   type Texture,
 } from 'three';
 import type { Plan } from '../perf/tiers';
+import { pave } from './alley';
 import type { Board, Finish } from './boards';
+import { scroll } from './inkwash';
 import { light } from './light';
 import { OUTLINE, reach, type Form } from './outline';
+import { cordage, laid, wound } from './rope';
 import { scrap } from './scrap';
 import { toneOf } from './synth';
 import type { Shelf } from './textures';
@@ -204,17 +207,42 @@ export function lit(color: { value: Color }, power: number, dull = 0.22): Shader
   });
 }
 
+export type Shader = Parameters<Material['onBeforeCompile']>[0];
+/** What a floor that is more than one surface adds to the plain one: a shape of its own, and what is painted over the material. */
+export interface Dress {
+  shape?: BufferGeometry;
+  paint: (s: Shader) => void;
+  key: string;
+}
+
 /** The ground: material of the board, dark towards the edges of the picture and under the table. */
-function ground(board: Board, kit: Kit): Mesh | null {
+export function ground(board: Board, kit: Kit, dress?: Dress): Mesh | null {
   const f = board.floor;
   // Grass and water are files of their own, see meadow.ts and lake.ts.
   if (!f || f.art === 'grass' || f.art === 'lake') return null;
-  const g = new CircleGeometry(34, 48);
-  g.rotateX(-Math.PI / 2);
+  // So are water and snow on stone. They come back here for the stone, see shallows.ts and snow.ts.
+  if ((f.art === 'shallows' || f.art === 'snow') && !dress) return null;
+  const g = dress?.shape ?? new CircleGeometry(34, 48);
+  if (!dress?.shape) g.rotateX(-Math.PI / 2);
   const p = g.getAttribute('position');
   const uv = g.getAttribute('uv');
   for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / f.tile, p.getZ(i) / f.tile);
   const m = finish(f, kit) as MeshStandardMaterial | MeshLambertMaterial;
+  const laid = (): Mesh => {
+    const mesh = new Mesh(g, m);
+    mesh.position.y = -f.drop;
+    mesh.receiveShadow = true;
+    mesh.renderOrder = 2;
+    return mesh;
+  };
+  if (f.art === 'alley') {
+    pave(m, board, kit);
+    return laid();
+  }
+  if (f.art === 'scroll') {
+    scroll(m, board, kit);
+    return laid();
+  }
   const wetGround = f.art === 'wet';
   const before = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => {
@@ -245,13 +273,10 @@ function ground(board: Board, kit: Kit): Mesh | null {
         #include <opaque_fragment>`,
       );
     if (wetGround) soak(s, !kit.plan.tex, kit.plan.waves > 0);
+    dress?.paint(s);
   };
-  m.customProgramCacheKey = () => `floor-${f.art ?? ''}-${f.rough ? 1 : 0}-${kit.plan.waves > 0}`;
-  const mesh = new Mesh(g, m);
-  mesh.position.y = -f.drop;
-  mesh.receiveShadow = true;
-  mesh.renderOrder = 2;
-  return mesh;
+  m.customProgramCacheKey = () => `floor-${f.art ?? ''}-${f.rough ? 1 : 0}-${kit.plan.waves > 0}-${dress?.key ?? ''}`;
+  return laid();
 }
 
 /** Lights let into the outer shoulder of the rail: a flat brass frame with warm glass in it. Nothing stands up from the table. */
@@ -313,11 +338,16 @@ export function furniture(board: Board, size: Oval, kit: Kit): Group {
   // What lies on the ground or has grown there has no metal on it, and nothing underneath.
   const made = rail.shape !== 'hem' && !grown;
   const gold = trim.set && plan.tex ? finish({ set: trim.set, tile: 1, tint: trim.color, gain: 1.2, rough: trim.rough - 0.3, env: 1.3 }, kit) : metal(trim.color, trim.rough, kit);
+  const cord = trim.rope && plan.tex ? cordage(trim.color, kit.room) : null;
   // Two rings of metal: a bead where the cloth meets the rail, and a band under its outer edge.
-  if (made) add(sweep(arch(-0.085, 0.085, -0.004, 0.05, fine ? 6 : 3), oval, round, 1), gold);
+  const bead = sweep(cord ? arch(-0.11, 0.12, -0.02, 0.085, 8) : arch(-0.085, 0.085, -0.004, 0.05, fine ? 6 : 3), oval, round, 1);
+  if (made) add(cord ? laid(bead, 7) : bead, cord ?? gold);
   if (fine && made) {
     const out = board.rail.shape === 'bolster' ? w - 0.05 : w - 0.005;
-    add(sweep([[out - 0.02, 0.02], [out + 0.05, 0.005], [out + 0.05, -0.07], [out - 0.02, -0.09]], oval, round, 1), gold);
+    // Around a log it is another rope, half sunk into it.
+    const belt: Profile = cord ? Array.from({ length: 8 }, (_, i) => [w - 0.03 + 0.09 * Math.sin((i / 7) * Math.PI), 0.02 + 0.07 * Math.cos((i / 7) * Math.PI)] as const) : [[out - 0.02, 0.02], [out + 0.05, 0.005], [out + 0.05, -0.07], [out - 0.02, -0.09]];
+    const band = sweep(belt, oval, round, 1);
+    add(cord ? laid(band, 6) : band, cord ?? gold);
     const body = finish({ ...rail, tint: '#5a5656', gain: 0.8, coat: 0 }, kit);
     add(sweep([[w - 0.02, -0.1], [w - 0.08, -0.42], [w * 0.2, -0.86], [-1.1, -1.12], [-Math.min(oval.x, oval.z) + 0.9, -1.2]], oval, Math.round(round / 2), 1.4), body);
     if (board.floor && board.floor.art !== 'lake') {
@@ -333,7 +363,8 @@ export function furniture(board: Board, size: Oval, kit: Kit): Group {
       const half = len / Math.hypot(Math.sin(a) * oval.x, Math.cos(a) * oval.z);
       return [a - half, a + half] as const;
     });
-    add(sweep(around(outline, 0.016), oval, 0, 1, arcs), gold);
+    const bands = sweep(around(outline, cord ? 0.03 : 0.016), oval, 0, 1, arcs);
+    add(cord ? wound(bands, len * 2, 4) : bands, cord ?? gold);
   }
   if (board.studs && plan.detail > 1) {
     const girth = Math.PI * (3 * (oval.x + oval.z) - Math.sqrt((3 * oval.x + oval.z) * (oval.x + 3 * oval.z)));

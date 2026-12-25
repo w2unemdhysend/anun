@@ -1,10 +1,11 @@
 import { effect } from '@preact/signals';
-import { live } from '../../app/live';
+import { showOn } from '../../app/live';
 import { act } from '../../app/session';
 import { settings } from '../../app/settings';
 import { modal } from '../../app/state';
 import { sfx } from '../../audio/sfx';
 import type { Arena } from '../../scene/arena';
+import { footOf, type Landing, type Room } from '../../scene/landing';
 import { stickers } from '../../stickers/pack';
 import { banner } from '../../ui/fx';
 import type { GameMessage, Stage } from '../types';
@@ -56,6 +57,19 @@ export function mountSpy(arena: Arena): Stage<PlayerView, GameEvent> {
     const box = boxOf(`.spy [data-seat="${seat}"] .face`);
     return box ? middle(box) : { x: innerWidth / 2, y: innerHeight - 40 };
   };
+  /** The board fills the middle: what is left is the ground around it that no plate covers. */
+  const room = (seat: number, lying: readonly Landing[]): Room => {
+    const [w, h, rim] = [innerWidth, innerHeight, 6];
+    const flat = arena.flat;
+    const plates = [...document.querySelectorAll('.spy-tally, .crew-plate, .spy-banner, .spy-board, .spy-dock, .spy-aside > *, .corner')].map((el) => el.getBoundingClientRect());
+    return {
+      near: seatPx(seat),
+      within: [{ x: rim, y: rim }, { x: w - rim, y: rim }, { x: w - rim, y: h - rim }, { x: rim, y: h - rim }],
+      taken: [...plates.filter((b) => b.width > 0).map((b) => ({ x: b.x, y: b.y, w: b.width, h: b.height })), ...lying.map((s) => footOf(s, flat))],
+      size: Math.max(66, Math.min(150, Math.min(w, h) * 0.2)),
+      flat,
+    };
+  };
   const say = (text: string, tone: Parameters<typeof banner>[1], ms = 1100): void => {
     const b = boxOf('.spy-board');
     if (b) banner(text, tone, ms, { x: b.x, y: b.y, w: b.width, h: b.height });
@@ -64,7 +78,7 @@ export function mountSpy(arena: Arena): Stage<PlayerView, GameEvent> {
     if (!settings.value.auto) return;
     const faces = FACES[moment];
     const url = stickers.value.find((s) => s.id === faces[Math.floor(Math.random() * faces.length)])?.url;
-    if (url) live.spam?.throw(url, seatPx(seat), seat);
+    if (url) showOn(seat, url);
   };
   const tint = (v: PlayerView, power: number): void => arena.recolor(v.phase === 'over' ? (v.outcome?.winner ?? -1) : v.team, power);
   const nameOf = (v: PlayerView, team: Team): string => (v.teams.length === 1 ? tx.value.ours : tx.value.teams[team]!.name);
@@ -194,6 +208,8 @@ export function mountSpy(arena: Arena): Stage<PlayerView, GameEvent> {
     push,
     deeds: deedsOf,
     seatPx,
+    room,
+    bare: true,
     key: (e) => {
       const v = view.peek();
       if (!v || modal.peek() || results.peek() === 'open') return false;

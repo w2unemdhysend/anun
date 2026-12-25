@@ -1,16 +1,20 @@
 import { BACKS, SKINS, THEMES, type BackId, type SkinId, type ThemeId } from '../scene/palette';
 import { SPREADS, type SpreadId } from '../scene/piles';
+import { LOOKS } from '../scene/shouts';
 import { VOICE_IDS } from '../audio/voice';
 import { gateOf, isOpen, type Gate, type Wallet } from './cosmetics';
 
-/** MyDesign: eight layers a player mixes, four saved mixes, and a ready-made one for every arena. Pure data, nothing here draws or sounds. */
+/** MyDesign: nine layers a player mixes, four saved mixes, and a ready-made one for every arena. Pure data, nothing here draws or sounds. */
 
 export const VFX_STYLES = ['shockwave', 'spotlight', 'fireworks', 'sparks', 'ribbons', 'vortex', 'blaze', 'splash', 'frost', 'ink', 'pixels', 'storm', 'nova'] as const;
 export type VfxId = (typeof VFX_STYLES)[number];
-export const TUNES = ['solar', 'sakura', 'arcade', 'tavern', 'orbital', 'rain'] as const;
+export const TUNES = ['solar', 'sakura', 'arcade', 'tavern', 'orbital', 'rain', 'ink'] as const;
 export type TuneId = (typeof TUNES)[number];
 export const CALLS = ['hype', 'fanfare', 'chip', 'drop', 'chime', 'horn', ...VOICE_IDS] as const;
 export type CallId = (typeof CALLS)[number];
+/** How the word itself appears. The first one is a different look each time. */
+export const SHOUTS = ['mix', ...LOOKS] as const;
+export type ShoutId = (typeof SHOUTS)[number];
 
 /** What is around the table: the plain dark there always was, or a place in pixels with people in it. */
 export const WORLDS = ['plain', 'pixel'] as const;
@@ -25,6 +29,7 @@ export interface Design {
   vfx: VfxId;
   music: TuneId;
   call: CallId;
+  shout: ShoutId;
 }
 export type Layer = keyof Design;
 
@@ -38,11 +43,12 @@ export const CHOICES: { readonly [L in Layer]: readonly Design[L][] } = {
   vfx: VFX_STYLES,
   music: TUNES,
   call: CALLS,
+  shout: SHOUTS,
 };
 export const LAYERS = Object.keys(CHOICES) as readonly Layer[];
 
-/** A pack dresses the table. Whether there is a world around it, and where the cards lie, stays the player's own choice. */
-type Pack = Omit<Design, 'world' | 'piles'>;
+/** A pack dresses the table. Whether there is a world around it, where the cards lie and how the shout looks stays the player's own choice. */
+type Pack = Omit<Design, 'world' | 'piles' | 'shout'>;
 export const PACKS = {
   solar: { theme: 'arena', skin: 'prism', back: 'ember', vfx: 'shockwave', music: 'solar', call: 'fanfare' },
   sakura: { theme: 'sakura', skin: 'manga', back: 'manga', vfx: 'fireworks', music: 'sakura', call: 'hype' },
@@ -59,14 +65,14 @@ export const PACKS = {
   camp: { theme: 'camp', skin: 'tarot', back: 'hearth', vfx: 'blaze', music: 'tavern', call: 'crowd' },
   raft: { theme: 'raft', skin: 'pop', back: 'tide', vfx: 'splash', music: 'rain', call: 'chime' },
   carpet: { theme: 'carpet', skin: 'prism', back: 'cosmos', vfx: 'nova', music: 'orbital', call: 'diva' },
-  ink: { theme: 'sakura', skin: 'ink', back: 'ink', vfx: 'ink', music: 'sakura', call: 'chime' },
+  ink: { theme: 'ink', skin: 'ink', back: 'ink', vfx: 'ink', music: 'ink', call: 'chime' },
 } as const satisfies Record<string, Pack>;
 export type PackId = keyof typeof PACKS;
 export const PACK_IDS = Object.keys(PACKS) as readonly PackId[];
 
 export const SLOT_COUNT = 4;
 /** What the four slots hold before anybody has touched them. All of it is free, so every slot works on day one. */
-const PLAIN: Design = { ...PACKS.solar, world: 'plain', piles: 'pair' };
+const PLAIN: Design = { ...PACKS.solar, world: 'plain', piles: 'pair', shout: 'mix' };
 export const STARTERS: readonly Design[] = [
   PLAIN,
   { ...PLAIN, theme: 'neon', skin: 'noir', back: 'orbit' },

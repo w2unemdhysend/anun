@@ -173,7 +173,7 @@ export function snapshot(root: HTMLElement, sheet: Sheet, pictures: { stage(): s
     const { offsetWidth: w = 0, offsetHeight: h = 0 } = el as HTMLElement;
     const name = el.id || el.classList[0] || el.tagName.toLowerCase();
     // Empty layers that wait for confetti only get in the way of a click in Figma.
-    if (/^(fx|spam)$/.test(el.id) && !el.childNodes.length) return '';
+    if (el.id === 'fx' && !el.childNodes.length) return '';
     if (el.tagName.toLowerCase() === 'svg') {
       const drawn = vector(el, null).replace(/ (width|height)="[^"]*"/, '').replace(/ (width|height)="[^"]*"/, '');
       return drawn.replace(/^<svg/, `<svg xmlns="http://www.w3.org/2000/svg" width="${parseFloat(c.width)}" height="${parseFloat(c.height)}" class="${sheet.name(`${style}overflow:${c.overflow};`)}" data-name="${safe(name)}"`);

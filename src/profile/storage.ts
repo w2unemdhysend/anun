@@ -1,6 +1,6 @@
 import { isSticker, type CustomSticker } from '../stickers/custom';
 import { toBlob, toData } from './blob';
-import { isPicture } from './bundle';
+import { isCover, isPicture } from './bundle';
 import { cleanOwned } from './cosmetics';
 
 /** Small records that are read as a whole. */
@@ -8,6 +8,7 @@ export type Part = 'settings' | 'progress';
 
 export interface Media {
   picture: string | null;
+  cover: string | null;
   stickers: CustomSticker[];
   /** Cosmetics bought with coins. */
   owned: string[];
@@ -24,6 +25,7 @@ export interface ProfileStorage {
   save(part: Part, value: object): Promise<void>;
   loadMedia(): Promise<Media>;
   putPicture(data: string | null): Promise<void>;
+  putCover(data: string | null): Promise<void>;
   putSticker(s: CustomSticker): Promise<void>;
   dropSticker(id: string): Promise<void>;
   putOwned(keys: readonly string[]): Promise<void>;
@@ -40,7 +42,7 @@ export interface FileStore {
 
 export const RECORDS: Record<Part, string> = { settings: 'anun.settings', progress: 'anun.profile' };
 /** Used only where the browser has no IndexedDB. */
-const SPARE = { picture: 'anun.picture', owned: 'anun.owned' };
+const SPARE = { picture: 'anun.picture', cover: 'anun.cover', owned: 'anun.owned' };
 const STICKER = 'sticker:';
 
 /** This browser only: text in localStorage, pictures as binary files in IndexedDB. */
@@ -84,9 +86,19 @@ export class LocalProfileStorage implements ProfileStorage {
     }
   }
 
+  private async image(key: 'picture' | 'cover'): Promise<unknown> {
+    const raw = await this.file(key);
+    return typeof raw === 'string' ? raw : toData(raw);
+  }
+
+  private async putImage(key: 'picture' | 'cover', data: string | null): Promise<void> {
+    if (data) return this.keep(key, toBlob(data), data);
+    this.text?.removeItem(SPARE[key]);
+    await this.files.delete(key).catch(() => undefined);
+  }
+
   async loadMedia(): Promise<Media> {
-    const raw = await this.file('picture');
-    const picture = typeof raw === 'string' ? raw : await toData(raw);
+    const [picture, cover] = [await this.image('picture'), await this.image('cover')];
     const found: (CustomSticker & { at: number })[] = [];
     for (const key of await this.files.keys().catch(() => [])) {
       if (!key.startsWith(STICKER)) continue;
@@ -97,15 +109,18 @@ export class LocalProfileStorage implements ProfileStorage {
     }
     return {
       picture: isPicture(picture) ? picture : null,
+      cover: isCover(cover) ? cover : null,
       stickers: found.sort((a, b) => a.at - b.at).map(({ id, name, data }) => ({ id, name, data })),
       owned: cleanOwned(await this.file('owned')),
     };
   }
 
-  async putPicture(data: string | null): Promise<void> {
-    if (data) return this.keep('picture', toBlob(data), data);
-    this.text?.removeItem(SPARE.picture);
-    await this.files.delete('picture').catch(() => undefined);
+  putPicture(data: string | null): Promise<void> {
+    return this.putImage('picture', data);
+  }
+
+  putCover(data: string | null): Promise<void> {
+    return this.putImage('cover', data);
   }
 
   async putSticker(s: CustomSticker): Promise<void> {

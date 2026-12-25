@@ -56,6 +56,10 @@
   position: relative;
   flex: none;
 }
+/* These places are small and close together, so a frame takes its room from the portrait. */
+.spy .face.dressed > * {
+  scale: 0.78;
+}
 
 /* ------------------------------------------------------------ tiles */
 
@@ -1125,6 +1129,118 @@
   flex: 1 1 22%;
   min-width: max-content;
 }
+/* The strip behind a wide card's picture is wider than the picture: no floor that ends halfway, no brush cut off in mid-air. */
+.rule.wide .diagram {
+  overflow: visible;
+}
+.rule.wide .diagram > path:first-child {
+  display: none;
+}
+
+/* On a desktop all six rules are to be seen at once, so here the board tells its height as well. */
+@media (min-width: 981px) {
+  .board:has(> .spy-rules) {
+    container-type: size;
+  }
+}
+@media (min-width: 981px) and (max-height: 800px) {
+  .board:has(> .spy-rules) {
+    padding: 9px 12px 12px;
+  }
+}
+/* A little short: the two wide cards have their pictures beside the text, and the choices run below both. */
+@container board (min-width: 800px) and (max-height: 640px) {
+  .spy-rules {
+    height: 100%;
+    grid-template-rows: minmax(min-content, 1.35fr) minmax(min-content, 1fr);
+  }
+  .spy-rules .wide {
+    display: grid;
+    grid-template: auto minmax(min-content, 1fr) auto auto / 36% minmax(0, 1fr);
+    column-gap: 9px;
+  }
+  .spy-rules .rule.r-own {
+    grid-template-rows: auto minmax(min-content, 0.6fr) minmax(66px, 1fr);
+  }
+  .spy-rules .rule > :is(.pips, .board-lang, .own-words) {
+    grid-column: 1 / -1;
+  }
+  .spy-rules .rule > .rule-art {
+    grid-area: 1 / 1 / 3 / 2;
+    container-type: size;
+  }
+  /* As large as it goes with everything that matters still inside. */
+  .spy-rules .rule-art .diagram {
+    inset: 50% auto auto 50%;
+    width: min(181cqh, var(--fit, 128cqw));
+    height: auto;
+    max-height: none;
+    margin: 0;
+    transform: translate(-50%, -50%);
+  }
+  .spy-rules :is(.wide, .r-time) {
+    --fit: 106cqw;
+  }
+  .spy-rules .rule.r-own {
+    --fit: 97cqw;
+  }
+  .spy-rules .wide > :is(h3, p) {
+    grid-column: 2;
+    min-height: 0;
+    margin: 2px 2px 2px 0;
+  }
+  .spy-rules .wide > :is(.pips, .board-lang) {
+    margin-top: 8px;
+  }
+  .spy-rules .wide > .pips button {
+    flex-basis: auto;
+  }
+  .spy-rules .rule > .own-words {
+    height: 0;
+    min-height: calc(100% - 8px);
+    margin-top: 8px;
+  }
+}
+/* Shorter still: all of them do. */
+@container board (min-width: 800px) and (max-height: 479px) {
+  .spy-rules {
+    grid-template: minmax(min-content, 1fr) minmax(min-content, 1.1fr) / repeat(12, minmax(0, 1fr));
+    gap: 11px 10px;
+  }
+  .spy-rules .rule {
+    grid-column: span 4;
+    display: grid;
+    grid-template: auto minmax(min-content, 1fr) auto auto / 36% minmax(0, 1fr);
+    column-gap: 8px;
+    padding-bottom: 9px;
+  }
+  .spy-rules .rule.r-time {
+    --fit: 226cqw;
+    grid-column: span 3;
+  }
+  .spy-rules .rule.r-packs {
+    grid-column: span 5;
+  }
+  .spy-rules .rule > .rule-art {
+    min-height: 0;
+  }
+  .spy-rules .rule > :is(h3, p) {
+    grid-column: 2;
+    min-height: 0;
+    margin: 1px 2px 2px 0;
+    line-height: 1.3;
+  }
+  .spy-rules .rule > :is(.pips, .board-lang) {
+    margin-top: 7px;
+    flex-wrap: nowrap;
+  }
+  .spy-rules .board-lang {
+    padding-top: 7px;
+  }
+  .spy-rules .rule .board-lang .pips {
+    flex: 0 0 144px;
+  }
+}
 
 .sg-size .pop {
   animation: sg-pop 3.6s calc(var(--i) * 0.03s) infinite;
@@ -1147,28 +1263,96 @@
     transform: scale(1.08) rotate(3deg);
   }
 }
-.sg-timer .hand {
-  animation: sg-hand 6s linear infinite;
+/* The stopwatch itself is ANUN's scene `st-clock`. Two of its laps make one of these: the clue is given, then its words are found. */
+.sg-timer .clue {
+  transform-origin: -19px 21px;
+  animation: sg-clue calc(var(--t) * 2) infinite;
 }
-@keyframes sg-hand {
-  to {
-    transform: rotate(360deg);
-  }
+.sg-timer .shut {
+  animation: sg-shut calc(var(--t) * 2) infinite;
 }
-.sg-custom .ink-line {
-  stroke-dasharray: 100;
-  animation: sg-ink 3.4s ease-in-out infinite;
+.sg-timer .open {
+  animation: sg-open calc(var(--t) * 2) infinite;
 }
-@keyframes sg-ink {
-  0% {
-    stroke-dashoffset: 100;
-  }
-  55%,
-  100% {
-    stroke-dashoffset: 0;
-  }
+.sg-timer .t1.shut {
+  animation-name: sg-shut-late;
 }
-[data-calm] :is(.sg-size, .sg-black) * {
+.sg-timer .t1.open {
+  animation-name: sg-open-late;
+}
+@keyframes sg-clue {
+  0%, 3% { transform: scale(0); animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1); }
+  9%, 95% { transform: none; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+  98%, 100% { transform: scale(0); }
+}
+@keyframes sg-shut {
+  0%, 56% { transform: none; animation-timing-function: ease-in; }
+  57.5%, 97% { transform: scaleY(0); animation-timing-function: ease-out; }
+  98.5%, 100% { transform: none; }
+}
+@keyframes sg-open {
+  0%, 57.5% { transform: scaleY(0); animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1); }
+  61%, 95.5% { transform: none; animation-timing-function: ease-in; }
+  97%, 100% { transform: scaleY(0); }
+}
+@keyframes sg-shut-late {
+  0%, 70% { transform: none; animation-timing-function: ease-in; }
+  71.5%, 97% { transform: scaleY(0); animation-timing-function: ease-out; }
+  98.5%, 100% { transform: none; }
+}
+@keyframes sg-open-late {
+  0%, 71.5% { transform: scaleY(0); animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1); }
+  75%, 95.5% { transform: none; animation-timing-function: ease-in; }
+  97%, 100% { transform: scaleY(0); }
+}
+
+/* Somebody paints a word of their own. The paint and the brush share one set of times, so the one always ends under the other. */
+.sg-custom :is(.wipe, .brush) {
+  animation: sg-paint 5.6s infinite linear;
+}
+.sg-custom .paint {
+  animation: sg-dry 5.6s infinite;
+}
+.sg-custom .lift {
+  animation: sg-lift 5.6s infinite;
+}
+.sg-custom .wet {
+  animation: sg-wet 5.6s infinite;
+}
+@keyframes sg-dry {
+  0%, 84% { opacity: 1; }
+  92%, 100% { opacity: 0; }
+}
+@keyframes sg-paint {
+  0%, 9% { stroke-dashoffset: 100; transform: var(--b0); }
+  13.66% { stroke-dashoffset: 91.67; transform: var(--b1); }
+  16.94% { stroke-dashoffset: 83.33; transform: var(--b2); }
+  19.89% { stroke-dashoffset: 75; transform: var(--b3); }
+  22.95% { stroke-dashoffset: 66.67; transform: var(--b4); }
+  25.21% { stroke-dashoffset: 58.33; transform: var(--b5); }
+  27.49% { stroke-dashoffset: 50; transform: var(--b6); }
+  30.82% { stroke-dashoffset: 41.67; transform: var(--b7); }
+  33.25% { stroke-dashoffset: 33.33; transform: var(--b8); }
+  35.67% { stroke-dashoffset: 25; transform: var(--b9); }
+  38.75% { stroke-dashoffset: 16.67; transform: var(--b10); }
+  42.34% { stroke-dashoffset: 8.33; transform: var(--b11); }
+  47%, 94% { stroke-dashoffset: 0; transform: var(--b12); }
+  94.01%, 100% { stroke-dashoffset: 100; transform: var(--b0); }
+}
+/* Paint that wells up under the bristles, for as long as there is any. */
+@keyframes sg-wet {
+  0%, 8.5% { transform: scale(0); }
+  10.5% { transform: scale(0.55); }
+  24%, 27% { transform: none; }
+  40%, 100% { transform: scale(0); }
+}
+@keyframes sg-lift {
+  0%, 1% { transform: translateY(-130px); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  9%, 47% { transform: none; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.6); }
+  58%, 100% { transform: translateY(-130px); }
+}
+/* As in ANUN: what tells the rule goes on, what only hops and blinks stands still. */
+[data-calm] .diagram:is(.sg-size, .sg-black) * {
   animation: none;
 }
 

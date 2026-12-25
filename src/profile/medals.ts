@@ -21,8 +21,8 @@ const LIST = [
   { id: 'clean', track: 'classic', goals: [1, 5, 20], value: (s) => s.cleanRounds },
   { id: 'rules', track: 'classic', goals: [1, 10, 30], value: (s) => s.ruledWins },
 
-  { id: 'storm', track: 'social', goals: [100, 500, 2500], value: (s) => s.stickers },
-  { id: 'combo', track: 'social', goals: [10, 20, 50], value: (s) => s.combo },
+  { id: 'storm', track: 'social', goals: [25, 100, 400], value: (s) => s.stickers },
+  { id: 'combo', track: 'social', goals: [5, 12, 30], value: (s) => s.combo },
   { id: 'crowd', track: 'social', goals: [4, 8, 12], value: (s) => s.table },
   { id: 'company', track: 'social', goals: [1, 10, 50], value: (s) => s.friendMatches },
   { id: 'rival', track: 'social', goals: [1, 10, 40], value: (s) => s.onlineWins },

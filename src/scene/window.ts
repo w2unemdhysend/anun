@@ -2,11 +2,13 @@ import { seen, type Wheel } from './alive';
 import { Brush, GRID } from './brush';
 import { CELL, crowd, FLOOR, FOLK, FRAMES, sprite } from './folk';
 import type { ThemeId } from './palette';
-import { VISTAS } from './vistas';
+import { SKIES, VISTAS } from './vistas';
 
 export const [W, H] = [160, 96];
 /** The part of the walls that is shown: a little left of the middle, where most of them have something to see. */
 const [LEFT, TOP] = [-6.2, 1.9];
+/** The meadow around the table lies higher than the one in the picture. Here people stand in the picture. */
+const STAND: Partial<Record<ThemeId, number>> = { glade: -1.66 };
 /** What a window shows: the pictures behind each other, and who stands between them. */
 export interface Sheet {
   layers: (null | { px: Uint8ClampedArray; lives: Uint8ClampedArray; wheels: readonly Wheel[] })[];
@@ -17,15 +19,15 @@ export function paintWindow(id: ThemeId): Sheet {
   const { far, mid, near, dusk } = VISTAS[id];
   const folk = FOLK[id].map((figure) => Array.from({ length: FRAMES }, (_, f) => sprite(figure, f).develop(0.9)));
   return {
-    layers: [far, mid, near].map((draw, i) => {
-      if (!draw) return null;
+    layers: [[SKIES[id], far], [mid], [near]].map((draws, i) => {
+      if (!draws.some(Boolean)) return null;
       const b = new Brush(GRID, W / GRID, H / GRID, LEFT, TOP);
-      draw(b);
+      for (const draw of draws) draw?.(b);
       return { px: b.develop(dusk[i]!), lives: b.lives(), wheels: b.wheels };
     }),
     people: [...crowd(id)]
       .sort((a, b) => b.deep - a.deep)
-      .map(({ who, x, y, flip }, i) => ({ frames: folk[who]!, x: Math.round((x - LEFT) * GRID - CELL / 2), y: Math.round((TOP - y) * GRID - CELL + FLOOR), flip, phase: (i * 0.618) % 1 }))
+      .map(({ who, x, y, flip }, i) => ({ frames: folk[who]!, x: Math.round((x - LEFT) * GRID - CELL / 2), y: Math.round((TOP - (STAND[id] ?? y)) * GRID - CELL + FLOOR), flip, phase: (i * 0.618) % 1 }))
       .filter(({ x }) => x > -CELL && x < W),
   };
 }

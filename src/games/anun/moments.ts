@@ -1,9 +1,7 @@
-import { t } from '../../app/settings';
 import { sfx } from '../../audio/sfx';
-import type { CallId } from '../../profile/design';
+import type { CallId, ShoutId } from '../../profile/design';
 import type { Arena } from '../../scene/arena';
 import { SUITS } from '../../scene/palette';
-import * as fx from '../../ui/fx';
 import { colorOf, rankOf, REVERSE, SKIP, type Color } from './engine';
 import { T } from './timing';
 
@@ -30,7 +28,7 @@ export function stacked(a: Arena, total: number, color: Color | null): void {
   sfx.stack(total);
   a.impact(0.2 + Math.min(0.8, total * 0.06));
   a.effect('stack', ['#ff3b2e', '#ffb03a'], 10 + total * 3);
-  if (color !== null) a.sign(`+${total}`, color);
+  if (color !== null) a.sign(`+${total}`, color, true);
 }
 
 export function repainted(a: Arena, color: Color): void {
@@ -41,12 +39,10 @@ export function repainted(a: Arena, color: Color): void {
   a.effect('color', [tone.base, tone.light, '#ffffff'], 90);
 }
 
-/** The number of a penalty comes for whoever has to take it. Nothing waits for it: the cards are on their way already. */
-export function charged(a: Arena, seat: number, count: number, color: number): void {
+/** The number of a penalty comes for whoever has to take it. Nothing waits for it: the cards are on their way already. False where there are no signs. */
+export function charged(a: Arena, seat: number, count: number, color: number): boolean {
   const token = `+${count}` as const;
-  if (a.send(token, seat, T.send)) return;
-  a.sign(token, color);
-  a.send(token, seat, T.send);
+  return a.send(token, seat, T.send) || (a.sign(token, color) && a.send(token, seat, T.send));
 }
 
 /** `seat` counts from the viewer, who is 0. `hit` is called when the sign has reached it. */
@@ -66,9 +62,9 @@ export function reversed(a: Arena, dir: 1 | -1): void {
   a.effect('reverse', ['#ffe08a', '#ffffff'], 78, undefined, dir);
 }
 
-export function shouted(a: Arena, call: CallId, calm: boolean): void {
-  if (calm) fx.banner(t.value.games.anun.table.anun, 'yellow', 1300, a.free);
-  else a.callout.play();
+/** `n` picks the look when the player has not: the same number on every screen, so all of them see the same. */
+export function shouted(a: Arena, call: CallId, look: ShoutId, n: number, calm: boolean): void {
+  a.callout.play(look, n, calm);
   sfx.call(call);
   a.impact(0.7);
   a.effect('call', ['#ffe15a', '#ff8a4d', ...SUITS.map((s) => s.light)], 60);

@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { cluster, CRUST, crust, GLINT } from './ice';
+import { cluster, crust, GLINT } from './ice';
 
 const smooth = (a: number, b: number, v: number): number => {
   const t = Math.min(Math.max((v - a) / (b - a), 0), 1);
   return t * t * (3 - 2 * t);
 };
 const glint = new Function('t', 'smoothstep', `return ${GLINT}`) as (t: number, s: typeof smooth) => number;
-const cover = new Function('d', 'n', 'smoothstep', `return ${CRUST}`) as (d: number, n: number, s: typeof smooth) => number;
 
 describe('a glint on a crystal', () => {
   it('swells and fades, and is never switched on or off', () => {
@@ -29,13 +28,6 @@ describe('a glint on a crystal', () => {
 });
 
 describe('where crystals stand', () => {
-  it('ice covers the stone at their feet and runs out without an edge, whatever the noise says', () => {
-    for (const n of [0, 0.5, 1]) {
-      expect(cover(0, n, smooth)).toBeGreaterThan(0.85);
-      expect(cover(1, n, smooth)).toBeCloseTo(0);
-      for (let d = 0; d < 1; d += 0.01) expect(cover(d, n, smooth) - cover(d + 0.01, n, smooth)).toBeLessThan(0.09);
-    }
-  });
   it('a crust of ice rises from the ground around every one of them', () => {
     const at = new Vector3(4, -2.6, -3);
     const pieces = cluster(at, 1, 3.5);

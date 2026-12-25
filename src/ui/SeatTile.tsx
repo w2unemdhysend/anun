@@ -1,8 +1,8 @@
 import { host } from '../app/session';
 import { t } from '../app/settings';
-import { inspected, modal, myId, openProfile, pictures } from '../app/state';
+import { covers, inspected, modal, myId, openProfile, pictures } from '../app/state';
 import type { BotLevel } from '../games/types';
-import { backOf, type LobbySeat } from '../net/protocol';
+import { backOf, coverOf, skinOf, type LobbySeat } from '../net/protocol';
 import { CardThumb } from './art';
 import { Framed } from './frames';
 import { Icon } from './icons';
@@ -23,7 +23,7 @@ export const SeatTile = ({ seat, hosting }: { seat: LobbySeat; hosting: boolean 
   };
   return (
     <li class={`seat ${me ? 'me' : ''} ${seat.online ? '' : 'away'}`}>
-      <button type="button" class="seat-face" disabled={!!level} onClick={look} aria-label={me ? tr.profile.open : `${tr.profile.title}: ${seat.name}`}>
+      <button type="button" class={`seat-face ${seat.frame === 'none' ? '' : 'dressed'}`} disabled={!!level} onClick={look} aria-label={me ? tr.profile.open : `${tr.profile.title}: ${seat.name}`}>
         <Framed avatar={seat.avatar} picture={pictures.value[seat.id]} frame={seat.frame} />
         {!level && <Level n={seat.level} />}
       </button>
@@ -58,7 +58,9 @@ export const SeatTile = ({ seat, hosting }: { seat: LobbySeat; hosting: boolean 
         )}
       </div>
       <span class="seat-back">
-        <CardThumb width={26} back={backOf(seat)} />
+        {/* Their deck: a face of it, and the back in front. */}
+        <CardThumb width={26} face={7} skin={skinOf(seat) ?? 'prism'} />
+        <CardThumb width={26} back={backOf(seat)} cover={coverOf(seat) && covers.value[seat.id]} />
         {seat.medal && (
           <i role="img" aria-label={tr.profile.medals.names[seat.medal.id]} title={tr.profile.medals.names[seat.medal.id]}>
             <MedalArt {...seat.medal} size={30} />

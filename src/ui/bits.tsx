@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
-import { patch, settings, t, theme, toggleSound, type Lang } from '../app/settings';
+import { design, patch, settings, t, theme, toggleSound, type Lang } from '../app/settings';
 import { modal, ping, wifi } from '../app/state';
 import { MODES, nextMode, type ThemeMode } from '../app/theme';
 import type { Signal } from '../net/quality';
@@ -43,8 +43,8 @@ export const LangSwitch = () => (
 );
 
 export const SoundButton = () => {
-  const { musicOff, sfxOff } = settings.value;
-  return <Btn tone="ink" cls="square" icon={musicOff && sfxOff ? 'mute' : 'sound'} label={t.value.hud.sound} onClick={toggleSound} />;
+  const { musicOff, sfxOff, voiceOff } = settings.value;
+  return <Btn tone="ink" cls="square" icon={musicOff && sfxOff && voiceOff ? 'mute' : 'sound'} label={t.value.hud.sound} onClick={toggleSound} />;
 };
 
 const THEME_ICON = { system: 'screen', dark: 'moon', light: 'sun' } as const;
@@ -117,12 +117,12 @@ export const NetSign = ({ size = 24, of }: { size?: number; of?: Signal }) => {
 };
 
 /** One volume with its own switch. Moving the slider also turns the sound back on. */
-export const Volume = ({ of }: { of: 'music' | 'sfx' }) => {
+export const Volume = ({ of }: { of: 'music' | 'sfx' | 'voice' }) => {
   const tr = t.value.settings;
   const s = settings.value;
-  const [value, off] = of === 'music' ? [s.music, s.musicOff] : [s.sfx, s.sfxOff];
-  const set = (v: number, silent: boolean): void => patch(of === 'music' ? { music: v, musicOff: silent } : { sfx: v, sfxOff: silent });
-  const icon = of === 'music' ? (off ? 'nomusic' : 'music') : off ? 'mute' : 'sound';
+  const [value, off] = [s[of], s[`${of}Off`]];
+  const set = (v: number, silent: boolean): void => patch({ [of]: v, [`${of}Off`]: silent });
+  const icon = of === 'music' ? (off ? 'nomusic' : 'music') : off ? 'mute' : of === 'voice' ? 'shout' : 'sound';
   const pct = Math.round(value * 100);
   return (
     <div class={`vol ${off ? 'off' : ''}`}>
@@ -140,7 +140,8 @@ export const Volume = ({ of }: { of: 'music' | 'sfx' }) => {
         style={{ '--v': value }}
         aria-labelledby={`vol-${of}`}
         onInput={(e) => set(Number(e.currentTarget.value) / 100, false)}
-        onChange={() => of === 'sfx' && sfx.slap(0.8)}
+        // A sample of what has just been set.
+        onChange={() => (of === 'sfx' ? sfx.slap(0.8) : of === 'voice' && sfx.call(design.value.call))}
       />
     </div>
   );

@@ -1,18 +1,20 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
 import { foresee } from '../app/foresee';
 import { live } from '../app/live';
-import { closeStudio } from '../app/nav';
+import { closeStudio, openStudio } from '../app/nav';
 import { buyAll, locksOf, progress, shown, wallet } from '../app/profile';
 import { design, patch, setDesign, settings, t } from '../app/settings';
-import { askPack, showcase, studio, trial, type StudioTab } from '../app/state';
+import { askPack, lobby, screen, showcase, studio, styling, trial, type StudioTab } from '../app/state';
+import { gameOf } from '../games';
 import { gateOf, isOpen } from '../profile/cosmetics';
-import { CALLS, changes, LAYERS, missing, PACK_IDS, PACKS, packOf, TUNES, VFX_STYLES, wearable, type Design, type Layer, type PackId } from '../profile/design';
+import { CALLS, changes, LAYERS, missing, PACK_IDS, PACKS, packOf, SHOUTS, TUNES, VFX_STYLES, wearable, type Design, type Layer, type PackId } from '../profile/design';
 import { CardThumb } from './art';
 import { Btn, Panel, Volume } from './bits';
 import { Icon } from './icons';
-import { CALL_ART, TUNE_ART, VFX_ART } from './layerArt';
-import { choose, Picker, SlotBar, Symbols, ThemeArt, Worlds } from './Look';
+import { CALL_ART, SHOUT_ART, TUNE_ART, VFX_ART } from './layerArt';
+import { choose, DesignLink, Picker, SlotBar, Symbols, ThemeArt, Worlds } from './Look';
+import { Backs } from './OwnBack';
 import { Spreads } from './PilesArt';
 import { Coin, Coins, LockTag } from './Profile';
 import { TableWindow } from './TableWindow';
@@ -39,7 +41,7 @@ const testCall = (): void => live.demo?.testCall();
 /** What a layer's choice is called. */
 const nameOf = <L extends Layer>(layer: L, id: Design[L]): string => {
   const { look, design: d } = t.value;
-  const names: Record<Layer, Record<string, string>> = { theme: look.themes, world: look.worlds, piles: d.piles, skin: look.skins, back: look.backs, vfx: d.vfx, music: d.music, call: d.calls };
+  const names: Record<Layer, Record<string, string>> = { theme: look.themes, world: look.worlds, piles: d.piles, skin: look.skins, back: look.backs, vfx: d.vfx, music: d.music, call: d.calls, shout: d.shouts };
   return names[layer][id]!;
 };
 
@@ -144,7 +146,7 @@ const PackPanel = ({ id }: { id: PackId }) => {
               {tr.pack.tryOn}
             </Btn>
             {locks.length < layers.length && (
-              <Btn tone="paper" onClick={() => wear({ ...now, ...Object.fromEntries(Object.entries(wearable({ ...now, ...pack }, wallet.value)).filter(([l, v]) => l in pack && v === pack[l as keyof typeof pack])) })}>
+              <Btn tone="paper" onClick={() => wear(Object.fromEntries(Object.entries(wearable({ ...now, ...pack }, wallet.value)).filter(([l, v]) => l in pack && v === pack[l as keyof typeof pack])))}>
                 {tr.pack.wearOpen}
               </Btn>
             )}
@@ -157,10 +159,10 @@ const PackPanel = ({ id }: { id: PackId }) => {
 
 /* ------------------------------------------------------------ effects, music and calls */
 
-const ART = { vfx: VFX_ART, music: TUNE_ART, call: CALL_ART } as const;
+const ART = { vfx: VFX_ART, music: TUNE_ART, call: CALL_ART, shout: SHOUT_ART } as const;
 
 /** One row per choice. Picking one also shows it, or lets it be heard. */
-const Rows = <L extends 'vfx' | 'music' | 'call'>({ layer, ids, text, after }: { layer: L; ids: readonly Design[L][]; text: Record<Design[L], string>; after?: () => void }) => (
+const Rows = <L extends keyof typeof ART>({ layer, ids, text, after }: { layer: L; ids: readonly Design[L][]; text: Record<Design[L], string>; after?: () => void }) => (
   <div class="rows" role="radiogroup" aria-label={t.value.design.layers[layer]}>
     {ids.map((id) => {
       const gate = gateOf(layer, id);
@@ -216,7 +218,7 @@ const Section = ({ tab }: { tab: StudioTab }) => {
           <Picker layer="skin" tryOn />
           <Symbols />
           <h3>{d.layers.back}</h3>
-          <Picker layer="back" tryOn />
+          <Backs />
           <p>{tr.look.own}</p>
         </>
       );
@@ -245,8 +247,11 @@ const Section = ({ tab }: { tab: StudioTab }) => {
     case 'calls':
       return (
         <>
-          <Volume of="sfx" />
           <p>{d.callsHint}</p>
+          <h3>{d.layers.shout}</h3>
+          <Rows layer="shout" ids={SHOUTS} text={d.shoutsText} after={testCall} />
+          <h3>{d.layers.call}</h3>
+          <Volume of="voice" />
           <Rows layer="call" ids={CALLS} text={d.callsText} after={testCall} />
         </>
       );
@@ -272,7 +277,7 @@ const Trying = () => {
         disabled={poor}
         onClick={() => {
           if (!buyAll(locks)) return;
-          setDesign(mix);
+          setDesign(trial.value!);
           trial.value = null;
           sfx.swap();
         }}
@@ -287,10 +292,92 @@ const Trying = () => {
   );
 };
 
+const Sections = ({ on, pick }: { on: StudioTab; pick: (id: StudioTab) => void }) => (
+  <nav class="tabs" role="tablist">
+    {TABS.map(({ id, icon }) => (
+      <button key={id} type="button" role="tab" aria-selected={on === id} class={on === id ? 'on' : ''} onClick={() => pick(id)}>
+        <Icon name={icon} size={20} />
+        <span>{t.value.design.tabs[id]}</span>
+      </button>
+    ))}
+  </nav>
+);
+
+const Tests = () => {
+  const tr = t.value.design;
+  return (
+    <>
+      <Btn tone="blue" icon="spark" onClick={testEffect}>
+        {tr.testVfx}
+      </Btn>
+      <Btn tone="red" icon="shout" onClick={testCall}>
+        {tr.testCall}
+      </Btn>
+    </>
+  );
+};
+
+/** MyDesign as a tab of the lobby. Where the lobby is too small for a table next to it, there is only the way to the studio. */
+export const DesignBoard = () => {
+  const [tab, setTab] = useState<StudioTab>('packs');
+  const [roomy, setRoomy] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const tr = t.value.design;
+  useEffect(() => {
+    const watch = new ResizeObserver(([e]) => setRoomy(e!.contentRect.width >= 720 && e!.contentRect.height >= 380));
+    watch.observe(root.current!);
+    return () => watch.disconnect();
+  }, []);
+  useEffect(() => {
+    styling.value = roomy;
+    return () => {
+      styling.value = false;
+      // The studio keeps what is being tried on.
+      if (!studio.peek()) trial.value = askPack.value = null;
+    };
+  }, [roomy]);
+  useEffect(() => body.current?.scrollTo(0, 0), [tab]);
+  return (
+    <div class={`mydesign ${roomy ? 'roomy' : ''}`} ref={root}>
+      {roomy ? (
+        <>
+          <section class="sheet">
+            <SlotBar names />
+            <Sections on={tab} pick={setTab} />
+            <div class="sheet-body" ref={body} role="tabpanel">
+              <Section tab={tab} />
+            </div>
+          </section>
+          <TableWindow />
+          <div class="studio-acts">
+            <Trying />
+            <div>
+              <Tests />
+              <Btn tone="ink" icon="expand" cls="full-btn" onClick={openStudio}>
+                {tr.open}
+              </Btn>
+            </div>
+          </div>
+          {askPack.value && !studio.value && <PackPanel id={askPack.value} />}
+        </>
+      ) : (
+        <div class="design-short">
+          <DesignLink />
+          <h3>{tr.slots}</h3>
+          <SlotBar names />
+          <Symbols />
+        </div>
+      )}
+    </div>
+  );
+};
+
 /** MyDesign: the choices on a sheet, the table they change next to it. Full screen leaves only the table. */
 export const Studio = () => {
   const tab = studio.value!;
   const full = showcase.value;
+  const match = screen.value === 'game';
   const tr = t.value.design;
   const body = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -311,14 +398,7 @@ export const Studio = () => {
         {!full && (
           <>
             <SlotBar names />
-            <nav class="tabs" role="tablist">
-              {TABS.map(({ id, icon }) => (
-                <button key={id} type="button" role="tab" aria-selected={tab === id} class={tab === id ? 'on' : ''} onClick={() => (studio.value = id)}>
-                  <Icon name={icon} size={20} />
-                  <span>{tr.tabs[id]}</span>
-                </button>
-              ))}
-            </nav>
+            <Sections on={tab} pick={(id) => (studio.value = id)} />
             <div class="sheet-body" ref={body} role="tabpanel">
               <Section tab={tab} />
             </div>
@@ -329,17 +409,19 @@ export const Studio = () => {
       <div class="studio-acts">
         <Trying />
         <div>
-          <Btn tone="blue" icon="spark" onClick={testEffect}>
-            {tr.testVfx}
-          </Btn>
-          <Btn tone="red" icon="shout" onClick={testCall}>
-            {tr.testCall}
-          </Btn>
+          {/* A match has its own effects on the table. Whoever is waited for finds the way back to it. */}
+          {match ? (
+            <Btn tone="red" icon="cards" cls={gameOf(lobby.value?.game ?? '').waiting?.() ? 'called' : ''} onClick={closeStudio}>
+              {gameOf(lobby.value?.game ?? '').waiting?.() ? t.value.hud.yourTurn : tr.back}
+            </Btn>
+          ) : (
+            <Tests />
+          )}
           <Btn tone="ink" icon={full ? 'back' : 'expand'} cls="full-btn" onClick={() => (showcase.value = !full)}>
             {full ? tr.exitFull : tr.full}
           </Btn>
         </div>
-        {full && <p>{tr.tapHint}</p>}
+        {full && !match && <p>{tr.tapHint}</p>}
       </div>
       {askPack.value && <PackPanel id={askPack.value} />}
     </div>

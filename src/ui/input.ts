@@ -34,7 +34,7 @@ function escape(): void {
   if (problem.value) problem.value = null;
   else if (connecting.value) leave();
   // Nobody leaves an open room by a stray key.
-  else if (screen.value === 'lobby' && lobby.value?.open && !modal.value && !studio.value) modal.value = 'leave';
+  else if (screen.value === 'lobby' && lobby.value?.open && !modal.value && !studio.value && !askPack.value) modal.value = 'leave';
   else back(leave);
 }
 
@@ -64,9 +64,9 @@ export function mountInput(arena: Arena): void {
       return;
     }
     if (e.code === 'KeyM') return toggleSound();
-    if (esc && (modal.value || screen.value !== 'game')) return escape();
+    if (esc && (modal.value || studio.value || screen.value !== 'game')) return escape();
     if (modal.value) return;
-    if (screen.value !== 'game') {
+    if (screen.value !== 'game' || studio.value) {
       const dir = ARROWS[e.key];
       if (dir) {
         e.preventDefault();

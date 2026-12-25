@@ -1,7 +1,9 @@
 import { BufferGeometry, CircleGeometry, Color, MeshPhysicalMaterial, MeshStandardMaterial, Vector4, type Texture } from 'three';
 import type { Board, TopArt } from './boards';
+import { SHEET, SHEET_HEAD } from './inkwash';
 import type { MaterialSet } from './textures';
 import { OUTLINE } from './outline';
+import { LAY, ROPE } from './rope';
 import { wet } from './wet';
 
 /**
@@ -10,7 +12,7 @@ import { wet } from './wet';
  * wave that repaints the table, the spotlight and the turning ring work on both.
  */
 
-const ARTS: readonly TopArt[] = ['sun', 'grid', 'diamond', 'ice', 'facet', 'forge', 'blossom', 'circuit', 'rune', 'glass', 'desk', 'plaid', 'rings', 'planks', 'rug'];
+const ARTS: readonly TopArt[] = ['sun', 'grid', 'diamond', 'ice', 'facet', 'forge', 'blossom', 'circuit', 'rune', 'glass', 'desk', 'plaid', 'rings', 'planks', 'rug', 'sheet'];
 
 /** A unit disc; the shader stretches it to the shape of the table. */
 export function topGeometry(): BufferGeometry {
@@ -46,6 +48,12 @@ float drawn(float d) { return step(d, 0.8) * smoothstep(d * 0.8, d * 0.8 + 0.3, 
 /* A line of half width w around distance d, both in table units. */
 float ink(float d, float w, float px) { return 1.0 - smoothstep(w, w + px * 1.3, abs(d)); }
 vec2 turned(vec2 p, float a) { float s = sin(a), c = cos(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
+#if ART == 13
+${ROPE}
+#endif
+#if ART == 15
+${SHEET_HEAD}
+#endif
 #if ART == 6
 /* Five notched petals: negative inside. */
 float blossom(vec2 q, float size) {
@@ -287,13 +295,15 @@ const INLAYS: Record<TopArt, string> = {
     // Two nails at every end.
     vec2 nail = vec2(min(fract(half1), 1.0 - fract(half1)) * 5.4 - 0.16, abs(abs(in1 - 0.5) * wide1 - 0.24));
     metal = (1.0 - smoothstep(0.026, 0.026 + px, length(nail))) * 0.7;
-    // The rope: strands laid side by side, over the boards and down between them.
-    float cord = abs(abs(p.x) - uExtent.x * 0.86), rope = (1.0 - smoothstep(0.13, 0.13 + px, cord)) * mix(0.35, 1.0, shut);
-    float strand = 0.5 + 0.5 * sin(p.y * 34.0 + sign(p.x) * (abs(p.x) - uExtent.x * 0.86) * 26.0);
-    tone *= 1.0 - 0.5 * exp(-max(cord - 0.13, 0.0) * 14.0) * (1.0 - rope);
-    tone = mix(tone, vec3(0.62, 0.47, 0.27) * (0.5 + 0.6 * strand) * (1.0 - cord * 3.0), rope);
+    // Two ropes hold them together. They lie on top, so no gap shows through them, and nobody drives a nail into one.
+    float thick1 = 0.13, off1 = p.x - sign(p.x) * uExtent.x * 0.86, cord = abs(off1), rope = 1.0 - smoothstep(thick1 - px, thick1, cord);
+    vec4 laid1 = ropeAt(off1 / thick1, p.y / (thick1 * ${LAY.toFixed(2)}), px / thick1);
+    metal *= smoothstep(0.2, 0.22, cord);
+    // Its shadow is longer on the side away from the lamps.
+    tone *= 1.0 - 0.72 * exp(-max(cord - thick1, 0.0) * mix(9.0, 17.0, step(off1 * p.x, 0.0)));
+    tone = mix(tone, vec3(0.42, 0.25, 0.09) * laid1.z * laid1.w, rope);
+    slope = mix(slope, laid1.xy, rope);
     rough = mix(rough, 0.95, rope);
-    metal *= 1.0 - rope;
     // Dark and wet along the edge, where the water comes over.
     float wet1 = smoothstep(0.86, 1.0, r + (noise(p * 1.6) - 0.5) * 0.1);
     tone *= 1.0 - 0.45 * wet1; rough -= 0.4 * wet1;`,
@@ -332,6 +342,7 @@ const INLAYS: Record<TopArt, string> = {
     slope += vec2(sin(p.x * 0.9 - uFlow * 1.3 + p.y * 0.3), sin(p.y * 0.7 + p.x * 0.5 - uFlow * 0.9)) * 0.09 * smoothstep(0.2, 1.0, r);
     rough = 0.94;
     em += gold * (ink(star - 0.7, 0.008, soft1) + ink(r - 0.76, 0.006, pr) + ink(r - 0.945, 0.006, pr)) * 0.22 * uGlowK;`,
+  sheet: SHEET,
 };
 
 const BODY = (art: TopArt): string => /* glsl */ `
@@ -368,7 +379,8 @@ float rough = arm.g + uFinish.y, metalness = arm.b, metal = 0.0, gloss = uGloss,
 vec3 em = vec3(0.0); vec3 warm = vec3(1.0, 0.66, 0.36);
 ${INLAYS[art]}
 
-// The channel the arrows run in: a step down, a polished floor and a thread of light on both walls.
+// The channel the arrows run in: a step down, a polished floor and a thread of light on both walls. On paper it is a stroke of ink.
+#if ART != 15
 {
   float d = abs(len - uRing), wall = 0.41;
   float in1 = 1.0 - smoothstep(wall, wall + px, d), lip = d - wall;
@@ -378,6 +390,7 @@ ${INLAYS[art]}
   metal = max(metal, ink(lip - 0.018, 0.012, px));
   em += lin * exp(-abs(lip + 0.03) * 60.0) * (0.05 + 0.5 * uGlowK) * (1.0 + 1.6 * uDanger);
 }
+#endif
 metal = clamp(metal, 0.0, 1.0);
 tone = mix(tone, mix(uMetal, uMetal * (lin * 0.7 + 0.45), 0.35), metal);
 rough = mix(rough, 0.24, metal);

@@ -1,13 +1,13 @@
 import type { BotLevel, GameMessage } from '../games/types';
 import type { MigrationMessage, Roster, Turn } from '../network/resilience/hostMigration';
 import type { BackupPiece } from '../network/resilience/sealedBackup';
-import { isPicture } from '../profile/bundle';
+import { isCover, isPicture } from '../profile/bundle';
 import { isAvatar, isFrame, isTitle, type FrameId, type TitleId } from '../profile/cosmetics';
 import { MAX_LEVEL } from '../profile/level';
 import { isMedal, isTier, type Award } from '../profile/medals';
-import { CALLS, type CallId } from '../profile/design';
-import { BACKS, type BackId } from '../scene/palette';
-import type { StickerRef } from '../stickers/custom';
+import { CALLS, SHOUTS, type CallId, type ShoutId } from '../profile/design';
+import { BACKS, SKINS, type BackId, type SkinId } from '../scene/palette';
+import { isCustomId, type StickerRef } from '../stickers/custom';
 
 /** Raise it whenever messages change or a game is added, so that nobody plays with an old version. */
 export const PROTOCOL = 5;
@@ -26,7 +26,12 @@ export const wireBack = (id: BackId): BackId => STAND_IN[id] ?? id;
 /** Added after the first release and never required: older tabs neither send nor read it. */
 export interface Style {
   back?: BackId;
+  /** The deck this player plays with. */
+  skin?: SkinId;
+  /** Name of a back they have made themselves. Only the host writes it; the picture comes on its own. */
+  cover?: string;
   call?: CallId;
+  shout?: ShoutId;
 }
 
 /** What everybody at the table sees of a player besides their name and picture. */
@@ -45,6 +50,8 @@ export interface Profile extends Flair {
   name: string;
   /** "p0".. or "e0".. for a built-in picture, or an image data URL. */
   avatar: string;
+  /** The card back this player has made, as an image data URL. Older tabs neither send nor read it. */
+  cover?: string;
 }
 
 export interface LobbySeat extends Flair {
@@ -115,6 +122,7 @@ export type ToGuest =
   | { t: 'welcome'; id: string }
   | { t: 'lobby'; lobby: LobbyState }
   | { t: 'avatar'; id: string; data: string }
+  | { t: 'cover'; id: string; data: string }
   /** view and events are already cut down to what this one player may know. */
   | ({ t: 'game'; game: string; /** Which host in a row this is. Together with `seq` it names one version of the table. */ term?: number; /** Nobody plays at the moment: too many players are on their way back. */ still?: true } & Omit<GameMessage, 'at'>)
   | { t: 'art'; id: string; data: string }
@@ -135,16 +143,24 @@ const known = <T>(v: unknown, list: readonly T[]): T | undefined => (list.includ
 
 /** The card back a seat really wears, as far as this version knows it. Never a name it could not draw. */
 export const backOf = (s: Pick<Flair, 'back' | 'style'>): BackId => known(s.style?.back, BACKS) ?? known(s.back, BACKS) ?? 'ember';
+/** The deck a seat plays with, or null where this version does not know it. */
+export const skinOf = (s: Pick<Flair, 'style'>): SkinId | null => known(s.style?.skin, SKINS) ?? null;
+/** Name of the back a player has made, if they wear one. */
+export const coverOf = (s: Pick<Flair, 'style'>): string | null => (isCustomId(s.style?.cover) ? s.style!.cover! : null);
 /** The sound a seat shouts with. The original fanfare stands in for players who never chose one. */
 export const callOf = (s: Pick<Flair, 'style'>): CallId => known(s.style?.call, CALLS) ?? 'fanfare';
+/** How the word looks that goes with it: a different one each time unless the player chose. */
+export const shoutOf = (s: Pick<Flair, 'style'>): ShoutId => known(s.style?.shout, SHOUTS) ?? 'mix';
 
 function cleanStyle(raw: unknown): Style | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
-  const { back, call } = raw as Record<string, unknown>;
+  const { back, skin, call, shout } = raw as Record<string, unknown>;
   const style: Style = {};
-  const [b, c] = [known(back, BACKS), known(call, CALLS)];
+  const [b, d, c, w] = [known(back, BACKS), known(skin, SKINS), known(call, CALLS), known(shout, SHOUTS)];
   if (b) style.back = b;
+  if (d) style.skin = d;
   if (c) style.call = c;
+  if (w) style.shout = w;
   return style;
 }
 
@@ -166,5 +182,6 @@ export function cleanProfile(p: unknown): Profile {
     level: Math.min(MAX_LEVEL, Math.max(1, Math.floor(Number(raw.level)) || 1)),
     medal: medal && isMedal(medal.id) && isTier(medal.tier) ? { id: medal.id, tier: medal.tier } : null,
     ...(style && { style }),
+    ...(isCover(raw.cover) && { cover: raw.cover }),
   };
 }

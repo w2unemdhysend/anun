@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyAction,
   buildDeck,
+  canAnnounce,
   canJumpIn,
   canPlay,
   cardId,
@@ -334,14 +335,60 @@ describe('ANUN! and Catch', () => {
     expect(errorOf(s, { type: 'catch', seat: 1, target: 0 })).toBe('cannotCatch');
   });
 
-  it('calling before the play or in time afterwards is safe', () => {
-    let s = act(start(), { type: 'anun', seat: 0 }).state;
-    s = act(s, { type: 'play', seat: 0, card: cardId(RED, 1) }).state;
-    expect(errorOf(s, { type: 'catch', seat: 1, target: 0 })).toBe('cannotCatch');
+  it('is prepared in silence and heard together with the last but one card', () => {
+    const ready = act(start(), { type: 'anun', seat: 0 });
+    expect(ready.events).toEqual([]);
+    expect(viewFor(ready.state, 0).called).toEqual([true, false, false]);
+    // Nobody else is told before the card is down.
+    expect(viewFor(ready.state, 1).called).toEqual([false, false, false]);
 
-    let late = act(start(), { type: 'play', seat: 0, card: cardId(RED, 1) }).state;
-    late = act(late, { type: 'anun', seat: 0 }).state;
-    expect(errorOf(late, { type: 'catch', seat: 1, target: 0 })).toBe('cannotCatch');
+    const { state, events } = act(ready.state, { type: 'play', seat: 0, card: cardId(RED, 1) });
+    expect(events.map((e) => e.t)).toEqual(['play', 'anun', 'turn']);
+    expect(viewFor(state, 1).called).toEqual([true, false, false]);
+    expect(errorOf(state, { type: 'catch', seat: 1, target: 0 })).toBe('cannotCatch');
+  });
+
+  it('comes after the colour of a Wild and before what the card does to others', () => {
+    const wild = table([[cardId(null, WILD), cardId(BLUE, 9)], [30, 31], [32, 33]], cardId(RED, 5));
+    const said = act(wild, { type: 'anun', seat: 0 }).state;
+    expect(act(said, { type: 'play', seat: 0, card: cardId(null, WILD), color: BLUE }).events.map((e) => e.t)).toEqual(['play', 'color', 'anun', 'turn']);
+    const skip = act(table([[cardId(RED, SKIP), cardId(BLUE, 9)], [30, 31], [32, 33]], cardId(RED, 5)), { type: 'anun', seat: 0 }).state;
+    expect(act(skip, { type: 'play', seat: 0, card: cardId(RED, SKIP) }).events.map((e) => e.t)).toEqual(['play', 'anun', 'skip', 'turn']);
+  });
+
+  it('a late call is heard at once and saves from being caught', () => {
+    const late = act(act(start(), { type: 'play', seat: 0, card: cardId(RED, 1) }).state, { type: 'anun', seat: 0 });
+    expect(late.events).toEqual([{ t: 'anun', seat: 0 }]);
+    expect(errorOf(late.state, { type: 'catch', seat: 1, target: 0 })).toBe('cannotCatch');
+    expect(errorOf(late.state, { type: 'anun', seat: 0 })).toBe('cannotCall');
+  });
+
+  it('takes two cards and one of them that can go down right now', () => {
+    const call = { type: 'anun', seat: 0 } as const;
+    const top = cardId(RED, 5);
+    expect(errorOf(table([[cardId(BLUE, 1), cardId(BLUE, 9)], [30, 31]], top), call)).toBe('cannotCall');
+    expect(errorOf(table([[cardId(RED, 1), cardId(RED, 2), cardId(BLUE, 9)], [30, 31]], top), call)).toBe('cannotCall');
+    expect(errorOf({ ...start(), turn: 1 }, call)).toBe('cannotCall');
+    expect(errorOf(act(start(), call).state, call)).toBe('cannotCall');
+    // A penalty leaves only the cards that answer it.
+    expect(errorOf({ ...start(), stack: 2, stackRank: DRAW2, rules: { ...start().rules, stacking: 'same' } }, call)).toBe('cannotCall');
+    // Somebody who may cut in does not have to be on turn.
+    const cut = { ...table([[cardId(RED, 5), cardId(BLUE, 9)], [30, 31]], cardId(RED, 5, 1), { jumpIn: true }), turn: 1 };
+    expect(errorOf(cut, call)).toBeNull();
+  });
+
+  it('is forgotten when the card stays in the hand', () => {
+    const said = act(start(), { type: 'anun', seat: 0 }).state;
+    expect(act(said, { type: 'draw', seat: 0 }).state.seats[0]!.called).toBe(false);
+    // Somebody cuts in: another top card, another decision.
+    const cut = { ...said, rules: { ...said.rules, jumpIn: true }, seats: said.seats.map((x, i) => (i === 1 ? { ...x, hand: [cardId(RED, 5, 1), 31] } : x)) };
+    const after = act(cut, { type: 'play', seat: 1, card: cardId(RED, 5, 1) }).state;
+    expect(after.seats[0]!.called).toBe(false);
+    // A card from the pile that fits, but is kept.
+    const one = table([[cardId(BLUE, 9)], [30, 31]], cardId(RED, 5), {}, [cardId(RED, 7)]);
+    const drawn = act(one, { type: 'draw', seat: 0 }).state;
+    expect(drawn.phase).toBe('drawn');
+    expect(act(act(drawn, { type: 'anun', seat: 0 }).state, { type: 'pass', seat: 0 }).state.seats[0]!.called).toBe(false);
   });
 });
 
@@ -402,11 +449,10 @@ describe('automated matches', () => {
         continue;
       }
       const seat = state.turn;
-      if (state.seats[seat]!.hand.length === 2 && !state.seats[seat]!.called && remembersAnun(level(seat), rand)) {
-        state = act(state, { type: 'anun', seat }).state;
-        seen.add('anun');
-      }
+      const { hand, called } = state.seats[seat]!;
+      const sure = canAnnounce(state, seat, hand);
       // chooseAction must always be legal: act() throws otherwise.
+      if (sure && !called && remembersAnun(level(seat), rand)) state = act(state, { type: 'anun', seat }).state;
       const { state: next, events } = act(state, chooseAction(viewFor(state, seat), level(seat), rand));
       state = next;
       events.forEach((e) => seen.add(e.t));

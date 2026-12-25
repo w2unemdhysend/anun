@@ -52,6 +52,13 @@ export class Blocks {
     for (let x = -r; x <= r; x++) for (let z = -r; z <= r; z++) this.set(cx + x, y, cz + z, hue);
   }
 
+  /** The same thing with everything another one has. */
+  with(more: Blocks): Blocks {
+    const b = new Blocks();
+    for (const v of [...this.all.values(), ...more.all.values()]) b.set(v.x, v.y, v.z, v.hue, v.lamp);
+    return b;
+  }
+
   /** The same thing with one more block on every side, for a dark line around it. */
   around(hue = '#0c0a1c'): Blocks {
     const b = new Blocks();

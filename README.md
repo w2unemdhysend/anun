@@ -72,18 +72,18 @@ All colours are variables in `src/theme.css`: one set per theme, and no other st
 
 ## MyDesign
 
-The studio saves four designs. Each one is a mix of eight layers, and the lobby switches between them with one press.
+The studio saves four designs. Each one is a mix of nine layers, and the lobby switches between them with one press.
 
 | Layer | What there is |
 | --- | --- |
 | **Packs** | Sixteen ready-made looks, one for every arena and one in ink. A pack dresses the table after showing what will change |
-| **Arenas** | Fifteen places, each with something moving around it. Four are not tables at all: a blanket in a forest glade, a stump by a campfire, a raft on a lake and a flying carpet |
+| **Arenas** | Sixteen places, each with something moving around it. Four are not tables at all: a blanket in a forest glade, a stump by a campfire, a raft on a lake and a flying carpet |
 | **Surroundings** | The plain dark, or an optional pixel world with people in it |
 | **Piles** | Seven places for the deck and the played cards, or no deck at all. Only your own screen changes |
 | **Cards** | Twelve decks and eighteen backs, with optional symbols for colour-blind players |
 | **Effects** | Thirteen styles for special cards. Everybody sees their own choice |
-| **Music** | Six tunes, played by the browser from notes. There are no audio files |
-| **Calls** | Six sounds and eight voices for `ANUN!`, with three takes of every voice. The whole table hears the caller's choice. [Where the voices come from](public/voices/CREDITS.md) |
+| **Music** | Seven tunes, played by the browser from notes. There are no audio files |
+| **Calls** | Six sounds and eight voices for `ANUN!`, with three takes of every voice. The whole table hears the caller's choice, and sees it: the word has six animations, or a new one each time. [Where the voices come from](public/voices/CREDITS.md) |
 
 `Q` and `E` switch layers, `Z` opens the full-screen preview, `1` to `4` pick a saved design. The table in the preview is real: click a card to throw it. Locked things can be tried on before they are bought.
 
@@ -151,7 +151,7 @@ The card in the corner of the home screen and the lobby opens the profile. There
 - **Medals.** 22 medals with three tiers each. Rounds, matches and medals pay XP and coins. Frames and most of the newer designs open at a level, or earlier for coins. Titles come with medals. **Unlock All Cosmetics (Sandbox)** opens everything at once.
 - **Backup.** **Export profile** saves one `.anun` file, and **Import profile** restores it in another browser. Clearing the site's data in the browser deletes the profile, so keep a copy.
 
-Friends in the room see your avatar, frame, title, level and medal. An uploaded sticker is reduced to 128 pixels and sent to each player once. After that every throw sends only its short ID. **Settings → Hide peer-uploaded custom stickers** shows a neutral emoji instead.
+Friends in the room see your avatar, frame, title, level and medal. An uploaded sticker is reduced to 128 pixels and sent to each player once. After that every throw sends only its short ID. A sticker flies to a free place on the table, rocks there for a few seconds and peels off. The next one has to wait: 5 seconds, then 10, then 15, and from the beginning after half a minute of quiet. The host keeps to the same pause, so nobody can flood the table. **Settings → Hide peer-uploaded custom stickers** shows a neutral emoji instead.
 
 Coins cannot be bought and have no value outside the game. Progress is counted in each player's own browser, so it is for fun and not protected from editing.
 
@@ -174,8 +174,8 @@ All 108 emoji from [bluemoji.io](https://bluemoji.io/) are included in `public/b
 | Look through the hand | Hover, or arrow keys | Slide a finger across the cards |
 | Play a card | Click, or `Enter` | Tap the raised card, or flick it up |
 | Draw | `D`, or click the pile | Draw button |
-| ANUN! | `Space` with one or two cards | ANUN! button |
-| Quick Play: the game plays this turn for you | `A`, or `Space` with three or more cards | Quick Play button |
+| ANUN! | `Space` while the button is there | ANUN! button |
+| Quick Play: the game plays this turn for you | `A`, or `Space` while there is no ANUN! button | Quick Play button |
 | Lazy Mode: the game plays every turn for you | `L` | Switch next to Quick Play, or the pause menu |
 | Catch a player who forgot ANUN! | `C` | Button |
 | Challenge a +4 | Button | Button |
@@ -190,7 +190,7 @@ The usual rules apply. These are the calls ANUN makes where house rules differ:
 - **Decks.** 108 cards for up to 6 players, 216 from 7 players.
 - **Two players.** Reverse works as Skip.
 - **Opening card.** An action card takes effect at once: Skip and +2 hit the first player, and on Reverse the dealer leads. On a Wild the first player picks the colour. A Wild +4 never opens a round.
-- **ANUN!** Call it with two cards in hand before you play, or right after you are left with one. If someone catches you first, you draw 2.
+- **ANUN!** The button appears when you hold two cards and can play one of them right now. Press it, then play: the shout comes with the card. If you forget, the button stays until you call late or someone catches you, which costs 2 cards.
 - **Bluffing on.** You may play a +4 while holding the active colour, and the next player may challenge it. A caught bluffer draws the whole stack. A wrong challenger draws the stack plus 2.
 - **Bluffing off.** A +4 is only allowed without the active colour, except as an answer to a penalty stack, where it is always allowed.
 - **7–0.** Going out on a 7 or a 0 wins before any swap. A one-card hand you get in a swap counts as already announced.
@@ -230,7 +230,7 @@ Keys: arrows walk over the board, `Enter` votes, `R` reveals, `K` shows or hides
 | `src/scene` | Three.js arena, tables and their rooms, effects, card artwork, table layout for 2 to 12 players: `layout.ts` shares the window between corners, rivals, piles, prompts and hand, so nothing overlaps |
 | `src/ui` | Shared menus: shelf, main menu, MyDesign studio, lobby, table frame, after-match buttons, icons, input |
 | `src/kit` | The `?figma-kit=1` page and everything that writes `figma-export/`. Loaded only when asked for |
-| `src/stickers`, `src/audio` | Emoji pack and throwing, synthesized sound and music, and the player of the recorded voices in `public/voices` |
+| `src/stickers`, `src/audio` | Emoji pack and throwing, synthesized sound and music, the player of the recorded voices in `public/voices`, and the rain of the Lo-Fi terrace: two loops in `public/rain`, computed drop by drop with `python -I tools/rain/make.py` |
 | `src/i18n` | `uk.ts` defines the shape; `en.ts` must match it or the build fails |
 
 **Adding a game.** A game is a `GameModule` (see `src/games/types.ts`), in two halves:

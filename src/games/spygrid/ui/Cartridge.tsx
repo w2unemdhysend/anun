@@ -1,20 +1,33 @@
-import { Cover, INK, PAPER, Stage, YELLOW } from '../../../ui/diagrams';
+import { Cover, INK, PAPER, RED, Stage, YELLOW } from '../../../ui/diagrams';
 import type { Color } from '../engine';
 import { Mark, TINTS } from './emblems';
 
 const SLATE = ['#3d4453', '#5a6375', '#1f232d'] as const;
 
-/** One word throws its line across the board and hits three tiles at once. */
+/** Which words of the cover are already turned over, by column and row. */
+const FOUND: Record<string, Color> = { '-3,2': 1, '-2,1': 0, '-1,3': 2, '0,1': 3, '1,0': 0, '1,1': 4, '2,1': 1, '3,1': 0, '3,3': 1, '4,0': 3, '4,2': 0 };
+/** The board leans to the left, so of every row only the tiles that reach the picture are drawn. */
+const WORDS = Array.from({ length: 54 }, (_, i) => [(i % 9) - 4, Math.floor(i / 9) - 1] as const).filter(([c, r]) => {
+  const low = 4 - c * 6 + r * 30;
+  return low > -32 && low < 124;
+});
+
+/** Light through a blind: the words keep their colours in the slats and drown in the dark between them. */
+const SLATS = Array.from({ length: 7 }, (_, i) => `M112 ${i * 22 - 30}L304 ${i * 22 - 4}v12L112 ${i * 22 - 18}z`).join('');
+/** The spy is cut out of these: black, coat, felt in half light, and the lamp from the left. */
+const NOIR = { black: '#09070c', coat: '#17131d', felt: '#4d4559', lamp: '#f4e7bd', skin: '#e6cf9f' };
+
+/** The spy who gave the game its name: half of the face in the light, the other half nobody has seen. */
 export const SpyArt = () => (
   <Cover>
-    <path d="M0 0h300v120H0z" fill="#0d2a26" />
-    <path d="M300 0v120H128z" fill="#12463c" />
+    <path d="M0 0h300v120H0z" fill="#0f4236" />
+    <path d="M300 0v120H128z" fill="#17644f" />
     <g transform="translate(118 -4) rotate(-9) skewX(-12)">
-      {Array.from({ length: 20 }, (_, i) => {
-        const c = ({ 1: 0, 4: 3, 7: 1, 8: 0, 11: 4, 13: 2, 14: 0, 18: 1 } as Record<number, Color>)[i];
+      {WORDS.map(([col, row]) => {
+        const c = FOUND[`${col},${row}`];
         const t = c === undefined ? null : TINTS[c];
         return (
-          <g key={i} transform={`translate(${22 + (i % 5) * 38} ${12 + Math.floor(i / 5) * 30})`}>
+          <g key={`${col},${row}`} transform={`translate(${22 + col * 38} ${12 + row * 30})`}>
             <rect y="4" width="33" height="24" rx="4" fill={t ? t.deep : SLATE[2]} />
             <rect width="33" height="24" rx="4" fill={t ? t.base : SLATE[0]} />
             <path d="M4 0h25a4 4 0 0 1 4 4v2H0V4a4 4 0 0 1 4-4z" fill={t ? t.light : SLATE[1]} opacity=".6" />
@@ -22,11 +35,30 @@ export const SpyArt = () => (
           </g>
         );
       })}
-      <path d="M-4 104L76 24 148 57 190 118" fill="none" stroke={INK} stroke-width="9" stroke-linejoin="round" opacity=".5" transform="translate(0 4)" />
-      <path d="M-4 104L76 24 148 57 190 118" fill="none" stroke={YELLOW.base} stroke-width="5" stroke-linejoin="round" />
-      {[[76, 24], [148, 57]].map(([x, y]) => (
-        <circle key={x} cx={x} cy={y} r="7" fill={YELLOW.base} stroke={INK} stroke-width="3" />
-      ))}
+    </g>
+    <path fill-rule="evenodd" d={`M0 0h300v120H0z${SLATS}`} fill="#060a10" opacity=".76" />
+    <path d={SLATS} fill={NOIR.lamp} opacity=".14" />
+    <g transform="translate(232 74) scale(.84)" stroke-linejoin="round">
+      <path d="M-60 72C-59 42-44 31-18 26h36C44 31 59 42 60 72z" fill={NOIR.coat} stroke={NOIR.black} stroke-width="4" />
+      <path d="M-56 72C-55 46-43 36-26 31-38 40-44 52-45 72z" fill={NOIR.lamp} />
+      <path d="M-15 26h30l-7 46H-8z" fill="#b9ad8c" />
+      <path d="M2 26h13l-7 46H2z" fill="#2b2533" />
+      <path d="M-5 39L0 34l5 5-2 5 5 28H-8l5-28z" fill={RED.base} stroke={NOIR.black} stroke-width="2.500" />
+      <path d="M-24-14h48V8c0 16-11 26-24 26S-24 24-24 8z" fill={NOIR.black} stroke={NOIR.black} stroke-width="4" />
+      <path d="M-22 5C-15 9-8 10-2 10L4 18.500-2 20.500 0 23-2.500 25C-1 28-2 31-4 34-15 33-22 23-22 8z" fill={NOIR.skin} />
+      <path d="M-13 27C-9 27-6 26-3 24.500" fill="none" stroke={NOIR.black} stroke-width="2.200" stroke-linecap="round" />
+      <path d="M-19-6L-5-2-6 3h-9zM19-6L6-2 7 3h8z" fill={YELLOW.base} />
+      <path d="M-28 7L-42 32-14 61-3 42C-14 34-23 23-28 7z" fill={NOIR.felt} stroke={NOIR.black} stroke-width="4" />
+      <path d="M-28.500 13L-38 31-31 38.500-27 17z" fill={NOIR.lamp} />
+      <path d="M28 7L42 32 14 61 3 42C14 34 23 23 28 7z" fill={NOIR.coat} stroke={NOIR.black} stroke-width="4" />
+      <g transform="rotate(-6 0 -20)">
+        <path d="M-30-18C-30-42-27-55-16-56c6 0 10 5 16 5s9-5 15-4c11 1 14 13 15 37z" fill={NOIR.coat} stroke={NOIR.black} stroke-width="4" />
+        <path d="M-26-30C-26-44-23-52-16-52c4 0 7 2 10 3-7 4-11 9-12 21z" fill={NOIR.felt} />
+        <path d="M-30-31C-14-25 14-25 30-31l1 14C14-11-14-11-31-17z" fill={YELLOW.base} />
+        <path d="M6-26.500C15-27 23-28.500 30-31l1 14C23-14 15-13 6-12.600z" fill={NOIR.black} opacity=".55" />
+        <path d="M-62-16C-52-25-38-23-29-20-12-14 12-14 29-20c9-3 23-5 33 4C46-1-46-1-62-16z" fill={NOIR.coat} stroke={NOIR.black} stroke-width="4" />
+        <path d="M-57-16.500C-48-20.500-39-19.500-30-16-20-12.500-10-11-1-11-24-7.500-46-9-57-16.500z" fill={NOIR.lamp} />
+      </g>
     </g>
   </Cover>
 );

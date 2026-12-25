@@ -58,7 +58,7 @@ interface Grade {
   shadow: number;
   /** Width of one card in the texture atlas. */
   cell: number;
-  /** Flying Bluemoji at once. */
+  /** Stickers on the table at once. The oldest one makes room for the next. */
   stickers: number;
   /** Most cards drawn in a rival's hand; the counter always shows the real number. */
   fan: number;
@@ -77,11 +77,11 @@ export interface Plan extends Knobs, Grade {
 }
 
 const TABLE: Record<Tier, Knobs & Grade> = {
-  lite: { scale: 0.75, fps: 30, mirror: 'off', ambience: 'off', smooth: 'basic', glass: false, detail: 0, tex: 0, coat: false, bloom: 'off', props: 0, scenery: 0, lamps: 0, waves: 0, trails: 0, shadow: 0, cell: 192, stickers: 8, fan: 12, pool: 10, arenas: 1, solid: true },
-  low: { scale: 1, fps: 60, mirror: 'off', ambience: 'reduced', smooth: 'basic', glass: false, detail: 1, tex: 0, coat: false, bloom: 'off', props: 0, scenery: 0, lamps: 0, waves: 0, trails: 2, shadow: 0, cell: 256, stickers: 15, fan: 99, pool: 275, arenas: 1, solid: true },
-  balanced: { scale: 1.25, fps: 60, mirror: 'off', ambience: 'reduced', smooth: 'basic', glass: false, detail: 2, tex: 512, coat: false, bloom: 'off', props: 1, scenery: 0, lamps: 1, waves: 0, trails: 4, shadow: 0, cell: 256, stickers: 22, fan: 99, pool: 550, arenas: 2, solid: false },
-  high: { scale: 1.5, fps: 'max', mirror: 'simple', ambience: 'full', smooth: 'fine', glass: true, detail: 2, tex: 1024, coat: true, bloom: 'half', props: 2, scenery: 1, lamps: 2, waves: 512, trails: 8, shadow: 2048, cell: 384, stickers: 26, fan: 99, pool: 825, arenas: 3, solid: false },
-  ultra: { scale: 'native', fps: 'max', mirror: 'full', ambience: 'full', smooth: 'fine', glass: true, detail: 2, tex: 1024, coat: true, bloom: 'full', props: 2, scenery: 2, lamps: 4, waves: 1024, trails: 14, shadow: 2048, cell: 512, stickers: 30, fan: 99, pool: 1100, arenas: 3, solid: false },
+  lite: { scale: 0.75, fps: 30, mirror: 'off', ambience: 'off', smooth: 'basic', glass: false, detail: 0, tex: 0, coat: false, bloom: 'off', props: 0, scenery: 0, lamps: 0, waves: 0, trails: 0, shadow: 0, cell: 192, stickers: 3, fan: 12, pool: 10, arenas: 1, solid: true },
+  low: { scale: 1, fps: 60, mirror: 'off', ambience: 'reduced', smooth: 'basic', glass: false, detail: 1, tex: 0, coat: false, bloom: 'off', props: 0, scenery: 0, lamps: 0, waves: 0, trails: 2, shadow: 0, cell: 256, stickers: 4, fan: 99, pool: 275, arenas: 1, solid: true },
+  balanced: { scale: 1.25, fps: 60, mirror: 'off', ambience: 'reduced', smooth: 'basic', glass: false, detail: 2, tex: 512, coat: false, bloom: 'off', props: 1, scenery: 0, lamps: 1, waves: 0, trails: 4, shadow: 0, cell: 256, stickers: 6, fan: 99, pool: 550, arenas: 2, solid: false },
+  high: { scale: 1.5, fps: 'max', mirror: 'simple', ambience: 'full', smooth: 'fine', glass: true, detail: 2, tex: 1024, coat: true, bloom: 'half', props: 2, scenery: 1, lamps: 2, waves: 512, trails: 8, shadow: 2048, cell: 384, stickers: 8, fan: 99, pool: 825, arenas: 3, solid: false },
+  ultra: { scale: 'native', fps: 'max', mirror: 'full', ambience: 'full', smooth: 'fine', glass: true, detail: 2, tex: 1024, coat: true, bloom: 'full', props: 2, scenery: 2, lamps: 4, waves: 1024, trails: 14, shadow: 2048, cell: 512, stickers: 10, fan: 99, pool: 1100, arenas: 3, solid: false },
 };
 
 /** Size of every pool at full ambience. */

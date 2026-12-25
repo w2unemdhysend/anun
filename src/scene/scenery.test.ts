@@ -41,9 +41,11 @@ describe('painted surroundings', () => {
       }
       // A pixel is painted, a lamp, or not there: nothing is half there.
       for (const a of alpha) expect([0, LIT, LAMP]).toContain(a);
-      if (layer === 'far') expect(alpha.has(0)).toBe(false);
+      // Whoever travels sees the open sky behind the far picture.
+      if (layer === 'far' && !VISTAS[id].slide) expect(alpha.has(0)).toBe(false);
       else expect(alpha.has(0)).toBe(true);
-      expect(tones.size).toBeGreaterThan(24);
+      // Close to a traveller there is only a calm bank of cloud.
+      expect(tones.size).toBeGreaterThan(VISTAS[id].slide && layer === 'near' ? 4 : 24);
     }
   });
 
@@ -94,7 +96,8 @@ describe('painted surroundings', () => {
   it.each(THEMES)('somebody lives in %s, and can be seen over the edge of the table', (id) => {
     const lift = liftOf(id, VISTAS[id].ground);
     const people = crowd(id);
-    expect(people.length).toBeGreaterThan(7);
+    // Who travels meets only a few.
+    expect(people.length).toBeGreaterThan(VISTAS[id].slide ? 2 : 7);
     expect(new Set(people.map((p) => p.who)).size).toBe(FOLK[id].length);
     for (const p of people) {
       expect(Math.abs(p.x)).toBeLessThan(WIDE / 2);
@@ -223,7 +226,7 @@ describe('pixels have a height', () => {
   });
   it.each(THEMES)('the relief of %s fits into its map, whatever lies on top of each other', (id) => {
     const b = new Brush();
-    VISTAS[id].near(b);
+    (VISTAS[id].slide ? VISTAS[id].mid! : VISTAS[id].near)(b);
     const map = b.relief();
     let top = 0;
     for (let i = 2; i < map.length; i += 4) top = Math.max(top, map[i]!);

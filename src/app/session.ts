@@ -11,7 +11,8 @@ import { Courier, type StickerRef } from '../stickers/custom';
 import { received } from '../stickers/gallery';
 import { copyText } from './clipboard';
 import { go, tube } from './nav';
-import { mine as myStickers, outfit, picture, rank, tellHost } from './profile';
+import { isCover } from '../profile/bundle';
+import { mine as myStickers, ownBack, outfit, picture, rank, tellHost } from './profile';
 import { landing } from './route';
 import { calm, patch, playerToken, settings, t } from './settings';
 import * as S from './state';
@@ -89,9 +90,9 @@ effect(look);
 
 const profile = (): Profile => {
   const s = settings.value;
-  const { frame, title, medal, back, call } = outfit.value;
+  const { frame, title, medal, back, skin, call, shout } = outfit.value;
   const avatar = s.avatar === 'img' ? (picture.value ?? 'p0') : s.avatar;
-  return { name: s.name.trim() || t.value.menu.defaultName, avatar, back: wireBack(back), style: { back, call }, frame, title, medal, level: rank.value.level };
+  return { name: s.name.trim() || t.value.menu.defaultName, avatar, back: wireBack(back), style: { back, skin, call, shout }, frame, title, medal, level: rank.value.level, ...(ownBack.value && { cover: ownBack.value }) };
 };
 
 /** The address this page should have. The browser's Back button can bring up an older one for a moment. */
@@ -140,6 +141,7 @@ function openRoom(code: string): Room {
     },
     receive: (m) => here() && receive(m),
     pictures: () => S.pictures.peek(),
+    covers: () => S.covers.peek(),
     mine: () => identity.beat(),
     online: () => S.internet.peek(),
     hosting: (game) => here() && (host.value = game),
@@ -257,6 +259,9 @@ function receive(m: ToGuest): void {
     case 'avatar':
       S.pictures.value = { ...S.pictures.value, [m.id]: m.data };
       break;
+    case 'cover':
+      if (isCover(m.data)) S.covers.value = { ...S.covers.value, [m.id]: m.data };
+      break;
     case 'game':
       go('game');
       S.holding.value = m.still === true;
@@ -300,7 +305,7 @@ export function leave(silent = false): void {
   sessionStorage.removeItem(ROOM_KEY);
   if (S.screen.value === 'game') table.onLeave();
   S.lobby.value = null;
-  S.pictures.value = {};
+  S.pictures.value = S.covers.value = {};
   received.clear();
   S.connecting.value = null;
   S.holding.value = false;

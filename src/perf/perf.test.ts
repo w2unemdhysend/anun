@@ -61,7 +61,7 @@ describe('presets', () => {
 
   it('strips Ultra-Lite to the bone and keeps it at a steady 30', () => {
     expect(plan('lite')).toMatchObject({
-      tier: 'lite', scale: 0.75, fps: 30, mirror: 'off', ambience: 'off', glass: false, shadow: 0, bloom: 'off', detail: 0, tex: 0, props: 0, lamps: 0, trails: 0, particles: 10, shards: 0, stickers: 8,
+      tier: 'lite', scale: 0.75, fps: 30, mirror: 'off', ambience: 'off', glass: false, shadow: 0, bloom: 'off', detail: 0, tex: 0, props: 0, lamps: 0, trails: 0, particles: 10, shards: 0, stickers: 3,
     });
   });
 

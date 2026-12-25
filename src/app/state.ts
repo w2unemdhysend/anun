@@ -12,6 +12,8 @@ export const lobby = signal<LobbyState | null>(null);
 export const myId = signal('');
 /** Uploaded avatars by seat id, delivered separately from the lobby state. */
 export const pictures = signal<Record<string, string>>({});
+/** The same for card backs that players have made. */
+export const covers = signal<Record<string, string>>({});
 /** choosing: the host is gone, and another player is about to take the table over. */
 export const connecting = signal<{ kind: 'creating' | 'joining' | 'reconnecting' | 'choosing'; code: string } | null>(null);
 /** The match stands still until enough players have found their way back. */
@@ -55,6 +57,8 @@ export const trayOpen = signal(false);
 /** The MyDesign studio opens on top of the menu or a lobby. */
 export type StudioTab = 'packs' | 'boards' | 'piles' | 'cards' | 'vfx' | 'music' | 'calls';
 export const studio = signal<StudioTab | null>(null);
+/** The lobby shows the designs with the table next to them. */
+export const styling = signal(false);
 /** The studio's full-screen look at the table. */
 export const showcase = signal(false);
 /** Another arena is being set up behind the one in the picture. */

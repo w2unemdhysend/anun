@@ -1,15 +1,18 @@
+import type { ComponentChildren } from 'preact';
 import { useId } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
-import { shown, wallet } from '../app/profile';
+import { cover, ownBack, shown, wallet, wear } from '../app/profile';
 import { plan, setPreset } from '../app/perf';
 import { foresee } from '../app/foresee';
 import { patch, setDesign, settings, t } from '../app/settings';
-import { modal, screen, studio, trial } from '../app/state';
+import { openStudio } from '../app/nav';
+import { trial } from '../app/state';
 import { gateOf, isOpen } from '../profile/cosmetics';
 import { packOf, WORLDS, type Design, type Layer } from '../profile/design';
 import { BACKS, SKINS, THEME, THEMES, type ThemeId } from '../scene/palette';
 import { CardThumb } from './art';
 import { Btn, Switch } from './bits';
+import { Icon } from './icons';
 import { LockTag } from './Profile';
 import { WorldArt } from './WorldArt';
 
@@ -33,8 +36,14 @@ const PATTERNS = [
     <path stroke-width="3" stroke-dasharray="7 4" d="M34 50a46 23 0 1 0 92 0 46 23 0 1 0-92 0z" />
   </>,
   <>
-    <path fill="#ffd3a0" stroke="none" d="M118 24a13 13 0 1 0 26 0 13 13 0 1 0-26 0z" />
-    <path stroke="#ffd3a0" stroke-width="2.500" d="M110 30c10 5 34-4 42-13" />
+    {/* The far half of the ring, the planet, and the near half over it. */}
+    <g transform="translate(130 25) rotate(-18)">
+      <path stroke="#c98e5a" stroke-width="3" d="M-25 0A25 6.500 0 0 1 25 0" />
+      <circle r="14" fill="#c9683c" stroke="none" />
+      <path fill="#f2a869" stroke="none" d="M-13.800-2.500A14 14 0 0 1 9.500-10.300C2-6 -5-3 -13.800-2.500z" />
+      <path fill="#ffd3a0" stroke="none" d="M-10.500-9.200A14 14 0 0 1-1-13.960C-3-11-6-9.300-10.500-9.200z" />
+      <path stroke="#ffe0b4" stroke-width="3.400" d="M-25 0A25 6.500 0 0 0 25 0" />
+    </g>
     <path fill="#fff" stroke="none" d="M20 14h2v2h-2zM48 26h1.500v1.500H48zM12 54h1.500v1.500H12zM34 80h2v2h-2zM92 10h1.500v1.500H92zM66 14h2v2h-2zM150 62h2v2h-2zM118 84h1.500v1.500H118zM140 80h2v2h-2z" />
   </>,
   <path d="M14 26a14 6 0 1 0 28 0 14 6 0 1 0-28 0zM22 26a6 2.500 0 1 0 12 0 6 2.500 0 1 0-12 0zM120 18a18 8 0 1 0 36 0 18 8 0 1 0-36 0zM129 18a9 4 0 1 0 18 0 9 4 0 1 0-18 0zM112 80a16 7 0 1 0 32 0 16 7 0 1 0-32 0zM26 82a10 4 0 1 0 20 0 10 4 0 1 0-20 0z" />,
@@ -67,6 +76,14 @@ const PATTERNS = [
     <path stroke="#e8d8a8" stroke-width="1.500" d="M29 21H131V77H29z" />
     <path fill="#2a1a22" stroke="#e8d8a8" d="M80 24c6 8 14 6 26 10 0 8 8 10 12 15-4 5-12 7-12 15-12 4-20 2-26 10-6-8-14-6-26-10 0-8-8-10-12-15 4-5 12-7 12-15 12-4 20-2 26-10z" />
     <path stroke="#c8ccd8" stroke-width="1.200" d="M20 20h-7M20 28h-7M20 36h-7M20 44h-7M20 52h-7M20 60h-7M20 68h-7M20 76h-7M140 20h7M140 28h7M140 36h7M140 44h7M140 52h7M140 60h7M140 68h7M140 76h7" />
+  </>,
+  // Ink on paper: hills in mist, a sheet with a ring of one stroke, and the seal.
+  <>
+    <path fill="#cdc5b4" stroke="none" d="M0 0H160V96H0z" />
+    <path fill="#a9a599" stroke="none" d="M0 34C10 20 18 6 28 14c8-12 16-14 26 4 10-10 20-12 30 0 8-14 22-18 34-2 10-8 26-6 42 14v14H0z" />
+    <rect x="24" y="16" width="112" height="70" rx="12" fill="#efe7d5" stroke="#22222a" stroke-width="5" />
+    <path stroke="#1c1b24" stroke-width="7" stroke-linecap="round" d="M96 34C74 28 48 36 48 50c0 11 16 18 34 18 19 0 34-8 33-19-1-7-7-11-13-13" />
+    <path fill="#b3261c" stroke="none" d="M119 69h9v9h-9z" />
   </>,
 ];
 
@@ -127,13 +144,15 @@ const TILE: { readonly [L in 'theme' | 'skin' | 'back']: { ids: readonly Design[
 };
 
 /** Tiles for one layer. With `tryOn` the locked ones can be put on the table too, just not kept. */
-export const Picker = <L extends 'theme' | 'skin' | 'back'>({ layer, tryOn = false }: { layer: L; tryOn?: boolean }) => {
+export const Picker = <L extends 'theme' | 'skin' | 'back'>({ layer, tryOn = false, first }: { layer: L; tryOn?: boolean; first?: ComponentChildren }) => {
   const tr = t.value.look;
   const names: Record<string, string> = layer === 'theme' ? tr.themes : layer === 'skin' ? tr.skins : tr.backs;
   const { ids, cls, Art } = TILE[layer];
-  const on = shown.value[layer];
+  // A back the player has made lies over the one in the mix.
+  const on = layer === 'back' && ownBack.value ? null : shown.value[layer];
   return (
     <div class={`look-row ${layer}s`} role="radiogroup" aria-label={tr[layer]}>
+      {first && <div class="gated">{first}</div>}
       {ids.map((id) => {
         const gate = gateOf(layer, id);
         const open = isOpen(gate, wallet.value);
@@ -214,14 +233,14 @@ export function wearSlot(slot: number): void {
 /** One press puts on another saved design. `names` when there is room for them. */
 export const SlotBar = ({ names = false }: { names?: boolean }) => {
   const tr = t.value.design;
-  const { designs, slot } = settings.value;
+  const { designs, covers, slot } = settings.value;
   return (
     <div class={`slots ${names ? 'named' : ''}`} role="radiogroup" aria-label={tr.slots}>
       {designs.map((d, i) => (
         <button key={i} type="button" role="radio" aria-checked={i === slot} class={i === slot ? 'on' : ''} aria-label={`${tr.slot(i + 1)}: ${mixName(d)}`} title={`${tr.slot(i + 1)}: ${mixName(d)}`} {...foresee(d)} onClick={() => wearSlot(i)}>
           <span class="slot-art">
             <ThemeArt id={d.theme} card={false} />
-            <CardThumb width={names ? 26 : 20} back={d.back} />
+            <CardThumb width={names ? 26 : 20} back={d.back} cover={covers[i] ? cover.value : null} />
           </span>
           <b>{i + 1}</b>
           {names && <small>{mixName(d)}</small>}
@@ -231,42 +250,29 @@ export const SlotBar = ({ names = false }: { names?: boolean }) => {
   );
 };
 
-/** The short way to change the look: in Settings and in the lobby. The studio has the rest. */
-export const LookPanel = () => {
-  const tr = t.value;
+/** The way to MyDesign from Settings and from a small lobby: the arena and the cards that are on, and what else is in there. */
+export const DesignLink = () => {
+  const tr = t.value.design;
+  const { theme, skin } = shown.value;
+  const { back, cover } = wear.value;
   return (
-    <div class="look">
-      <section>
-        <h3>{tr.design.slots}</h3>
-        <SlotBar names />
-        {/* The shelf has no table to show a design on, and a match is using its own. */}
-        {screen.value !== 'hub' && screen.value !== 'game' && (
-          <Btn
-            tone="yellow"
-            icon="brush"
-            onClick={() => {
-              modal.value = null;
-              studio.value = 'packs';
-            }}
-          >
-            {tr.design.open}
-          </Btn>
-        )}
-      </section>
-      <section>
-        <h3>{tr.look.theme}</h3>
-        <Picker layer="theme" />
-      </section>
-      <section>
-        <h3>{tr.look.back}</h3>
-        <Picker layer="back" />
-        <p>{tr.look.own}</p>
-      </section>
-      <section>
-        <h3>{tr.look.skin}</h3>
-        <Picker layer="skin" />
-      </section>
-      <Symbols />
-    </div>
+    <button type="button" class="design-link" onClick={openStudio}>
+      <span class="design-link-art">
+        <ThemeArt id={theme} card={false} />
+        <span>
+          <CardThumb width={48} back={back} cover={cover?.data} />
+          <CardThumb width={58} face={7} skin={skin} />
+          <CardThumb width={48} face={51} skin={skin} />
+        </span>
+      </span>
+      <span class="design-link-text">
+        <b>{tr.title}</b>
+        <span>{mixName(shown.value)}</span>
+        <small>{tr.what}</small>
+      </span>
+      <i class="design-link-go">
+        <Icon name="back" size={26} />
+      </i>
+    </button>
   );
 };

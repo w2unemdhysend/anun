@@ -2,9 +2,10 @@ import { live } from '../../app/live';
 import * as session from '../../app/session';
 import { toast } from '../../app/state';
 import { sfx } from '../../audio/sfx';
-import { canJumpIn, canPlay, isWild, needsTarget, type Action, type Color, type EngineError, type PlayerView } from './engine';
+import { callState, type CallState } from './call';
+import { canJumpIn, canPlay, isWild, momentOf, needsTarget, type Action, type Color, type EngineError, type PlayerView } from './engine';
 import { pilot } from './lazy';
-import { hud, prompt } from './state';
+import { calledAt, hud, prompt } from './state';
 
 /** A move by hand. It takes the place of an automatic one, and is dropped when that has just been made for the same turn. */
 export function act(action: Action): void {
@@ -87,12 +88,25 @@ export function challenge(): void {
   if (v) act({ type: 'challenge', seat: v.me });
 }
 
-export const canCall = (v: PlayerView): boolean => v.phase !== 'roundEnd' && v.phase !== 'matchEnd' && (v.exposed[v.me] === true || (v.hand.length === 2 && !v.called[v.me]));
+/** What the ANUN! button shows: a press counts at once, before the host has answered. */
+export function calling(): CallState {
+  const h = hud.value;
+  // The card is already on its way: the shout goes with it.
+  if (!h || h.counts[h.view.me]! < h.view.hand.length) return 'none';
+  const v = h.view;
+  const now = callState(v);
+  if (calledAt.value !== momentOf(v)) return now;
+  return now === 'ready' ? 'armed' : now === 'late' ? 'none' : now;
+}
 
+/** Before the last but one card it only gets ready: the shout comes with the card. After it, at once. */
 export function callAnun(): void {
   const v = view();
-  if (!v) return;
-  if (!canCall(v)) return deny('cannotCall');
+  const now = calling();
+  if (!v || now === 'armed') return;
+  if (now === 'none') return deny('cannotCall');
+  calledAt.value = momentOf(v);
+  if (now === 'ready') sfx.toggle(true);
   act({ type: 'anun', seat: v.me });
 }
 

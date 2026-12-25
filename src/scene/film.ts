@@ -79,6 +79,8 @@ export class Film {
             gl_FragColor = sRGBTransferOETF(gl_FragColor);
             // One step of noise: dark gradients would show bands without it.
             gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+            // Black must not fall below nothing: the smoothing of edges that follows would turn it into magenta dots.
+            gl_FragColor.rgb = max(gl_FragColor.rgb, 0.0);
           }`,
       }),
     );

@@ -20,11 +20,14 @@ export interface Settings extends Identity {
   lang: Lang;
   /** Dark or light interface, or whatever the operating system has. The script in index.html reads it too. */
   scheme: ThemeMode;
-  /** Two volumes, 0..1, each with its own switch. */
+  /** Three volumes, 0..1, each with its own switch. */
   music: number;
   musicOff: boolean;
   sfx: number;
   sfxOff: boolean;
+  /** The shouts at one card. */
+  voice: number;
+  voiceOff: boolean;
   spam: boolean;
   /** Stickers that other players uploaded are replaced by a neutral Bluemoji. */
   hideCustom: boolean;
@@ -56,6 +59,8 @@ const DEFAULTS: Settings = {
   musicOff: false,
   sfx: 0.7,
   sfxOff: false,
+  voice: 0.7,
+  voiceOff: false,
   spam: true,
   hideCustom: false,
   auto: true,
@@ -107,6 +112,9 @@ function load(): Settings {
       musicOff: (raw.musicOff ?? muted) === true,
       sfx: share(raw.sfx ?? volume, DEFAULTS.sfx),
       sfxOff: (raw.sfxOff ?? muted) === true,
+      // Shouts used to be one of the effects.
+      voice: share(raw.voice ?? raw.sfx ?? volume, DEFAULTS.voice),
+      voiceOff: (raw.voiceOff ?? raw.sfxOff ?? muted) === true,
       glow: share(raw.glow, DEFAULTS.glow),
       cardGlow: oneOf(raw.cardGlow, HIGHLIGHTS, DEFAULTS.cardGlow),
       comfort: typeof raw.comfort === 'boolean' ? raw.comfort : wantsCalm(),
@@ -129,17 +137,18 @@ export const patch = (p: Partial<Settings>): void => {
 /** The MyDesign mix that is on. Whether all of it is unlocked is decided in app/profile. */
 export const design = computed<Design>(() => settings.value.designs[settings.value.slot]!);
 export const setDesign = (p: Partial<Design>): void => {
-  const { designs, slot } = settings.value;
-  patch({ designs: designs.map((d, i) => (i === slot ? { ...d, ...p } : d)) });
+  const { designs, covers, slot } = settings.value;
+  // Whoever picks a back wants to see it, not their own picture on top of it.
+  patch({ designs: designs.map((d, i) => (i === slot ? { ...d, ...p } : d)), ...(p.back && { covers: covers.map((on, i) => on && i !== slot) }) });
 };
 
 /** What was playing when everything was silenced with one press. */
-let playing = { musicOff: false, sfxOff: false };
+let playing = { musicOff: false, sfxOff: false, voiceOff: false };
 export function toggleSound(): void {
-  const { musicOff, sfxOff } = settings.value;
-  if (musicOff && sfxOff) return patch(playing);
-  playing = { musicOff, sfxOff };
-  patch({ musicOff: true, sfxOff: true });
+  const { musicOff, sfxOff, voiceOff } = settings.value;
+  if (musicOff && sfxOff && voiceOff) return patch(playing);
+  playing = { musicOff, sfxOff, voiceOff };
+  patch({ musicOff: true, sfxOff: true, voiceOff: true });
 }
 
 /** Eye-Comfort turns the whole slider down rather than cutting off its top half, so every step still does something. */
@@ -161,7 +170,7 @@ export const t = computed<Dict>(() => DICTS[lang.value]);
 
 effect(() => {
   const s = settings.value;
-  mixer.set(s.musicOff ? 0 : s.music, s.sfxOff ? 0 : s.sfx);
+  mixer.set(s.musicOff ? 0 : s.music, s.sfxOff ? 0 : s.sfx, s.voiceOff ? 0 : s.voice);
   document.documentElement.lang = s.lang;
   // Private mode or full storage: settings simply last for this session.
   storage.save('settings', s).catch(() => undefined);

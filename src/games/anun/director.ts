@@ -1,12 +1,12 @@
-import { live } from '../../app/live';
 import { calm, settings, t } from '../../app/settings';
-import { layout, lobby } from '../../app/state';
+import { effect } from '@preact/signals';
+import { covers, layout, lobby } from '../../app/state';
 import { sfx } from '../../audio/sfx';
-import type { Arena } from '../../scene/arena';
+import type { Arena, Wear } from '../../scene/arena';
 import { SUITS } from '../../scene/palette';
 import type { Mood } from '../../scene/reaction';
 import { stickers } from '../../stickers/pack';
-import { backOf, callOf } from '../../net/protocol';
+import { backOf, callOf, coverOf, shoutOf, skinOf, type Flair } from '../../net/protocol';
 import * as fx from '../../ui/fx';
 import type { GameMessage } from '../types';
 import { paceOf } from './blitz';
@@ -23,7 +23,7 @@ import {
   type PlayerView,
 } from './engine';
 import { charged, landed, raised, repainted, reversed, shouted, skipped, stacked } from './moments';
-import { clock, hud, patchHud, prompt, scoreboard, signAbove, tx } from './state';
+import { clock, hud, patchHud, prompt, scoreboard, tx, wordAbove } from './state';
 import { T } from './timing';
 
 /** The only moments worth an emoji of their own, and the faces that fit them. */
@@ -54,11 +54,22 @@ export class Director {
   private actor = -1;
   /** The card just played has raised its sign, so it needs no words. */
   private shown = false;
+  /** The designs the table was last dressed in, and how to stop following them. */
+  private dressed = '';
+  private readonly undress: () => void;
 
   constructor(private readonly arena: Arena) {
     if (settings.value.auto) for (const m of Object.values(MOMENTS)) for (const id of m.faces) void arena.reaction.load(this.picture(id));
     document.addEventListener('visibilitychange', this.away);
-    arena.onAbove = (up) => void (signAbove.value = up);
+    arena.callout.onShow = (up) => void (wordAbove.value = up);
+    // Somebody changes their cards in the middle of a match, or the picture of their back arrives late.
+    this.undress = effect(() => {
+      const wears = this.wears();
+      const key = JSON.stringify(wears.map((w) => [w.back, w.skin, w.cover?.id]));
+      if (key === this.dressed || arena.menu || arena.hands.length !== this.n) return;
+      this.dressed = key;
+      arena.wear(wears);
+    });
   }
 
   /**
@@ -77,11 +88,12 @@ export class Director {
 
   dispose(): void {
     this.dead = true;
+    this.undress();
     document.removeEventListener('visibilitychange', this.away);
     this.queue = [];
     this.arena.beckon(false);
-    this.arena.onAbove = () => {};
-    signAbove.value = false;
+    this.arena.callout.onShow = () => {};
+    wordAbove.value = false;
     fx.clearFx();
   }
 
@@ -144,7 +156,7 @@ export class Director {
     if (!url) return;
     this.quietUntil = performance.now() + QUIET;
     const pan = this.pan(seat);
-    if (calm.value) return live.spam?.mini(url, this.seatPx(seat), seat);
+    if (calm.value) return fx.note(url, this.seatPx(seat));
     this.arena.react(this.rel(seat), this.seatPx(seat), url, mood, (n) => sfx.bounce(n, pan));
   }
 
@@ -166,7 +178,7 @@ export class Director {
     const fresh = this.me !== v.me || this.n !== v.counts.length || !hud.value;
     this.me = v.me;
     this.n = v.counts.length;
-    if (hard && (fresh || a.hands.length !== this.n || a.menu)) a.reset(this.n, this.backs());
+    if (hard && (fresh || a.hands.length !== this.n || a.menu)) a.reset(this.n, this.wears());
     this.mine = v.hand;
     a.sync(
       v.counts.map((_, i) => v.counts[(this.me + i) % this.n]!),
@@ -179,6 +191,7 @@ export class Director {
     a.ring.setDir(v.dir, false);
     a.recolor(v.phase === 'openingColor' ? -1 : v.color, 0.25);
     a.setDanger(v.stack);
+    if (v.stack > 0) a.hold(`+${v.stack}`, v.color);
     const ended = v.phase === 'roundEnd' || v.phase === 'matchEnd';
     a.spotlight(ended ? null : this.rel(v.turn));
     const more = this.queue.length > 0;
@@ -196,9 +209,16 @@ export class Director {
     this.arena.beckon(my && v.phase === 'play' && v.stack === 0 && !set.size);
   }
 
-  private backs() {
+  /** The cards of every player in their own design, the viewer's first. */
+  private wears(): Wear[] {
     const seats = lobby.value?.seats ?? [];
-    return Array.from({ length: this.n }, (_, i) => backOf(seats[(this.me + i) % this.n] ?? {}));
+    return Array.from({ length: this.n }, (_, i) => {
+      const seat = seats[(this.me + i) % this.n];
+      if (!seat) return { back: backOf({} as Flair) };
+      const id = coverOf(seat);
+      const data = id && covers.value[seat.id];
+      return { back: backOf(seat), skin: skinOf(seat), cover: id && data ? { id, data } : null };
+    });
   }
 
   /* ------------------------------------------------------------ choreography */
@@ -271,7 +291,7 @@ export class Director {
         await a.wait(T.wheel);
         patchHud({ color: e.color });
         repainted(a, e.color);
-        if (hud.value?.stack) a.sign(`+${hud.value.stack}`, e.color);
+        if (hud.value?.stack) a.sign(`+${hud.value.stack}`, e.color, true);
         if (!solid) fx.banner(tr.call.color(tr.colors[e.color]!), (['red', 'blue', 'green', 'yellow'] as const)[e.color], 900);
         await a.wait(T.shock);
         return;
@@ -289,7 +309,8 @@ export class Director {
       case 'skip': {
         const rel = this.rel(e.seat);
         await skipped(a, rel, () => {
-          if (!this.dead) fx.stamp('skip', this.handPx(e.seat), rel === 0 ? Math.min(150, layout.value!.hand.budget * 0.9) : Math.max(44, layout.value!.avatar * 1.4));
+          // Something solid flew over already, or has just brought the cards.
+          if (!this.dead && !a.solid) fx.stamp('skip', this.handPx(e.seat), rel === 0 ? Math.min(150, layout.value!.hand.budget * 0.9) : Math.max(44, layout.value!.avatar * 1.4));
         });
         await a.wait(T.skip);
         return;
@@ -328,7 +349,8 @@ export class Director {
       }
 
       case 'anun': {
-        shouted(a, callOf(lobby.value?.seats[e.seat] ?? {}), calm.value);
+        const seat = lobby.value?.seats[e.seat] ?? {};
+        shouted(a, callOf(seat), shoutOf(seat), m.view.round * 5 + m.view.drawCount + e.seat, calm.value);
         const p = this.seatPx(e.seat);
         fx.floatText(this.name(e.seat), { x: p.x, y: p.y - 10 }, '#ffe15a');
         await a.wait(T.call);
@@ -413,7 +435,7 @@ export class Director {
     this.mine = start;
     sfx.rehearse((lobby.peek()?.seats ?? []).map(callOf));
     const total = decksFor(this.n) * DECK_SIZE;
-    a.reset(this.n, this.backs());
+    a.reset(this.n, this.wears());
     a.recolor(-1, 0.4);
     a.setPile(total);
     hud.value = { view: { ...v, hand: [], discard: [], phase: 'play', stack: 0, challengeable: -1, turn: -1, result: null }, counts: v.counts.map(() => 0), turn: -1, stack: 0, pile: total, color: 0, settled: false };
@@ -452,9 +474,8 @@ export class Director {
     if (penalty) {
       patchHud({ stack: 0 });
       a.setDanger(0);
-      fx.floatText(`+${e.count}`, this.handPx(e.seat), '#ff5a4d', true);
       // Being caught has nothing to do with the colour in play.
-      charged(a, rel, e.count, e.reason === 'caught' ? 3 : hud.value!.color);
+      if (!charged(a, rel, e.count, e.reason === 'caught' ? 3 : hud.value!.color)) fx.floatText(`+${e.count}`, this.handPx(e.seat), '#ff5a4d', true);
       if (e.count >= BURIED) this.react(e.seat, 'buried');
     }
     const flights: Promise<void>[] = [];

@@ -100,6 +100,16 @@ export const SCORE: Record<TuneId, Tune> = {
     drums: { kick: 'x......x..x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', gain: 0.34 },
     bed: { f: 2400, q: 0.3, gain: 0.018, crackle: true },
   },
+  // Hardly a tune: a string, a long pause, another string. The pauses are the point.
+  ink: {
+    bpm: 46,
+    steps: 16,
+    chords: [[38, 62, 69, 74, 75], [31, 62, 67, 69, 74], [36, 60, 67, 72, 75], [38, 57, 62, 67, 69]],
+    pad: { wave: 'sine', gain: 0.012, cut: 520, attack: 2.4 },
+    arp: { lines: ['1.....2.........', '......3...4.....'], chance: 0.78, wave: 'triangle', gain: 0.085, decay: 2.1, bell: 0.06, wet: 1.2 },
+    lead: { scale: [74, 75, 79, 81, 84, 86], chance: 0.16, every: 4, wave: 'sine', gain: 0.03, decay: 2.6, wet: 1.6 },
+    bed: { f: 480, q: 0.4, gain: 0.004 },
+  },
 };
 
 const hz = (midi: number): number => 440 * 2 ** ((midi - 69) / 12);

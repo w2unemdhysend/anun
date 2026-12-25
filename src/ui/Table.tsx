@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { burst, throwSticker } from '../app/live';
+import { pause, throwSticker, tooSoon } from '../app/live';
 import { mine } from '../app/profile';
 import { settings, t } from '../app/settings';
 import { layout, lobby, modal, toast, trayOpen } from '../app/state';
@@ -13,8 +13,9 @@ import { FpsMeter, PerfOffer } from './Performance';
 const Tray = ({ free }: { free: boolean }) => {
   const tr = t.value.stickers;
   const { pins } = settings.value;
+  const left = useSecondsLeft();
   const Throw = ({ s, url, name, key9 }: { s: StickerRef; url: string; name: string; key9?: number }) => (
-    <button type="button" class={`quiet ${key9 ? 'pinned' : ''}`} aria-label={name} title={name} onClick={() => throwSticker(s)}>
+    <button type="button" class={`quiet ${key9 ? 'pinned' : ''}`} aria-label={name} title={name} aria-disabled={left > 0} onClick={() => throwSticker(s) && (trayOpen.value = false)}>
       <img src={url} alt="" loading="lazy" decoding="async" draggable={false} />
       {key9 && <i>{key9}</i>}
     </button>
@@ -22,7 +23,7 @@ const Tray = ({ free }: { free: boolean }) => {
   const own = (name: string): string => name || t.value.profile.stickers.own;
   const box = layout.value!.drawer;
   return (
-    <div class={`tray ${free ? 'free' : ''}`} style={free ? undefined : { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, maxHeight: `${box.h}px` }}>
+    <div class={`tray ${free ? 'free' : ''} ${left ? 'resting' : ''}`} style={free ? undefined : { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, maxHeight: `${box.h}px` }}>
       <div class="tray-grid" role="group" aria-label={t.value.hud.stickers}>
         {pins.map((id, i) => {
           const s = pinned(id, mine.value);
@@ -31,10 +32,50 @@ const Tray = ({ free }: { free: boolean }) => {
         {mine.value.map((s) => !pins.includes(s.id) && <Throw key={s.id} s={s.id} url={pinned(s.id, mine.value)!.url} name={own(s.name)} />)}
         {stickers.value.map((s, i) => !pins.includes(s.id) && <Throw key={s.id} s={i} url={s.url} name={tr.names[s.id] ?? s.title} />)}
       </div>
+      {pause.value && (
+        <p class="tray-wait" role="status">
+          {tr.wait(Math.max(1, left))}
+          <Refill />
+        </p>
+      )}
       <a class="credit" href="https://bluemoji.io/" target="_blank" rel="noreferrer noopener">
         {tr.credit}
       </a>
     </div>
+  );
+};
+
+/** The bar that fills up until the next sticker may fly. */
+const Refill = () => pause.value && <i class="refill" key={pause.value.end} style={{ animationDuration: `${pause.value.ms}ms`, animationDelay: `${pause.value.end - pause.value.ms - performance.now()}ms` }} />;
+
+/** Whole seconds until the next sticker, 0 when it may fly at once. */
+function useSecondsLeft(): number {
+  const { end } = pause.value ?? { end: 0 };
+  const left = Math.max(0, Math.ceil((end - performance.now()) / 1000));
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!left) return;
+    const id = setTimeout(() => tick((n) => n + 1), end - performance.now() - (left - 1) * 1000 + 10);
+    return () => clearTimeout(id);
+  }, [end, left]);
+  return left;
+}
+
+const StickerButton = () => {
+  const left = useSecondsLeft();
+  const { stickers: name } = t.value.hud;
+  return (
+    <span class="sticker-button">
+      <Btn
+        tone="ink"
+        cls={`square ${trayOpen.value ? 'on' : ''}`}
+        icon="sticker"
+        label={left ? `${name}. ${t.value.stickers.wait(left)}` : name}
+        tag={left > 0 && <b key={tooSoon.value}>{left}</b>}
+        onClick={() => (trayOpen.value = !trayOpen.value)}
+      />
+      <Refill />
+    </span>
   );
 };
 
@@ -98,7 +139,7 @@ export const Table = () => {
           {!l.short && !free && <span class="print">{round}</span>}
         </div>
         <div class="corner right">
-          {settings.value.spam && <Btn tone="ink" cls={`square ${trayOpen.value ? 'on' : ''}`} icon="sticker" label={tr.stickers} tag={burst.value > 2 && `×${burst.value}`} onClick={() => (trayOpen.value = !trayOpen.value)} />}
+          {settings.value.spam && <StickerButton />}
           <LangSwitch />
           {!l.short && !free && (
             <span class="print">

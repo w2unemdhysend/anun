@@ -1,0 +1,131 @@
+/* Picture editor: the photo under its mask on one side, sliders and keys on the other. Below 520px of room they stack. */
+.picedit {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: center;
+}
+.picedit-stage {
+  position: relative;
+  flex: 1 1 280px;
+  display: grid;
+  place-items: center;
+  max-width: 400px;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  overflow: hidden;
+  background: var(--bg-sunken);
+  border-radius: 14px;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.picedit-stage:active {
+  cursor: grabbing;
+}
+.picedit-stage:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.picedit-around {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.28;
+}
+.picedit-mask {
+  pointer-events: none;
+}
+.picedit canvas {
+  display: block;
+}
+.picedit :is(.avatar, .picedit-card) {
+  background: #3a1420;
+}
+.picedit :is(.avatar, .picedit-card) canvas {
+  width: 100%;
+  height: 100%;
+}
+/* The same corner as on the card in the game: 0.095 of its width. */
+.picedit-card {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: calc(0.095 * var(--w));
+  box-shadow: 0 0 0 2px var(--paper), 0 6px 18px rgb(10 0 2 / 0.5);
+}
+.ava-again {
+  margin-top: 12px;
+}
+.picedit.empty :is(.picedit-mask, .picedit-around) {
+  visibility: hidden;
+}
+.picedit-side {
+  flex: 1 1 250px;
+  display: grid;
+  gap: 14px;
+}
+.picedit-side p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.4;
+}
+.picedit-side label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+}
+.picedit-side label b {
+  font: 750 14px/1.2 var(--display);
+}
+.picedit-side output {
+  font: 750 14px/1.2 var(--display);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.picedit-side input[type='range'] {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+}
+/* Grows from the middle to either side. The notch is where the picture is level. */
+.picedit-side input[type='range'].from-middle {
+  --a: calc(min(0.5, var(--v)) * 100%);
+  --b: calc(max(0.5, var(--v)) * 100%);
+  background: linear-gradient(var(--text-muted), var(--text-muted)) 50% 50% / 3px 24px no-repeat, linear-gradient(90deg, var(--groove) var(--a), var(--red) 0 var(--b), var(--groove) 0) 0 50% / 100% 12px no-repeat;
+}
+.picedit-tools,
+.picedit-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+.picedit-small {
+  width: 48px;
+  height: 48px;
+  margin: 8px 8px 8px auto;
+}
+.picedit-end .btn.green {
+  flex: 1;
+}
+.picedit-keys {
+  color: var(--text-muted);
+}
+@media not all and (hover: hover) and (pointer: fine) {
+  .picedit-keys {
+    display: none;
+  }
+}
+@container (max-width: 520px) {
+  .picedit-stage {
+    max-width: 270px;
+  }
+  .picedit-side {
+    gap: 10px;
+  }
+}

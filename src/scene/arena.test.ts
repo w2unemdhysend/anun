@@ -14,6 +14,9 @@ function table(seats: number) {
     layout: solveLayout(new PerspectiveCamera(), 1024, 768, seats - 1),
     seats,
     backs: Array.from({ length: seats }, () => 54),
+    wears: [],
+    look: { skin: 'prism' },
+    guests: { face: (face: number, skin: string) => (skin === 'tarot' ? 100 : 200) + face, loosen() {} },
     hands: Array.from({ length: seats }, () => []),
     pile: [],
     discard: [],
@@ -213,6 +216,40 @@ describe('a table laid in another way', () => {
   });
 });
 
+describe('everybody plays with their own deck', () => {
+  const dealt = (): Arena => {
+    const a = table(4);
+    Object.assign(a, { wears: [{ back: 'ember', skin: 'prism' }, { back: 'tide', skin: 'tarot' }, { back: 'ember', skin: 'prism' }, { back: 'ember' }] });
+    a.sync([2, 7, 7, 7], [cardId(0, 3), cardId(1, 6)], 40, []);
+    a.relayout(true);
+    return a;
+  };
+
+  it('a card on the pile looks like the deck of whoever played it', () => {
+    const a = dealt();
+    void a.throwCard(1, cardId(2, 5));
+    expect(a.discard.at(-1)!.print).toBe(100 + 2 * 13 + 5);
+  });
+
+  it('needs no second print for the own cards, for the same deck, and for decks it does not know', () => {
+    const a = dealt();
+    void a.throwCard(0, cardId(0, 3));
+    void a.throwCard(2, cardId(2, 5));
+    void a.throwCard(3, cardId(2, 6));
+    expect(a.discard.map((c) => c.print)).toEqual([-1, -1, -1]);
+  });
+
+  it('a card that comes back into play belongs to nobody again', async () => {
+    const a = dealt();
+    void a.throwCard(1, cardId(2, 5));
+    void a.throwCard(1, cardId(2, 6));
+    void a.reshuffle(30);
+    await pass(a, 1);
+    a.setPile(4);
+    expect(a.pile.every((c) => c.print === -1)).toBe(true);
+  });
+});
+
 describe('cards are moved by hands', () => {
   /** Where a thrown card is, frame by frame, seen along its way: 0 is the hand, 1 the pile. */
   const throwing = (a: Arena, id: number): { along: number[]; card: Card3D } => {
@@ -314,9 +351,9 @@ describe('the hand of somebody who is skipped', () => {
 
   it('nobody is still grey when the next round is dealt', () => {
     const a = table(3);
-    Object.assign(a, { reaction: { stop() {} }, resize() {} });
+    Object.assign(a, { reaction: { stop() {} }, stickers: { clear() {} }, resize() {} });
     a.numb(1, 5);
-    a.reset(3, ['ember', 'ember', 'ember']);
+    a.reset(3, Array(3).fill({ back: 'ember' }));
     a.sync([0, 5, 5], [], 40, []);
     expect(a.hands[1]!.every((c) => c.tDim === 0)).toBe(true);
   });
@@ -380,10 +417,10 @@ describe('the opening hand', () => {
 
   it('is left alone when the table was cleared in the meantime', async () => {
     const a = table(3);
-    Object.assign(a, { reaction: { stop() {} }, resize() {} });
+    Object.assign(a, { reaction: { stop() {} }, stickers: { clear() {} }, resize() {} });
     a.syncLocal([40, 3]);
     void a.gather([3, 40], 0.4);
-    a.reset(3, ['ember', 'ember', 'ember']);
+    a.reset(3, Array(3).fill({ back: 'ember' }));
     a.syncLocal([7]);
     await pass(a, 0.6);
     expect(a.hands[0]!.map((c) => c.id)).toEqual([7]);

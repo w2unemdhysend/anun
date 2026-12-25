@@ -86,13 +86,23 @@ it('remembers music and effects separately once they are changed', async () => {
   expect(settings.value).toMatchObject({ music: 0.2, musicOff: false, sfxOff: true });
 });
 
+it('gives the shouts a volume of their own, which starts where the effects are', async () => {
+  store.set('anun.settings', JSON.stringify({ sfx: 0.4, sfxOff: true }));
+  const first = await import('./settings');
+  expect(first.settings.value).toMatchObject({ voice: 0.4, voiceOff: true });
+  first.patch({ voice: 0.1, voiceOff: false });
+  vi.resetModules();
+  const { settings } = await import('./settings');
+  expect(settings.value).toMatchObject({ sfx: 0.4, sfxOff: true, voice: 0.1, voiceOff: false });
+});
+
 it('silences everything with one key and brings back only what was playing', async () => {
   const { patch, settings, toggleSound } = await import('./settings');
   patch({ musicOff: true });
   toggleSound();
-  expect(settings.value).toMatchObject({ musicOff: true, sfxOff: true });
+  expect(settings.value).toMatchObject({ musicOff: true, sfxOff: true, voiceOff: true });
   toggleSound();
-  expect(settings.value).toMatchObject({ musicOff: true, sfxOff: false });
+  expect(settings.value).toMatchObject({ musicOff: true, sfxOff: false, voiceOff: false });
 });
 
 it('edits only the slot that is on, and finds all four after a restart', async () => {

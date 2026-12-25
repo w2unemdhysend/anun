@@ -69,13 +69,15 @@ describe('the sign of a card', () => {
     for (let d = 0; d < 10; d++) expect(width(`+${d}`)).toBeGreaterThan(width('+1') * 0.99);
   });
 
-  it('flies to whoever it hits and is gone when it gets there', () => {
+  it('flies to whoever it hits, stands there long enough to be read, and leaves', () => {
     e.show('+6', CARD, 0);
     run(0.4);
     expect(e.send('+6', VICTIM, 0.6, 0.3)).toBe(true);
-    run(0.28);
-    expect(middle(seen()[0]!).distanceTo(VICTIM)).toBeLessThan(0.9);
-    run(0.06);
+    run(0.34);
+    expect(middle(seen()[0]!).distanceTo(VICTIM)).toBeLessThan(0.3);
+    run(0.4);
+    expect(middle(seen()[0]!).distanceTo(VICTIM)).toBeLessThan(0.3);
+    run(0.6);
     expect(seen()).toEqual([]);
   });
 
@@ -88,33 +90,36 @@ describe('the sign of a card', () => {
       if (Math.hypot(at.x - CARD.x, at.z - CARD.z) < 0.3) highest = Math.max(highest, at.y);
     });
     expect(highest).toBeGreaterThan(0.8);
-    run(0.2);
-    expect(middle(seen()[0]!).distanceTo(VICTIM)).toBeLessThan(1);
-    run(0.04);
+    run(0.24);
+    expect(middle(seen()[0]!).distanceTo(VICTIM)).toBeLessThan(0.3);
+  });
+
+  it('a sum that is still due stays, a little aside and smaller, so that the card under it can be read', () => {
+    e.show('+6', CARD, 0, true);
+    run(0.5);
+    const first = seen()[0]!.getSize(new Vector3()).x;
+    run(6);
+    const [rest] = seen();
+    expect(rest!.getSize(new Vector3()).x).toBeLessThan(first * 0.85);
+    expect(middle(rest!).x).toBeGreaterThan(CARD.x + 0.6);
+    expect(e.holds('+6')).toBe(true);
+    expect(e.holds('+4')).toBe(false);
+  });
+
+  it('a sum that stays still flies to whoever has to take it, and leaves when nobody has to', () => {
+    e.show('+6', CARD, 0, true);
+    run(4);
+    e.release();
+    expect(e.send('+6', VICTIM, 0.6, 0.3)).toBe(true);
+    run(0.34);
+    expect(middle(seen()[0]!).distanceTo(VICTIM)).toBeLessThan(0.3);
+    run(1);
+    e.show('+4', CARD, 0, true);
+    run(4);
+    e.release();
+    expect(e.holds('+4')).toBe(false);
+    run(0.3);
     expect(seen()).toEqual([]);
-  });
-
-  it('says as long as it stands over the pile, so that nothing else is written there', () => {
-    expect(e.above).toBe(false);
-    e.show('+6', CARD, 0);
-    expect(e.above).toBe(true);
-    run(1.1);
-    expect(e.above).toBe(true);
-    run(0.4);
-    expect(e.above).toBe(false);
-    e.wheel(CARD, 1, 0.7);
-    expect(e.above).toBe(true);
-    run(0.8);
-    expect(e.above).toBe(false);
-  });
-
-  it('leaves the pile free as soon as it flies to somebody', () => {
-    e.show('+6', CARD, 0);
-    run(0.4);
-    e.send('+6', VICTIM, 0.6, 0.4);
-    run(0.1);
-    expect(e.above).toBe(false);
-    expect(seen()).toHaveLength(1);
   });
 
   it('is never cut by the cards it flies to: all of it is drawn in front of them, and still in its own order', () => {

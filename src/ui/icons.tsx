@@ -1,13 +1,31 @@
 import type { JSX } from 'preact';
+import { maskId } from './mask';
 
-const Fan = ({ lit, paint = 'currentColor', mark = paint, cls = '' }: { lit: number; paint?: string; mark?: string; cls?: string }) => (
-  <g class={`fan ${cls}`} stroke-linecap="butt">
-    <circle cx="12" cy="18.700" r="2.200" fill={lit ? mark : 'currentColor'} stroke="none" opacity={lit ? undefined : 0.45} />
-    {['M8.390 14.790a5.100 5.100 0 0 1 7.220 0', 'M5.350 11.750a9.400 9.400 0 0 1 13.300 0', 'M2.310 8.710a13.700 13.700 0 0 1 19.380 0'].map((d, i) => (
-      <path key={d} d={d} stroke={i < lit ? paint : 'currentColor'} opacity={i < lit ? undefined : lit ? 0.28 : 0.45} />
-    ))}
-  </g>
-);
+/** Three bows around one point, equally far apart, all ending on the same two lines. */
+const BOWS = ['M8.182 15.782A5.4 5.4 0 0 1 15.818 15.782', 'M5.141 12.741A9.7 9.7 0 0 1 18.859 12.741', 'M2.101 9.701A14.0 14.0 0 0 1 21.899 9.701'];
+/** From corner to corner through the middle of the fan, at a right angle to one of its sides. */
+const STROKE = 'M4.100 3.300L20.300 19.500';
+
+const Fan = ({ lit, paint = 'currentColor', cls = '', cut = false }: { lit: number; paint?: string; cls?: string; cut?: boolean }) => {
+  const gap = maskId();
+  return (
+    <>
+      {cut && (
+        <mask id={gap} maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <path fill="#fff" stroke="none" d="M0 0h24v24H0z" />
+          <path stroke="#000" stroke-width="5" d={STROKE} />
+        </mask>
+      )}
+      <g class={`fan ${cls}`} stroke-linecap="butt" stroke-width="2.500" mask={cut ? `url(#${gap})` : undefined}>
+        <circle cx="12" cy="19.600" r="2.300" fill={lit ? paint : 'currentColor'} stroke="none" />
+        {BOWS.map((d, i) => (
+          <path key={d} d={d} stroke={i < lit ? paint : 'currentColor'} opacity={i < lit || cut ? undefined : 0.26} />
+        ))}
+      </g>
+      {cut && <path stroke="var(--accent-bad)" stroke-linecap="round" stroke-width="2.500" d={STROKE} />}
+    </>
+  );
+};
 
 /** One chunky icon family on a 24 unit grid. Everything in the interface uses these, never font glyphs. */
 export const P: Record<string, JSX.Element> = {
@@ -212,16 +230,11 @@ export const P: Record<string, JSX.Element> = {
     </g>
   ),
   // One fan of three arcs in five states. Lit parts keep full strength, the rest stays visible as a trace.
-  wifi: <Fan lit={3} mark="var(--accent-good)" />,
+  wifi: <Fan lit={3} />,
   'wifi-weak': <Fan lit={2} paint="var(--accent-warn)" />,
   'wifi-poor': <Fan lit={1} paint="var(--accent-warn)" />,
   'wifi-wait': <Fan lit={3} cls="wait" />,
-  'wifi-off': (
-    <>
-      <Fan lit={0} />
-      <path stroke="var(--accent-bad)" d="M4.300 4.300l15.400 15.400" />
-    </>
-  ),
+  'wifi-off': <Fan lit={0} cut />,
   sun: (
     <>
       <circle cx="12" cy="12" r="4.700" fill="currentColor" stroke="none" />

@@ -38,7 +38,7 @@ export const TARGET_SCORE = 500;
 
 export interface SeatState {
   hand: number[];
-  /** ANUN! has been announced for the current approach to one card. */
+  /** With two cards: ANUN! will be heard together with the next one. With one card: it has been heard. */
   called: boolean;
   /** Holds one card without having announced it: can be caught. */
   exposed: boolean;

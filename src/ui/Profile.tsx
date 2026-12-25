@@ -6,7 +6,7 @@ import { patch, settings, t } from '../app/settings';
 import { inspected, lobby, modal, openProfile, pictures, profilePart, profileTab, type ProfilePart, type ProfileTab } from '../app/state';
 import { gameOf } from '../games';
 import { MAX_NAME } from '../net/protocol';
-import { BundleError, type Bundle } from '../profile/bundle';
+import { BundleError, MAX_PICTURE, type Bundle } from '../profile/bundle';
 import { EMBLEM_COUNT, FRAMES, isOpen, PORTRAIT_COUNT, TITLES, type Gate, type TitleId } from '../profile/cosmetics';
 import { DEFAULT_PINS } from '../profile/identity';
 import { rankOf } from '../profile/level';
@@ -16,11 +16,13 @@ import { CUSTOM_LIMIT } from '../stickers/custom';
 import { customUrl, pinned } from '../stickers/gallery';
 import { stickers } from '../stickers/pack';
 import { Avatar } from './art';
-import { avatarFromFile } from './avatarImage';
+import { isPhoto } from './avatarImage';
 import { Btn, Drop, LangSwitch, Panel, Switch } from './bits';
 import { Framed } from './frames';
 import { Icon } from './icons';
 import { MedalArt } from './medals';
+import { PictureEditor } from './PictureEditor';
+import type { View as Pose } from './crop';
 
 /* ------------------------------------------------------------ small parts */
 
@@ -376,16 +378,37 @@ const Overview = () => {
 
 /* ------------------------------------------------------------ look and stickers */
 
+/** The photo that became the avatar and how it was laid, for as long as the page is open: only the small cut-out is kept. */
+let shot: { file: File; pose: Pose; made: string } | null = null;
+const FACE = { w: 192, h: 192, max: MAX_PICTURE };
+
 const Avatars = () => {
   const tr = t.value.avatar;
   const { avatar } = settings.value;
   const [bad, setBad] = useState(false);
-  const take = async (files: File[]): Promise<void> => {
-    const data = files[0] ? await avatarFromFile(files[0]) : null;
-    setBad(!data);
-    if (data) setPicture(data);
+  const [fitting, setFitting] = useState<{ file: File; from?: Pose } | null>(null);
+  const take = ([file]: File[]): void => {
+    if (!file) return;
+    const fine = isPhoto(file);
+    setBad(!fine);
+    if (fine) setFitting({ file });
     else sfx.deny();
   };
+  if (fitting)
+    return (
+      <PictureEditor
+        {...fitting}
+        shape="avatar"
+        frame={outfit.value.frame}
+        out={FACE}
+        onDone={(made, pose) => {
+          shot = { file: fitting.file, pose, made };
+          setPicture(made);
+          setFitting(null);
+        }}
+        onCancel={() => setFitting(null)}
+      />
+    );
   const Pick = ({ id, name }: { id: string; name: string }) => (
     <button type="button" role="radio" aria-checked={avatar === id} aria-label={name} title={name} class={avatar === id ? 'on' : ''} onClick={() => patch({ avatar: id })}>
       <Avatar avatar={id} picture={picture.value ?? undefined} />
@@ -397,7 +420,7 @@ const Avatars = () => {
         <span class="ava-now">
           <Me />
         </span>
-        <Drop accept="image/png,image/jpeg,image/webp" label={tr.upload} cls="ava-drop" onFiles={(f) => void take(f)}>
+        <Drop accept="image/png,image/jpeg,image/webp" label={tr.upload} cls="ava-drop" onFiles={take}>
           <Icon name="upload" size={30} />
           <b>{tr.upload}</b>
           <span>{tr.drop}</span>
@@ -406,6 +429,11 @@ const Avatars = () => {
           </small>
         </Drop>
       </div>
+      {shot && shot.made === picture.value && (
+        <Btn tone="blue" icon="sliders" cls="ava-again" onClick={() => shot && setFitting({ file: shot.file, from: shot.pose })}>
+          {t.value.editor.again}
+        </Btn>
+      )}
       <h3>{t.value.profile.portraits}</h3>
       <div class="emblems people" role="radiogroup" aria-label={t.value.profile.portraits}>
         {picture.value && <Pick id="img" name={t.value.profile.ownPicture} />}
@@ -438,7 +466,7 @@ const Frames = () => {
             <div key={f.id} class={`frame-tile ${on ? 'on' : ''} ${open ? '' : 'shut'}`}>
               <button type="button" role="radio" aria-checked={on} aria-label={tr.frames[f.id]} disabled={!open} onClick={() => patch({ frame: f.id })}>
                 <span>
-                  <Framed avatar={s.avatar} picture={picture.value ?? undefined} frame={f.id} />
+                  <Framed avatar={s.avatar} picture={picture.value ?? undefined} frame={f.id} lazy />
                 </span>
                 <b>{tr.frames[f.id]}</b>
               </button>

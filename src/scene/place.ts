@@ -21,11 +21,11 @@ export interface Place {
   /** One row for every figure, one column for every frame. */
   folk: { px: Map4; body: Map4; kinds: number };
   people: Someone[];
-  feel: Pick<Vista, 'air' | 'swell' | 'beams' | 'ribbon' | 'ground'>;
+  feel: Pick<Vista, 'air' | 'swell' | 'beams' | 'ribbon' | 'ground' | 'slide'>;
 }
 
 export function paintPlace(theme: ThemeId): Place {
-  const { far, mid, near, dusk, air, swell, beams, ribbon, ground } = VISTAS[theme];
+  const { far, mid, near, dusk, air, swell, beams, ribbon, ground, slide } = VISTAS[theme];
   const kinds = FOLK[theme];
   const [w, size] = [CELL * FRAMES, CELL * FRAMES * CELL * kinds.length * 4];
   const folk = { px: new Uint8ClampedArray(size), body: new Uint8ClampedArray(size), kinds: kinds.length };
@@ -46,6 +46,6 @@ export function paintPlace(theme: ThemeId): Place {
     }),
     folk,
     people: crowd(theme),
-    feel: { air, swell, beams, ribbon, ground },
+    feel: { air, swell, beams, ribbon, ground, slide },
   };
 }

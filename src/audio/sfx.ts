@@ -38,6 +38,8 @@ const PATIENCE = 700;
 
 class Sfx {
   private lastRustle = 0;
+  /** While a shout is being put together, its sounds go to the bus of the shouts. */
+  private calling = false;
 
   private get ready(): boolean {
     return mixer.audible.sfx;
@@ -47,8 +49,8 @@ class Sfx {
     const p = mixer.ctx!.createStereoPanner();
     p.pan.value = Math.max(-0.85, Math.min(0.85, pan));
     node.connect(gain).connect(p);
-    p.connect(mixer.sfx);
-    p.connect(mixer.room);
+    p.connect(this.calling ? mixer.voice : mixer.sfx);
+    p.connect(this.calling ? mixer.booth : mixer.room);
   }
 
   private tone({ f, to, dur, type = 'sine', gain = 0.2, at = 0, attack = 0.004, pan }: ToneOptions): void {
@@ -187,10 +189,16 @@ class Sfx {
 
   /** Somebody is down to one card. Each player picks how that sounds; the music steps back to let it through. */
   call(id: CallId): void {
+    if (!mixer.audible.voice) return;
     mixer.duck(1.2);
-    if (!this.ready) return;
     if (isVoice(id)) this.shout(id);
-    else this.calls[id]();
+    else this.compose(id);
+  }
+
+  private compose(id: Exclude<CallId, VoiceId>): void {
+    this.calling = true;
+    this.calls[id]();
+    this.calling = false;
   }
 
   private readonly voices = new Voices<AudioBuffer>(async (url) => {
@@ -210,9 +218,9 @@ class Sfx {
     const here = this.voices.next(id);
     if (here) return this.play(here);
     void this.voices.soon(id, PATIENCE).then((late) => {
-      if (!this.ready) return;
+      if (!mixer.audible.voice) return;
       if (late) this.play(late);
-      else this.calls.fanfare();
+      else this.compose('fanfare');
     });
   }
 
@@ -221,7 +229,7 @@ class Sfx {
     s.buffer = voice;
     s.playbackRate.value = paceOf();
     // All recordings are equally loud and each comes with a place of its own around it, so neither a level nor the shared room is needed.
-    s.connect(mixer.sfx);
+    s.connect(mixer.voice);
     s.start();
     // The music waits until the last note is over.
     mixer.duck(Math.max(1.2, voice.duration / s.playbackRate.value));
@@ -458,17 +466,25 @@ class Sfx {
     this.noise({ dur: 0.03, f: 900, q: 0.8, gain: 0.16 * g, pan });
   }
 
-  /** Sticker pop: pitch climbs with the combo. */
-  pop(combo: number, pan = 0): void {
+  /** A small pop: the higher the step, the higher its pitch. */
+  pop(level: number, pan = 0): void {
     if (!this.ready) return;
-    const f = 300 * step(Math.min(combo, 24)) * (0.97 + Math.random() * 0.06);
+    const f = 300 * step(Math.min(level, 24)) * (0.97 + Math.random() * 0.06);
     this.tone({ f: f * 0.55, to: f * 1.7, dur: 0.085, gain: 0.26, pan });
     this.noise({ dur: 0.022, f: 3200, q: 1, gain: 0.13, pan });
   }
 
-  combo(level: number): void {
+  /** A piece of paper comes down flat on the table. */
+  pat(pan = 0): void {
     if (!this.ready) return;
-    [0, 4, 7, 12].forEach((s, i) => this.tone({ f: 440 * 2 ** ((s + level * 3) / 12), dur: 0.16, type: 'square', gain: 0.065, at: i * 0.04 }));
+    this.noise({ dur: 0.07, f: 1500, to: 620, q: 0.7, gain: 0.2, pan });
+    this.tone({ f: 190, to: 96, dur: 0.09, gain: 0.14, pan });
+    this.noise({ dur: 0.04, f: 1100, to: 700, q: 0.9, gain: 0.07, at: 0.34, pan });
+  }
+
+  /** It is pulled off again. */
+  peel(pan = 0): void {
+    if (this.ready) this.noise({ dur: 0.36, f: 900, to: 3600, q: 1.4, gain: 0.075, attack: 0.16, at: 0.12, pan });
   }
 }
 

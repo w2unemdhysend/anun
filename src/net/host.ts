@@ -5,9 +5,10 @@ import { TurnInbox, type PlayedTurns, type Roster } from '../network/resilience/
 import { LEASE, SeatLedger, type Claim } from '../network/resilience/sessionIdentity';
 import { compareStamps, type Stamp } from '../network/resilience/snapshotSync';
 import { FRAMES, PORTRAIT_COUNT } from '../profile/cosmetics';
-import { CALLS } from '../profile/design';
-import { BACKS } from '../scene/palette';
-import { CUSTOM_LIMIT, StickerCache } from '../stickers/custom';
+import { CALLS, SHOUTS } from '../profile/design';
+import { BACKS, SKINS } from '../scene/palette';
+import { CUSTOM_LIMIT, StickerCache, stickerId } from '../stickers/custom';
+import { Cooldown, LATE } from '../stickers/cooldown';
 import type { HostPort, Link } from './adapter';
 import { cleanProfile, PROTOCOL, ROOM_SEATS, wireBack, type LobbySeat, type LobbyState, type Profile, type RefuseReason, type ToGuest, type ToHost } from './protocol';
 
@@ -18,6 +19,8 @@ interface Seat extends LobbySeat {
   player?: string;
   /** Image data URL when avatar === "img". */
   image: string | null;
+  /** The card back this player has made, as a data URL. Its name is in the style. */
+  cover?: string | null;
   /** The last sign of life. 0 for somebody who left on purpose. */
   seen: number;
   /** When the current connection began. */
@@ -33,10 +36,12 @@ interface Line {
   /** Custom stickers: what this player has uploaded here, and which pictures they already have. */
   own: StickerCache;
   has: Set<string>;
+  /** How soon their next sticker may go round. */
+  pace: Cooldown;
   /** Said goodbye, was removed or was replaced: nothing it says counts any more. */
   over: boolean;
 }
-const newLine = (send: Line['send'], close: Line['close']): Line => ({ send, close, own: new StickerCache(CUSTOM_LIMIT), has: new Set(), over: false });
+const newLine = (send: Line['send'], close: Line['close']): Line => ({ send, close, own: new StickerCache(CUSTOM_LIMIT), has: new Set(), pace: new Cooldown(LATE), over: false });
 
 type Hello = Pick<Extract<ToHost, { t: 'hello' }>, 'token' | 'player' | 'heir' | 'profile'>;
 
@@ -95,10 +100,10 @@ export function savedHost(): Snapshot | null {
 export const forgetHost = (): void => sessionStorage.removeItem(SAVE_KEY);
 
 /** Somebody else's table, made ready for the player who takes it over. */
-export const inherited = (saved: Snapshot, me: string, pictures: Record<string, string>): Snapshot => ({
+export const inherited = (saved: Snapshot, me: string, pictures: Record<string, string>, covers: Record<string, string> = {}): Snapshot => ({
   ...saved,
   at: Date.now(),
-  seats: saved.seats.map((s) => ({ ...s, host: s.id === me, image: s.avatar === 'img' ? (pictures[s.id] ?? null) : null })),
+  seats: saved.seats.map((s) => ({ ...s, host: s.id === me, image: s.avatar === 'img' ? (pictures[s.id] ?? null) : null, cover: s.style?.cover ? (covers[s.id] ?? null) : null })),
 });
 
 /**
@@ -259,7 +264,10 @@ export class HostGame {
     seat.able = hello.heir === true;
     this.lines.set(seat.id, line);
     line.send({ t: 'welcome', id: seat.id });
-    for (const s of this.seats) if (s.image) line.send({ t: 'avatar', id: s.id, data: s.image });
+    for (const s of this.seats) {
+      if (s.image) line.send({ t: 'avatar', id: s.id, data: s.image });
+      if (s.cover) line.send({ t: 'cover', id: s.id, data: s.cover });
+    }
     this.syncLobby();
     if (this.state) {
       this.sendGame(seat.id, [], true);
@@ -288,7 +296,9 @@ export class HostGame {
   }
 
   private applyProfile(seat: Seat, p: Profile): void {
-    const { name, avatar: _, ...flair } = p;
+    const { name, avatar: _, cover = null, ...flair } = p;
+    // The host gives the picture its name, so nobody can point at one they have not sent.
+    if (cover) flair.style = { ...flair.style, cover: stickerId(cover) };
     // Older tabs send no style: whatever the seat wore before must not stay on it.
     Object.assign(seat, { style: undefined }, flair, { name: this.uniqueName(name, seat.id) });
     const image = p.avatar.startsWith('data:') ? p.avatar : null;
@@ -296,6 +306,10 @@ export class HostGame {
     if (image !== seat.image) {
       seat.image = image;
       if (image) this.broadcast({ t: 'avatar', id: seat.id, data: image });
+    }
+    if (cover !== (seat.cover ?? null)) {
+      seat.cover = cover;
+      if (cover) this.broadcast({ t: 'cover', id: seat.id, data: cover });
     }
   }
 
@@ -395,7 +409,7 @@ export class HostGame {
       avatar: faces[Math.floor(Math.random() * faces.length)] ?? 'p0',
       image: null,
       back: wireBack(back),
-      style: { back, call: any(CALLS) },
+      style: { back, skin: any(SKINS), call: any(CALLS), shout: any(SHOUTS) },
       frame: any(FRAMES).id,
       title: 'rookie',
       level: 1,
@@ -558,7 +572,7 @@ export class HostGame {
   /** The whole room as the next host needs it. Uploaded pictures stay out: they are heavy, and every guest has them already. */
   copy(): Snapshot {
     const { code, game, rules, state, past, term, seq, moved } = this;
-    return { v: PROTOCOL, code, game, rules, seats: this.seats.map((s) => ({ ...s, image: null })), state, past, term, seq, moved, turns: this.inbox.save(), at: Date.now() };
+    return { v: PROTOCOL, code, game, rules, seats: this.seats.map((s) => ({ ...s, image: null, cover: null })), state, past, term, seq, moved, turns: this.inbox.save(), at: Date.now() };
   }
 
   /** Nobody plays, bots neither, and the clock stops. Moves that arrive are kept. */
@@ -703,11 +717,15 @@ export class HostGame {
     }
   }
 
-  /** A custom picture goes along only with its first throw; everybody who already has it gets just the id. */
+  /**
+   * A custom picture goes along only with its first throw; everybody who already has it gets just the id.
+   * Throws that come faster than the game itself allows go nowhere, so no tab can flood the table.
+   */
   private relaySticker(from: string, seat: number, s: unknown): void {
     const custom = typeof s === 'string';
     const data = custom ? this.lines.get(from)?.own.get(s) : undefined;
     if (custom ? !data : !(Number.isInteger(s) && (s as number) >= 0 && (s as number) < emoji.length)) return;
+    if (!this.lines.get(from)?.pace.take(Date.now())) return;
     for (const [id, line] of this.lines) {
       if (id === from) continue;
       if (custom && data && !line.has.has(s)) {
@@ -731,7 +749,7 @@ export class HostGame {
       playing: this.state !== null,
       open: this.port !== null,
       // Secrets, uploaded pictures and timings stay here.
-      seats: this.seats.map(({ token: _t, player: _p, image: _i, seen: _s, since: _c, able: _a, ...seat }) => seat),
+      seats: this.seats.map(({ token: _t, player: _p, image: _i, cover: _o, seen: _s, since: _c, able: _a, ...seat }) => seat),
     };
     this.broadcast({ t: 'lobby', lobby });
     this.touch();

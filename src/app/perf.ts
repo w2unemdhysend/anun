@@ -3,7 +3,7 @@ import { guessTier, readDevice } from '../perf/device';
 import { hardOf, Scaler } from '../perf/scaler';
 import { pick, planOf, stepDown, stepUp, tierOf, TIERS, tune, type Knobs, type Perf, type Plan, type Preset, type Tier } from '../perf/tiers';
 import { patch, settings } from './settings';
-import { modal, screen, studio } from './state';
+import { modal, screen, studio, styling } from './state';
 
 /** What this device looks like. Sharpened once a WebGL context can name the graphics chip. */
 let device = readDevice();
@@ -50,7 +50,7 @@ export const cover = computed<Cover>(() => {
   const m = modal.value;
   // Settings and the in-game menu stay see-through: that is where the look of the table is being changed.
   const over = m !== null && m !== 'settings' && m !== 'leave';
-  if (!over && (screen.value !== 'lobby' || studio.value)) return 'open';
+  if (!over && (screen.value !== 'lobby' || studio.value || styling.value)) return 'open';
   return plan.value.solid ? 'covered' : 'dim';
 });
 

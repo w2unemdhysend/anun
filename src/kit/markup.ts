@@ -21,7 +21,10 @@ export function markup(node: ComponentChildren): string {
 
 /** An `<svg>` of the page as a file of its own, with real colours instead of the page's names for them. */
 export function standalone(node: ComponentChildren, colors: ReadonlyMap<string, string>, ink: string): string {
+  const names: string[] = [];
   const svg = markup(node)
+    // The page counts its masks from when it was opened. In a file the count starts anew, so the same drawing is the same file.
+    .replace(/\bway\d+\b/g, (id) => `way${(names.includes(id) ? names.indexOf(id) : names.push(id) - 1) + 1}`)
     .replace(/var\(--([\w-]+)\)/g, (_, name: string) => colors.get(name) ?? ink)
     .replace(/currentColor/g, ink);
   const [, head = '', rest = ''] = /^<svg([^>]*)>([\s\S]*)$/.exec(svg)!;

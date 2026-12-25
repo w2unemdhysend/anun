@@ -8,7 +8,8 @@ import { due, type Award } from '../profile/medals';
 import { cleanProgress, earn, type Haul, type Progress } from '../profile/progress';
 import type { Deeds } from '../profile/stats';
 import { RECORDS } from '../profile/storage';
-import { CUSTOM_LIMIT, isCustomId, type CustomSticker } from '../stickers/custom';
+import type { Wear } from '../scene/arena';
+import { CUSTOM_LIMIT, isCustomId, stickerId, type CustomSticker } from '../stickers/custom';
 import { shrinkSticker } from '../stickers/shrink';
 import { design, oldPicture, patch, settings } from './settings';
 import { lobby, myId, trial } from './state';
@@ -19,6 +20,8 @@ export const progress = signal<Progress>(cleanProgress(storage.cached('progress'
 export const owned = signal<readonly string[]>([]);
 /** The uploaded avatar as a data URL. */
 export const picture = signal<string | null>(oldPicture);
+/** The card back this player has made, as a data URL. Whether it is worn is up to each saved design. */
+export const cover = signal<string | null>(null);
 export const mine = signal<readonly CustomSticker[]>([]);
 /** false until the pictures and purchases have been read from disk. */
 const ready = signal(false);
@@ -41,6 +44,14 @@ export const outfit = computed(() => {
 
 /** What this screen shows: the outfit, with anything that is only being tried on in the studio put over it. */
 export const shown = computed(() => ({ ...outfit.value, ...trial.value }));
+
+/** The own back, while the design that is on wears it and no other is being tried on. */
+export const ownBack = computed(() => (settings.value.covers[settings.value.slot] && !trial.value?.back ? cover.value : null));
+/** The cards on this player's table as everybody sees them. */
+export const wear = computed<Wear>(() => {
+  const { back, skin } = shown.value;
+  return { back, skin, cover: ownBack.value ? { id: stickerId(ownBack.value), data: ownBack.value } : null };
+});
 
 /* ------------------------------------------------------------ saving */
 
@@ -72,6 +83,7 @@ export async function startProfile(): Promise<void> {
     if (!dirty) progress.value = cleanProgress(saved);
     owned.value = media.owned;
     mine.value = media.stickers;
+    cover.value = media.cover;
     if (media.picture) picture.value = media.picture;
     // Avatars used to be kept as text among the settings.
     else if (oldPicture) await storage.putPicture(oldPicture);
@@ -145,6 +157,18 @@ export function setPicture(data: string): void {
   void storage.putPicture(data);
 }
 
+/** Puts the own card back on, or takes it off the design that is on now. */
+export function wearCover(on: boolean): void {
+  const { covers, slot } = settings.peek();
+  patch({ covers: covers.map((was, i) => (i === slot ? on : was)) });
+}
+export function setCover(data: string | null): void {
+  cover.value = data;
+  if (data) wearCover(true);
+  else patch({ covers: settings.peek().covers.map(() => false) });
+  void storage.putCover(data);
+}
+
 /* ------------------------------------------------------------ own stickers */
 
 export interface Upload {
@@ -186,7 +210,7 @@ export const pin = (key: number, id: string | null): void => patch({ pins: setti
 /* ------------------------------------------------------------ backup */
 
 export const exportProfile = (): string =>
-  packProfile({ identity: cleanIdentity(settings.value), progress: progress.value, owned: [...owned.value], picture: picture.value, stickers: [...mine.value] });
+  packProfile({ identity: cleanIdentity(settings.value), progress: progress.value, owned: [...owned.value], picture: picture.value, cover: cover.value, stickers: [...mine.value] });
 
 /** Throws BundleError when the file is not usable. Nothing changes until restoreProfile. */
 export const readProfile = (text: string): Bundle => unpackProfile(text);
@@ -201,8 +225,10 @@ export async function restoreProfile(b: Bundle): Promise<void> {
   owned.value = b.owned;
   mine.value = b.stickers;
   picture.value = b.picture;
+  cover.value = b.cover;
   patch(b.identity);
   await storage.putOwned(b.owned);
   await storage.putPicture(b.picture);
+  await storage.putCover(b.cover);
   for (const s of b.stickers) if (isCustomId(s.id)) await storage.putSticker(s).catch(() => undefined);
 }

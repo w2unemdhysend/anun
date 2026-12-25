@@ -18,6 +18,7 @@ import {
 import { cardUniforms } from './cardMesh';
 import { light } from './light';
 import { OUTLINE } from './outline';
+import { SHEET_PLAIN, SHEET_PLAIN_HEAD } from './inkwash';
 import type { Mood, Theme } from './palette';
 import type { Plan } from '../perf/tiers';
 import { scrap } from './scrap';
@@ -132,6 +133,8 @@ float blossom(vec2 q, float size) {
   float k = abs(cos(a * 2.5));
   return length(q) - size * (0.5 + 0.5 * sqrt(k) - 0.16 * smoothstep(0.93, 1.0, k));
 }
+#endif
+#if PATTERN == 13${SHEET_PLAIN_HEAD}
 #endif
 #if PATTERN == 6
 /* A rune is a stem and two twigs; the cell number decides where they go. */
@@ -326,6 +329,7 @@ void main() {
     col = mix(col, edge, smoothstep(0.76, 0.765, r));
     col = mix(col, gold, max(line(r - 0.76, 0.006), line(r - 0.945, 0.006)));
     col = mix(col, vec3(0.88, 0.8, 0.66), 1.0 - smoothstep(0.3, 0.36, abs(fract(s) - 0.5) + abs(r - 0.855) * 6.6));
+  #elif PATTERN == 13${SHEET_PLAIN}
   #else
     // A dry table under an awning at night: matte, dark, one warm lamp. The rain stays outside.
     vec2 lampAt = (p - vec2(-0.72, -0.66) * uExtent) / uExtent;
@@ -336,7 +340,7 @@ void main() {
   #endif
 
   // Light well under the pile.
-  #if PATTERN == 3 || PATTERN == 8 || PATTERN == 9
+  #if PATTERN == 3 || PATTERN == 8 || PATTERN == 9 || PATTERN == 13
   const float WELL = 0.12;
   #else
   const float WELL = 0.42;
@@ -346,11 +350,16 @@ void main() {
   float sp = exp(-dot(p - uSpot.xy, p - uSpot.xy) / max(uSpot.z, 0.01));
   col += (hot * 0.6 + lin * 0.4) * sp * uSpot.w * uGlowK;
 
-  // Wavefront.
+  // Wavefront. On paper so much light would leave nothing but white.
+  #if PATTERN == 13
+  const float FRONT = 0.22;
+  #else
+  const float FRONT = 1.0;
+  #endif
   float front = exp(-abs(wd - uWave) * (uPower > 0.6 ? 1.7 : 3.4)) * uPower * (1.0 - smoothstep(9.0, 17.0, uWave));
-  col += (bHot * 0.85 + bLine * 0.7) * front * flashy;
+  col += (bHot * 0.85 + bLine * 0.7) * front * flashy * FRONT;
   #if DETAIL > 0
-  col += bLine * exp(-abs(wd - uWave * 0.72) * 5.0) * uPower * 0.35 * (1.0 - smoothstep(6.0, 14.0, uWave)) * flashy;
+  col += bLine * exp(-abs(wd - uWave * 0.72) * 5.0) * uPower * 0.35 * (1.0 - smoothstep(6.0, 14.0, uWave)) * flashy * FRONT;
   #endif
 
   // A growing penalty stack reddens the arena. The light is steady on purpose: a pulse here covers the whole screen.

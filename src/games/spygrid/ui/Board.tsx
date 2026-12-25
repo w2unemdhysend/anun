@@ -20,11 +20,13 @@ export function voteFor(v: PlayerView, tile: number): void {
 
 const MOST_FACES = 4;
 
-export const Face = ({ seat, cls = '' }: { seat: number; cls?: string }) => {
+/** `bare` leaves the frame off: over a word there is only room for the face. */
+export const Face = ({ seat, bare = false }: { seat: number; bare?: boolean }) => {
   const s = lobby.value?.seats[seat];
+  const frame = bare || !s ? 'none' : s.frame;
   return s ? (
-    <span class={`face ${cls}`}>
-      <Framed avatar={s.avatar} picture={pictures.value[s.id]} frame={s.frame} />
+    <span class={`face ${frame === 'none' ? '' : 'dressed'}`}>
+      <Framed avatar={s.avatar} picture={pictures.value[s.id]} frame={frame} />
     </span>
   ) : null;
 };
@@ -57,7 +59,7 @@ const Tile = ({ v, i }: { v: PlayerView; i: number }) => {
           {voters.length > 0 && (
             <span class="tile-votes">
               {voters.slice(0, voters.length > MOST_FACES ? MOST_FACES - 1 : MOST_FACES).map((s) => (
-                <Face key={s} seat={s} />
+                <Face key={s} seat={s} bare />
               ))}
               {voters.length > MOST_FACES && <em>+{voters.length - MOST_FACES + 1}</em>}
             </span>

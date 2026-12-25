@@ -114,10 +114,11 @@ describe('unlocks', () => {
 const PIC = 'data:image/webp;base64,UklGRg==';
 const sticker = { id: stickerId(PIC), name: 'cat', data: PIC };
 const bundle = (): Bundle => ({
-  identity: { name: 'Mavka', avatar: 'img', frame: 'neon', title: 'stackSurvivor', medal: 'stack', designs: [{ ...PACKS.solar, world: 'pixel', piles: 'farLeft', theme: 'neon', skin: 'noir', back: 'tide' }, { ...PACKS.sakura, world: 'plain', piles: 'pair' }, { ...PACKS.tavern, world: 'plain', piles: 'pair' }, { ...PACKS.rain, world: 'pixel', piles: 'farLeft', call: 'drop' }], slot: 2, symbols: true, sandbox: false, pins: [sticker.id, 'laugh', null, null, null, null, null, null, null] },
+  identity: { name: 'Mavka', avatar: 'img', frame: 'neon', title: 'stackSurvivor', medal: 'stack', designs: [{ ...PACKS.solar, world: 'pixel', piles: 'farLeft', shout: 'neon', theme: 'neon', skin: 'noir', back: 'tide' }, { ...PACKS.sakura, world: 'plain', piles: 'pair', shout: 'mix' }, { ...PACKS.tavern, world: 'plain', piles: 'pair', shout: 'mix' }, { ...PACKS.rain, world: 'pixel', piles: 'farLeft', shout: 'mix', call: 'drop' }], slot: 2, covers: [false, false, true, false], symbols: true, sandbox: false, pins: [sticker.id, 'laugh', null, null, null, null, null, null, null] },
   progress: earn(freshProgress(), { add: { points: 320 }, peak: { stack: 12 }, match: { won: true, rules: ['jumpIn'] } }, friends).next,
   owned: [FRAMES.at(-1)!.key, 'theme:sakura', 'call:horn'],
   picture: PIC,
+  cover: PIC,
   stickers: [sticker],
 });
 
@@ -160,12 +161,13 @@ describe('backup file', () => {
     raw.progress.medals = { stack: 9, hacker: 3 };
     raw.owned = ['frame:nope', 7];
     raw.picture = 'https://example.com/track.png';
+    raw.cover = 'https://example.com/track.png';
     raw.stickers = [{ id: '~forged', name: 'x', data: PIC }, { id: sticker.id, name: 'cat', data: 'data:image/svg+xml,<svg/>' }];
     const out = unpackProfile(JSON.stringify(raw));
-    expect(out.identity).toMatchObject({ frame: 'none', avatar: 'p0', pins: [null, 'laugh', null, null, null, null, null, null, null] });
+    expect(out.identity).toMatchObject({ frame: 'none', avatar: 'p0', covers: [false, false, false, false], pins: [null, 'laugh', null, null, null, null, null, null, null] });
     expect(out.progress.xp).toBe(0);
     expect(out.progress.medals).toEqual({});
-    expect(out).toMatchObject({ owned: [], picture: null, stickers: [] });
+    expect(out).toMatchObject({ owned: [], picture: null, cover: null, stickers: [] });
   });
 });
 
@@ -193,14 +195,15 @@ describe('storage', () => {
     const first = new LocalProfileStorage(m.text, m.files);
     await first.save('progress', { ...freshProgress(), coins: 70 });
     await first.putPicture(PIC);
+    await first.putCover(PIC);
     await first.putSticker(sticker);
     await first.putOwned(['frame:neon']);
-    expect([...m.box.values()].filter((v) => v instanceof Blob || (v as { blob?: unknown }).blob instanceof Blob)).toHaveLength(2);
+    expect([...m.box.values()].filter((v) => v instanceof Blob || (v as { blob?: unknown }).blob instanceof Blob)).toHaveLength(3);
     expect([...m.lines.values()].join()).not.toContain('base64');
 
     const second = new LocalProfileStorage(m.text, m.files);
     expect(cleanProgress(await second.load('progress')).coins).toBe(70);
-    expect(await second.loadMedia()).toEqual({ picture: PIC, stickers: [sticker], owned: ['frame:neon'] });
+    expect(await second.loadMedia()).toEqual({ picture: PIC, cover: PIC, stickers: [sticker], owned: ['frame:neon'] });
     await second.dropSticker(sticker.id);
     expect((await second.loadMedia()).stickers).toEqual([]);
   });
@@ -213,10 +216,12 @@ describe('storage', () => {
     const blocked: FileStore = { get: no, put: no, delete: no, keys: no };
     const first = new LocalProfileStorage(m.text, blocked);
     await first.putPicture(PIC);
+    await first.putCover(PIC);
     await first.putOwned(['frame:neon']);
-    expect(await new LocalProfileStorage(m.text, blocked).loadMedia()).toEqual({ picture: PIC, stickers: [], owned: ['frame:neon'] });
+    expect(await new LocalProfileStorage(m.text, blocked).loadMedia()).toEqual({ picture: PIC, cover: PIC, stickers: [], owned: ['frame:neon'] });
     await first.putPicture(null);
-    expect((await first.loadMedia()).picture).toBeNull();
+    await first.putCover(null);
+    expect(await first.loadMedia()).toMatchObject({ picture: null, cover: null });
   });
 
   it('reads damaged records as a fresh start', () => {

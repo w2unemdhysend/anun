@@ -5,7 +5,7 @@ import type { Arena } from '../../scene/arena';
 import type { Color } from './engine';
 import { lazy, pilot, setLazy } from './lazy';
 import { linger } from './notes';
-import { callAnun, catchThem, chooseColor, draw, isMyTurn, playable, quickPlay, tryPlay } from './play';
+import { callAnun, calling, catchThem, chooseColor, draw, isMyTurn, playable, quickPlay, tryPlay } from './play';
 import { hud, prompt } from './state';
 
 /**
@@ -137,8 +137,8 @@ export function mountHand(arena: Arena): { key(e: KeyboardEvent): boolean; dispo
           return true;
         case 'Space':
           if (onControl) return false;
-          // With more than two cards there is nothing to shout yet, so on your turn it plays instead.
-          if (!e.repeat) (isMyTurn() && hud.value!.view.hand.length > 2 ? quickPlay : callAnun)();
+          // While there is nothing to shout, it plays the turn instead.
+          if (!e.repeat) (calling() === 'none' ? quickPlay : callAnun)();
           return true;
         default:
           return false;

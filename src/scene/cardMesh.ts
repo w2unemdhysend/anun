@@ -27,6 +27,11 @@ export const THICK = 0.022;
 
 /** A print and the colour a wild card has taken on travel to the shader in one number: the colour counts in hundreds. */
 const DYE = 100;
+/** Prints from the sheet of the other players' cards: the place there, counted from 1, in thousands. */
+const GUEST = 1000;
+export const GUEST_COLS = 8;
+export const GUEST_ROWS = 8;
+export const guestCode = (cell: number): number => GUEST * (cell + 1);
 const inkOf = (suit: number): string => new Color(SUITS[suit]!.base).toArray().map((v) => v.toFixed(4)).join(', ');
 
 /** Rounded card with real thickness. aCard = u, v, part (0 edge, 1 face, 2 back). Rows let it bend in flight. */
@@ -92,6 +97,8 @@ export function cardGeometry(fine: boolean): BufferGeometry {
 
 export const cardUniforms = {
   uAtlas: { value: null as CanvasTexture | null },
+  /** Cards of players with another deck, and backs players have made: see guests.ts. */
+  uGuests: { value: null as CanvasTexture | null },
   uMirror: { value: 0 },
   uTime: { value: 0 },
   uGlow: { value: new Color('#ffd34d') },
@@ -156,7 +163,7 @@ export function cardMaterial(lacquer: boolean, coat = false, held = false): Card
       .replace(
         '#include <common>',
         `#include <common>
-        uniform sampler2D uAtlas; uniform float uSharp; uniform float uMirror; uniform float uTime; uniform vec3 uGlow; uniform float uGlowK; uniform float uCalm; uniform float uFilm;
+        uniform sampler2D uAtlas; uniform sampler2D uGuests; uniform float uSharp; uniform float uMirror; uniform float uTime; uniform vec3 uGlow; uniform float uGlowK; uniform float uCalm; uniform float uFilm;
         varying vec3 vCard; varying vec4 vFx; varying float vArt; varying float vWy; varying float vEdge; varying float vSplay;
         #ifdef COAT
         uniform sampler2D uLinen; uniform sampler2D uFoil;
@@ -179,9 +186,13 @@ export function cardMaterial(lacquer: boolean, coat = false, held = false): Card
           float line = mix(smoothstep(0.24, 0.5, abs(vEdge)), 0.36, smoothstep(0.3, 0.9, fwidth(vEdge)));
           art = mix(vec3(0.93, 0.9, 0.84), vec3(0.42, 0.36, 0.31), line) * (0.95 + 0.05 * sin(vWy * 61.0 + sin(vWy * 23.0) * 2.0));
         } else {
-          float dye = floor((vArt + 0.5) / ${DYE}.0), cell = floor(vArt + 0.5) - dye * ${DYE}.0;
+          float guest = floor((vArt + 0.5) / ${GUEST}.0), own = floor(vArt + 0.5) - guest * ${GUEST}.0;
+          float dye = floor((own + 0.5) / ${DYE}.0), cell = own - dye * ${DYE}.0;
           vec2 at = (vec2(mod(cell, ${ATLAS_COLS}.0), floor(cell / ${ATLAS_COLS}.0)) + vec2(vCard.x, 1.0 - vCard.y)) / vec2(${ATLAS_COLS}.0, ${ATLAS_ROWS}.0);
           art = texture2D(uAtlas, vec2(at.x, 1.0 - at.y), uSharp).rgb;
+          vec2 there = (vec2(mod(guest - 1.0, ${GUEST_COLS}.0), floor((guest - 1.0) / ${GUEST_COLS}.0)) + vec2(vCard.x, 1.0 - vCard.y)) / vec2(${GUEST_COLS}.0, ${GUEST_ROWS}.0);
+          vec3 theirs = texture2D(uGuests, vec2(there.x, 1.0 - there.y), uSharp).rgb;
+          if (guest > 0.5) art = theirs;
           if (dye > 0.5) {
             // Everything colourful on it takes the colour that was named. Black, white and grey stay as they are printed.
             float hi = max(art.r, max(art.g, art.b)), lo = min(art.r, min(art.g, art.b));
@@ -364,6 +375,8 @@ export class Card3D {
   id = -1;
   face = 0;
   back = 54;
+  /** Where on the sheet of the other players' cards its face is, or -1 when it comes from the viewer's own deck. */
+  print = -1;
   readonly p = new Vector3();
   readonly q = new Quaternion();
   s = 1;
@@ -458,7 +471,7 @@ export class CardLayer {
     const { back, thin } = (c.flight && c.flight.delay > 0 && c.flight.still) || c;
     M.compose(c.at, c.aq, S.set(c.s, c.s, c.s * thin)).toArray(this.mesh.instanceMatrix.array, i * 16);
     this.fx.setXYZW(i, c.glow, c.dim, c.occ, c.flash);
-    this.art.setXYZW(i, c.face + DYE * (c.dye + 1), back, c.bend, c.splay);
+    this.art.setXYZW(i, c.face + DYE * (c.dye + 1) + guestCode(c.print), back, c.bend, c.splay);
   }
 
   end(): void {

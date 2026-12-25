@@ -11,7 +11,7 @@ import { Btn, Drop, LangSwitch, NetSign, Panel, Switch, Volume } from './bits';
 import { Icon } from './icons';
 import { InvitePanel } from './Invite';
 import { LightControls } from './LightControls';
-import { LookPanel } from './Look';
+import { DesignLink } from './Look';
 import { PerfControls } from './Performance';
 import { PlayerPanel, ProfilePanel } from './Profile';
 import { ReportButton } from './Report';
@@ -21,6 +21,7 @@ const SoundControls = () => (
   <section class="vols" aria-label={t.value.settings.sound}>
     <Volume of="music" />
     <Volume of="sfx" />
+    <Volume of="voice" />
   </section>
 );
 
@@ -29,6 +30,7 @@ const SettingsPanel = () => {
   const s = settings.value;
   return (
     <Panel title={tr.title} cls="wide">
+      <DesignLink />
       <PerfControls />
       <LightControls />
       <SoundControls />
@@ -52,6 +54,13 @@ const SettingsPanel = () => {
           <b>{tr.auto}</b>
           <Switch on={s.auto} label={tr.auto} onChange={(auto) => patch({ auto })} />
         </div>
+        <div class="set-row">
+          <b>
+            {t.value.look.symbols}
+            <small>{t.value.look.symbolsHint}</small>
+          </b>
+          <Switch on={s.symbols} label={t.value.look.symbols} onChange={(symbols) => patch({ symbols })} />
+        </div>
         {winter() && (
           <div class="set-row">
             <b>{tr.festive}</b>
@@ -69,7 +78,6 @@ const SettingsPanel = () => {
           {t.value.stickers.title}
         </Btn>
       </div>
-      <LookPanel />
     </Panel>
   );
 };

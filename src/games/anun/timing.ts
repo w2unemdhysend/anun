@@ -22,14 +22,15 @@ export const T = {
   numb: 1.3,
   reverse: 0.5,
   hands: 1.15,
-  call: 0.3,
+  /** The word needs a moment of its own before the next thing happens. */
+  call: 0.9,
   caught: 0.55,
   reveal: 3.1,
   reshuffle: 0.75,
   finale: 2.4,
 };
 
-/** `before` is what happened just before it in the same move, apart from the colour. */
+/** `before` is what happened just before it in the same move, apart from the colour and the shout. */
 export function eventSeconds(e: GameEvent, before?: GameEvent): number {
   switch (e.t) {
     case 'deal':
@@ -65,4 +66,4 @@ export function eventSeconds(e: GameEvent, before?: GameEvent): number {
   }
 }
 
-export const eventsSeconds = (events: GameEvent[]): number => events.reduce((s, e, i) => s + eventSeconds(e, events.slice(0, i).filter((b) => b.t !== 'color').at(-1)), 0);
+export const eventsSeconds = (events: GameEvent[]): number => events.reduce((s, e, i) => s + eventSeconds(e, events.slice(0, i).filter((b) => b.t !== 'color' && b.t !== 'anun').at(-1)), 0);

@@ -10,6 +10,9 @@ export const tube = {
   on: (_calm: boolean): void => {},
 };
 
+/** MyDesign was asked for on the shelf of cartridges, where there is no table to show it on. */
+let wanted = false;
+
 const nav = new Navigator(
   {
     get: () => screen.peek(),
@@ -18,12 +21,21 @@ const nav = new Navigator(
       // Nor does an open panel stay in the way when the match begins.
       modal.value = null;
       screen.value = s;
+      if (wanted) studio.value = 'packs';
+      wanted = false;
     },
   },
   (swap) => tube.play(swap, calm.peek()),
 );
 
 export const go = (to: Screen): void => nav.go(to);
+
+export function openStudio(): void {
+  modal.value = null;
+  if (screen.peek() !== 'hub') return void (studio.value = 'packs');
+  wanted = true;
+  go('menu');
+}
 
 export function closeStudio(): void {
   askPack.value = null;

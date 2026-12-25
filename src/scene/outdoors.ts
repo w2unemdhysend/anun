@@ -2,12 +2,18 @@ import { BufferGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, I
 import type { PropKind } from './boards';
 import type { Built, Yard } from './diorama';
 import type { Oval } from './furniture';
-import { cloudSea, fringe } from './heights';
-import { carp, FLOAT, lake, lanterns, pads } from './lake';
+import { heaven } from './flight';
+import { CRANE, cutouts, FLOCK, LANE, LANTERN, lanes, wisps } from './flyby';
+import { fringe } from './heights';
+import { carp, FLOAT, lake, lanterns, pads, type Up } from './lake';
 import { glow, halo, many } from './lamps';
+import { fits, framed, lilies, type Lily, type Water } from './lilies';
 import { BARK, basket, blades, dice, FOOT, meadow, flowers, NATURE, OPEN, openAir, solid, strewn, toadstools, trunk, wings, type Shared } from './meadow';
 import { rimOf } from './outline';
+import { boxes, discs, lotus, moored } from './pond';
 import { rock } from './shapes';
+import { shoreOf } from './shore';
+import { pitchOf, ROOM, tent } from './tent';
 import { place } from './yard';
 
 /** The places without a room around them: what is under the players, and what stands there. */
@@ -15,8 +21,6 @@ import { place } from './yard';
 const V = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 
 /** Where the fire burns. It is the same on every screen, because its light falls on every blade of grass. */
-/** Where the tent stands. */
-const pitchOf = ({ x, z }: Oval, drop: number): Vector3 => V(x * 1.02 + 2, -drop, -z * 0.7 - 2);
 export const hearth = ({ x, z }: Oval, drop: number): Vector3 => V(-x * 1.03 - 1.5, 0.35 - drop, -z * 0.62 - 1.9);
 
 const AIR: Partial<Record<PropKind, keyof typeof NATURE>> = { grove: 'glade', campfire: 'camp', afloat: 'raft', clouds: 'carpet' };
@@ -32,12 +36,12 @@ export function groundOf({ board, oval, kit }: Yard, open: Shared): Mesh[] {
   const { plan } = kit;
   if (board.props === 'grove') return meadow('glade', oval, board, kit, open);
   if (board.props === 'campfire') {
-    const [fire, tent] = [hearth(oval, 0), pitchOf(oval, 0)];
+    const [fire, { p }] = [hearth(oval, 0), pitchOf(oval, 0)];
     // Nobody pitches a tent over tall grass, and none grows around a fire.
-    return meadow('camp', oval, board, kit, open, [[fire.x, fire.z, 1.75], [tent.x, tent.z, 1.95]]);
+    return meadow('camp', oval, board, kit, open, [[fire.x, fire.z, 1.75], [p.x, p.z, ROOM * 1.12]]);
   }
   if (board.props === 'afloat') return [lake(open, plan.detail < 2 ? 0 : plan.props > 1 ? 2 : 1)];
-  if (board.props === 'clouds') return [cloudSea(open, { lite: 0, low: 6, balanced: 12, high: 24, ultra: 34 }[plan.tier])];
+  if (board.props === 'clouds') return [heaven(open, oval, plan)];
   return [];
 }
 
@@ -208,43 +212,6 @@ function sparks(at: Vector3, count: number, open: Shared): Mesh {
   return m;
 }
 
-/** A tent lit from inside. */
-function tent(at: Vector3, turn: number, open: Shared): InstancedMesh {
-  const [w, d, high] = [1.7, 1.5, 1.9];
-  const pos: number[] = [];
-  const uv: number[] = [];
-  const n = 14;
-  // Two sides of cloth that sag between the ridge and the pegs, and a front in two halves.
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < n; i++) {
-      for (let j = 0; j < n; j++) {
-        const P = (u: number, v: number): [number, number, number] => [s * w * (1 - v) * (1 - 0.18 * Math.sin(v * Math.PI)), high * v - 0.1 * Math.sin(u * Math.PI) * v, (u * 2 - 1) * d * (1 + 0.1 * (1 - v))];
-        const c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]] as const;
-        for (const [a, b] of c) (pos.push(...P(a / n, b / n)), uv.push(a / n, b / n));
-      }
-    }
-    // The flap hangs open towards the front.
-    for (const [a, b, c] of [[[s * w * 1.02, 0], [0, high], [s * w * 0.28, 0]]] as const) for (const [x, y] of [a, b, c]) (pos.push(x!, y!, d * 1.08), uv.push(2 + Math.abs(x!) / w, y! / high));
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
-  g.computeVertexNormals();
-  return many(
-    g,
-    solid(
-      open,
-      `float weave = noise(vU * vec2(90.0, 60.0)) * 0.08, seam = smoothstep(0.014, 0.006, abs(fract(vU.x * 3.0) - 0.5) * 0.33);
-      tone = mix(vec3(0.62, 0.24, 0.09), vec3(0.72, 0.62, 0.42), step(0.8, vU.y) * step(vU.x, 1.5)) * (0.9 + weave); tone *= 1.0 - 0.4 * seam; h = seam * 0.02 + noise(vU * vec2(5.0, 3.0)) * 0.12;
-      // A lantern hangs inside and shines through the cloth.
-      self = vec3(1.0, 0.5, 0.17) * tone * (0.85 * exp(-pow((vU.y - 0.36) * 2.6, 2.0)) * (0.5 + 0.5 * uGlowK)) * (1.0 + 0.05 * sin(uT * 3.0));`,
-      {},
-      0.3,
-    ),
-    [{ p: at, turn, s: 1 }],
-  );
-}
-
 /** Seeds for things that float: inside a ring around the table, apart from each other. */
 export function afloat(count: number, oval: Oval, wide: number, ring: readonly [number, number], apart: number, seed: number, only: (x: number, z: number) => boolean = () => true): Float32Array {
   const rnd = dice(seed);
@@ -260,7 +227,7 @@ export function afloat(count: number, oval: Oval, wide: number, ring: readonly [
 }
 
 /** The light a lantern throws on the water, long and broken, or into the air around it. */
-function shine(at: Float32Array, open: Shared, size: number, up: readonly [number, number] | null): Mesh[] {
+function shine(at: Float32Array, open: Shared, size: number, up: Up): Mesh[] {
   const sheet = (flat: boolean): Mesh => {
     const m = strewn(
       new PlaneGeometry(1, 1),
@@ -321,65 +288,84 @@ export const OUTDOORS: Record<'grove' | 'campfire' | 'afloat' | 'clouds', (y: Ya
     const fire = hearth(oval, drop);
     const low = V(fire.x, -drop, fire.z);
     const back = -(z * 1.25 + 4.4);
+    const camp = tent(oval, drop, open, kit, clock);
     const round = Array.from({ length: 9 }, (_, i) => ({ p: low.clone().add(V(Math.cos(i * 0.698) * 0.92, 0.12, Math.sin(i * 0.698) * 0.92)), s: 0.42 + 0.1 * Math.sin(i * 5), turn: i * 2.1 }));
     const parts: (Mesh | InstancedMesh)[] = [
-      stones([...round, { p: V(x + 3, -drop + 0.1, z * 0.1), s: 1.1, turn: 1 }, { p: V(x + 2.1, -drop, z * 0.45), s: 0.6, turn: 3 }], open, 0.25),
+      stones([...round, { p: V(-x - 2.6, -drop + 0.1, z * 0.1), s: 1.1, turn: 1 }, { p: V(-x - 1.9, -drop, z * 0.42), s: 0.6, turn: 3 }], open, 0.25),
       ...log(open, [0, 1, 2, 3].map((i) => ({ p: low.clone().add(V(Math.cos(i * 1.57 + 0.4) * 0.26, 0.27, Math.sin(i * 1.57 + 0.4) * 0.26)), s: V(0.95, 0.1, 0.1), turn: -i * 1.57 - 0.4, tilt: -0.5 })), true),
       ...log(open, [{ p: low.clone().add(V(0.5, 0.26, -2.1)), s: V(2.6, 0.3, 0.3), turn: 0.1 }, { p: low.clone().add(V(-2.1, 0.26, 0.4)), s: V(2.2, 0.28, 0.28), turn: 1.35 }]),
       many(trunk(7), solid(open, BARK), [[-x * 1.75 - 1.4, back + 0.6, 0.8], [-x * 0.12, back - 1.6, 0.74], [x * 0.75, back - 0.9, 0.86], [x * 2 + 1.9, back + 1.6, 0.9]].map(([px, pz, s], i) => ({ p: V(px!, -drop, pz!), s: V(s!, 1, s!), turn: i * 2.3 + 1 }))),
       blaze(low.clone().add(V(0, 0.12, 0)), open),
       halo([fire.clone().add(V(0, 0.35, 0))], '#ff8030', 5.4, 0.34, clock, 1),
       sparks(low.clone().add(V(0, 0.5, 0)), rich ? 70 : 30, open),
-      tent(pitchOf(oval, drop), -0.62, open),
+      ...camp.parts,
     ];
-    // Somebody has left a lamp where it is free.
-    const stand = spots.map((i) => place(oval, i, -drop)).find((p) => p.x > 0 && p.z > 0);
+    // Toadstools where it is free, and not in front of the tent.
+    const stand = spots.map((i) => place(oval, i, -drop)).find((p) => p.z > 0 && p.distanceTo(camp.door) > 2.4);
     if (stand && rich) parts.push(toadstools([{ p: stand, s: 0.7, turn: 0, tilt: 0.1 }, { p: stand.clone().add(V(0.5, 0, 0.3)), s: 0.45, turn: 2, tilt: -0.12 }], open));
     if (rich) parts.push(ferns([[-x * 1.75 + 0.5, back + 1.9, 1.3], [x * 0.2, back + 0.2, 1.4], [x * 2 + 0.2, back + 2.9, 1.4]].map(([px, pz, s]) => ({ p: V(px!, -drop, pz!), s: s! })), open));
-    return { parts, lamps: [{ at: fire.clone().add(V(0, 0.9, 0)), color: '#ff8a3c', power: 34, flicker: 1 }, { at: V(x * 1.02 + 1.4, -0.3, -z * 0.7 - 1), color: '#ffa050', power: 9, flicker: 0.1 }] };
+    return { parts, lamps: [{ at: fire.clone().add(V(0, 0.9, 0)), color: '#ff8a3c', power: 34, flicker: 1 }, { at: camp.door.clone().add(V(0, 0.7, 0)), color: '#ffa050', power: 9, flicker: 0.1 }] };
   },
 
   /** Lily pads, reeds, paper lanterns and carp. */
   afloat({ board, oval, kit, open: air }) {
     const open = air!;
     const rich = kit.plan.props > 1;
+    const pixels = kit.plan.scenery > 0;
     const wide = board.rail.wide;
     const { x, z } = oval;
-    const boats = afloat(rich ? 9 : 5, oval, wide, [1.24, 1.95], 2.6, 19, (_, pz) => pz < z * 0.7);
-    // Leaves keep together in the corners, away from the lanterns.
-    const cluster = (px: number, pz: number): boolean => Math.sin(px * 0.5 + 1.3) * Math.cos(pz * 0.55) > 0.12 && !Array.from({ length: boats.length / 4 }, (_, i) => Math.hypot(boats[i * 4]! - px, boats[i * 4 + 1]! - pz)).some((d) => d < 1.1);
-    const leaves = afloat(rich ? 44 : 22, oval, wide, [1.13, 2.1], 0.78, 7, cluster);
-    const blooms = Float32Array.from(Array.from({ length: Math.min(9, leaves.length / 4) }, (_, i) => [leaves[i * 20]! + 0.24, leaves[i * 20 + 1]! + 0.1, i * 1.3, leaves[i * 20 + 3]!]).flat().map((v) => (Number.isFinite(v) ? v : 99)));
+    const own: Oval = { ...oval, form: board.form };
+    // In the pixel world all of it stays this side of the painted boats.
+    const water: Water = { oval: own, wide, shore: pixels ? shoreOf(oval, []) : null, keep: [] };
+    const boats = afloat(rich ? 9 : 5, own, wide, [1.24, 1.95], 2.6, 19, (px, pz) => pz < z * 0.7 && fits(water, px, pz, 0.6));
     const rnd = dice(31);
     const reeds: number[] = [];
-    for (const [px, pz, n] of [[-x * 1.55 - 1.8, -z * 1.25 - 1.9, 90], [x * 1.6 + 1.6, -z * 1.3 - 1.4, 80], [x * 0.35, -z * 1.4 - 4.4, 50]] as const) {
+    // Reeds are painted there, see `raft` in vistas.ts.
+    const beds = pixels ? [] : ([[-x * 1.55 - 1.8, -z * 1.25 - 1.9, 90], [x * 1.6 + 1.6, -z * 1.3 - 1.4, 80], [x * 0.35, -z * 1.4 - 4.4, 50]] as const);
+    for (const [px, pz, n] of beds) {
       for (let i = 0; i < n * (rich ? 1 : 0.5); i++) {
         const [a, far] = [rnd() * 6.2832, 1.7 * Math.sqrt(rnd())];
         reeds.push(px + Math.cos(a) * far * 1.3, pz + Math.sin(a) * far * 0.8, a, rnd());
       }
     }
+    // A lantern drifts a little, a pad does not.
+    const lamps = Array.from({ length: boats.length / 4 }, (_, i) => ({ x: boats[i * 4]!, z: boats[i * 4 + 1]!, r: 0.72 }));
+    const leaves = lilies({ ...water, keep: [...lamps, ...beds.map(([px, pz]) => ({ x: px, z: pz, r: 1.9 }))] }, rich ? 40 : 22);
+    const blooms = leaves.filter((l) => l.bloom);
+    const at = (list: readonly Lily[], four: (l: Lily, i: number) => readonly number[]): Float32Array => Float32Array.from(list.flatMap(four));
+    // A flower sits across from the notch.
+    const heads = at(blooms, (l, i) => [l.x - Math.cos(l.turn) * l.r * 0.3, l.z - Math.sin(l.turn) * l.r * 0.3, i * 1.3, (i * 0.37) % 1]);
+    const lay = (m: Mesh, list: readonly Lily[]): Mesh => framed(m, list, -board.floor!.drop);
+    const flat = at(leaves, (l) => [l.x, l.z, l.turn, l.r]);
     return {
       parts: [
         carp(rich ? 11 : 6, open),
-        pads(leaves, open, 0.62),
-        flowers('lotus', blooms, open, ['#ffd0e0', '#ff7aa8'], 0.34, 0.12),
-        blades(Float32Array.from(reeds), NATURE.raft, open, 7, 1, false),
-        lanterns(boats, open, ['#ff9a3c', '#ff6a4a'], 0.52, null),
+        lay(pixels ? discs(flat, open) : pads(flat, open), leaves),
+        ...(pixels ? lotus(heads, open, kit) : [flowers('lotus', heads, open, ['#ffd0e0', '#ff7aa8'], 0.34, 0.12)]).map((m) => lay(m, blooms)),
+        ...(reeds.length ? [blades(Float32Array.from(reeds), NATURE.raft, open, 7, 1, false)] : []),
+        ...(pixels ? moored(oval, board.floor!.drop, open, kit) : []),
+        ...(pixels ? boxes(boats, open, kit) : [lanterns(boats, open, ['#ff9a3c', '#ff6a4a'], 0.52, null)]),
         ...shine(boats, open, 0.52, null),
       ],
       lamps: Array.from({ length: Math.min(4, boats.length / 4) }, (_, i) => ({ at: V(boats[i * 4]!, 0.35, boats[i * 4 + 1]!), color: '#ff9a50', power: 7, flicker: 0.25 })),
     };
   },
 
-  /** Lanterns that rise from the city, cranes that travel along, and a fringe in the wind. */
+  /** Lanterns that rise from the city and fall behind, shreds of cloud, cranes that travel along, and a fringe in the wind. */
   clouds({ board, oval, kit, open: air }) {
     const open = air!;
     const rich = kit.plan.props > 1;
     const own: Oval = { ...oval, form: board.form };
-    const far = afloat(rich ? 13 : 7, own, 0, [1.34, 2.15], 2.4, 47, (_, pz) => pz < oval.z * 0.9);
+    const far = lanes(rich ? 14 : 7, own);
+    const pixels = kit.plan.scenery > 0;
+    // Among pixels nothing smooth flies about.
+    const guests = pixels
+      ? [cutouts(CRANE, lanes(6, own, 29), open, FLOCK(own), 5), cutouts(LANTERN, far, open, LANE(own), 3)]
+      : [wings(rich ? 7 : 4, open, ['#f4f2ff', '#23244a', '#e04a4a'], 0.62, [-1.7, -0.7], 1.45, true), lanterns(far, open, ['#ffa03c', '#ff6a58'], 0.56, LANE(own))];
     return {
-      parts: [fringe(own, board.rail.wide - 0.05, open, rich ? 46 : 32), wings(rich ? 9 : 5, open, ['#f4f2ff', '#23244a', '#e04a4a'], 0.62, [-1.7, -0.7], 1.45, true), lanterns(far, open, ['#ffa03c', '#ff6a58'], 0.62, [-1.5, 0.35]), ...shine(far, open, 0.62, [-1.5, 0.35])],
-      lamps: Array.from({ length: Math.min(4, far.length / 4) }, (_, i) => ({ at: V(far[i * 4]!, -0.4, far[i * 4 + 1]!), color: '#ffa860', power: 6, flicker: 0.25 })),
+      parts: [fringe(own, board.rail.wide - 0.05, open, rich ? 46 : 32), wisps(rich ? 9 : 5, own, open, pixels), ...guests, ...shine(far, open, 0.56, LANE(own))],
+      // The city glows from behind, low enough not to reach a card.
+      lamps: [[-0.7, '#ffa060'], [0.8, '#ffa860'], [-1.35, '#ff9a70'], [1.4, '#ffa060']].map(([x, color]) => ({ at: V(oval.x * (x as number), -0.7, -oval.z - 1.6), color: color as string, power: 7, flicker: 0.12 })),
     };
   },
 };

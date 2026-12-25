@@ -143,6 +143,7 @@ class Browser {
         this.room.leave();
       },
       pictures: () => ({}),
+      covers: () => ({}),
       mine: () => true,
       online: () => true,
       hosting: (g) => void (this.host = g),
