@@ -30,6 +30,7 @@ export function mountHand(arena: Arena): { key(e: KeyboardEvent): boolean; dispo
 
   /** `aside` is how far the card under the finger had made room for another one when it was touched. */
   let grip: { id: number; y: number; held: number; moved: boolean; x: number; aside: number } | null = null;
+  let touched = false;
 
   window.addEventListener('pointermove', (e) => {
     if (!inPlay()) return;
@@ -49,6 +50,7 @@ export function mountHand(arena: Arena): { key(e: KeyboardEvent): boolean; dispo
     const at = arena.pick(e.clientX, e.clientY, true);
     // Whoever reaches for a card wants to choose it: Lazy Mode waits.
     if (at >= 0) pilot.hold();
+    touched = at >= 0;
     grip = { id: e.pointerId, x: e.clientX, y: e.clientY, held: arena.focus, moved: false, aside: at < 0 || at === arena.focus ? 0 : arena.aside(at) };
     if (e.pointerType !== 'mouse') {
       canvas.setPointerCapture(e.pointerId);
@@ -75,6 +77,8 @@ export function mountHand(arena: Arena): { key(e: KeyboardEvent): boolean; dispo
     const again = !g.moved && g.held === arena.focus;
     if (arena.focus >= 0 && (flick || again)) tryPlay(idAt(arena.focus));
   }, on);
+  // After a touch the browser clicks on whatever is there by then: the colour wheel that this very card has opened, and it would close.
+  canvas.addEventListener('touchend', (e) => touched && e.preventDefault(), { ...on, passive: false });
   canvas.addEventListener('pointercancel', () => (grip = null), on);
   // A finger "leaves the page" each time it is lifted. The card it has chosen stays up and waits for the second tap.
   document.addEventListener('pointerleave', (e) => (e as PointerEvent).pointerType === 'mouse' && !grip && inPlay() && focus(-1), on);

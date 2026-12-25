@@ -44,12 +44,13 @@ describe('a finger on the own hand', () => {
     hand.dispose();
     vi.unstubAllGlobals();
   });
-  /** What a browser tells when a finger touches the screen for a moment. */
-  const tap = (x: number, y = 150): void => {
+  /** What a browser tells when a finger touches the screen for a moment. Returns whether a click follows, on whatever is there by then. */
+  const tap = (x: number, y = 150): boolean => {
     const how = { pointerType: 'touch', clientX: x, clientY: y };
     send(canvas, 'pointerdown', how);
     send(canvas, 'pointerup', how);
     send(page, 'pointerleave', how);
+    return canvas.dispatchEvent(new Event('touchend', { cancelable: true }));
   };
 
   it('lifts a card and leaves it lifted when the finger goes away', () => {
@@ -65,6 +66,12 @@ describe('a finger on the own hand', () => {
     expect(tryPlay).not.toHaveBeenCalled();
     tap(250);
     expect(tryPlay).toHaveBeenCalledExactlyOnceWith(12);
+  });
+
+  it('sends no click after a touched card: it would hit the colour wheel that has just opened there, and close it', () => {
+    expect(tap(150)).toBe(false);
+    expect(tap(150)).toBe(false);
+    expect(tap(150, 50)).toBe(true);
   });
 
   it('puts the card down when the table is touched, or when a mouse leaves the page', () => {
