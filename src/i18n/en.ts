@@ -341,6 +341,7 @@ export const en: Dict = {
     reportHint: 'The report tells about the device, graphics, connection and the last errors. No names and no room code.',
     reportCopy: 'Copy the report',
     reportCopied: 'Report copied',
+    independent: 'ANUN.io is a free, independent game. It is not connected with any publisher of card or board games.',
     look: 'Table and card style',
   },
   perf: {

@@ -77,6 +77,7 @@ const SettingsPanel = () => {
         <Btn tone="blue" icon="sticker" onClick={() => (modal.value = 'stickers')}>
           {t.value.stickers.title}
         </Btn>
+        <p class="fine">{tr.independent}</p>
       </div>
     </Panel>
   );

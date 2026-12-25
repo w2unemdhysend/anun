@@ -245,3 +245,11 @@ The profile, room, stickers, sound, language, Glow and Eye-Comfort come from the
 **Changing the network.** The room only knows the `NetworkAdapter` interface in `src/net/adapter.ts` (`host(code)` and `join(code)`). To move to Trystero, WebSockets or something else, write one adapter and return it from `adapter()` in `src/app/session.ts`. `src/net/fallback.ts` combines two of them (direct first, `src/net/relay.ts` as the backup). `src/net/broadcast.ts` is a complete small example: add `?net=local` to the address to play between tabs of one browser with no network at all.
 
 **Trust.** The host's browser knows every hand and every secret, so a determined host could cheat. For the case that the host disappears, the others hold a sealed copy of the table in pieces. One piece alone opens nothing, but guests who team up with changed code could look: two of them in a room of four, more of them in a bigger one. That is fine among friends, but it is not built for games with strangers or stakes.
+
+## An independent project
+
+ANUN.io is a free, non-commercial hobby project. It is not made, sponsored or approved by any publisher of card or board games, and it is not connected with any of them.
+
+The cards, tables, frames and medals were made for this game. Work by other people is listed with its source and licence: [textures](public/textures/CREDITS.md), [voices and sounds](public/voices/CREDITS.md) and [emoji](#bluemoji).
+
+If something here belongs to you and should not be here, please [open an issue](https://github.com/w2unemdhysend/anun/issues). It will be looked at quickly.
