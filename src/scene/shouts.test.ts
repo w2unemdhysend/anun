@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LAST, LETTERS, letter, LOOKS, nextLook, REST, SLOTS, TILES, tile, type Pose } from './shouts';
+import { bulbs, DROPS, LAST, LETTERS, letter, lit, LOOKS, nextLook, REST, sign, SLOTS, TILES, tile, tube, type Pose } from './shouts';
 
 const parts = (p: Pose): number[] => [p.x, p.y, p.z, p.rx, p.ry, p.rz, p.sx, p.sy, p.sz];
 const gone = (p: Pose): boolean => Math.min(Math.abs(p.sx), Math.abs(p.sy)) < 0.02 || Math.abs(p.y) > 3;
@@ -47,6 +47,64 @@ describe.each([false, true])('the mosaic, calm %s', (calm) => {
   it('is built from stones of all four colours and a plain mark', () => {
     expect(new Set(TILES.map((x) => x.letter))).toEqual(new Set([0, 1, 2, 3, 4]));
     expect(TILES.length).toBeLessThan(200);
+  });
+});
+
+describe.each([false, true])('the neon sign, calm %s', (calm) => {
+  const every = (from: number, to: number): number[] => Array.from({ length: Math.floor((to - from) * 60) + 1 }, (_, i) => from + i / 60);
+
+  it('has every tube full of light while it can be read', () => {
+    for (const t of every(...REST.neon)) {
+      LETTERS.forEach((_, i) => {
+        const { drawn, power } = tube(i, t, calm);
+        expect(drawn).toBe(1);
+        expect(power).toBeGreaterThan(0.7);
+      });
+      expect(lit(DROPS.length - 1, t, calm)).toBeGreaterThan(0.7);
+    }
+  });
+
+  it('lets the card fall into its place pose by pose, and only the last one stays', () => {
+    const last = DROPS.length - 1;
+    for (const t of every(0, LAST.neon)) {
+      const on = DROPS.filter((_, k) => lit(k, t, calm) > 0.5).length;
+      expect(on).toBeLessThanOrEqual(1);
+    }
+    const first = DROPS.map((_, k) => every(0, LAST.neon).find((t) => lit(k, t, calm) > 0.5));
+    if (calm) expect(first.slice(0, last)).toEqual(Array(last).fill(undefined));
+    else expect(first).toEqual([...first].sort((a, b) => a! - b!));
+    expect(first[last]).toBeLessThan(REST.neon[0]);
+  });
+
+  it('never blinks like a broken lamp, and is dark when it leaves', () => {
+    LETTERS.forEach((_, i) => {
+      let rises = 0;
+      let up = false;
+      for (const t of every(0, LAST.neon)) {
+        const { drawn, power } = tube(i, t, calm);
+        const now = drawn * power > 0.5;
+        if (now && !up) rises++;
+        up = now;
+      }
+      expect(rises).toBeLessThanOrEqual(calm ? 1 : 2);
+      expect(sign(LAST.neon, calm).size * tube(i, LAST.neon, calm).power).toBeLessThan(0.05);
+    });
+  });
+
+  it('has bulbs round it that light up towards the mark, and stand still in Eye-Comfort', () => {
+    const [a, b] = REST.neon;
+    expect(bulbs(a, calm).lead).toBeGreaterThanOrEqual(1);
+    expect(bulbs(a, calm).power).toBeGreaterThan(0.7);
+    expect(bulbs(LAST.neon, calm).power * sign(LAST.neon, calm).size).toBeLessThan(0.05);
+    if (calm) expect(bulbs(a, calm).run).toBe(bulbs(b, calm).run);
+    // Each of them comes round no more than three times a second.
+    else expect((bulbs(b, calm).run - bulbs(a, calm).run) / (b - a)).toBeLessThanOrEqual(3);
+  });
+
+  it('cools down instead of going out at once', () => {
+    LETTERS.forEach((_, i) => {
+      for (const t of every(REST.neon[1], LAST.neon)) expect(tube(i, t, calm).power - tube(i, t + 1 / 60, calm).power).toBeLessThan(0.45);
+    });
   });
 });
 

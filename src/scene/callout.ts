@@ -1,36 +1,34 @@
 import {
   BoxGeometry,
-  BufferGeometry,
   Color,
   CylinderGeometry,
-  CurvePath,
   DoubleSide,
   Euler,
   ExtrudeGeometry,
-  FrontSide,
   Group,
   IcosahedronGeometry,
+  InstancedBufferAttribute,
   InstancedMesh,
-  LineCurve3,
   Matrix4,
   Mesh,
   Path,
   PlaneGeometry,
-  QuadraticBezierCurve3,
   Quaternion,
   ShaderMaterial,
   Shape,
   SphereGeometry,
-  TubeGeometry,
   Vector3,
+  type BufferGeometry,
+  type DataTexture,
   type Object3D,
   type PerspectiveCamera,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { beam, LAMP, light, UNFILM } from './light';
+import { bend, bulbPaint, gasOf, glowPaint, inset, marquee, outline, ring, shine, TAG, tubeOf, tubePaint, type Dot, type Gas } from './glass';
+import { light, UNFILM } from './light';
 import { SUITS } from './palette';
-import { board, chip, CHIPS, cloth, CLOTH, LAST, letter, LETTERS, LOOKS, nextLook, puff, PUFFS, raised, REST, sign, SLOTS, star, STONE, TILES, tile, tube, WIDE, type LookId, type Pose } from './shouts';
+import { board, bulbs, chip, CHIPS, cloth, CLOTH, DROPS, HUNG, LAST, letter, LETTERS, lit, LOOKS, nextLook, puff, PUFFS, raised, REST, sign, star, STONE, TILES, tile, tube, WIDE, type LookId, type Pose } from './shouts';
 import { MIRROR_LAYER } from './surface';
 
 /** The colours of the word: red, yellow, green, blue, as in the wordmark. */
@@ -187,81 +185,6 @@ const rgb = (hex: string): Color => new Color(hex);
 /** With the kind DYED every instance brings its own colour, and CLOTH is the ribbon. */
 const paint = (tone: Tone, glint = 1, kind?: 'DYED' | 'CLOTH'): ShaderMaterial =>
   new ShaderMaterial({ defines: kind ? { [kind]: '' } : {}, vertexShader: PAINT_VERT, fragmentShader: PAINT_FRAG, uniforms: { ...stage, uBase: { value: rgb(tone.base) }, uTop: { value: rgb(tone.light) }, uLow: { value: rgb(tone.dark) }, uGlint: { value: glint } } });
-
-/* ---------------------------------------------------------------- neon */
-
-const TUBE_VERT = /* glsl */ `varying vec3 vN, vAt; varying vec2 vUv;
-void main() { vUv = uv; vec4 at = modelViewMatrix * vec4(position, 1.0); vAt = at.xyz; vN = normalMatrix * normal; gl_Position = projectionMatrix * at; }`;
-/** Gas in a glass tube. Out: grey glass with a highlight. On: the colour with a white heart, brighter than white on film. */
-const TUBE_FRAG = /* glsl */ `varying vec3 vN, vAt; varying vec2 vUv; uniform vec3 uTint; uniform float uDrawn, uPower, uHdr, uGlowK, uFilm;
-void main() {
-  float f = max(dot(normalize(vN), normalize(-vAt)), 0.0);
-  float on = smoothstep(0.0, 0.04, uDrawn * 1.04 - vUv.x) * uPower;
-  vec3 glass = mix(vec3(0.2, 0.17, 0.2), vec3(0.05, 0.035, 0.05), f) + pow(max(dot(normalize(vN), normalize(vec3(-0.3, 0.8, 0.6))), 0.0), 24.0) * 0.5;
-  vec3 gas = mix(uTint, vec3(1.0, 0.98, 0.94), smoothstep(0.72, 1.0, f) * 0.68) * mix(1.0, uHdr, uGlowK * uFilm * 0.75);
-  gl_FragColor = vec4(mix(glass, gas, on), on);
-  #include <colorspace_fragment>
-}`;
-/** The light around it: strongest over the middle of a wider tube, nothing at its rim. */
-const HALO_FRAG = /* glsl */ `varying vec3 vN, vAt; varying vec2 vUv; uniform vec3 uTint; uniform float uDrawn, uPower, uHdr, uGlowK, uCalm; ${LAMP}
-void main() {
-  float f = max(dot(normalize(vN), normalize(-vAt)), 0.0);
-  gl_FragColor = lamp(uTint, pow(f, 2.6) * 0.3 * smoothstep(0.0, 0.08, uDrawn * 1.08 - vUv.x) * uPower);
-  #include <colorspace_fragment>
-}`;
-/** What falls on the board behind each letter. */
-const POOL_FRAG = /* glsl */ `varying vec3 vN, vAt; varying vec2 vUv; uniform vec3 uTint; uniform float uDrawn, uPower, uHdr, uGlowK, uCalm; ${LAMP}
-void main() {
-  float r = length(vUv - 0.5) * 2.0;
-  gl_FragColor = lamp(uTint, pow(max(1.0 - r, 0.0), 1.8) * 0.42 * uDrawn * uPower);
-  #include <colorspace_fragment>
-}`;
-
-/** The line a glass blower would bend for each letter. */
-function lines(): BufferGeometry[][] {
-  const v = (x: number, y: number): Vector3 => new Vector3(x, y, 0);
-  const strokes = (pts: number[][]): CurvePath<Vector3> => {
-    const path = new CurvePath<Vector3>();
-    const r = 0.07;
-    let from = v(pts[0]![0]!, pts[0]![1]!);
-    for (let i = 1; i < pts.length; i++) {
-      const to = v(pts[i]![0]!, pts[i]![1]!);
-      const next = pts[i + 1];
-      if (!next) path.add(new LineCurve3(from, to));
-      else {
-        // Glass has no corners.
-        const out = v(next[0]!, next[1]!);
-        const [a, b] = [to.clone().add(from.clone().sub(to).setLength(r)), to.clone().add(out.clone().sub(to).setLength(r))];
-        path.add(new LineCurve3(from, a));
-        path.add(new QuadraticBezierCurve3(a, to, b));
-        from = b;
-      }
-    }
-    return path;
-  };
-  const N = [[-0.36, -0.42], [-0.36, 0.42], [0.36, -0.42], [0.36, 0.42]];
-  const arc = Array.from({ length: 9 }, (_, i) => [-0.36 * Math.cos((i / 8) * Math.PI), -0.08 - 0.34 * Math.sin((i / 8) * Math.PI)]);
-  const letters = [[[[-0.4, -0.42], [0, 0.44], [0.4, -0.42]], [[0.2, -0.13], [-0.2, -0.13]]], [N], [[[-0.36, 0.42], ...arc, [0.36, 0.42]]], [N], [[[0, 0.46], [0, -0.14]], [[0, -0.36], [0, -0.42]]]];
-  /** The rounded end of a tube. It lights up together with that end. */
-  const end = (path: CurvePath<Vector3>, u: 0 | 1, r: number): BufferGeometry => {
-    const g = new SphereGeometry(r, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
-    g.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), path.getTangent(u).multiplyScalar(u ? 1 : -1)));
-    g.translate(...path.getPoint(u).toArray());
-    const uv = g.attributes.uv!;
-    for (let i = 0; i < uv.count; i++) uv.setX(i, u);
-    return g;
-  };
-  return letters.map((all) =>
-    [0.06, 0.19].map((r) =>
-      mergeGeometries(
-        all.flatMap((pts) => {
-          const path = strokes(pts);
-          return [new TubeGeometry(path, 64, r, 12, false), end(path, 0, r), end(path, 1, r)];
-        }),
-      ),
-    ),
-  );
-}
 
 /* ---------------------------------------------------------------- the word */
 
@@ -452,51 +375,102 @@ export class Callout {
 
     const neon = (): Show => {
       const group = new Group();
-      const back = new Group();
-      const frame = new Mesh(thick(plate(5.5, 1.72, 0.3), 0.08, 0.05), paint({ base: '#6b2a3a', light: '#b0566a', dark: '#2a0c14' }, 0.3));
-      frame.position.z = -0.42;
-      const panel = new Mesh(new ExtrudeGeometry(plate(5.34, 1.56, 0.24), { depth: 0.05, bevelEnabled: false }), paint({ base: '#1a0b14', light: '#2c1522', dark: '#0c0409' }, 0.12));
-      panel.position.z = -0.29;
-      const rope = new CylinderGeometry(0.03, 0.03, 5, 8);
-      const brass = paint({ base: '#b98a4a', light: '#ffe0a0', dark: '#5a3a16' }, 0.4);
-      for (const x of [-2.1, 2.1]) {
-        const m = new Mesh(rope, brass);
-        m.position.set(x, 3.35, -0.36);
+      const [hang, back] = [new Group(), new Group()];
+      hang.add(back);
+      group.add(hang);
+      const { x, y, rz } = DROPS[2];
+      const card = plate(0.98, 1.44, 0.17);
+      /** One long board that leans with the first letter, and a card that overlaps its other end. */
+      const { rim, board, bulbs: places, grips, size } = marquee();
+      const layer = (long: readonly Dot[], over: Shape, depth: number, z: number, paintOf: ShaderMaterial): void => {
+        const m = new Mesh(mergeGeometries([thick(outline(long), depth, 0, 0.02), thick(over, depth, 0, 0.02).rotateZ(rz).translate(x, y, 0.05)]), paintOf);
+        m.position.z = z;
         back.add(m);
+      };
+      layer(rim, plate(TAG.w, TAG.h, TAG.r), 0.1, -0.42, paint({ base: '#6b2a3a', light: '#c4697a', dark: '#2a0c14' }, 0.25));
+      layer(board, plate(1.28, 1.74, 0.29), 0.05, -0.33, paint({ base: '#1d0c15', light: '#321826', dark: '#0d0509' }, 0));
+
+      // Bulbs in the middle of the steel, half sunk into it.
+      const lamps = { uLead: { value: 0 }, uPower: { value: 0 }, uRun: { value: 0 }, uSteady: { value: 0 } };
+      const bulb = new SphereGeometry(size, 14, 10);
+      bulb.setAttribute('aWay', new InstancedBufferAttribute(new Float32Array(places.flatMap(([px]) => [(px + 3.1) / 4.6, px / 0.25])), 2));
+      const row = new InstancedMesh(bulb, bulbPaint(lamps), places.length);
+      places.forEach(([px, py], k) => row.setMatrixAt(k, M.makeTranslation(px, py, -0.3)));
+      back.add(row);
+
+      const steel = paint({ base: '#a98c86', light: '#fff0dc', dark: '#43282a' }, 0.4);
+      const rope = new CylinderGeometry(0.022, 0.022, 6, 8);
+      for (const g of grips) {
+        const [line, grip] = [new Mesh(rope, steel), new Mesh(new RoundedBoxGeometry(g.w, g.h, 0.16, 2, 0.04), steel)];
+        line.position.set(g.x, g.y + 3, -0.36);
+        grip.position.set(g.x, g.y, -0.36);
+        back.add(line, grip);
       }
-      back.add(frame, panel);
-      group.add(back);
-      const pool = new PlaneGeometry(2.1, 2.1);
-      const tubes = lines();
-      const all = LETTERS.map((_, i) => {
-        const tint = i < 4 ? rgb(['#ff3040', '#ffc21a', '#37e05a', '#3a8bff'][i]!) : rgb('#ffd9a0');
-        const own = { uTint: { value: tint }, uDrawn: { value: 0 }, uPower: { value: 0 } };
-        const glass = new ShaderMaterial({ vertexShader: TUBE_VERT, fragmentShader: TUBE_FRAG, uniforms: { ...light, ...own } });
-        const [halo, spill] = [HALO_FRAG, POOL_FRAG].map((fragmentShader) => new ShaderMaterial({ ...beam, side: FrontSide, vertexShader: TUBE_VERT, fragmentShader, uniforms: { ...light, ...own } }));
+
+      const dots = (s: Shape): Dot[] => s.getPoints(8).map((p) => [p.x, p.y] as const);
+      /** Where each tube goes in and out of the board, as a share of the way round the letter. */
+      const inlet = [0.2, 0.93, 0.28, 0.93];
+      const stand = (px: number, a: number, b: number): Vector3[] => [new Vector3(px, a, -0.1), new Vector3(px, a, 0), new Vector3(px, b, 0), new Vector3(px, b, -0.1)];
+      const glass = [0, 1, 2].map((i) => {
+        const path = ring(inset(dots(shapes[i]![0]!), 0.082), inlet[i]!);
+        return { tube: tubeOf(path, 0.043), map: shine([path], 2.2) };
+      });
+      const mark = [bend(stand(0, 0.46, -0.1), 0.09), bend(stand(0, -0.31, -0.42), 0.07)];
+      glass.push({ tube: mergeGeometries(mark.map((path) => tubeOf(path, 0.095, 40))), map: shine(mark, 2.2) });
+      const round = ring(inset(card.getPoints(6).map((p) => [p.x, p.y] as const), 0.06), 0.06, 0.075, 0.04);
+      const frame = { tube: tubeOf(round, 0.036), map: shine([round], 2.6) };
+
+      /** One tube with the light around it, and the letter painted under it. */
+      const piece = (cutting: { tube: BufferGeometry; map: DataTexture }, tint: string, size: number, full: number): { g: Group; gas: Gas } => {
+        const gas = gasOf(rgb(tint));
         const g = new Group();
-        tubes[i]!.forEach((geometry, k) => g.add(new Mesh(geometry, k % 2 ? halo! : glass)));
-        // White light would wash out the whole corner of the board.
-        if (i === 4) spill!.uniforms.uTint = { value: tint.clone().multiplyScalar(0.4) };
-        const wall = new Mesh(pool, spill!);
-        wall.position.z = -0.2;
-        g.add(wall);
+        const wall = new Mesh(new PlaneGeometry(size, size), glowPaint(gas, cutting.map, full));
+        wall.position.z = -0.12;
+        g.add(wall, new Mesh(cutting.tube, tubePaint(gas)));
         g.children.forEach((m) => (m.renderOrder = 40));
         back.add(g);
-        return { g, own };
+        return { g, gas };
+      };
+      const all = LETTERS.map((_, i) => {
+        const own = piece(glass[i === 4 ? 3 : i === 3 ? 1 : i]!, ['#ff2438', '#ffb400', '#1fdc4c', '#2f7dff', '#ff2438'][i]!, 2.2, 1);
+        own.g.position.set(HUNG[i]!, 0, 0);
+        if (i === 4) return (own.g.rotation.z = rz), own;
+        const { deep, dark } = SUITS[ORDER[i]!]!;
+        const shade = paint({ base: deep, light: dark, dark: '#12060a' }, 0);
+        for (const u of ['uBase', 'uTop'] as const) (shade.uniforms[u]!.value as Color).multiplyScalar(0.4);
+        const face = new Mesh(cutOf(i).face, shade);
+        face.scale.z = 0.3;
+        face.position.z = -0.2;
+        own.g.add(face);
+        return own;
+      });
+      const cards = DROPS.map((d) => {
+        const own = piece(frame, '#ffb45e', 2.6, 0.32);
+        own.g.position.set(d.x, d.y, 0);
+        own.g.rotation.z = d.rz;
+        own.gas.uDrawn.value = 1;
+        return own;
       });
       return {
         group,
         move: (t, calm) => {
           const s = sign(t, calm);
-          // It swings about the place its cables hang from.
-          back.position.set(Math.sin(s.swing) * 3.2, s.y + 3.2 * (1 - Math.cos(s.swing)), 0);
-          back.rotation.z = s.swing;
-          back.scale.setScalar(Math.max(s.size, 0.0001));
-          all.forEach(({ g, own }, i) => {
-            g.position.set(SLOTS[i]!, 0, 0);
+          // It hangs from far above, and turns about its own middle.
+          hang.position.y = s.y + 3.4 * s.size;
+          hang.rotation.set(s.pitch, 0, s.swing);
+          hang.scale.setScalar(Math.max(s.size, 0.0001));
+          back.position.y = -3.4;
+          back.rotation.y = s.yaw;
+          all.forEach(({ gas }, i) => {
             const { drawn, power } = tube(i, t, calm);
-            own.uDrawn.value = drawn;
-            own.uPower.value = power;
+            gas.uDrawn.value = drawn;
+            gas.uPower.value = power;
+          });
+          const { lead, power, run } = bulbs(t, calm);
+          [lamps.uLead.value, lamps.uPower.value, lamps.uRun.value, lamps.uSteady.value] = [lead, power, run, Number(calm)];
+          cards.forEach(({ g, gas }, k) => {
+            gas.uPower.value = lit(k, t, calm);
+            g.visible = k === 2 || gas.uPower.value > 0.01;
           });
         },
       };

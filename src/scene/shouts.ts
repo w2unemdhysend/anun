@@ -8,11 +8,11 @@ export const LETTERS = ['A', 'N', 'U', 'N', '!'] as const;
 export const SLOTS = [-1.86, -0.8, 0.28, 1.36, 2.13] as const;
 
 /** Seconds from the first movement until nothing is left. */
-export const LAST: Record<LookId, number> = { burst: 1.9, deal: 2.45, stomp: 2.35, mosaic: 2.3, neon: 2.4, ribbon: 2.45 };
+export const LAST: Record<LookId, number> = { burst: 1.9, deal: 2.45, stomp: 2.35, mosaic: 2.3, neon: 2.5, ribbon: 2.45 };
 /** While the whole word stands still enough to be read. */
-export const REST: Record<LookId, readonly [number, number]> = { burst: [0.6, 1.5], deal: [1.15, 1.9], stomp: [1.05, 1.7], mosaic: [0.95, 1.6], neon: [0.95, 1.85], ribbon: [1.05, 1.75] };
+export const REST: Record<LookId, readonly [number, number]> = { burst: [0.6, 1.5], deal: [1.15, 1.9], stomp: [1.05, 1.7], mosaic: [0.95, 1.6], neon: [1.12, 1.9], ribbon: [1.05, 1.75] };
 /** Width in letters that has to fit on the screen. */
-export const WIDE: Record<LookId, number> = { burst: 4.9, deal: 5.7, stomp: 5.3, mosaic: 4.9, neon: 5.8, ribbon: 6.3 };
+export const WIDE: Record<LookId, number> = { burst: 4.9, deal: 5.7, stomp: 5.3, mosaic: 4.9, neon: 6.1, ribbon: 6.3 };
 
 export interface Pose {
   x: number;
@@ -230,30 +230,66 @@ export function tile(k: number, t: number, calm: boolean): Pose {
 
 /* ---------------------------------------------------------------- neon */
 
-/** The sign as a whole: it comes down on its cables, swings out, and is pulled up again. */
-export function sign(t: number, calm: boolean): { y: number; swing: number; size: number } {
-  if (calm) return { y: 0, swing: 0, size: smooth(part(t, 0, 0.45)) * leaving('neon', t) };
-  const down = part(t, 0, 0.34);
-  const up = part(t, 2.08, 0.32);
-  const swing = 0.14 * Math.exp(-t * 2.6) * Math.cos(t * 8);
-  return { y: 4.6 * (1 - easeOut(down)) - 0.14 * Math.sin(part(t, 0.34, 0.3) * Math.PI) * Math.exp(-2 * down) + 4.6 * up ** 2 - 0.12 * Math.sin(part(t, 1.98, 0.14) * Math.PI), swing, size: 1 };
+/** The middle of each letter on the sign. The mark hangs in a card of its own and needs more room. */
+export const HUNG = [-2.2, -1.14, -0.06, 1.02, 2.34] as const;
+/** The last card in somebody's hand falls into its place in three pictures, as signs over old casinos do it. */
+export const DROPS = [
+  { x: 2.56, y: 1.52, rz: -0.95 },
+  { x: 2.5, y: 0.76, rz: -0.5 },
+  { x: 2.34, y: 0, rz: -0.1 },
+] as const;
+const CATCH = [0.36, 0.46, 0.56, 0.66, 0.97] as const;
+const CARD = 0.72;
+/** When the current is cut, from the first letter to the last. */
+const CUT = [1.94, 1.98, 2.02, 2.06, 2.13] as const;
+const cooling = (t: number, from: number): number => Math.exp(-Math.max(0, t - from) * 15);
+/** Everything flares up once when the mark comes on. */
+const surge = (t: number): number => (t < 1.03 ? 0 : 0.4 * Math.exp(-(t - 1.03) * 6));
+
+/** The sign as a whole: it drops on its cables, nods and turns until it is calm, and is pulled up again. */
+export function sign(t: number, calm: boolean): { y: number; swing: number; pitch: number; yaw: number; size: number } {
+  if (calm) return { y: 0, swing: 0, pitch: 0, yaw: 0, size: smooth(part(t, 0, 0.45)) * leaving('neon', t) };
+  const since = Math.max(0, t - 0.3);
+  const up = part(t, 2.18, 0.32);
+  return {
+    y: 4.8 * (1 - part(t, 0, 0.3) ** 1.6) - 0.3 * Math.exp(-since * 7) * Math.sin(since * 17) - 0.14 * Math.sin(part(t, 2.06, 0.16) * Math.PI) + 4.8 * up ** 2,
+    swing: 0.075 * Math.exp(-t * 2) * Math.cos(t * 7),
+    pitch: -0.12 * Math.exp(-since * 3) * Math.sin(since * 8.5) + up * 0.1,
+    // It never stops turning a little, so the glass stands out from its board.
+    yaw: mix(-0.3, 0.17, smooth(part(t, 0.1, 2))) + 0.1 * Math.exp(-since * 2.6) * Math.sin(since * 6),
+    size: 1,
+  };
 }
 function neon(i: number, t: number, calm: boolean): Pose {
   const p = still(i);
   const s = sign(t, calm);
+  p.x = HUNG[i]!;
   p.y = s.y;
+  [p.rx, p.ry, p.rz] = [s.pitch, s.yaw, s.swing];
   return grown(p, Math.max(s.size, 0.0001));
 }
-/** How much of the tube is filled with light, and how bright it is. */
+/** How much of a tube is filled with light, from both ends to the middle, and how bright it is. */
 export function tube(i: number, t: number, calm: boolean): { drawn: number; power: number } {
-  if (calm) return { drawn: 1, power: smooth(part(t, 0.35 + i * 0.1, 0.4)) };
-  const on = 0.34 + i * 0.1;
-  const drawn = smooth(part(t, on, 0.24));
-  let power = 0.85 + 0.35 * Math.exp(-Math.max(0, t - on - 0.24) * 6);
+  if (calm) return { drawn: 1, power: smooth(part(t, 0.32 + i * 0.08, 0.42)) };
+  const on = CATCH[i]!;
+  const time = i === 4 ? 0.1 : 0.24;
+  let power = 1 + 0.4 * Math.exp(-Math.max(0, t - on - time) * 9) * part(t, on + time - 0.04, 0.04) + surge(t);
   // The third tube has a loose contact. Once is charming, more would be a flicker.
-  if (i === 2 && t > 0.82 && t < 0.9) power = 0.18;
-  const off = 1.94 + [0.0, 0.05, 0.02, 0.07, 0.1][i]!;
-  return { drawn, power: t > off ? 0 : power };
+  if (i === 2) power *= 1 - 0.8 * Math.sin(part(t, 0.85, 0.09) * Math.PI);
+  return { drawn: smooth(part(t, on, time)), power: t < on ? 0 : power * cooling(t, CUT[i]!) };
+}
+/** The bulbs round the board: how far they have come on, how bright they are, and how often the light has run past them. */
+export function bulbs(t: number, calm: boolean): { lead: number; power: number; run: number } {
+  if (calm) return { lead: 1, power: 0.85 * smooth(part(t, 0.4, 0.45)), run: 0 };
+  return { lead: part(t, 0.3, 0.5) * 1.1, power: (1 + surge(t)) * cooling(t, CUT[1]), run: t * 2.4 };
+}
+/** How brightly the outline of the card burns in each of its three places. */
+export function lit(k: number, t: number, calm: boolean): number {
+  const last = k === DROPS.length - 1;
+  if (calm) return last ? smooth(part(t, 0.6, 0.42)) : 0;
+  const on = CARD + k * 0.1;
+  const up = part(t, on, 0.04);
+  return last ? up * (1 + surge(t)) * cooling(t, CUT[4]) : up * (1 - part(t, on + 0.08, 0.06));
 }
 
 /* ---------------------------------------------------------------- ribbon */

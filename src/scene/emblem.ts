@@ -139,6 +139,8 @@ interface Piece {
   quarters: MeshStandardMaterial[];
 }
 
+/** How deep a sign is drawn: 0 is right at the eye. While the word ANUN! is up it goes behind that, but not behind any card. */
+const squeeze = { value: 0.08 };
 const paint = (power: number): MeshStandardMaterial => {
   // It faces the viewer straight on. Any more shine, and the room would mirror in it as plain white.
   const m = new MeshStandardMaterial({ roughness: 0.62, envMapIntensity: 0.35, emissiveIntensity: power });
@@ -146,7 +148,8 @@ const paint = (power: number): MeshStandardMaterial => {
   m.userData.power = power;
   // A sign flies right into somebody's cards. Its depth is squeezed towards the eye: they never cut it, and its own parts keep their order.
   m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n gl_Position.z = mix(-gl_Position.w, gl_Position.z, 0.08);');
+    s.uniforms.uSqueeze = squeeze;
+    s.vertexShader = `uniform float uSqueeze;\n${s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n gl_Position.z = mix(-gl_Position.w, gl_Position.z, uSqueeze);')}`;
   };
   return m;
 };
@@ -287,7 +290,8 @@ export class Emblem {
     p.group.clear();
   }
 
-  update(dt: number, cam: Camera, calm: number): void {
+  update(dt: number, cam: Camera, calm: number, wordUp = false): void {
+    squeeze.value = wordUp ? 0.93 : 0.08;
     const glow = light.uGlowK.value;
     const lively = 1 - calm;
     if (this.paper) this.paper.emissiveIntensity = (this.paper.userData.power as number) * glow;

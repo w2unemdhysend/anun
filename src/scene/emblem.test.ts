@@ -29,6 +29,12 @@ const seen = (): Box3[] =>
       g.updateMatrixWorld(true);
       return new Box3().setFromObject(g, true);
     });
+/** What the material turns the standard shader into. */
+const squeeze = (m: MeshStandardMaterial): { vertexShader: string; uniforms: Record<string, { value: number }> } => {
+  const shader = { vertexShader: ShaderLib.standard.vertexShader, fragmentShader: '', uniforms: {} };
+  m.onBeforeCompile(shader as never, undefined as never);
+  return shader;
+};
 const middle = (b: Box3): Vector3 => b.getCenter(new Vector3());
 
 beforeEach(() => {
@@ -129,11 +135,26 @@ describe('the sign of a card', () => {
     e.group.traverse((o) => (o as Mesh).isMesh && parts.push(o as Mesh));
     expect(parts.length).toBeGreaterThan(2);
     for (const { material } of parts) {
-      const shader = { vertexShader: ShaderLib.standard.vertexShader, fragmentShader: '', uniforms: {} };
-      (material as MeshStandardMaterial).onBeforeCompile(shader as never, undefined as never);
       // Depth is squeezed towards the eye, the same for every part. Nothing on the table comes that near.
-      expect(shader.vertexShader).toMatch(/gl_Position\.z = mix\(-gl_Position\.w, gl_Position\.z, 0\.\d+\)/);
+      expect(squeeze(material as MeshStandardMaterial).vertexShader).toMatch(/gl_Position\.z = mix\(-gl_Position\.w, gl_Position\.z, uSqueeze\)/);
     }
+  });
+
+  it('goes behind the word ANUN! while that is up, and stays in front of the cards', () => {
+    e.show('+2', CARD, 0, true);
+    run(0.3);
+    let m!: MeshStandardMaterial;
+    e.group.traverse((o) => (o as Mesh).isMesh && (m = (o as Mesh).material as MeshStandardMaterial));
+    const by = squeeze(m).uniforms.uSqueeze!;
+    /** Where something ends up in the depth of the picture, `d` times as far away as the nearest visible thing. */
+    const depth = (d: number): number => 1 - 2 / d;
+    const [word, table, cards] = [depth(4.7), depth(8), depth(9)];
+    const sign = (): number => -1 + (table + 1) * by.value;
+    e.update(0.02, cam, 0, true);
+    expect(sign()).toBeGreaterThan(word);
+    expect(sign()).toBeLessThan(cards - 0.05);
+    e.update(0.02, cam, 0, false);
+    expect(sign()).toBeLessThan(word - 0.5);
   });
 
   it('cannot be sent when it is not there', () => {

@@ -2224,7 +2224,7 @@ export class Arena {
     this.rig.update(dt, this.time, this.show, light.uCalm.value, this.surface.lineColor, { x: spot.x, y: spot.y, w: spot.w });
     this.vfx.update(dt);
     this.signature.update(dt, this.danger, this.layout.ringR, light.uCalm.value);
-    this.emblem.update(dt, this.camera, light.uCalm.value);
+    this.emblem.update(dt, this.camera, light.uCalm.value, this.callout.group.visible);
     this.deckGlow.update(dt, this.layout, this.away ? 0 : this.pile.length * this.pileGap(), light.uCalm.value);
     this.trails.update(dt);
     this.particles.update(dt);
