@@ -1,4 +1,4 @@
-import { Matrix4, PerspectiveCamera, Vector3, type Quaternion } from 'three';
+import { Matrix4, Mesh, PerspectiveCamera, ShaderMaterial, Vector3, type Quaternion } from 'three';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { cardId } from '../games/anun/engine';
 import { Arena } from './arena';
@@ -72,6 +72,71 @@ const step = (a: Arena, cards: Iterable<Card3D>): void => {
 };
 /** How upright a card is drawn: 0 lies flat on the table, 1 stands on its edge. */
 const upright = (q: Quaternion): number => 1 - Math.abs(new Vector3(0, 0, 1).applyQuaternion(q).y);
+
+describe('the shadow of a hand', () => {
+  /** What lies on the cloth as shadows right now: how strong each is, and whether it is under a pile. */
+  const shades = (a: Arena): number[] => {
+    const all: number[] = [];
+    Object.assign(a, { contact: { begin() {}, end() {}, add: (...[, , , , , soft]: number[]) => soft !== undefined && soft > 0 && all.push(soft) } });
+    (a as unknown as { ground(): void }).ground();
+    return all;
+  };
+  const deal = (a: Arena): void => {
+    a.setPile(40);
+    for (let i = 0; i < 14; i++) void a.drawTo(1 + (i % 2), -1, { delay: 0.1 + i * 0.07 });
+    a.arrange(1);
+    a.arrange(2);
+  };
+
+  it('is not there before a single card is', () => {
+    const a = table(3);
+    deal(a);
+    step(a, [...a.hands[1]!, ...a.hands[2]!]);
+    expect(shades(a)).toEqual([]);
+  });
+
+  it('grows with the cards that come down and is whole when all are there', () => {
+    const a = table(3);
+    deal(a);
+    const cards = [...a.hands[1]!, ...a.hands[2]!];
+    const sum = (): number => shades(a).reduce((s, v) => s + v, 0);
+    let last = 0;
+    for (let i = 0; i < 180; i++) {
+      step(a, cards);
+      const now = sum();
+      expect(now).toBeGreaterThanOrEqual(last - 1e-6);
+      expect(now - last).toBeLessThan(0.45);
+      last = now;
+    }
+    expect(cards.every((c) => !c.flight)).toBe(true);
+    expect(last).toBeGreaterThan(2);
+  });
+
+  it('comes under the own hand only with its cards', () => {
+    const a = table(3);
+    const g = new Mesh(undefined, new ShaderMaterial({ uniforms: { uPower: { value: 1 } } }));
+    const cam = new PerspectiveCamera();
+    solveLayout(cam, 1024, 768, 2);
+    Object.assign(a, { arrangeLocal: Arena.prototype['arrangeLocal' as never], baseCam: cam, handGround: g, focus: -1, closed: false, screen: { k: 1 } });
+    a.setPile(40);
+    for (let i = 0; i < 7; i++) void a.drawTo(0, i, { delay: 0.1 + i * 0.07 });
+    a.arrange(0);
+    const settle = (): void => (a as unknown as { settle(): void }).settle();
+    step(a, a.hands[0]!);
+    settle();
+    expect(g.visible).toBe(false);
+    let [power, wide] = [0, 0];
+    for (let i = 0; i < 150; i++) {
+      step(a, a.hands[0]!);
+      settle();
+      const now = g.visible ? (g.material.uniforms.uPower!.value as number) : 0;
+      expect(now - power).toBeLessThan(0.2);
+      expect(g.visible ? g.scale.x : 0).toBeGreaterThanOrEqual(wide - 1e-6);
+      [power, wide] = [now, g.visible ? g.scale.x : 0];
+    }
+    expect(power).toBeCloseTo(1, 5);
+  });
+});
 
 describe('a card that waits for its turn to fly', () => {
   let a: Arena;

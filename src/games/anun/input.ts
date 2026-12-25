@@ -28,7 +28,8 @@ export function mountHand(arena: Arena): { key(e: KeyboardEvent): boolean; dispo
     canvas.style.cursor = i >= 0 && playable(idAt(i)) ? 'pointer' : 'default';
   };
 
-  let grip: { id: number; y: number; held: number; moved: boolean; x: number } | null = null;
+  /** `aside` is how far the card under the finger had made room for another one when it was touched. */
+  let grip: { id: number; y: number; held: number; moved: boolean; x: number; aside: number } | null = null;
 
   window.addEventListener('pointermove', (e) => {
     if (!inPlay()) return;
@@ -39,16 +40,16 @@ export function mountHand(arena: Arena): { key(e: KeyboardEvent): boolean; dispo
     if (!grip || grip.id !== e.pointerId) return;
     if (Math.abs(e.clientX - grip.x) > 9) grip.moved = true;
     // Once the finger leaves the hand upwards the lifted card stays chosen.
-    const at = arena.pick(e.clientX, e.clientY);
+    const at = arena.pick(e.clientX - grip.aside * Math.max(0, 1 - Math.abs(e.clientX - grip.x) / 150), e.clientY);
     if (at >= 0 && grip.y - e.clientY < 34) focus(at);
   }, on);
 
   canvas.addEventListener('pointerdown', (e) => {
     if (!inPlay()) return;
-    const at = arena.pick(e.clientX, e.clientY);
+    const at = arena.pick(e.clientX, e.clientY, true);
     // Whoever reaches for a card wants to choose it: Lazy Mode waits.
     if (at >= 0) pilot.hold();
-    grip = { id: e.pointerId, x: e.clientX, y: e.clientY, held: arena.focus, moved: false };
+    grip = { id: e.pointerId, x: e.clientX, y: e.clientY, held: arena.focus, moved: false, aside: at < 0 || at === arena.focus ? 0 : arena.aside(at) };
     if (e.pointerType !== 'mouse') {
       canvas.setPointerCapture(e.pointerId);
       if (at >= 0) focus(at);
@@ -64,7 +65,9 @@ export function mountHand(arena: Arena): { key(e: KeyboardEvent): boolean; dispo
     grip = null;
     if (!g || g.id !== e.pointerId || !inPlay()) return;
     if (e.pointerType === 'mouse') {
-      const at = arena.pick(e.clientX, e.clientY);
+      let at = arena.pick(e.clientX, e.clientY);
+      // Another card has come forward under a mouse that rests: what is seen there counts.
+      if (at !== arena.focus) at = arena.pick(e.clientX, e.clientY, true);
       if (e.button === 0 && at >= 0) tryPlay(idAt(at));
       return;
     }
@@ -73,7 +76,8 @@ export function mountHand(arena: Arena): { key(e: KeyboardEvent): boolean; dispo
     if (arena.focus >= 0 && (flick || again)) tryPlay(idAt(arena.focus));
   }, on);
   canvas.addEventListener('pointercancel', () => (grip = null), on);
-  document.addEventListener('pointerleave', () => !grip && inPlay() && focus(-1), on);
+  // A finger "leaves the page" each time it is lifted. The card it has chosen stays up and waits for the second tap.
+  document.addEventListener('pointerleave', (e) => (e as PointerEvent).pointerType === 'mouse' && !grip && inPlay() && focus(-1), on);
 
   // A freshly drawn playable card presents itself.
   const present = effect(() => {

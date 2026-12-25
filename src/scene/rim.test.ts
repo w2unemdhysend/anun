@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { solveLayout } from './layout';
-import { Comet, rimPath } from './rim';
+import { CAP, Comet, rimPath } from './rim';
 
 /** Seats of a table for `n`, the viewer first and then clockwise, as Arena has them. */
 const seatsOf = (n: number) => {
@@ -61,29 +61,62 @@ describe('the spark that hands the turn over', () => {
 });
 
 describe('the comet', () => {
-  const { ring, at } = seatsOf(4);
+  const { ring, at, table } = seatsOf(4);
   const strip = (c: Comet): Vector3[] => {
     const p = c.mesh.geometry.getAttribute('position');
     return Array.from({ length: p.count }, (_, i) => new Vector3(p.getX(i), p.getY(i), p.getZ(i)));
   };
 
+  /** Middle of the strip at every step, and how far along the way each of them is said to be. */
+  const line = (c: Comet) => {
+    const all = strip(c);
+    const uv = c.mesh.geometry.getAttribute('uv');
+    return Array.from({ length: all.length / 2 }, (_, i) => ({ mid: all[i * 2]!.clone().add(all[i * 2 + 1]!).divideScalar(2), wide: all[i * 2]!.distanceTo(all[i * 2 + 1]!), s: uv.getX(i * 2) }));
+  };
+
   it('lies along the whole way, flat on the cloth, and is as wide everywhere', () => {
     const c = new Comet();
-    c.start(at[1]!, at[3]!, 1, ring, '#ffffff');
-    const all = strip(c);
-    for (let i = 0; i < all.length; i += 2) {
-      const [a, b] = [all[i]!, all[i + 1]!];
-      const mid = a.clone().add(b).divideScalar(2);
-      expect(mid.distanceTo(rimPath(at[1]!, at[3]!, 1, ring, i / (all.length - 2), new Vector3()))).toBeLessThan(0.02);
-      expect(a.distanceTo(b)).toBeCloseTo(all[0]!.distanceTo(all[1]!), 3);
-      expect(a.y).toBeCloseTo(b.y, 5);
+    c.start(at[1]!, at[3]!, 1, ring, table, '#ffffff');
+    const way = Array.from({ length: 400 }, (_, i) => rimPath(at[1]!, at[3]!, 1, ring, i / 399, new Vector3(), table));
+    const { way: long } = c.mesh.userData as { way: number };
+    for (const { mid, wide, s } of line(c)) {
+      expect(wide).toBeCloseTo(line(c)[0]!.wide, 3);
+      if (s >= 0 && s <= long) expect(Math.min(...way.map((p) => p.distanceTo(mid)))).toBeLessThan(0.05);
+    }
+  });
+
+  it('has room for the whole light where it leaves and where it arrives, so that nothing is cut off', () => {
+    const c = new Comet();
+    for (const [from, to] of [[0, 1], [1, 2], [3, 0]] as const) {
+      c.start(at[from]!, at[to]!, 1, ring, table, '#ffffff');
+      const p = line(c);
+      const { way } = c.mesh.userData as { way: number };
+      expect(p[0]!.s).toBeCloseTo(-CAP, 3);
+      expect(p[p.length - 1]!.s).toBeCloseTo(way + CAP, 3);
+      expect(p[0]!.mid.distanceTo(rimPath(at[from]!, at[to]!, 1, ring, 0, new Vector3(), table))).toBeCloseTo(CAP, 2);
+      // Real lengths, or the light would be stretched on the straight parts.
+      p.slice(1).forEach((q, i) => expect(q.mid.distanceTo(p[i]!.mid)).toBeCloseTo(q.s - p[i]!.s, 1));
+    }
+  });
+
+  it.each([[390, 844], [844, 390], [1600, 900], [768, 1024]])('stays on the cloth on a screen of %i by %i, the light around it too', (W, H) => {
+    const l = solveLayout(new PerspectiveCamera(), W, H, 3);
+    // The own hand lies in front of the table.
+    const own = new Vector3(0, 0, l.table.z * 1.6);
+    for (const s of l.seats) {
+      for (let u = 0; u <= 1; u += 0.02) {
+        for (const [a, b] of [[own, s.pos], [s.pos, own]] as const) {
+          const p = rimPath(a, b, 1, l.ringR, u, new Vector3(), l.table);
+          expect(Math.hypot(p.x / (l.table.x - 0.3), p.z / (l.table.z - 0.3))).toBeLessThan(1.001);
+        }
+      }
     }
   });
 
   it('is only drawn while it is on its way', () => {
     const c = new Comet();
     expect(c.mesh.visible).toBe(false);
-    c.start(at[0]!, at[1]!, 1, ring, '#ffffff');
+    c.start(at[0]!, at[1]!, 1, ring, table, '#ffffff');
     c.at(0.5);
     expect(c.mesh.visible).toBe(true);
     c.at(1);

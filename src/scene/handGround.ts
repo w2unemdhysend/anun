@@ -11,13 +11,13 @@ export const HAND_SHADE = '(1.0 - smoothstep(0.42, 1.0, abs(q.x))) * smoothstep(
 export const REACH = { up: 0.34, down: 0.46, side: 0.95 } as const;
 
 /** Where the hand comes to rest at the rail: one wide soft shadow on the table behind it. */
-export function makeHandGround(paint: object): Mesh {
+export function makeHandGround(paint: object): Mesh<PlaneGeometry, ShaderMaterial> {
   const m = new ShaderMaterial({
     ...paint,
-    uniforms: { ...light },
+    uniforms: { uPower: { value: 1 }, ...light },
     vertexShader: 'varying vec2 q; void main(){ q = vec2(uv.x * 2.0 - 1.0, uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec2 q; uniform float uFilm; ${COVER}
-      void main(){ gl_FragColor = vec4(0.0, 0.0, 0.0, cover(${HAND_SHADE} * 0.62)); }`,
+    fragmentShader: `varying vec2 q; uniform float uFilm, uPower; ${COVER}
+      void main(){ gl_FragColor = vec4(0.0, 0.0, 0.0, cover(${HAND_SHADE} * 0.62 * uPower)); }`,
   });
   const mesh = new Mesh(new PlaneGeometry(1, 1), m);
   mesh.frustumCulled = mesh.visible = false;

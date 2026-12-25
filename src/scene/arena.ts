@@ -48,12 +48,13 @@ import { makeHandGround, REACH } from './handGround';
 import { HandLight, handUniforms, sceneLight } from './handLight';
 import type { Highlight } from './highlight';
 import { gesture, ponder, touchOf, type GestureId, type Pose } from './gesture';
-import { CARD_H, CARD_W, NO_INSET, pickHand, planHand, solveLayout, type HandPlan, type HandSlot, type Inset, type TableLayout } from './layout';
+import { CARD_H, CARD_W, NO_INSET, planHand, solveLayout, type HandPlan, type Inset, type TableLayout } from './layout';
+import { browseAt, heldPoses, NEAR_STEP, PITCH, seenAt, type HeldPose } from './ownHand';
 import { COVER, EXPOSURE, HDR, light } from './light';
 import { SUITS, THEME, type BackId, type SkinId, type ThemeId } from './palette';
 import { MOODS, Reaction, type Mood } from './reaction';
 import { Stickers, type Throw } from './stickers';
-import { BEFORE, Comet, HEAD } from './rim';
+import { Comet, HEAD, rimPath } from './rim';
 import { Rig } from './rig';
 import { placeOf } from './places';
 import type { Oval } from './furniture';
@@ -170,13 +171,9 @@ const FORGE = 6000;
 const [ASIDE, UNSEEN] = [3, 14];
 
 const sleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
-/** Depth between two resting neighbours of the big hand, as a share of its nearness scale. */
-const NEAR_STEP = 0.0011;
-/** A wide hand is cupped: every card turns a little towards its owner, by this share of its lean. */
-const CUP = 0.3;
-/** The own hand leans back a little, like cards somebody really holds. The chosen card stands up straighter. */
-const PITCH = 0.2;
 const TOUCH = new Vector3();
+/** How much of a card has come to where it belongs: nothing while it waits in the deck, everything once it is there. */
+const arrived = (c: Card3D): number => (!c.flight ? 1 : c.flight.delay > 0 ? 0 : Math.min(1, c.flight.t / c.flight.dur) ** 3);
 
 /** How far the hand turns after the pointer. */
 const SWING = 0.045;
@@ -216,7 +213,7 @@ export class Arena {
   private readonly handCards: CardLayer;
   private readonly halo: InstancedMesh;
   private readonly handShade: InstancedMesh;
-  private readonly handGround: Mesh;
+  private readonly handGround: ReturnType<typeof makeHandGround>;
   private readonly contact = new ContactShade(this.surface.uniforms.uExtent!);
   private cards: CardMaterial = cardMaterial(true);
   /** The same cards in the player's own hand, lit by the table. */
@@ -230,7 +227,9 @@ export class Arena {
   private readonly dark = new Color();
 
   layout!: TableLayout;
-  handPlan: HandPlan = { slots: [], cardW: 0, cardH: 0, rows: 0, top: 0 };
+  handPlan: HandPlan = { slots: [], arcs: [], cardW: 0, cardH: 0, rows: 0, top: 0 };
+  /** Where its cards belong right now. */
+  private poses: HeldPose[] = [];
   /** Parts of the screen the table has to stay clear of: notch, rounded corners, home bar. */
   inset: () => Inset = () => NO_INSET;
   /** Called after every relayout so the DOM HUD can follow the seats. */
@@ -1264,70 +1263,30 @@ export class Arena {
     return (1 - lean * mid) / (1 - lean * ry);
   }
 
-  /** How near each card of the own hand is. Cards that turn against each other need more room between them. */
-  private nearOf(i: number): number {
-    const { slots, rows } = this.handPlan;
-    const slot = slots[i]!;
-    const near = i * NEAR_STEP + slot.row * 0.05;
-    if (rows > 1) return near;
-    // The bend itself, in pixels: its ends come forward. Then enough for a card to clear the one it lies on.
-    const first = slots[0]!;
-    const mid = (first.x + slots[slots.length - 1]!.x) / 2;
-    const bend = (s: HandSlot): number => (CUP / 2) * Math.abs(s.angle * (s.x - mid));
-    const px = (2 * Math.tan((this.baseCam.fov * Math.PI) / 360)) / this.layout.H / 0.09;
-    return near + (bend(slot) - bend(first) + 0.85 * slot.w * CUP * (first.angle - slot.angle)) * px;
-  }
-
   private arrangeLocal(hand: Card3D[]): void {
-    const { W, H, hand: box } = this.layout;
+    const { W, H, portrait, hand: box } = this.layout;
     const plan = planHand(box, hand.length, W);
     this.handPlan = plan;
     const half = Math.tan((this.baseCam.fov * Math.PI) / 360);
-    const f = this.focus;
-    const fr = f >= 0 ? plan.slots[f]?.row : undefined;
     // Cards that can be played stand out by a few pixels on any screen.
     const raise = Math.max(8, Math.min(12, plan.cardH * 0.065));
+    const poses = heldPoses(plan, this.focus, { W, H, portrait, box, px: (2 * half) / H / 0.09 }, (i) => (hand[i]!.tGlow > 0.5 ? raise : hand[i]!.tDim > 0.5 ? -raise * 0.3 : 0));
+    this.poses = poses;
     const mid = plan.slots[(hand.length - 1) >> 1];
     hand.forEach((c, i) => {
-      const slot = plan.slots[i]!;
-      let { x, y, angle } = slot;
-      let grow = 1;
-      let pitch = PITCH;
-      let near = this.nearOf(i);
+      let { x, y, roll, yaw } = poses[i]!;
+      const { grow, near } = poses[i]!;
       if (this.closed) {
         ({ x, y } = mid!);
-        angle = (i - (hand.length - 1) / 2) * 0.012;
+        roll = (i - (hand.length - 1) / 2) * 0.012;
+        yaw = plan.rows > 1 ? 0 : roll * 0.3;
       }
-      // Along the card's own spoke of the fan, away from the grip.
-      const rise = (by: number): void => {
-        x -= Math.sin(slot.angle) * by;
-        y -= Math.cos(slot.angle) * by;
-      };
-      if (f >= 0 && slot.row === fr) {
-        const d = i - f;
-        if (d === 0) {
-          grow = Math.max(1.16, Math.min(1.55, (H * (this.layout.portrait ? 0.17 : 0.24)) / plan.cardH));
-          rise(plan.cardH * (0.16 + (grow - 1) * 0.5));
-          // Up and out of the fan, but only as far as the space kept free above the hand.
-          y = Math.max(y, box.bottom - box.budget - box.lift + (plan.cardH * grow) / 2);
-          y = Math.min(y, box.bottom - (plan.cardH * grow) / 2);
-          angle *= 0.5;
-          pitch *= 0.3;
-          near = 0.42;
-          x = Math.max((slot.w * grow) / 2 + 5, Math.min(W - (slot.w * grow) / 2 - 5, x));
-        } else {
-          // Neighbours part along the arc, more so when they are packed tightly.
-          const push = Math.sign(d) * Math.max(0, slot.w * 0.66 - slot.strip) * Math.exp(-(Math.abs(d) - 1) / 2.4) * (d > 0 ? 0.95 : 0.4);
-          x += push * Math.cos(slot.angle);
-          y -= push * Math.sin(slot.angle);
-        }
-      }
-      if (i !== f) rise(c.tGlow > 0.5 ? raise : c.tDim > 0.5 ? -raise * 0.3 : 0);
-      x = Math.max(slot.w / 2 + 2, Math.min(W - slot.w / 2 - 2, x));
-      const depth = this.handDepth * (1 - near * 0.09) * (i === f ? 1 : this.slant((1 - (y / H) * 2) * half));
+      const depth = this.handDepth * (1 - near * 0.09) * this.slant((1 - (y / H) * 2) * half);
       this.toHandSpace(x, y, depth, c.tp);
-      c.tq.copy(this.baseCam.quaternion).multiply(TILT.setFromEuler(E.set(-pitch, plan.rows > 1 ? 0 : angle * CUP, angle, 'XYZ')));
-      c.ts = (slot.w * grow * 2 * depth * half) / H / CARD_W;
+      c.tq.copy(this.baseCam.quaternion).multiply(TILT.setFromEuler(E.set(-PITCH, yaw, roll, 'XYZ')));
+      c.ts = (plan.cardW * grow * 2 * depth * half) / H / CARD_W;
+      // A larger card is also thicker. Its face stays in its own layer.
+      c.tp.addScaledVector(AXIS.set(0, 0, 1).applyQuaternion(c.tq), (THICK / 2) * c.ts * (1 / grow - 1));
       c.thin = 1;
       c.spare = false;
       c.back = this.backs[0] ?? 54;
@@ -1338,16 +1297,20 @@ export class Arena {
     const grip = (this.grips[0] ??= new Grip());
     grip.base.copy(this.baseCam.quaternion);
     this.toHandSpace(W / 2, (plan.top + box.bottom) / 2, this.handDepth, grip.at);
-    this.settle();
   }
 
-  /** Puts the wide shadow under the hand as it is now. */
+  /** Puts the wide shadow under the hand as it is now. It comes with the cards and spreads as they come. */
   private settle(): void {
     const { handGround: g, handPlan: plan } = this;
     const { H, hand: box } = this.layout;
-    g.visible = plan.slots.length > 0;
+    const here = this.hands[0]!.map(arrived);
+    const power = Math.max(0, ...here);
+    g.visible = power > 0.002;
     if (!g.visible) return;
-    const ends = plan.slots.flatMap((s) => [s.x - s.w / 2, s.x + s.w / 2]);
+    g.material.uniforms.uPower!.value = power;
+    const all = plan.slots.reduce((sum, _, i) => sum + (here[i] ?? 0), 0);
+    const mid = plan.slots.reduce((sum, s, i) => sum + s.x * (here[i] ?? 0), 0) / all;
+    const ends = plan.slots.flatMap((s, i) => [-1, 1].map((side) => mid + (s.x + (side * s.w) / 2 - mid) * (here[i] ?? 0)));
     const [x0, x1] = [Math.min(...ends), Math.max(...ends)];
     const side = plan.cardW * REACH.side;
     const top = plan.top - plan.cardH * REACH.up;
@@ -1361,35 +1324,23 @@ export class Arena {
 
   setFocus(i: number): void {
     if (i === this.focus) return;
-    const old = this.hands[0]![this.focus];
-    const slot = this.handPlan.slots[this.focus];
     this.focus = i;
-    if (old?.local && !old.flight && slot) {
-      // Slide the leaving card along the line of sight to just above its slot. Nothing moves on screen, but it now
-      // slips under its neighbour halfway down instead of jumping there after it has already come to rest.
-      const near = this.nearOf(this.hands[0]!.indexOf(old)) + 4 * NEAR_STEP;
-      const eye = this.baseCam.position;
-      const sight = this.baseCam.getWorldDirection(new Vector3());
-      const way = old.p.clone().sub(eye);
-      const far = way.dot(sight);
-      const by = (this.handDepth * (1 - near * 0.09) * this.slant(way.dot(AXIS.set(0, 1, 0).applyQuaternion(this.baseCam.quaternion)) / far)) / far;
-      if (by > 1) {
-        old.p.sub(eye).multiplyScalar(by).add(eye);
-        old.s *= by;
-      }
-    }
     this.arrange(0);
   }
 
-  pick(px: number, py: number): number {
+  /**
+   * The card of the own hand at this point of the page, or -1. While a pointer looks through the hand, that is the one
+   * whose place it is over. With `seen` it is the one drawn there right now, for a finger that comes down on it.
+   */
+  pick(px: number, py: number, seen = false): number {
     const { k } = this.screen;
-    const [x, y] = [(px - (this.view?.x ?? 0)) * k, (py - (this.view?.y ?? 0)) * k];
-    const hand = this.hands[0]!;
-    if (!hand.length) return -1;
-    const f = this.handPlan.slots[this.focus];
-    // The raised card keeps the pointer while it is over its own strip or its raised body.
-    if (f && y < f.y - this.handPlan.cardH / 2 && y > f.y - this.handPlan.cardH * 1.15 && Math.abs(x - f.x) < f.w * 0.6) return this.focus;
-    return pickHand(this.handPlan, x, y);
+    if (!this.hands[0]!.length) return -1;
+    return (seen ? seenAt : browseAt)(this.handPlan, this.poses, this.focus, (px - (this.view?.x ?? 0)) * k, (py - (this.view?.y ?? 0)) * k);
+  }
+
+  /** How far card `i` has made room to the side for the chosen one, in pixels of the page. */
+  aside(i: number): number {
+    return ((this.poses[i]?.x ?? 0) - (this.handPlan.slots[i]?.x ?? 0)) / this.screen.k;
   }
 
   /** Marks playable cards: lit and slightly raised; the rest are dimmed when `dimRest`. */
@@ -1898,13 +1849,14 @@ export class Arena {
     if (this.calm || from === to) return;
     const { comet } = this;
     const end = this.seatPoint(to, 0);
-    comet.start(this.seatPoint(from, 0), end, dir, this.layout.ringR, color);
+    const { ringR, table } = this.layout;
+    comet.start(this.seatPoint(from, 0), end, dir, ringR, table, color);
     let there = false;
     await this.tween(0.6, (u) => {
       comet.at(u);
       if (there || u < HEAD) return;
       there = true;
-      this.particles.emit({ at: end.multiplyScalar(BEFORE).setY(0.05), count: 14, colors: [color, '#ffffff'], sprite: 'streak', speed: 2.6, up: 0.6, gravity: 3, size: 0.12, life: 0.4 });
+      this.particles.emit({ at: rimPath(end, end, 1, ringR, 1, new Vector3(), table).setY(0.05), count: 14, colors: [color, '#ffffff'], sprite: 'streak', speed: 2.6, up: 0.6, gravity: 3, size: 0.12, life: 0.4 });
     });
   }
 
@@ -2047,6 +1999,7 @@ export class Arena {
   private stepCard(c: Card3D, dt: number): void {
     const f = c.flight;
     if (f) {
+      c.follow.stop();
       if (f.delay > 0) {
         f.delay -= dt;
         // Until its turn comes it is seen where it lies. A new card has not been drawn anywhere yet.
@@ -2075,6 +2028,8 @@ export class Arena {
         c.bend = 0;
         f.onLand?.();
       }
+    } else if (c.local) {
+      c.follow.step(c, this.calm ? 15 : 21, dt);
     } else {
       const a = 1 - Math.exp(-dt * c.k);
       c.p.lerp(c.tp, a);
@@ -2138,7 +2093,7 @@ export class Arena {
       }
       for (const c of hand) {
         // A card on its way in joins the movement as it arrives.
-        const share = c.flight ? (c.flight.delay > 0 ? 0 : Math.min(1, c.flight.t / c.flight.dur) ** 3) : 1;
+        const share = arrived(c);
         if (!share) continue;
         TILT.identity().slerp(turn, share);
         c.at.sub(grip.at).applyQuaternion(TILT).add(grip.at);
@@ -2243,6 +2198,7 @@ export class Arena {
   private draw(): void {
     this.unseen--;
     this.ground();
+    this.settle();
     this.site.rain.flow(this.renderer);
     this.site.diorama.flow(this.renderer);
     this.surface.renderMirror(this.renderer, this.scene, this.camera);
@@ -2278,13 +2234,25 @@ export class Arena {
     if (this.pile.length && !this.away) contact.add(l.drawPos.x + 0.05, l.drawPos.z + 0.08, 1.75, 2.2, l.drawTwist);
     if (this.discard.some((c) => !c.flight)) contact.add(l.discardPos.x + 0.05, l.discardPos.z + 0.08, 1.9, 2.3, 0);
     l.seats.forEach((spot, i) => {
-      const n = this.hands[i + 1]?.length ?? 0;
+      const hand = this.hands[i + 1] ?? [];
+      const n = hand.length;
       if (!n) return;
       // It stands on the cloth: a few soft spots along the bend of the fan, right under the cards, run into one shadow.
       const spots = Math.min(5, Math.ceil(sliceOf(n) * (n - 1) * 1.6) + 1);
+      const wide = (n - 1) / Math.max(1, spots - 1) || 1;
       for (let k = 0; k < spots; k++) {
-        hold(spot, spots > 1 ? (k / (spots - 1)) * (n - 1) : 0, n, EYE, POSE);
-        contact.add(EYE.x + 0.05, EYE.z + 0.08, 1.7 * spot.scale, 1.15 * spot.scale, spot.yaw, spots > 1 ? 0.5 : 0.7);
+        const at = spots > 1 ? k * wide : 0;
+        // Each spot is as dark as there are cards above it: none while they still wait in the deck.
+        let [here, all] = [0, 0];
+        hand.forEach((c, j) => {
+          const share = Math.max(0, 1 - Math.abs((spot.side < 0 ? n - 1 - j : j) - at) / wide);
+          here += share * arrived(c);
+          all += share;
+        });
+        const soft = ((spots > 1 ? 0.5 : 0.7) * here) / (all || 1);
+        if (soft < 0.004) continue;
+        hold(spot, at, n, EYE, POSE);
+        contact.add(EYE.x + 0.05, EYE.z + 0.08, 1.7 * spot.scale, 1.15 * spot.scale, spot.yaw, soft);
       }
     });
     contact.end();
@@ -2306,7 +2274,7 @@ export class Arena {
         p.set(0, 0, (THICK / 2) * c.s - under).applyQuaternion(c.aq).add(c.at);
         this.handShade.setMatrixAt(k, m.compose(p, c.aq, s.setScalar(c.s)));
         // A card on its way in brings its shadow along gradually.
-        shade.setX(k, c.flight ? Math.min(1, c.flight.t / c.flight.dur) ** 3 : 1);
+        shade.setX(k, arrived(c));
         k++;
       }
       if (!c.local || c.glow < 0.03 || n >= 120) continue;

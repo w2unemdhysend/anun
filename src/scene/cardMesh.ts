@@ -22,6 +22,7 @@ import { handUniforms } from './handLight';
 import { SUITS } from './palette';
 import { CARD_H, CARD_W } from './layout';
 import { light, UNFILM } from './light';
+import { Follow } from './ownHand';
 
 export const THICK = 0.022;
 
@@ -383,6 +384,8 @@ export class Card3D {
   readonly tp = new Vector3();
   readonly tq = new Quaternion();
   ts = 1;
+  /** Follows its target softly while it is in the own hand. */
+  readonly follow = new Follow();
   /** Follow speed towards the target slot. */
   k = 13;
   glow = 0;

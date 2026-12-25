@@ -800,8 +800,23 @@ export interface HandSlot {
   strip: number;
 }
 
+/** The arc one row of cards stands on. */
+export interface RowArc {
+  /** Its middle card, and how far below that the grip is. */
+  x: number;
+  y: number;
+  radius: number;
+  strip: number;
+  /** Number of its first card, and how many there are. */
+  first: number;
+  n: number;
+  /** How much wider the row may still get to either side. */
+  spare: number;
+}
+
 export interface HandPlan {
   slots: HandSlot[];
+  arcs: RowArc[];
   cardW: number;
   cardH: number;
   rows: number;
@@ -810,7 +825,7 @@ export interface HandPlan {
 
 /** Fits any number of cards in the hand box: tighter spacing first, then a second or third row. */
 export function planHand(box: HandBox, count: number, W: number): HandPlan {
-  if (count === 0) return { slots: [], cardW: 0, cardH: box.cardH, rows: 0, top: box.bottom };
+  if (count === 0) return { slots: [], arcs: [], cardW: 0, cardH: box.cardH, rows: 0, top: box.bottom };
   const rowStep = 0.44;
   let pick: { rows: number; h: number; w: number; arc: Arc } | null = null;
   for (let rows = 1; rows <= box.maxRows; rows++) {
@@ -823,19 +838,21 @@ export function planHand(box: HandBox, count: number, W: number): HandPlan {
   const { rows, h, w } = pick!;
   const cx = (box.x0 + box.x1) / 2;
   const slots: HandSlot[] = [];
+  const arcs: RowArc[] = [];
   const base = Math.floor(count / rows);
   const extra = count % rows;
   for (let r = 0; r < rows; r++) {
     const n = base + (r < extra ? 1 : 0);
-    const { half, radius, strip } = arcOf(n, w, h, box);
+    const { half, radius, strip, room } = arcOf(n, w, h, box);
     const y = box.bottom - h / 2 - (rows - 1 - r) * h * rowStep - Math.min(h * 0.04, box.budget - h * (1 + (rows - 1) * rowStep));
+    arcs.push({ x: cx, y, radius, strip, first: slots.length, n, spare: Math.max(0, room - radius * Math.sin(half)) });
     for (let i = 0; i < n; i++) {
       const lean = n > 1 ? ((i / (n - 1)) * 2 - 1) * half : 0;
       const x = cx + radius * Math.sin(lean);
       slots.push({ x: Math.max(w / 2 + 3, Math.min(W - w / 2 - 3, x)), y: y + radius * (1 - Math.cos(lean)), w, angle: -lean, row: r, strip: i === n - 1 ? w : strip });
     }
   }
-  return { slots, cardW: w, cardH: h, rows, top: box.bottom - h * (1 + (rows - 1) * rowStep) };
+  return { slots, arcs, cardW: w, cardH: h, rows, top: box.bottom - h * (1 + (rows - 1) * rowStep) };
 }
 
 interface Arc {
@@ -844,6 +861,8 @@ interface Arc {
   radius: number;
   /** Between two neighbours, along the arc. */
   strip: number;
+  /** The farthest from the middle an outer card may be. */
+  room: number;
 }
 
 /** The most one card leans away from its neighbour, and how much of its height the outermost card may sink. */
@@ -852,7 +871,7 @@ const SINK = 0.28;
 
 /** A row of `n` cards as a fan: the more cards, the wider it opens, until the box is full. Then the cards move closer. */
 function arcOf(n: number, w: number, h: number, box: HandBox): Arc {
-  if (n < 2) return { half: 0, radius: 0, strip: w };
+  if (n < 2) return { half: 0, radius: 0, strip: w, room: 0 };
   let half = Math.min(box.arc, ((n - 1) / 2) * TILT);
   for (let turn = 0; ; turn++) {
     // A leaning card is wider than an upright one.
@@ -861,7 +880,7 @@ function arcOf(n: number, w: number, h: number, box: HandBox): Arc {
     const sunk = 2 * Math.atan((h * SINK) / wide);
     if (half <= sunk || turn > 3) {
       const radius = wide / Math.sin(half);
-      return { half, radius, strip: 2 * radius * Math.sin(half / (n - 1)) };
+      return { half, radius, strip: 2 * radius * Math.sin(half / (n - 1)), room };
     }
     half = sunk;
   }
