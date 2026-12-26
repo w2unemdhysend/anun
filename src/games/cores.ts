@@ -1,16 +1,14 @@
 import { anun } from './anun/core';
+import { memes } from './memes/core';
 import { spygrid } from './spygrid/core';
 import type { GameCore } from './types';
 
 /** Every playable game. Add the host half here and the visible half in ./index.tsx. */
-export const CORES = { anun, spygrid };
+export const CORES = { anun, spygrid, memes };
 export type GameId = keyof typeof CORES;
 
 /** Announced on the shelf so friends can vote for them. They have no rules yet and cannot be started. */
-export const PLANNED = [
-  { id: 'words', minPlayers: 4, maxPlayers: 12 },
-  { id: 'memes', minPlayers: 3, maxPlayers: 12 },
-] as const;
+export const PLANNED = [{ id: 'words', minPlayers: 4, maxPlayers: 12 }] as const;
 export type PlannedId = (typeof PLANNED)[number]['id'];
 
 export interface Shelf {

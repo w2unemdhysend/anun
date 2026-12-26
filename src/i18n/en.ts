@@ -1,6 +1,7 @@
+import { memes } from './memes/en';
+import { pluralEn as plural } from './plural';
 import type { Dict } from './uk';
 
-const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);
 const times = (n: number): string => (n === 1 ? 'once' : `${n} times`);
 
 export const en: Dict = {
@@ -171,8 +172,8 @@ export const en: Dict = {
     slots: 'Saved designs',
     slot: (n) => `Slot ${n}`,
     worn: 'In use',
-    tabs: { packs: 'Packs', boards: 'Arenas', piles: 'Layout', cards: 'Cards', vfx: 'Effects', music: 'Music', calls: 'Calls' },
-    layers: { theme: 'Arena', world: 'Surroundings', piles: 'Table layout', skin: 'Card faces', back: 'Card back', vfx: 'Effects', music: 'Music', call: 'Call sound', shout: 'Call animation' },
+    tabs: { packs: 'Packs', boards: 'Arenas', piles: 'Layout', cards: 'Cards', vfx: 'Effects', music: 'Music', calls: 'Calls', forge: 'Forge' },
+    layers: { theme: 'Arena', world: 'Surroundings', piles: 'Table layout', skin: 'Card faces', back: 'Card back', vfx: 'Effects', music: 'Music', call: 'Call sound', shout: 'Call animation', forge: 'Meme forging' },
     packs: {
       solar: { name: 'Solar Classic', text: 'The look the game starts with: a red table and a fanfare' },
       sakura: { name: 'Sakura Twilight', text: 'Evening under the cherry blossom, with petals and lanterns' },
@@ -259,6 +260,32 @@ export const en: Dict = {
       neon: 'A sign on cables lights up letter by letter',
       ribbon: 'A ribbon unrolls and the letters stand up on it',
     },
+    forges: { anvil: 'Hammer and anvil', press: 'Hydraulic press', pour: 'Casting', quench: 'Quenching', rollers: 'Rolling mill', kiln: 'Kiln', crane: 'Magnet crane', laser: 'Laser cutter', weld: 'Welding', mint: 'Minting', conveyor: 'Conveyor', letterpress: 'Printing press', layers: '3D printer', clockwork: 'Clockwork', runes: 'Dwarven runes', cat: 'Blacksmith cat', folds: 'Damascus steel', meteor: 'Meteorite', dragon: 'Dragon’s hearth', seal: 'Wax seal' },
+    forgesText: {
+      anvil: 'Three blows with a hammer and the meme is done',
+      press: 'The press comes down slowly, then hits',
+      pour: 'Molten metal fills the mould and cools',
+      quench: 'The glowing meme dives into water and steams',
+      rollers: 'A sheet of steel leaves the rollers with the picture on it',
+      kiln: 'The door opens and the meme comes out on a peel',
+      crane: 'A crane lowers the meme on chains',
+      laser: 'The beam burns the picture in, line by line',
+      weld: 'Four pieces are welded into one',
+      mint: 'A coin drops, spins and unfolds into the meme',
+      conveyor: 'Robot arms put the meme together on a belt',
+      letterpress: 'Type, ink and one pull of the lever',
+      layers: 'The meme grows layer by layer',
+      clockwork: 'Gears turn and pull the shutters open',
+      runes: 'The runes light up one after another',
+      cat: 'A cat taps away with a small hammer',
+      folds: 'The steel folds and unfolds with the meme on it',
+      meteor: 'It falls from the sky and cracks open, with the meme inside',
+      dragon: 'A dragon breathes fire on the blank',
+      seal: 'An envelope, a hot seal, and the meme is on its way',
+    },
+    forgeHint: 'This is how your meme is forged in MemeForge when you send it. A winning meme is shown to everybody in its author’s forge.',
+    forgeSample: ['Just send the meme', 'Forge it first'],
+    testForge: 'Forge again',
     testVfx: 'Test effect',
     testCall: 'Test ANUN!',
     full: 'Full screen',
@@ -413,6 +440,8 @@ export const en: Dict = {
       stack: 'Biggest stack survived',
       catches: 'ANUN! catches',
       grid: 'SpyGrid wins',
+      memes: 'Memes forged',
+      memeFives: 'Fives for memes',
       favourite: 'Favourite house rule',
       none: 'none yet',
     },
@@ -957,6 +986,6 @@ export const en: Dict = {
       },
     },
     words: { title: 'VoxRush', tagline: 'Explain the word without saying it' },
-    memes: { title: 'MemeForge', tagline: 'Write a funny caption for the picture' },
+    memes,
   },
 };

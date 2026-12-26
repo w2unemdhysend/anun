@@ -3,7 +3,7 @@ import { back } from '../app/nav';
 import { mine } from '../app/profile';
 import { leave } from '../app/session';
 import { settings, toggleSound } from '../app/settings';
-import { askPack, connecting, lobby, modal, problem, screen, showcase, studio, trayOpen } from '../app/state';
+import { askPack, connecting, lobby, modal, problem, screen, showcase, studio, trayOpen, workshop } from '../app/state';
 import { sfx } from '../audio/sfx';
 import type { Arena } from '../scene/arena';
 import { pinned } from '../stickers/gallery';
@@ -16,7 +16,7 @@ const digitOf = (e: KeyboardEvent): number => Number(/^(?:Digit|Numpad)([1-9])$/
 
 /** Arrow keys on a screen of buttons. Enter presses the one in focus, as everywhere else in a browser. */
 function walk(dir: Dir): void {
-  const root = document.querySelector('.ask-pack') ?? document.querySelector('.studio') ?? document.querySelector('main');
+  const root = document.querySelector('.ask-pack') ?? document.querySelector('.studio') ?? document.querySelector('.workshop') ?? document.querySelector('main');
   const all = [...(root?.querySelectorAll<HTMLElement>('button:not(:disabled), input') ?? [])].filter((el) => el.getClientRects().length);
   if (!all.length) return;
   const at = all.indexOf(document.activeElement as HTMLElement);
@@ -34,7 +34,7 @@ function escape(): void {
   if (problem.value) problem.value = null;
   else if (connecting.value) leave();
   // Nobody leaves an open room by a stray key.
-  else if (screen.value === 'lobby' && lobby.value?.open && !modal.value && !studio.value && !askPack.value) modal.value = 'leave';
+  else if (screen.value === 'lobby' && lobby.value?.open && !modal.value && !studio.value && !workshop.value && !askPack.value) modal.value = 'leave';
   else back(leave);
 }
 
@@ -64,7 +64,7 @@ export function mountInput(arena: Arena): void {
       return;
     }
     if (e.code === 'KeyM') return toggleSound();
-    if (esc && (modal.value || studio.value || screen.value !== 'game')) return escape();
+    if (esc && (modal.value || studio.value || workshop.value || screen.value !== 'game')) return escape();
     if (modal.value) return;
     if (screen.value !== 'game' || studio.value) {
       const dir = ARROWS[e.key];

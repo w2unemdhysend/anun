@@ -1,16 +1,17 @@
 import type { BotLevel, GameMessage } from '../games/types';
+import type { FilePiece } from './files';
 import type { MigrationMessage, Roster, Turn } from '../network/resilience/hostMigration';
 import type { BackupPiece } from '../network/resilience/sealedBackup';
 import { isCover, isPicture } from '../profile/bundle';
 import { isAvatar, isFrame, isTitle, type FrameId, type TitleId } from '../profile/cosmetics';
 import { MAX_LEVEL } from '../profile/level';
 import { isMedal, isTier, type Award } from '../profile/medals';
-import { CALLS, SHOUTS, type CallId, type ShoutId } from '../profile/design';
+import { CALLS, FORGES, SHOUTS, type CallId, type ForgeId, type ShoutId } from '../profile/design';
 import { BACKS, SKINS, type BackId, type SkinId } from '../scene/palette';
 import { isCustomId, type StickerRef } from '../stickers/custom';
 
 /** Raise it whenever messages change or a game is added, so that nobody plays with an old version. */
-export const PROTOCOL = 5;
+export const PROTOCOL = 6;
 /** The room itself. A game may seat fewer. */
 export const ROOM_SEATS = 12;
 export const MAX_NAME = 14;
@@ -32,6 +33,8 @@ export interface Style {
   cover?: string;
   call?: CallId;
   shout?: ShoutId;
+  /** How the memes of this player are forged. */
+  forge?: ForgeId;
 }
 
 /** What everybody at the table sees of a player besides their name and picture. */
@@ -110,6 +113,8 @@ export type ToHost =
   /** Picture of a custom sticker, sent once per connection before its first use. */
   | { t: 'art'; id: string; data: string }
   | { t: 'sticker'; s: StickerRef }
+  /** Asks for a picture that belongs to the game on the table. It comes in pieces. */
+  | { t: 'want'; id: string }
   | { t: 'ping' }
   /** The answer to the host's own numbered ping. */
   | { t: 'pong'; n: number }
@@ -127,6 +132,7 @@ export type ToGuest =
   | ({ t: 'game'; game: string; /** Which host in a row this is. Together with `seq` it names one version of the table. */ term?: number; /** Nobody plays at the moment: too many players are on their way back. */ still?: true } & Omit<GameMessage, 'at'>)
   | { t: 'art'; id: string; data: string }
   | { t: 'sticker'; seat: number; s: StickerRef }
+  | ({ t: 'file' } & FilePiece)
   | { t: 'reject'; error: string; /** Number of the refused move. */ n?: number }
   | { t: 'refused'; reason: RefuseReason }
   | { t: 'pong' }
@@ -152,15 +158,20 @@ export const callOf = (s: Pick<Flair, 'style'>): CallId => known(s.style?.call, 
 /** How the word looks that goes with it: a different one each time unless the player chose. */
 export const shoutOf = (s: Pick<Flair, 'style'>): ShoutId => known(s.style?.shout, SHOUTS) ?? 'mix';
 
+/** How the memes of a seat are forged. */
+export const forgeOf = (s: Pick<Flair, 'style'>): ForgeId => known(s.style?.forge, FORGES) ?? 'anvil';
+
 function cleanStyle(raw: unknown): Style | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
-  const { back, skin, call, shout } = raw as Record<string, unknown>;
+  const { back, skin, call, shout, forge } = raw as Record<string, unknown>;
   const style: Style = {};
   const [b, d, c, w] = [known(back, BACKS), known(skin, SKINS), known(call, CALLS), known(shout, SHOUTS)];
   if (b) style.back = b;
   if (d) style.skin = d;
   if (c) style.call = c;
   if (w) style.shout = w;
+  const f = known(forge, FORGES);
+  if (f) style.forge = f;
   return style;
 }
 

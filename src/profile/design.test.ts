@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { BACKS, SKINS, THEMES } from '../scene/palette';
 import { SPREADS } from '../scene/piles';
 import { gateOf, type Wallet } from './cosmetics';
-import { CALLS, changes, cleanDesigns, LAYERS, missing, packOf, PACK_IDS, PACKS, SHOUTS, SLOT_COUNT, STARTERS, TUNES, VFX_STYLES, wearable, WORLDS, type Design } from './design';
+import { CALLS, changes, cleanDesigns, LAYERS, missing, packOf, PACK_IDS, PACKS, FORGES, SHOUTS, SLOT_COUNT, STARTERS, TUNES, VFX_STYLES, wearable, WORLDS, type Design } from './design';
 
 const newcomer: Wallet = { level: 1, owned: [], medals: {}, sandbox: false };
-const lists: Record<string, readonly string[]> = { world: WORLDS, piles: SPREADS, theme: THEMES, skin: SKINS, back: BACKS, vfx: VFX_STYLES, music: TUNES, call: CALLS, shout: SHOUTS };
+const lists: Record<string, readonly string[]> = { world: WORLDS, piles: SPREADS, theme: THEMES, skin: SKINS, back: BACKS, vfx: VFX_STYLES, music: TUNES, call: CALLS, shout: SHOUTS, forge: FORGES };
 
 describe('design slots', () => {
   it('turns the look saved before there were slots into slot 1 and keeps the other three ready to use', () => {

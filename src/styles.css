@@ -4053,3 +4053,23 @@ input[type='range']::-moz-range-thumb {
 [data-calm][data-peek] .veil {
   background-color: transparent;
 }
+
+/* The forge on the player's own table: the page draws the meme, the table is seen through the window. */
+.forge-window {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  display: grid;
+  padding: clamp(10px, 4%, 40px) 12% clamp(56px, 17%, 150px);
+}
+.forge-window > .mf-board {
+  margin: 0;
+}
+/* Another game lies on the table. */
+.forge-window.dark {
+  background: radial-gradient(120% 90% at 50% 100%, #5a2416, #21090e 70%);
+  border-radius: 14px;
+}
+.forge-thumb {
+  background: #2b0f17;
+}

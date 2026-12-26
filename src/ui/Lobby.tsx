@@ -1,7 +1,8 @@
 import { useState } from 'preact/hooks';
+import { openStudio } from '../app/nav';
 import { host, leave, setBots, setRules } from '../app/session';
 import { t } from '../app/settings';
-import { lobby, modal, studio } from '../app/state';
+import { lobby, modal } from '../app/state';
 import { gameOf } from '../games';
 import { ROOM_SEATS, type LobbySeat } from '../net/protocol';
 import { Logo } from './art';
@@ -124,7 +125,7 @@ export const Lobby = () => {
               ))}
               {Array.from({ length: free }, (_, i) => (
                 <li key={`free${i}`} class="seat free">
-                  {hosting ? (
+                  {hosting && game.bots !== false ? (
                     <button type="button" onClick={() => host.value?.addBot('smart')}>
                       <Icon name="plus" size={18} />
                       <span>{tr.lobby.addBot}</span>
@@ -135,7 +136,7 @@ export const Lobby = () => {
                 </li>
               ))}
             </ul>
-            {hosting && free > 0 && (
+            {hosting && game.bots !== false && free > 0 && (
               <Btn tone="ink" icon="robot" cls="fill" onClick={() => Array.from({ length: free }, (_, i) => host.value?.addBot(LEVELS[i % 3]!))}>
                 {tr.lobby.fill}
               </Btn>
@@ -158,7 +159,7 @@ export const Lobby = () => {
         </p>
         <div class="foot-design">
           <SlotBar />
-          <Btn tone="ink" cls="square" icon="brush" label={tr.design.open} onClick={() => (studio.value = 'packs')} />
+          <Btn tone="ink" cls="square" icon="brush" label={tr.design.open} onClick={openStudio} />
         </div>
         {hosting ? (
           <Btn tone="red" cls="start" icon="play" disabled={blocked !== null} onClick={() => host.value?.start()}>

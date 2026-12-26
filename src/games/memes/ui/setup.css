@@ -1,0 +1,681 @@
+/* MemeForge before a match: the settings of a room, and the game's face in the menu. */
+
+.mfr-setup {
+  display: grid;
+  gap: 12px;
+}
+
+/* ------------------------------------------------------------ ready-made settings */
+
+.mfr-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.mfr-presets button {
+  min-width: 0;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 7px 10px;
+  text-align: left;
+  color: var(--text-primary);
+  background: var(--bg-raised);
+  border-radius: 10px;
+  box-shadow: 0 4px 0 var(--edge-raised);
+  transition: transform 0.16s var(--pop), background 0.12s;
+}
+.mfr-presets button:hover:not(:disabled, .on) {
+  transform: translateY(-2px);
+}
+.mfr-presets button:active:not(:disabled) {
+  transform: translateY(3px);
+}
+.mfr-presets button:focus-visible {
+  outline: 3px solid var(--focus-panel);
+  outline-offset: 1px;
+}
+.mfr-presets button.on {
+  color: var(--text-inverse);
+  background: var(--bg-inverse);
+}
+.mfr-presets svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--accent-gold);
+}
+.mfr-presets .on svg {
+  color: inherit;
+}
+.mfr-presets span {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+.mfr-presets b {
+  font: 750 13.5px/1.2 var(--display);
+}
+.mfr-presets small {
+  text-wrap: balance;
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--text-muted);
+}
+.mfr-presets .on small {
+  color: inherit;
+}
+
+/* ------------------------------------------------------------ cards: the picture beside its text, the choices below both */
+
+.rules.mfr-rules {
+  min-height: 0;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-rows: auto;
+  grid-auto-flow: dense;
+}
+.mfr-rules .rule {
+  grid-column: span 4;
+  display: grid;
+  grid-template: auto minmax(min-content, 1fr) auto / 42% minmax(0, 1fr);
+  column-gap: 10px;
+  padding-bottom: 10px;
+}
+.mfr-rules .r-mode {
+  grid-column: span 8;
+  grid-template-columns: 36% minmax(0, 1fr);
+}
+.mfr-rules .r-packs {
+  grid-column: 1 / -1;
+}
+.mfr-rules :is(.r-own, .r-topics) {
+  grid-column: span 8;
+  grid-template: auto auto minmax(min-content, 1fr) / 30% minmax(0, 1fr);
+}
+.mfr-rules .rule > .rule-art {
+  grid-area: 1 / 1 / 3 / 2;
+  min-height: 86px;
+  max-height: 156px;
+}
+.mfr-rules :is(.r-own, .r-topics) > .rule-art {
+  grid-row: 1 / -1;
+}
+.mfr-rules .rule > :is(h3, p) {
+  grid-column: 2;
+  min-height: 0;
+  margin: 2px 4px 2px 0;
+}
+.mfr-rules .rule > .pips {
+  grid-column: 1 / -1;
+  margin: 9px 2px 0;
+}
+.mfr-rules .rule > :is(.mfr-own, .mfr-own-body, .mfr-topics) {
+  grid-column: 2;
+  margin: 6px 3px 0 0;
+}
+/* Next to the tall card of own pictures: the drawing stands on top and takes the room that is left. */
+.mfr-rules .r-moving {
+  display: flex;
+}
+.mfr-rules .r-moving > .rule-art {
+  flex: 1 1 96px;
+  max-height: none;
+}
+.mfr-rules .r-moving > h3 {
+  margin-top: 9px;
+}
+/* Six choices in one line, in either language. */
+.mfr-rules .r-write > .pips button {
+  padding-inline: 2px;
+}
+/* Large cards with things to press inside stay where they are. */
+.mfr-rules :is(.r-packs, .r-own, .r-topics):hover {
+  transform: none;
+}
+/* It means nothing in this mode, and says so. */
+.mfr-rules .rule.idle > .rule-art,
+.mfr-rules .rule.idle > :is(.pips, .mfr-topics) {
+  opacity: 0.5;
+}
+.mfr-rules .rule.idle > .pips button.on {
+  color: inherit;
+  background: color-mix(in srgb, var(--text-primary) 25%, transparent);
+}
+@container board (min-width: 1100px) {
+  .mfr-rules .rule {
+    grid-column: span 3;
+  }
+  .mfr-rules :is(.r-mode, .r-own, .r-topics) {
+    grid-column: span 6;
+  }
+  .mfr-rules .r-packs {
+    grid-column: 1 / -1;
+  }
+  .mfr-rules .r-last {
+    grid-column: span 4;
+  }
+  .mfr-rules .r-reveal {
+    display: flex;
+  }
+  .mfr-rules .r-reveal > .rule-art {
+    flex: 1 1 96px;
+    max-height: none;
+  }
+  .mfr-rules .r-reveal > h3 {
+    margin-top: 9px;
+  }
+}
+@container board (max-width: 799px) {
+  .rules.mfr-rules {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mfr-rules .rule {
+    grid-column: auto;
+  }
+  .mfr-rules :is(.r-mode, .r-packs, .r-own, .r-topics, .r-late) {
+    grid-column: 1 / -1;
+  }
+  .mfr-presets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Phones: the picture on top, two cards side by side. */
+@container board (max-width: 559px) {
+  .mfr-rules .rule {
+    display: flex;
+    padding-bottom: 9px;
+  }
+  .mfr-rules .rule > .rule-art {
+    flex: 1 0 auto;
+    min-height: 92px;
+  }
+  .mfr-rules .r-mode > .rule-art {
+    min-height: 128px;
+  }
+  .mfr-rules :is(.r-own, .r-topics) > .rule-art {
+    min-height: 104px;
+  }
+  .mfr-rules .rule > :is(h3, p) {
+    margin: 7px 4px 0;
+  }
+  .mfr-rules .rule > p {
+    margin-top: 2px;
+  }
+  .mfr-rules .rule > .pips {
+    margin: 8px 1px 0;
+  }
+  /* Even rows: three and two, three and three, two and two. */
+  .mfr-rules .r-mode > .pips button {
+    flex-basis: 30%;
+  }
+  .mfr-rules :is(.r-write, .r-rate) > .pips {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .mfr-rules .r-rate > .pips {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .mfr-rules :is(.r-write, .r-rate) > .pips button {
+    min-width: 0;
+  }
+  .mfr-rules .rule > :is(.mfr-own, .mfr-own-body, .mfr-topics) {
+    margin: 8px 3px 0;
+  }
+  .mfr-presets button {
+    padding-inline: 8px;
+    gap: 8px;
+  }
+  .mfr-presets svg {
+    width: 21px;
+    height: 21px;
+  }
+}
+@container board (max-width: 299px) {
+  .rules.mfr-rules,
+  .mfr-presets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ------------------------------------------------------------ packs */
+
+.mfr-rules .r-packs {
+  display: block;
+  padding: 10px 10px 12px;
+}
+.r-packs > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 0 2px 9px;
+}
+.mfr-rules .r-packs h3 {
+  margin: 0;
+}
+.mfr-rules .r-packs header p {
+  flex: 1 1 200px;
+  min-height: 0;
+  margin: 0;
+}
+.mfr-rules .r-packs .pips {
+  flex: 0 1 auto;
+  margin: 0;
+}
+.mfr-rules .r-packs .pips button {
+  padding-inline: 12px;
+}
+.r-packs > ul {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 9px;
+}
+@container board (max-width: 799px) {
+  .r-packs > ul {
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 8px;
+  }
+}
+.mf-credit {
+  margin: 12px 2px 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+.mf-credit a {
+  color: inherit;
+  font-weight: 700;
+  text-underline-offset: 2px;
+}
+.ws-scroll .mf-credit {
+  margin-top: 22px;
+  color: var(--ground-muted);
+}
+.mfr-pack {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  color: var(--text-primary);
+  background: var(--bg-sunken);
+  border-radius: 9px;
+  box-shadow: 0 3px 0 var(--edge-raised);
+  transition: transform 0.18s var(--pop);
+}
+.mfr-pack:hover:not(:disabled) {
+  transform: translateY(-3px);
+}
+.mfr-pack:active:not(:disabled) {
+  transform: translateY(2px);
+}
+.mfr-pack:focus-visible {
+  outline: 3px solid var(--focus-panel);
+  outline-offset: 1px;
+}
+.mfr-peek {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--groove);
+  border-radius: 9px 9px 0 0;
+}
+/* Pictures of any shape fill the same window. */
+.mfr-peek > .meme {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mfr-pack > span:not(.mfr-peek) {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 5px 8px 7px;
+}
+.mfr-pack b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 700 12px/1.2 var(--display);
+}
+.mfr-pack small {
+  flex: none;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.mfr-pack:not(.on) .meme {
+  filter: grayscale(1);
+  opacity: 0.42;
+}
+.mfr-pack:not(.on) > span:not(.mfr-peek) {
+  color: var(--text-muted);
+}
+.mfr-pack > .icon {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  box-sizing: content-box;
+  padding: 3px;
+  color: #fff;
+  background: var(--green-d);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+/* ------------------------------------------------------------ own pictures and topics */
+
+.mfr-own {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 178px), 1fr));
+  gap: 7px;
+  max-height: 176px;
+  padding: 1px 1px 4px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll) transparent;
+}
+.mfr-own:has(> li > .mfr-peek) {
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+}
+.mfr-own > li > .mfr-peek {
+  border-radius: 9px;
+}
+.mfr-pack.line {
+  flex-direction: row;
+  align-items: center;
+  min-height: 48px;
+}
+.mfr-pack.line .mfr-peek {
+  align-self: stretch;
+  width: 62px;
+  aspect-ratio: auto;
+  min-height: 48px;
+  border-radius: 9px 0 0 9px;
+}
+.mfr-pack.line > span:not(.mfr-peek) {
+  display: grid;
+  gap: 1px;
+  padding: 5px 30px 5px 9px;
+}
+.mfr-pack.line b {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.mfr-pack.line > .icon {
+  top: 50%;
+  right: 7px;
+  translate: 0 -50%;
+}
+.mfr-pack:disabled {
+  opacity: 0.6;
+}
+.rule.locked .mfr-pack:disabled {
+  opacity: 1;
+}
+.mfr-own-body {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.mfr-rules .mfr-own-body p {
+  min-height: 0;
+  margin: 0;
+}
+.mfr-rules .mfr-own-body .mfr-note {
+  display: flex;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.mfr-own-body .icon {
+  flex: none;
+}
+.mfr-rules .mfr-own-body .mfr-full {
+  color: var(--accent-warn);
+  font-weight: 600;
+}
+.mfr-open {
+  justify-self: start;
+  min-height: 42px;
+  font-size: 13px;
+}
+.mfr-topics {
+  display: grid;
+  grid-template-rows: minmax(74px, 1fr) auto;
+  gap: 5px;
+}
+.mfr-topics .own-words {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+.mfr-rules .mfr-topics p {
+  min-height: 0;
+  margin: 0 2px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.mfr-topics output {
+  flex: none;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* ------------------------------------------------------------ the scenes on the cards */
+
+/* A part turns about its own zero point unless it sets another. The markup alone is the finished picture. */
+.mfs-mix .lift {
+  animation: mfs-lift 4.2s calc(var(--i) * 0.35s) infinite;
+}
+@keyframes mfs-lift {
+  0%, 60%, 100% { transform: none; }
+  8% { transform: translateY(-5px) rotate(-3deg); }
+  16% { transform: translateY(1.5px); }
+  22% { transform: none; }
+}
+.mfs-topic .swing {
+  transform-origin: 0 -34px;
+  animation: mfs-swing 3.6s calc(var(--i) * -0.7s) ease-in-out infinite;
+}
+@keyframes mfs-swing {
+  0%, 100% { transform: rotate(-3.5deg); }
+  50% { transform: rotate(3.5deg); }
+}
+.mfs-same .say {
+  animation: mfs-say 5.4s calc(var(--i) * 0.5s) infinite backwards;
+}
+@keyframes mfs-say {
+  0%, 4% { transform: scale(0); animation-timing-function: cubic-bezier(0.3, 1.5, 0.5, 1); }
+  12%, 78% { transform: none; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+  83%, 100% { transform: scale(0); }
+}
+.mfs .write {
+  stroke-dasharray: 100 200;
+}
+.mfs :is(.write, .pencil) {
+  animation: mfs-write 5s infinite linear;
+}
+@keyframes mfs-write {
+  0%, 12% { stroke-dashoffset: 100; }
+  52%, 94% { stroke-dashoffset: 0; }
+  97%, 100% { stroke-dashoffset: 100; }
+}
+.mfs .pencil {
+  animation-name: mfs-pencil;
+}
+@keyframes mfs-pencil {
+  0% { transform: translate(8px, -22px); animation-timing-function: ease-in-out; }
+  12% { transform: translate(-54px, 7px); }
+  20% { transform: translate(-42px, 3px); }
+  28% { transform: translate(-31px, 6px); }
+  36% { transform: translate(-20px, 1px); }
+  44% { transform: translate(-10px, 3px); }
+  52%, 88% { transform: none; animation-timing-function: ease-in-out; }
+  100% { transform: translate(8px, -22px); }
+}
+.mfs-relay .pass {
+  animation: mfs-pass 2.5s infinite ease-in-out;
+}
+@keyframes mfs-pass {
+  0%, 100% { transform: translateX(-3px); }
+  50% { transform: translateX(4px); }
+}
+.mfs-relax .rock {
+  transform-origin: 120px 26px;
+  animation: mfs-rock 5s infinite ease-in-out;
+}
+@keyframes mfs-rock {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(2.5deg); }
+}
+.mfs .throb {
+  animation: mfs-throb 2.4s infinite ease-in-out;
+}
+@keyframes mfs-throb {
+  50% { transform: scale(1.07) rotate(4deg); }
+}
+.mfs-rounds .deal {
+  animation: mfs-deal 6s calc(var(--i) * 0.09s) infinite backwards;
+}
+@keyframes mfs-deal {
+  0% { transform: translate(-60px, 90px) rotate(-40deg); animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1); }
+  9%, 86% { transform: none; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.5); }
+  93%, 100% { transform: translate(60px, 110px) rotate(35deg); }
+}
+.mfs-write .hand {
+  animation: mfs-hand 5s infinite linear;
+}
+@keyframes mfs-hand {
+  to { transform: rotate(360deg); }
+}
+.mfs-rate .chosen {
+  animation: mfs-chosen 1.8s infinite ease-in-out;
+}
+@keyframes mfs-chosen {
+  0%, 60%, 100% { transform: none; }
+  20% { transform: translateY(-5px) scale(1.06); }
+  40% { transform: scale(1.03, 0.95); }
+}
+.mfs-swaps .turn {
+  animation: mfs-turn 3.6s infinite cubic-bezier(0.6, 0, 0.3, 1);
+}
+@keyframes mfs-turn {
+  0%, 20% { transform: none; }
+  70%, 100% { transform: rotate(180deg); }
+}
+.mfs-reveal-each .pop {
+  animation: mfs-pop 5s calc(0.5s + var(--i) * 0.35s) infinite backwards;
+}
+@keyframes mfs-pop {
+  0% { transform: scale(0); animation-timing-function: cubic-bezier(0.3, 1.6, 0.5, 1); }
+  8%, 80% { transform: none; animation-timing-function: ease-in; }
+  86%, 100% { transform: scale(0); }
+}
+.mfs-reveal-each .come {
+  animation: mfs-come 5s infinite;
+}
+@keyframes mfs-come {
+  0%, 4% { transform: translateX(-34px); animation-timing-function: cubic-bezier(0.3, 1.3, 0.5, 1); }
+  14%, 88% { transform: none; animation-timing-function: ease-in; }
+  95%, 100% { transform: translateX(-34px); }
+}
+.mfs-reveal-round .wait {
+  animation: mfs-lift 4.2s calc(var(--i) * 0.35s) infinite;
+}
+.mfs-pace-auto .ride {
+  animation: mfs-ride 3.4s infinite cubic-bezier(0.6, 0, 0.3, 1);
+}
+.mfs-pace-auto .roll {
+  animation: mfs-roll 3.4s infinite cubic-bezier(0.6, 0, 0.3, 1);
+}
+@keyframes mfs-ride {
+  0%, 45% { transform: none; }
+  100% { transform: translateX(-76px); }
+}
+@keyframes mfs-roll {
+  0%, 45% { transform: none; }
+  100% { transform: rotate(-360deg); }
+}
+.mfs-pace-host :is(.press, .tap, .ring) {
+  animation: mfs-press 3.2s infinite ease-in-out;
+}
+.mfs-pace-host .ring {
+  animation-name: mfs-ring;
+}
+@keyframes mfs-press {
+  0%, 46%, 66%, 100% { transform: none; }
+  56% { transform: translateY(5px); }
+}
+@keyframes mfs-ring {
+  0%, 50% { opacity: 0; }
+  58%, 78% { opacity: 1; }
+  92%, 100% { opacity: 0; }
+}
+.mfs-late .enter {
+  animation: mfs-enter 4.6s infinite ease-in-out;
+}
+@keyframes mfs-enter {
+  0%, 100% { transform: rotate(-3deg); }
+  25%, 75% { transform: rotate(3deg); }
+  50% { transform: rotate(-3deg); }
+}
+.mfs-moving .hop > * {
+  animation: mfs-hop 0.9s calc(var(--i) * -0.3s) infinite ease-in-out;
+}
+@keyframes mfs-hop {
+  0%, 100% { transform: translateY(1.5px); }
+  50% { transform: translateY(-3.5px); }
+}
+.mfs-own .out {
+  animation: mfs-out 6s infinite;
+}
+@keyframes mfs-out {
+  0%, 6% { transform: translateY(-58px); animation-timing-function: linear; }
+  34%, 90% { transform: none; animation-timing-function: ease-in; }
+  97%, 100% { transform: translateY(-58px); }
+}
+.mfs-topics .draw {
+  animation: mfs-draw 4s infinite ease-in-out;
+}
+@keyframes mfs-draw {
+  0%, 20%, 80%, 100% { transform: none; }
+  35%, 65% { transform: translateY(-9px); }
+}
+/* The finished pictures are enough. */
+[data-calm] .mfs * {
+  animation: none;
+}
+
+/* ------------------------------------------------------------ the main menu */
+
+/* Hammers and dragons need room: the window reaches up behind the keys in the corner, and left behind the choices. */
+.deck .mfr-show {
+  grid-row: 1 / -1;
+  z-index: -1;
+  margin: 0 0 0 -110px;
+  padding: clamp(60px, 11vh, 110px) 13% clamp(70px, 15vh, 150px) calc(13% + 80px);
+  pointer-events: none;
+}
+.mfr-show .mf-hero > canvas {
+  pointer-events: none;
+}
+@media (max-width: 860px) and (orientation: portrait), (max-width: 620px) {
+  .deck .mfr-show {
+    grid-area: table;
+    margin: 0;
+    padding: 6px 12% 34px;
+  }
+}

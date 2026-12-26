@@ -1,7 +1,7 @@
 import { act } from '../../../app/session';
-import { lobby, pictures } from '../../../app/state';
+import { lobby } from '../../../app/state';
 import { sfx } from '../../../audio/sfx';
-import { Framed } from '../../../ui/frames';
+import { Face } from '../../../ui/Face';
 import { Icon } from '../../../ui/icons';
 import { isAgent, teamOf, type Color, type PlayerView } from '../engine';
 import { keyShown, results, tx } from '../state';
@@ -19,17 +19,6 @@ export function voteFor(v: PlayerView, tile: number): void {
 }
 
 const MOST_FACES = 4;
-
-/** `bare` leaves the frame off: over a word there is only room for the face. */
-export const Face = ({ seat, bare = false }: { seat: number; bare?: boolean }) => {
-  const s = lobby.value?.seats[seat];
-  const frame = bare || !s ? 'none' : s.frame;
-  return s ? (
-    <span class={`face ${frame === 'none' ? '' : 'dressed'}`}>
-      <Framed avatar={s.avatar} picture={pictures.value[s.id]} frame={frame} />
-    </span>
-  ) : null;
-};
 
 const Tile = ({ v, i }: { v: PlayerView; i: number }) => {
   const tr = tx.value;

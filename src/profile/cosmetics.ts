@@ -109,6 +109,7 @@ const DESIGN_GATES: { readonly [L in Layer]: Partial<Record<Design[L], readonly 
   music: { rain: [3, 40], sakura: [5, 50], arcade: [9, 70], ink: [11, 80], tavern: [13, 90], orbital: [18, 110] },
   call: { chime: [3, 30], hype: [5, 40], chip: [9, 60], horn: [13, 80], drop: [18, 100], kid: [2, 20], pal: [4, 35], granny: [6, 50], sport: [8, 55], giant: [10, 65], diva: [12, 75] },
   shout: {},
+  forge: { crane: [2, 30], kiln: [3, 40], seal: [3, 40], press: [4, 60], folds: [5, 70], rollers: [6, 80], weld: [7, 90], conveyor: [8, 100], pour: [8, 100], layers: [9, 110], letterpress: [11, 120], meteor: [11, 120], mint: [12, 130], runes: [13, 140], clockwork: [14, 150], dragon: [16, 170] },
 };
 const DESIGN_GATE_LIST: readonly Gate[] = Object.entries(DESIGN_GATES).flatMap(([layer, gates]) => Object.entries(gates).map(([id, [level, price]]) => ({ key: `${layer}:${id}`, level, price })));
 const byKey = new Map(DESIGN_GATE_LIST.map((g) => [g.key, g]));

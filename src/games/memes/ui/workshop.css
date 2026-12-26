@@ -1,0 +1,1073 @@
+/* MemeForge's workshop: a wall of pictures, the bench, own packs and the album. The page is the ground, tools lie on plates. */
+
+.workshop {
+  --row: 168px;
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  color: var(--ground-text);
+  background: radial-gradient(80% 60% at 50% 112%, #a03a1270, #0000 70%), var(--bg-surface);
+}
+.workshop:focus-visible {
+  outline: none;
+}
+/* The screen it was opened from waits behind it. */
+main:has(~ .workshop) {
+  visibility: hidden;
+}
+.ws-top {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  padding: calc(10px + var(--safe-t)) calc(14px + var(--safe-r)) 0 calc(14px + var(--safe-l));
+  border-bottom: 5px solid var(--bg-panel);
+}
+.ws-top > .btn {
+  flex: none;
+  margin-bottom: 7px;
+}
+.ws-top h2 {
+  align-self: center;
+  margin: 0 10px 5px 4px;
+  font-size: clamp(17px, 1.7vw, 24px);
+}
+.ws-top h2 b {
+  display: none;
+  font-weight: inherit;
+}
+.ws-top .tabs {
+  flex: 1;
+  min-width: 0;
+}
+.ws-top .tabs button.on {
+  box-shadow: inset 0 4px var(--yellow);
+}
+.ws-top .tabs button.on .icon {
+  color: var(--accent-gold);
+}
+.ws-top .tabs button:focus-visible {
+  outline-offset: -4px;
+}
+.ws-page {
+  position: relative;
+  min-height: 0;
+  display: grid;
+}
+.ws-page > * {
+  min-width: 0;
+  min-height: 0;
+}
+.ws-scroll {
+  min-height: 0;
+  padding: 14px calc(16px + var(--safe-r)) calc(24px + var(--safe-b)) calc(16px + var(--safe-l));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ground-scroll) transparent;
+}
+.ws-scroll h3 {
+  margin: 20px 0 9px;
+  font-size: 16px;
+}
+.ws-scroll section:first-of-type h3 {
+  margin-top: 0;
+}
+.ws-none {
+  padding: 12vh 20px;
+  text-align: center;
+  font-size: 17px;
+  color: var(--ground-muted);
+}
+.workshop .btn.small {
+  min-height: 38px;
+  width: 38px;
+}
+.workshop .btn .icon {
+  flex: none;
+}
+
+/* ------------------------------------------------------------ the wall of pictures */
+
+.ws-make {
+  display: grid;
+  grid-template: minmax(0, 1fr) / clamp(196px, 19vw, 270px) minmax(0, 1fr);
+}
+.ws-make > .ws-scroll {
+  padding-left: 16px;
+}
+.ws-rail {
+  --focus: var(--focus-panel);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 10px 0 calc(12px + var(--safe-l));
+  color: var(--text-primary);
+  background: var(--bg-panel);
+  box-shadow: 6px 0 0 var(--edge-panel);
+}
+.ws-rail > .btn,
+.ws-rail > .pips {
+  flex: none;
+}
+.ws-rail .pips button {
+  font-size: 12px;
+  min-height: 38px;
+}
+.ws-seek {
+  position: relative;
+  flex: none;
+}
+.ws-seek input {
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 38px 6px 11px;
+  font: 600 14px/1.2 var(--body);
+  color: var(--text-primary);
+  background: var(--bg-sunken);
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 2px var(--border-strong);
+}
+.ws-seek input::placeholder {
+  color: var(--text-muted);
+}
+.ws-seek button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 38px;
+  display: grid;
+  place-items: center;
+}
+.ws-names {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 2px calc(14px + var(--safe-b));
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll) transparent;
+}
+.ws-names > b {
+  margin: 10px 8px 3px;
+  font: 750 12px/1.2 var(--display);
+  color: var(--text-muted);
+}
+.ws-names button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 38px;
+  padding: 5px 9px;
+  font-weight: 650;
+  text-align: left;
+  border-radius: 8px;
+}
+.ws-names button span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-names button small {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.ws-names button:hover {
+  background: var(--bg-hover);
+}
+.ws-names button:focus-visible {
+  outline-offset: -3px;
+}
+.ws-names button[aria-checked='true'],
+.ws-names button[aria-checked='true'] small {
+  color: var(--ink);
+  background: var(--yellow);
+}
+
+/* Rows of equal height: every picture is as wide as its shape asks for. */
+.ws-wall {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.ws-wall::after {
+  content: '';
+  flex: 1000000 0 0;
+}
+.ws-tile {
+  position: relative;
+  flex: var(--r) 1 calc(var(--r) * var(--row));
+  max-width: calc(var(--r) * var(--row) * 1.5);
+  min-width: 60px;
+  align-self: start;
+  border-radius: 7px;
+  box-shadow: 0 4px 0 var(--ground-edge);
+  transition: transform 0.16s var(--pop), box-shadow 0.16s;
+}
+.ws-tile:hover,
+.ws-tile:focus-visible {
+  transform: translateY(-3px);
+  box-shadow: 0 7px 0 var(--ground-edge), 0 0 0 3px var(--ground-gold);
+}
+.ws-tile:focus-visible {
+  outline: none;
+}
+.ws-tile:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--ground-edge);
+}
+.ws-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  background: var(--ground-raised);
+  border-radius: 7px;
+}
+.ws-called {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 14px 32px 5px 8px;
+  font: 700 12.500px/1.2 var(--body);
+  text-align: left;
+  color: #fff8ea;
+  background: linear-gradient(transparent, #14060ae0 45%);
+  border-radius: 0 0 7px 7px;
+  opacity: 0;
+  transition: opacity 0.14s;
+}
+.ws-tile:is(:hover, :focus-visible) .ws-called {
+  opacity: 1;
+}
+.ws-film {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding-left: 1px;
+  color: #fff8ea;
+  background: #1d080dd9;
+  border-radius: 50%;
+}
+.ws-begun {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  background: var(--yellow);
+  border-radius: 7px;
+}
+.ws-draft {
+  width: fit-content;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 8px 10px 8px 8px;
+  color: var(--text-primary);
+  background: var(--bg-panel);
+  border-radius: 12px;
+  box-shadow: 0 4px 0 var(--edge-panel);
+}
+.ws-draft > button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 10px;
+  text-align: left;
+}
+.ws-draft .ws-thumb {
+  flex: none;
+  width: 92px;
+  max-height: 92px;
+}
+.ws-draft span:last-child {
+  display: grid;
+  gap: 2px;
+}
+.ws-draft small {
+  font-size: 13.500px;
+  color: var(--text-muted);
+}
+.ws-draft b {
+  font: 750 16px/1.2 var(--display);
+}
+
+/* ------------------------------------------------------------ the bench and the fire */
+
+.ws-bench {
+  display: grid;
+  padding: 10px calc(12px + var(--safe-r)) calc(10px + var(--safe-b)) calc(12px + var(--safe-l));
+}
+.ws-bench > * {
+  min-width: 0;
+  min-height: 0;
+}
+.ws-forged,
+.ws-large {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px calc(14px + var(--safe-r)) calc(14px + var(--safe-b)) calc(14px + var(--safe-l));
+}
+.ws-fire {
+  position: relative;
+  min-height: 0;
+}
+.ws-fire > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ws-fire > canvas.out {
+  visibility: hidden;
+}
+.ws-fire > span {
+  position: absolute;
+  display: block;
+}
+:is(.ws-fire > span, .ws-fitted) > .mf-src {
+  right: 0;
+  bottom: -23px;
+  color: var(--ground-muted);
+}
+.ws-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+/* One row with the buttons that save the meme, so they have the same letters. */
+.ws-acts > .btn:not(.square) {
+  padding-inline: 13px;
+  font: 700 15px/1.12 var(--body);
+}
+/* A box in a box, as large as it gets without losing its shape. */
+.ws-fit {
+  container-type: size;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+.ws-fitted {
+  position: relative;
+  display: block;
+  width: min(100cqw, (100cqh - 46px) * var(--r));
+}
+.ws-turn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ws-turn b {
+  min-width: 62px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.ws-album section > p:not(.ws-none) {
+  margin: -4px 0 10px;
+  font-size: 14.5px;
+  color: var(--ground-muted);
+}
+
+/* ------------------------------------------------------------ packs */
+
+.ws-packs {
+  position: relative;
+  display: grid;
+}
+.ws-packs > * {
+  min-width: 0;
+  min-height: 0;
+}
+.ws-packs > .ws-scroll > * {
+  max-width: 1240px;
+  margin-inline: auto;
+}
+.ws-note {
+  max-width: 78ch !important;
+  margin: 2px auto 14px;
+  font-size: 15px;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: pretty;
+  color: var(--ground-muted);
+}
+.ws-note.ws-inrules {
+  width: fit-content;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px 10px;
+  text-align: left;
+  color: var(--text-primary);
+  background: var(--bg-panel);
+  border-radius: 10px;
+}
+.ws-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 14px;
+}
+.ws-card {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: 4px;
+  padding: 9px 9px 13px;
+  text-align: left;
+  color: var(--text-primary);
+  background: var(--bg-panel);
+  border-radius: 14px;
+  box-shadow: 0 5px 0 var(--edge-panel);
+  transition: transform 0.16s var(--pop);
+}
+.ws-card:hover:not(:disabled) {
+  transform: translateY(-3px);
+}
+.ws-card:active:not(:disabled) {
+  transform: translateY(3px);
+}
+.ws-card:focus-visible {
+  outline-offset: 3px;
+}
+.ws-card b {
+  margin: 5px 4px 0;
+  font: 750 16px/1.2 var(--display);
+  overflow-wrap: anywhere;
+}
+.ws-card small {
+  margin: 0 4px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.ws-cover {
+  display: grid;
+  gap: 4px;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  color: var(--text-muted);
+  background: var(--bg-sunken);
+  border-radius: 8px;
+}
+.ws-cover.n2,
+.ws-cover.n3,
+.ws-cover.n4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ws-cover.n3,
+.ws-cover.n4 {
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+.ws-cover.n3 > :first-child {
+  grid-row: 1 / -1;
+}
+/* On a cover pictures fill their place, whatever their shape. */
+.ws-cover > .ws-thumb {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto !important;
+  display: grid;
+  place-items: center;
+  border-radius: 0;
+}
+.ws-cover .meme {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ws-card.fresh .ws-cover {
+  color: var(--accent-gold);
+  border: 3px dashed var(--border-strong);
+}
+.ws-card.fresh:disabled {
+  opacity: 0.6;
+}
+.ws-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 14px !important;
+}
+.ws-head > small {
+  flex: 1;
+  font-size: 15px;
+  color: var(--ground-muted);
+}
+.ws-name {
+  flex: 0 1 380px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 14px;
+  font: 750 18px/1.2 var(--display);
+  color: var(--text-primary);
+  background: var(--bg-panel);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 2px var(--border-strong);
+}
+.ws-drop {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  place-items: center start;
+  gap: 1px 14px;
+  padding: 12px 18px;
+  text-align: left;
+  border-radius: 14px;
+}
+.ws-drop > .icon {
+  grid-row: 1 / 3;
+  color: var(--accent-gold);
+}
+.ws-drop.large {
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 7vh 20px;
+  text-align: center;
+}
+.ws-drop.large > .icon {
+  grid-row: auto;
+}
+.ws-drop small {
+  max-width: 62ch;
+}
+.ws-news {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  margin: 14px auto !important;
+  padding: 11px 56px 12px 15px;
+  font-size: 15px;
+  color: var(--text-primary);
+  background: var(--bg-panel);
+  border-radius: 10px;
+}
+.ws-news p {
+  overflow-wrap: anywhere;
+}
+.ws-news .bad {
+  font-weight: 600;
+}
+.ws-good {
+  font-weight: 700;
+  color: var(--accent-good);
+}
+.ws-news > .btn {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+}
+.ws-busy {
+  display: grid;
+  gap: 7px;
+  margin-right: -41px;
+}
+.ws-busy i {
+  height: 8px;
+  overflow: hidden;
+  background: var(--groove);
+  border-radius: 4px;
+}
+.ws-busy i::before {
+  content: '';
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #e4521b, #ffb347);
+  transform: scaleX(var(--k));
+  transform-origin: 0 50%;
+  transition: transform 0.2s;
+}
+.ws-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 14px;
+  margin-block: 16px 20px !important;
+}
+.ws-items li {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 8px;
+  padding: 8px;
+  background: var(--bg-panel);
+  border-radius: 12px;
+  box-shadow: 0 4px 0 var(--edge-panel);
+  --bg-tool: var(--bg-key);
+  --edge-tool: var(--edge-key);
+}
+.ws-item {
+  --focus: var(--focus-panel);
+  display: grid;
+  place-items: center;
+  align-content: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--bg-sunken);
+  border-radius: 7px;
+  container-type: size;
+}
+/* The whole picture is shown, wide or tall. */
+.ws-item .ws-thumb {
+  width: min(100cqw, 100cqh * var(--r));
+  border-radius: 4px;
+}
+.ws-items li > span {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.ws-items li > span > .btn {
+  width: 100%;
+  min-height: 42px;
+}
+.ws-here {
+  position: absolute;
+  inset: 8px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  font: 800 clamp(18px, 2.4vw, 32px)/1.2 var(--display);
+  text-align: center;
+  color: var(--ground-gold);
+  background: #1d080dd9;
+  border: 4px dashed var(--ground-gold);
+  border-radius: 18px;
+  pointer-events: none;
+}
+.ws-ask p {
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------ places for words */
+
+.ws-places {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(300px, 30vw, 400px);
+}
+.ws-places > .ws-fit {
+  margin: 30px 26px calc(30px + var(--safe-b)) calc(26px + var(--safe-l));
+}
+.ws-paper {
+  touch-action: none;
+}
+.ws-place {
+  position: absolute;
+  translate: -50% -50%;
+  cursor: move;
+  touch-action: none;
+  border-radius: 4px;
+  outline: 2px dashed #ffffffd9;
+  outline-offset: -1px;
+  box-shadow: 0 0 0 1px #140508a6, inset 0 0 0 1px #140508a6;
+}
+.ws-place.on {
+  outline: 3px solid #ffd84a;
+  background: #ffd84a1f;
+}
+.ws-place:focus-visible {
+  outline: 4px solid #ffe15a;
+}
+.ws-no {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  font: 800 12px/1 var(--display);
+  color: #fff8ea;
+  background: #1d080dd9;
+  border-radius: 4px 0 7px;
+}
+.ws-place.on .ws-no {
+  color: var(--ink);
+  background: #ffd84a;
+}
+/* The dot is small, what a finger can take hold of is not. */
+.ws-grip {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+.ws-grip::before {
+  content: '';
+  width: 18px;
+  height: 18px;
+  background: #ffd84a;
+  border: 3px solid #21090e;
+  box-shadow: 0 0 0 2px #fff8ea;
+}
+.ws-grip.turn {
+  left: calc(50% - 22px);
+  top: -44px;
+  cursor: grab;
+}
+.ws-grip.turn::before {
+  border-radius: 50%;
+}
+.ws-grip.size {
+  right: -22px;
+  bottom: -22px;
+  cursor: nwse-resize;
+}
+.ws-grip.size::before {
+  border-radius: 4px;
+}
+.ws-panel {
+  --focus: var(--focus-panel);
+  --bg-tool: var(--bg-key);
+  --edge-tool: var(--edge-key);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px calc(16px + var(--safe-r)) calc(18px + var(--safe-b)) 16px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  color: var(--text-primary);
+  background: var(--bg-panel);
+  box-shadow: -6px 0 0 var(--edge-panel);
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll) transparent;
+}
+.ws-panel > * {
+  flex: none;
+}
+.ws-panel > p {
+  font-size: 14.5px;
+  color: var(--text-muted);
+}
+.ws-panel h3 {
+  margin-top: 5px;
+  font-size: 14.5px;
+}
+.ws-plans {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+.ws-plans button {
+  padding: 3px;
+  background: var(--bg-sunken);
+  border-radius: 6px;
+}
+.ws-plans svg {
+  display: block;
+  width: 100%;
+  fill: var(--text-primary);
+}
+.ws-plans .paper {
+  fill: var(--groove);
+  opacity: 0.55;
+}
+.ws-plans button:hover {
+  background: var(--bg-hover);
+}
+.ws-plans button.on {
+  background: var(--yellow);
+}
+.ws-which {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.ws-which .pips button {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  font-size: 15px;
+}
+.ws-slide {
+  display: grid;
+  grid-template-columns: minmax(0, 0.5fr) minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 10px;
+  font-size: 14.5px;
+}
+.ws-slide b {
+  font-weight: 650;
+}
+.ws-slide output {
+  order: 3;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ws-slide input {
+  width: 100%;
+}
+.ws-slide input.from-middle {
+  background: linear-gradient(90deg, transparent calc(min(var(--v), 0.5) * 100%), var(--red) 0 calc(max(var(--v), 0.5) * 100%), transparent 0) 0 50% / 100% 12px no-repeat, linear-gradient(var(--groove), var(--groove)) 0 50% / 100% 12px no-repeat;
+}
+/* The same keys as in the editor. */
+.ws-keys {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: 38px;
+  gap: 7px 6px;
+}
+/* A canvas brings a height of its own. Here the row decides, or the keys would lie on each other. */
+.ws-keys .ed-key {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.ws-keys.looks {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 52px;
+}
+.ws-keys.looks .ed-key {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.ws-keys.looks small {
+  width: 100%;
+  padding: 2px 1px 4px;
+  text-align: center;
+  color: #fff8ea;
+  background: #1d0c12c7;
+}
+.ws-keys.aligns {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 6px 0 4px;
+}
+.ws-caps {
+  font: 850 16px/1 var(--display);
+}
+.ws-inks {
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  grid-auto-rows: 34px;
+  gap: 5px;
+}
+@media (hover: none) {
+  .ws-hint {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------ screens of other shapes */
+
+@media (max-width: 1000px) {
+  .workshop {
+    --row: 132px;
+  }
+  .ws-top .tabs button {
+    padding: 0 12px;
+    font-size: 13px;
+  }
+}
+@media (min-width: 1600px) {
+  .workshop {
+    --row: 214px;
+  }
+  .ws-cards,
+  .ws-items {
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  }
+  .ws-packs > .ws-scroll > * {
+    max-width: 1640px;
+  }
+}
+
+/* A phone held upright. */
+@media (max-width: 760px) and (orientation: portrait) {
+  .workshop {
+    --row: 116px;
+  }
+  .ws-top {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding-inline: calc(8px + var(--safe-l)) calc(8px + var(--safe-r));
+  }
+  .ws-top h2 {
+    flex: 1;
+    margin: 0 0 6px 6px;
+    font-size: 18px;
+  }
+  .ws-top .ws-close {
+    order: 2;
+  }
+  .ws-top .tabs {
+    order: 3;
+    flex: 1 0 100%;
+  }
+  .ws-top .tabs button {
+    flex: 1 1 auto;
+    gap: 6px;
+    min-width: 0;
+    padding: 0 6px;
+    font-size: clamp(10.500px, 3.1vw, 13px);
+  }
+  /* Deeper inside, the picture needs the room more than the way to other pages. */
+  .workshop.deep .tabs,
+  .workshop.deep .ws-top h2 span {
+    display: none;
+  }
+  .workshop.deep .ws-top h2 b {
+    display: inline;
+  }
+  .ws-make {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .ws-rail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 9px 9px 8px;
+    box-shadow: 0 5px 0 var(--edge-panel);
+  }
+  .ws-rail .pips button {
+    min-height: 44px;
+    font-size: clamp(10px, 2.9vw, 12px);
+  }
+  .ws-seek {
+    grid-column: 1 / -1;
+    order: 2;
+  }
+  .ws-seek input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .ws-dice {
+    order: 1;
+    width: 48px;
+    padding-inline: 0;
+  }
+  .ws-dice span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .ws-names {
+    grid-column: 1 / -1;
+    order: 3;
+    flex-direction: row;
+    gap: 5px;
+    margin-inline: -9px;
+    padding: 1px 9px 3px;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+  .ws-names > b {
+    display: none;
+  }
+  .ws-names button {
+    gap: 6px;
+    min-height: 42px;
+    padding: 4px 11px;
+    background: var(--bg-sunken);
+  }
+  .ws-make > .ws-scroll,
+  .ws-scroll {
+    padding-inline: 9px;
+  }
+  .ws-wall {
+    gap: 7px;
+  }
+  .ws-cards,
+  .ws-items {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .ws-items li > span {
+    gap: 4px;
+  }
+  .ws-head {
+    gap: 8px;
+  }
+  .ws-name {
+    flex: 1 1 100%;
+  }
+  .ws-head .btn {
+    font-size: 12.500px;
+  }
+  .ws-places {
+    grid-template: minmax(0, 42%) minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .ws-places > .ws-fit {
+    margin: 26px 18px;
+  }
+  .ws-panel {
+    padding-inline: 12px;
+    box-shadow: 0 -5px 0 var(--edge-panel);
+  }
+  .ws-bench {
+    padding: 8px 8px calc(8px + var(--safe-b));
+  }
+}
+
+/* A phone on its side: everything is low, so the frame around the pictures is, too. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .workshop {
+    --row: 112px;
+  }
+  .ws-top {
+    padding-top: calc(5px + var(--safe-t));
+    gap: 8px;
+  }
+  .ws-top > .btn {
+    min-height: 42px;
+    margin-bottom: 4px;
+  }
+  .ws-top h2 {
+    font-size: 16px;
+  }
+  .ws-top .tabs button {
+    min-height: 42px;
+  }
+  .ws-rail {
+    gap: 7px;
+    padding-top: 7px;
+  }
+  .ws-rail > .btn {
+    min-height: 42px;
+    font-size: 12px;
+  }
+  .ws-rail .pips button {
+    font-size: 10px;
+    min-height: 34px;
+  }
+  .ws-scroll {
+    padding-top: 10px;
+  }
+  .ws-forged,
+  .ws-large {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto;
+  }
+  /* Safe: when there are too many buttons, the first one is still within reach. */
+  .ws-acts {
+    align-content: safe center;
+    width: min(336px, 42vw);
+    overflow: hidden auto;
+  }
+  .ws-places > .ws-fit {
+    margin: 28px 22px calc(18px + var(--safe-b)) calc(16px + var(--safe-l));
+  }
+  .ws-drop.large {
+    padding-block: 16px;
+  }
+}

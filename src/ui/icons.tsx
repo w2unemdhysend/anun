@@ -196,6 +196,7 @@ export const P: Record<string, JSX.Element> = {
     </>
   ),
   spark: <path fill="currentColor" d="M13.500 2L5 13.500h5.500L9 22l9.500-12.500H13z" />,
+  anvil: <path fill="currentColor" d="M2 6.500h5V5h15v3.200c-3.600.3-5.800 1.900-6.300 4.300-.3 1.600.6 2.900 2.300 3.500V19H6.500v-3c1.900-.6 2.900-1.900 2.700-3.500C5.400 12.300 2.700 10.200 2 6.500z" />,
   piles: (
     <>
       <rect x="2" y="3" width="20" height="18" rx="5" />

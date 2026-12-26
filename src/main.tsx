@@ -9,8 +9,14 @@ import './editor.css';
 import './performance.css';
 import './console.css';
 import './games/spygrid/spygrid.css';
+import './games/memes/ui/memes.css';
+import './games/memes/ui/editor.css';
+import './games/memes/ui/show.css';
+import './games/memes/ui/setup.css';
+import './games/memes/ui/workshop.css';
+import './games/memes/ui/save.css';
 import { effect, signal } from '@preact/signals';
-import { render } from 'preact';
+import { render, type FunctionComponent } from 'preact';
 import { Awake, tabTitle } from './app/attention';
 import { Backstop } from './app/backstop';
 import { keepGame } from './app/keep';
@@ -25,14 +31,16 @@ import { mixer } from './audio/mixer';
 import { music } from './audio/music';
 import { rainfall } from './audio/rain';
 import { sfx } from './audio/sfx';
-import { gameOf } from './games';
+import { gameOf, GAMES } from './games';
 import { Demo } from './games/anun/demo';
+import * as memes from './games/memes/state';
 import { Arena } from './scene/arena';
 import { BOARD } from './scene/boards';
 import { loadCustomStickers } from './stickers/pack';
 import { mountFx } from './ui/fx';
 import { Hub } from './ui/Hub';
 import { mountInput, pressEsc } from './ui/input';
+import { loadLater } from './ui/later';
 import { Lobby } from './ui/Lobby';
 import { Menu, Online } from './ui/Menu';
 import { Modals } from './ui/Modals';
@@ -45,9 +53,12 @@ import { Table } from './ui/Table';
 import { mountTube } from './ui/tube';
 
 const { boot, table } = session;
-const { layout, modal, screen, studio, trayOpen, trial } = state;
+const { layout, modal, screen, studio, trayOpen, trial, workshop } = state;
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
+
+/** Screens of single games that may lie over the menu or the lobby. */
+const OVERLAYS = Object.values(GAMES).flatMap((g) => (g.Overlay ? [g.Overlay as FunctionComponent] : []));
 
 const App = () => (
   <>
@@ -58,6 +69,9 @@ const App = () => (
     {screen.value === 'game' && <Table />}
     {['hub', 'menu', 'online'].includes(screen.value) && !studio.value && <Snow />}
     {studio.value && <Studio />}
+    {OVERLAYS.map((Overlay, i) => (
+      <Overlay key={i} />
+    ))}
     <Modals />
     <NewsPlate />
     {screen.value !== 'game' && <FpsMeter />}
@@ -124,7 +138,8 @@ function start(): void {
     root.toggleAttribute('data-recolour', false);
   });
   // A game without cards keeps the table clear, except while the studio shows what the cards look like.
-  effect(() => live.demo!.hide(gameOf(settings.value.game).ownScreen === true && !studio.value && !state.styling.value));
+  effect(() => live.demo!.hide(state.pictured.value > 0 || (gameOf(settings.value.game).ownScreen === true && !studio.value && !state.styling.value)));
+  effect(() => void (state.firstTab.value = gameOf(state.lobby.value?.game ?? settings.value.game).studioTab ?? 'packs'));
   // The shelf of cartridges is quiet: a tune belongs to the game that has been put in.
   effect(() => music.play(screen.value === 'hub' ? null : (trial.value?.music ?? profile.outfit.value.music)));
   // Where it rains it is heard, too.
@@ -182,7 +197,7 @@ function start(): void {
   if (FRAME) void import('./kit/scenes').then((kit) => kit.open(arena));
   else {
     arena.start();
-    const deeper = (): boolean => screen.value !== 'hub' || !!modal.value || !!studio.value || !!state.connecting.value || !!state.problem.value;
+    const deeper = (): boolean => screen.value !== 'hub' || !!modal.value || !!studio.value || !!workshop.value || !!state.connecting.value || !!state.problem.value;
     const backstop = new Backstop({ push: () => history.pushState({ guard: true }, '', session.here.url), pop: () => history.back() }, deeper, pressEsc, history.state?.guard === true);
     window.addEventListener('popstate', () => {
       history.replaceState(history.state, '', session.here.url);
@@ -193,9 +208,11 @@ function start(): void {
     void profile.startProfile();
     void boot();
     void keepGame();
+    // What is not needed in the first seconds must not hold them up.
+    setTimeout(() => void loadLater(), 3000);
   }
   // Console handle for development. Vite drops this from the production bundle.
-  if (import.meta.env.DEV) Object.assign(window, { anun: { live, session, state, settings, profile, perf } });
+  if (import.meta.env.DEV) Object.assign(window, { anun: { live, session, state, settings, profile, perf, memes } });
 }
 
 // Browsers only allow sound after a gesture.

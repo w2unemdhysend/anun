@@ -10,6 +10,7 @@ import { BACKS, SKINS } from '../scene/palette';
 import { CUSTOM_LIMIT, StickerCache, stickerId } from '../stickers/custom';
 import { Cooldown, LATE } from '../stickers/cooldown';
 import type { HostPort, Link } from './adapter';
+import { cut, GAP, type FilePiece } from './files';
 import { cleanProfile, PROTOCOL, ROOM_SEATS, wireBack, type LobbySeat, type LobbyState, type Profile, type RefuseReason, type ToGuest, type ToHost } from './protocol';
 
 interface Seat extends LobbySeat {
@@ -38,10 +39,13 @@ interface Line {
   has: Set<string>;
   /** How soon their next sticker may go round. */
   pace: Cooldown;
+  /** Pieces of pictures that are still to be sent, and the names of those already asked for. */
+  post: FilePiece[];
+  asked: Set<string>;
   /** Said goodbye, was removed or was replaced: nothing it says counts any more. */
   over: boolean;
 }
-const newLine = (send: Line['send'], close: Line['close']): Line => ({ send, close, own: new StickerCache(CUSTOM_LIMIT), has: new Set(), pace: new Cooldown(LATE), over: false });
+const newLine = (send: Line['send'], close: Line['close']): Line => ({ send, close, own: new StickerCache(CUSTOM_LIMIT), has: new Set(), pace: new Cooldown(LATE), post: [], asked: new Set(), over: false });
 
 type Hello = Pick<Extract<ToHost, { t: 'hello' }>, 'token' | 'player' | 'heir' | 'profile'>;
 
@@ -122,6 +126,8 @@ export class HostGame {
   private readonly kept = new Map<string, string>();
   /** The language the host reads the game in right now. */
   lang: () => string = () => 'en';
+  /** Finds a picture that belongs to the game on the table, in this browser. */
+  files: (id: string) => Promise<string | null> = async () => null;
   private driver: Driver | null = null;
   /** Who is here right now, by seat. */
   private readonly lines = new Map<string, Line>();
@@ -239,9 +245,19 @@ export class HostGame {
     if (answer.kind === 'returned' && answer.replaced) this.hangUp(answer.replaced, 'elsewhere');
 
     let seat = this.seats.find((s) => s.id === own);
+    let grown = false;
     if (!seat && this.state) {
       seat = this.freeSeat(p.name);
-      if (!seat && !(this.core.seating && this.seats.length < ROOM_SEATS)) return refuse('playing');
+      if (!seat && !(this.core.seating && this.seats.length < ROOM_SEATS)) {
+        const wider = this.core.grow && this.seats.length < Math.min(ROOM_SEATS, this.core.maxPlayers) ? this.core.grow(this.state) : null;
+        // Everybody has gone from a seat for good: a newcomer may have it after all.
+        if (!wider) seat = this.core.grow && this.seats.find((s) => this.isLongGone(s));
+        if (!wider && !seat) return refuse('playing');
+        if (wider) {
+          this.state = wider;
+          grown = true;
+        }
+      }
       if (seat) seat.bot = null;
     }
     if (!seat) {
@@ -270,8 +286,11 @@ export class HostGame {
     }
     this.syncLobby();
     if (this.state) {
-      this.sendGame(seat.id, [], true);
+      if (grown) this.moved = { term: this.term, version: ++this.seq };
       this.driver?.update();
+      this.sendGame(seat.id, [], true);
+      // The others see one player more.
+      if (grown) for (const id of this.lines.keys()) if (id !== seat.id) this.sendGame(id, [], false);
     }
     this.watch?.arrived(seat.id, seat.able);
     return seat.id;
@@ -284,6 +303,7 @@ export class HostGame {
     // Whoever has just dropped out is on the way back. A name proves nothing, except for tabs too old to do better.
     const given = (s: Seat): boolean => this.isLongGone(s);
     const own = (s: Seat): boolean => s.name === name && (!s.player || given(s));
+    if (this.core.grow) return idle.find((s) => s.name === name && !s.player);
     if (!seating) return idle.find(own) ?? this.seats.find((s) => s.bot !== null) ?? idle.find(given);
     // With teams and secrets a newcomer only watches. A seat that knows something waits for its owner.
     const open = idle.filter((s) => !seating.secret(this.state, this.seats.indexOf(s)));
@@ -377,7 +397,7 @@ export class HostGame {
     if (this.state) {
       // Mid-game the seat has to stay: hand it to a bot.
       this.owners.forget(id);
-      const plays = this.plays(seat);
+      const plays = this.plays(seat) && this.core.bots !== false;
       seat.bot = plays ? 'smart' : null;
       seat.medal = null;
       seat.token = '';
@@ -394,7 +414,7 @@ export class HostGame {
 
   /** `role` puts it straight on a team, in games that have them. */
   addBot(level: BotLevel, role: string | null = null): void {
-    if (this.state || this.seats.length >= ROOM_SEATS) return;
+    if (this.state || this.core.bots === false || this.seats.length >= ROOM_SEATS) return;
     const names = new Set(this.seats.map((s) => s.name));
     const free = BOT_NAMES.filter((n) => !names.has(n));
     const name = free[Math.floor(Math.random() * free.length)] ?? `Bot ${this.seats.length}`;
@@ -504,6 +524,7 @@ export class HostGame {
     if (this.state || id === this.game || !this.playable(id)) return;
     this.game = id;
     for (const s of this.seats) if (s.vote === id) s.vote = null;
+    if (this.core.bots === false) this.clear((s) => s.bot !== null);
     this.checkRoles();
     this.fillIdle();
     this.syncLobby();
@@ -658,6 +679,9 @@ export class HostGame {
       case 'art':
         this.lines.get(id)?.own.add(m.id, m.data);
         break;
+      case 'want':
+        if (typeof m.id === 'string') void this.fetch(id, m.id);
+        break;
       case 'vote': {
         const wish = m.game;
         const known = typeof wish === 'string' && wish !== this.game && (this.playable(wish) || this.shelf.planned.some((g) => g.id === wish));
@@ -734,6 +758,29 @@ export class HostGame {
       }
       line.send({ t: 'sticker', seat, s: s as number | string });
     }
+  }
+
+  /** Somebody needs a picture of this game. It goes out piece by piece, so that moves are not held up by it. */
+  private async fetch(to: string, name: string): Promise<void> {
+    const line = this.lines.get(to);
+    if (!line || line.asked.has(name) || !this.core.files?.(this.rules[this.game]).includes(name)) return;
+    line.asked.add(name);
+    const data = await this.files(name).catch(() => null);
+    // Asked for again after a while, it goes out again: the first time may have been lost.
+    setTimeout(() => line.asked.delete(name), 6000);
+    const idle = !line.post.length;
+    line.post.push(...(data ? cut(name, data) : [{ id: name, i: 0, n: 0, data: '' }]));
+    if (idle) this.mail(line);
+  }
+
+  private mail(line: Line): void {
+    const [next] = line.post;
+    if (!next || line.over || this.dead) return void (line.post = []);
+    line.send({ t: 'file', ...next });
+    setTimeout(() => {
+      line.post.shift();
+      this.mail(line);
+    }, GAP);
   }
 
   private broadcast(m: ToGuest, except?: string): void {

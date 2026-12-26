@@ -4,7 +4,7 @@ import { LOOKS } from '../scene/shouts';
 import { VOICE_IDS } from '../audio/voice';
 import { gateOf, isOpen, type Gate, type Wallet } from './cosmetics';
 
-/** MyDesign: nine layers a player mixes, four saved mixes, and a ready-made one for every arena. Pure data, nothing here draws or sounds. */
+/** MyDesign: ten layers a player mixes, four saved mixes, and a ready-made one for every arena. Pure data, nothing here draws or sounds. */
 
 export const VFX_STYLES = ['shockwave', 'spotlight', 'fireworks', 'sparks', 'ribbons', 'vortex', 'blaze', 'splash', 'frost', 'ink', 'pixels', 'storm', 'nova'] as const;
 export type VfxId = (typeof VFX_STYLES)[number];
@@ -15,6 +15,10 @@ export type CallId = (typeof CALLS)[number];
 /** How the word itself appears. The first one is a different look each time. */
 export const SHOUTS = ['mix', ...LOOKS] as const;
 export type ShoutId = (typeof SHOUTS)[number];
+
+/** How a finished meme is forged. src/games/memes/forge draws them. */
+export const FORGES = ['anvil', 'press', 'pour', 'quench', 'rollers', 'kiln', 'crane', 'laser', 'weld', 'mint', 'conveyor', 'letterpress', 'layers', 'clockwork', 'runes', 'cat', 'folds', 'meteor', 'dragon', 'seal'] as const;
+export type ForgeId = (typeof FORGES)[number];
 
 /** What is around the table: the plain dark there always was, or a place in pixels with people in it. */
 export const WORLDS = ['plain', 'pixel'] as const;
@@ -30,6 +34,7 @@ export interface Design {
   music: TuneId;
   call: CallId;
   shout: ShoutId;
+  forge: ForgeId;
 }
 export type Layer = keyof Design;
 
@@ -44,28 +49,29 @@ export const CHOICES: { readonly [L in Layer]: readonly Design[L][] } = {
   music: TUNES,
   call: CALLS,
   shout: SHOUTS,
+  forge: FORGES,
 };
 export const LAYERS = Object.keys(CHOICES) as readonly Layer[];
 
 /** A pack dresses the table. Whether there is a world around it, where the cards lie and how the shout looks stays the player's own choice. */
 type Pack = Omit<Design, 'world' | 'piles' | 'shout'>;
 export const PACKS = {
-  solar: { theme: 'arena', skin: 'prism', back: 'ember', vfx: 'shockwave', music: 'solar', call: 'fanfare' },
-  sakura: { theme: 'sakura', skin: 'manga', back: 'manga', vfx: 'fireworks', music: 'sakura', call: 'hype' },
-  arcade: { theme: 'arcade', skin: 'pixel', back: 'pixel', vfx: 'vortex', music: 'arcade', call: 'chip' },
-  tavern: { theme: 'tavern', skin: 'tarot', back: 'tarot', vfx: 'sparks', music: 'tavern', call: 'horn' },
-  orbital: { theme: 'orbital', skin: 'hud', back: 'hud', vfx: 'spotlight', music: 'orbital', call: 'drop' },
-  rain: { theme: 'rain', skin: 'bloc', back: 'tide', vfx: 'ribbons', music: 'rain', call: 'chime' },
-  neon: { theme: 'neon', skin: 'glow', back: 'glow', vfx: 'storm', music: 'arcade', call: 'ring' },
-  club: { theme: 'club', skin: 'noir', back: 'velvet', vfx: 'spotlight', music: 'rain', call: 'diva' },
-  frost: { theme: 'frost', skin: 'ice', back: 'ice', vfx: 'frost', music: 'orbital', call: 'kid' },
-  reef: { theme: 'reef', skin: 'prism', back: 'tide', vfx: 'splash', music: 'rain', call: 'sport' },
-  foundry: { theme: 'foundry', skin: 'bolt', back: 'bolt', vfx: 'blaze', music: 'solar', call: 'giant' },
-  glade: { theme: 'glade', skin: 'bloc', back: 'petals', vfx: 'ribbons', music: 'sakura', call: 'kid' },
-  camp: { theme: 'camp', skin: 'tarot', back: 'hearth', vfx: 'blaze', music: 'tavern', call: 'crowd' },
-  raft: { theme: 'raft', skin: 'pop', back: 'tide', vfx: 'splash', music: 'rain', call: 'chime' },
-  carpet: { theme: 'carpet', skin: 'prism', back: 'cosmos', vfx: 'nova', music: 'orbital', call: 'diva' },
-  ink: { theme: 'ink', skin: 'ink', back: 'ink', vfx: 'ink', music: 'ink', call: 'chime' },
+  solar: { theme: 'arena', skin: 'prism', back: 'ember', vfx: 'shockwave', music: 'solar', call: 'fanfare', forge: 'anvil' },
+  sakura: { theme: 'sakura', skin: 'manga', back: 'manga', vfx: 'fireworks', music: 'sakura', call: 'hype', forge: 'folds' },
+  arcade: { theme: 'arcade', skin: 'pixel', back: 'pixel', vfx: 'vortex', music: 'arcade', call: 'chip', forge: 'layers' },
+  tavern: { theme: 'tavern', skin: 'tarot', back: 'tarot', vfx: 'sparks', music: 'tavern', call: 'horn', forge: 'runes' },
+  orbital: { theme: 'orbital', skin: 'hud', back: 'hud', vfx: 'spotlight', music: 'orbital', call: 'drop', forge: 'laser' },
+  rain: { theme: 'rain', skin: 'bloc', back: 'tide', vfx: 'ribbons', music: 'rain', call: 'chime', forge: 'seal' },
+  neon: { theme: 'neon', skin: 'glow', back: 'glow', vfx: 'storm', music: 'arcade', call: 'ring', forge: 'weld' },
+  club: { theme: 'club', skin: 'noir', back: 'velvet', vfx: 'spotlight', music: 'rain', call: 'diva', forge: 'mint' },
+  frost: { theme: 'frost', skin: 'ice', back: 'ice', vfx: 'frost', music: 'orbital', call: 'kid', forge: 'quench' },
+  reef: { theme: 'reef', skin: 'prism', back: 'tide', vfx: 'splash', music: 'rain', call: 'sport', forge: 'pour' },
+  foundry: { theme: 'foundry', skin: 'bolt', back: 'bolt', vfx: 'blaze', music: 'solar', call: 'giant', forge: 'press' },
+  glade: { theme: 'glade', skin: 'bloc', back: 'petals', vfx: 'ribbons', music: 'sakura', call: 'kid', forge: 'cat' },
+  camp: { theme: 'camp', skin: 'tarot', back: 'hearth', vfx: 'blaze', music: 'tavern', call: 'crowd', forge: 'dragon' },
+  raft: { theme: 'raft', skin: 'pop', back: 'tide', vfx: 'splash', music: 'rain', call: 'chime', forge: 'crane' },
+  carpet: { theme: 'carpet', skin: 'prism', back: 'cosmos', vfx: 'nova', music: 'orbital', call: 'diva', forge: 'meteor' },
+  ink: { theme: 'ink', skin: 'ink', back: 'ink', vfx: 'ink', music: 'ink', call: 'chime', forge: 'letterpress' },
 } as const satisfies Record<string, Pack>;
 export type PackId = keyof typeof PACKS;
 export const PACK_IDS = Object.keys(PACKS) as readonly PackId[];

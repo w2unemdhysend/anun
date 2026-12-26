@@ -2,7 +2,7 @@
 
 A party room for 2 to 12 friends that runs entirely in the browser. No server, no accounts: one player opens a room, sends the link, and everyone plays peer to peer. The room stays together while the host changes the game in it.
 
-Two games are playable today: **ANUN**, a 3D card game, and **SpyGrid**, a word game for teams of spies. Two more cartridges, VoxRush and MemeForge, stand on the shelf marked "Coming soon". Guests can vote for them, but they have no rules yet and cannot be started.
+Three games are playable today: **ANUN**, a 3D card game, **SpyGrid**, a word game for teams of spies, and **MemeForge**, where everybody writes on pictures and rates what the others wrote. One more cartridge, VoxRush, stands on the shelf marked "Coming soon". Guests can vote for it, but it has no rules yet and cannot be started.
 
 The interface starts in English, with an instant `EN / UA` switch.
 
@@ -31,19 +31,19 @@ The workflow in `.github/workflows/deploy.yml` tests, builds and publishes. All 
 
 The site opens on the shelf of cartridges. Putting one in switches an old television off and on again, and the game's own main menu appears. An invite link skips all of this and leads straight into the room. Only somebody without a name is asked for one first.
 
-ANUN's menu has six ways to go: **Play with bots** (1 to 11 rivals, three levels), **Play with friends**, **MyDesign**, **Profile and medals**, **How to play** and **Settings**, and **Eject cartridge** back to the shelf. SpyGrid's menu has the same ways to go. Arrow keys choose, `Enter` opens, `Esc` goes back.
+ANUN's menu has six ways to go: **Play with bots** (1 to 11 rivals, three levels), **Play with friends**, **MyDesign**, **Profile and medals**, **How to play** and **Settings**, and **Eject cartridge** back to the shelf. SpyGrid's menu has the same ways to go. In MemeForge the first one opens the workshop: memes without a match, packs of your own and the album. Arrow keys choose, `Enter` opens, `Esc` goes back.
 
 ## How a game with friends works
 
 - **Create a room** gives you a 6-character code and an invite link, `join#CODE`. The older form, `?room=CODE`, works too. For friends next to you, the button beside it shows the link as a QR code (`src/app/qr.ts`, no library).
 - The host picks a cartridge on the shelf in the lobby. Everyone else sees the choice and its rules, and can vote for another game.
 - After a match the host chooses **Play again** or **Switch game**, which takes everybody back to the lobby. Friends, bots and votes stay. **Switch game** is also in the in-game menu.
-- The host's browser runs the game. Each guest receives only what that seat may see: in ANUN, their own hand; in SpyGrid, the colours of closed words go to captains only. The host's browser holds everything, so a curious host could look.
+- The host's browser runs the game. Each guest receives only what that seat may see: in ANUN, their own hand; in SpyGrid, the colours of closed words go to captains only; in MemeForge, nobody learns who made a meme or how others rated it before the scores. The host's browser holds everything, so a curious host could look.
 - **The room outlives its host.** If the host reloads, the room comes back and guests reconnect on their own. If the host's browser is gone for good, the others notice after about 14 seconds, agree on a new host within a few more, and play on with the same cards, scores and turn. The old host can come back through the same link as an ordinary player. This takes at least three people: with two, the game waits for the host for about a minute and then ends, because a single guest would otherwise have to hold a readable copy of the host's cards.
 - A host who leaves through the menu passes the table on right away, with any number of people, and a bot plays in the empty seat. The new host has to keep the tab open now.
 - A player who drops out keeps the seat and the cards, and a bot-like autopilot moves for them until they return. The game reconnects on its own for about a minute, and for as long as the device itself has no internet. After that, or after closing the tab, the same link in the same browser leads back to the same seat. A name alone never opens somebody's seat; it takes a secret that only that browser and the host know. In the lobby a place is kept for a minute.
 - Opening the same player in a second tab moves the game there. The first tab says so and offers to take it back.
-- A guest who joins a running game takes over a bot's seat, or that of somebody who left on purpose or has been gone for over a minute. In SpyGrid a late guest watches until the next match.
+- A guest who joins a running game takes over a bot's seat, or that of somebody who left on purpose or has been gone for over a minute. In SpyGrid a late guest watches until the next match. In MemeForge there are no bots: a late guest gets a seat of their own and writes from the next round on, unless the host has switched that off.
 - Empty seats can be filled with bots: Chill, Smart or Ruthless.
 - Everyone in a room needs the same version of the site. After an update, friends with an old tab open have to refresh it.
 
@@ -72,7 +72,7 @@ All colours are variables in `src/theme.css`: one set per theme, and no other st
 
 ## MyDesign
 
-The studio saves four designs. Each one is a mix of nine layers, and the lobby switches between them with one press.
+The studio saves four designs. Each one is a mix of ten layers, and the lobby switches between them with one press.
 
 | Layer | What there is |
 | --- | --- |
@@ -84,6 +84,7 @@ The studio saves four designs. Each one is a mix of nine layers, and the lobby s
 | **Effects** | Thirteen styles for special cards. Everybody sees their own choice |
 | **Music** | Seven tunes, played by the browser from notes. There are no audio files |
 | **Calls** | Six sounds and eight voices for `ANUN!`, with three takes of every voice. The whole table hears the caller's choice, and sees it: the word has six animations, or a new one each time. [Where the voices come from](public/voices/CREDITS.md) |
+| **Forge** | Twenty ways to forge a finished meme, from an anvil to a dragon. Everybody sees the author's choice |
 
 `Q` and `E` switch layers, `Z` opens the full-screen preview, `1` to `4` pick a saved design. The table in the preview is real: click a card to throw it. Locked things can be tried on before they are bought.
 
@@ -215,6 +216,19 @@ Captains see which words belong to which team and give one word and a number. Ag
 
 Keys: arrows walk over the board, `Enter` votes, `R` reveals, `K` shows or hides the keycard.
 
+## MemeForge
+
+Everybody gets a picture and writes on it. Then all memes are shown one after another, without names, and everybody rates each one from 1 to 5. The best ones are forged again at the end of the round, in their author's own style.
+
+- **Modes.** A picture each; one topic for all; one picture for all; passing on, where you begin a meme and somebody else finishes it (three players or more); and no points at all.
+- **Pictures.** 298 well-known memes in twelve packs, 82 of them GIFs. The site keeps none of them: each player's browser loads them from [Imgflip](https://imgflip.com) or [Memegen](https://github.com/jacebrowning/memegen), with a link to the source beside the picture. So this game needs the internet, and those two sites see the visits. The memes belong to whoever made them, [see the credits](src/games/memes/CREDITS.md).
+- **Words.** Up to eight pieces of text on a picture: size, angle, place, line width, nine typefaces, seven looks, any colour, over the picture or on a strip beside it. On a GIF a text can move along with something in the picture, or appear and go at a chosen moment. A draft survives a reload.
+- **Points.** Five steps from 1 to 5, worth 0 to 1000 points, averaged. People use such a scale differently, so before that each vote is moved by how much its judge leans up or down compared with the judge in the middle of the table. Rating everybody down to win therefore gains little. `score.ts` has the formula, `score.test.ts` shows what it does.
+- **Packs of your own.** Made in the workshop from pictures, GIFs or short videos, or from a file that a friend has sent. They stay in the host's browser. Guests receive only the pictures of a pack the host has put into the room, piece by piece, from the host directly.
+- **Saving.** A meme can be saved as a picture, and a moving one also as a GIF or a video. The GIF is written by the game itself (`gif.ts`), without a library or a server. The 70 clips from Imgflip are the exception: that site does not let other pages copy them into a file, so a meme made from one can only be kept in the album.
+
+Keys: `1` to `5` rate, `Ctrl` + `Enter` sends, arrows move the chosen piece of text, `Delete` removes it.
+
 ## How the code is laid out
 
 | Folder | What is in it |
@@ -222,6 +236,7 @@ Keys: arrows walk over the board, `Enter` votes, `R` reveals, `K` shows or hides
 | `src/games` | The game registry. `types.ts` is the contract, `cores.ts` the host's list, `index.tsx` the visible list |
 | `src/games/anun` | Everything that is only ANUN: `engine/` (pure, deterministic rules and bots), host driver, animation director, HUD, rule cards |
 | `src/games/spygrid` | Everything that is only SpyGrid: `engine.ts` with the deal, clue check, seats and bots beside it (pure and tested), `words/`, the screen in `ui/` |
+| `src/games/memes` | Everything that is only MemeForge: `engine.ts` and `score.ts` (pure and tested), `library.ts` with the list of memes and `art/` that loads them, `letters.ts` for the text, `motion.ts` for text that moves, `forge/` with the animations, `own.ts` for packs and the album (IndexedDB), the screens in `ui/` |
 | `src/net` | `HostGame` (the authority, knows no game's rules), `Room` (a room seen from one browser, as a guest or as the host, and the change between the two), message format, and transports |
 | `src/network/resilience` | Heartbeat, player identity, the sealed copy of the table and the election of the next host. Pure and tested, without timers or network; `Room` does what it says |
 | `src/app` | Session, settings, what is on the screen now, and the report about a problem |
@@ -250,6 +265,6 @@ The profile, room, stickers, sound, language, Glow and Eye-Comfort come from the
 
 ANUN.io is a free, non-commercial hobby project. It is not made, sponsored or approved by any publisher of card or board games, and it is not connected with any of them.
 
-The cards, tables, frames and medals were made for this game. Work by other people is listed with its source and licence: [textures](public/textures/CREDITS.md), [voices and sounds](public/voices/CREDITS.md) and [emoji](#bluemoji).
+The cards, tables, frames and medals were made for this game. Work by other people is listed with its source and licence: [textures](public/textures/CREDITS.md), [voices and sounds](public/voices/CREDITS.md), [emoji](#bluemoji) and [memes](src/games/memes/CREDITS.md).
 
 If something here belongs to you and should not be here, please [open an issue](https://github.com/w2unemdhysend/anun/issues). It will be looked at quickly.

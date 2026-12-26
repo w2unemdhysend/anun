@@ -94,7 +94,7 @@ describe('design-tokens.json', () => {
   });
 
   test('lists only corner radii that the interface has', () => {
-    const styles = ['styles', 'profile', 'performance', 'console', 'games/spygrid/spygrid'].map((f) => text(`src/${f}.css`)).join('\n');
+    const styles = ['styles', 'profile', 'performance', 'console', 'games/spygrid/spygrid', 'games/memes/ui/memes', 'games/memes/ui/editor', 'games/memes/ui/show', 'games/memes/ui/setup', 'games/memes/ui/workshop', 'games/memes/ui/save'].map((f) => text(`src/${f}.css`)).join('\n');
     for (const px of Object.values(RADII)) expect(styles).toContain(`border-radius: ${px}px`);
   });
 });

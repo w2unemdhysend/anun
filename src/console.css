@@ -967,15 +967,15 @@ main:has(~ .studio),
 .sheet > .tabs {
   flex: none;
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 3px;
 }
 .sheet > .tabs button {
   flex-direction: column;
   gap: 4px;
   min-height: 56px;
   padding: 6px 2px 7px;
-  font-size: clamp(9.5px, 0.78vw, 13px);
+  font-size: clamp(9.5px, 0.74vw, 13px);
   color: var(--ground-text);
   background: var(--ground-sunken);
 }
@@ -983,6 +983,26 @@ main:has(~ .studio),
 
   color: var(--ink);
   background: var(--yellow);
+}
+/* A narrow sheet has no room for eight names side by side: two rows, each picture next to its name. */
+.sheet {
+  container: sheet / inline-size;
+}
+@container sheet (max-width: 540px) {
+  .sheet > .tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .sheet > .tabs button {
+    flex-direction: row;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 5px 4px 6px;
+    font-size: clamp(10px, 2.5cqw, 12.5px);
+  }
+  .sheet > .tabs .icon {
+    width: 16px;
+  }
 }
 .sheet > .tabs button:focus-visible {
   outline-offset: -3px;
@@ -1649,7 +1669,8 @@ main:has(~ .studio),
   }
   .studio-acts > div:last-of-type {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     width: min(100%, 480px);
     gap: 6px;
   }
@@ -1684,7 +1705,7 @@ main:has(~ .studio),
   .sheet > .slots.named button {
     grid-template-rows: 44px;
   }
-  /* Seven names do not fit side by side on a phone: two rows, each picture next to its name. */
+  /* Eight names do not fit side by side on a phone: two rows, each picture next to its name. */
   .sheet > .tabs {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -1951,7 +1972,7 @@ main:has(~ .studio),
     grid-template-rows: 34px;
   }
   .sheet > .tabs {
-    grid-template-columns: repeat(7, auto);
+    grid-template-columns: repeat(8, auto);
   }
   .sheet > .tabs button {
     flex-direction: row;
@@ -1969,7 +1990,8 @@ main:has(~ .studio),
   }
   .studio-acts > div:last-of-type {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     width: 100%;
     gap: 6px;
   }

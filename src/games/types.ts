@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact';
+import type { StudioTab } from '../app/state';
 import type { Dict } from '../i18n/uk';
 import type { LobbyState } from '../net/protocol';
 import type { Deeds } from '../profile/stats';
@@ -87,12 +88,18 @@ export interface GameCore<State = unknown, Action = unknown, Event = unknown, Vi
   readonly id: string;
   readonly minPlayers: number;
   readonly maxPlayers: number;
+  /** false: only people can play it. Such a room has no bots, and a seat whose owner is gone stays empty. */
+  readonly bots?: false;
   readonly defaultRules: Rules;
   /** Saved rules can come from an older version: anything unknown falls back to the default. */
   cleanRules(raw: unknown): Rules;
   create(setup: MatchSetup<Rules>): Step<State, Event>;
   /** What the next match in the same room should know about this one. */
   memory?(state: State): unknown;
+  /** One more seat at the end, for somebody who comes in the middle of a match. null keeps them out. */
+  grow?(state: State): State | null;
+  /** Names of pictures that belong to these rules. Guests may ask the host for them, and for no others. */
+  files?(rules: Rules): readonly string[];
   readonly seating?: Seating<State, Rules>;
   /** Pure and deterministic: all randomness comes from the seed inside the state. */
   reduce(state: State, action: Action): Step<State, Event> | { error: string };
@@ -164,13 +171,25 @@ export interface GameFace<View = unknown, Event = unknown, Rules = unknown> {
   /** One fact for the lobby's bottom line. */
   note?(d: Dict, players: number, rules: Rules): { title: string; text: string };
   /** Pictures for its main menu, instead of the ones with cards. The logo stands above the choices. */
-  readonly menu?: { Logo(): ComponentChildren; Solo(): ComponentChildren; Friends(): ComponentChildren; /** Moves by itself next to the choices. */ Show(): ComponentChildren };
+  readonly menu?: {
+    Logo(): ComponentChildren;
+    Solo(): ComponentChildren;
+    Friends(): ComponentChildren;
+    /** Moves by itself next to the choices. */
+    Show(): ComponentChildren;
+    /** What a player alone does here, instead of a match against bots. */
+    onSolo?(): void;
+  };
+  /** A screen of the game's own over the menu or the lobby. Draws nothing while it is closed. */
+  Overlay?(): ComponentChildren;
   /** Teams and places to pick, instead of the plain list of seats. */
   Crew?(p: { room: LobbyState; hosting: boolean }): ComponentChildren;
   /** Why this room cannot start yet, or null. Replaces the plain head count. */
   blocked?(d: Dict, room: LobbyState): string | null;
   /** Fills the whole screen by itself: no cards on the table, and it finds a place for <Toast /> and <PerfOffer /> on its own. */
   readonly ownScreen?: boolean;
+  /** Where MyDesign opens in this game. Without it, at the sets. */
+  readonly studioTab?: StudioTab;
   /** The main view, drawn over the 3D table inside the shared frame. */
   Arena(): ComponentChildren;
   /** What the table asks of the player right now. Shown in the strip between the piles and the hand. */

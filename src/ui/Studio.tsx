@@ -5,12 +5,14 @@ import { live } from '../app/live';
 import { closeStudio, openStudio } from '../app/nav';
 import { buyAll, locksOf, progress, shown, wallet } from '../app/profile';
 import { design, patch, setDesign, settings, t } from '../app/settings';
-import { askPack, lobby, screen, showcase, studio, styling, trial, type StudioTab } from '../app/state';
+import { askPack, firstTab, lobby, screen, showcase, studio, styling, trial, type StudioTab } from '../app/state';
 import { gameOf } from '../games';
 import { gateOf, isOpen } from '../profile/cosmetics';
-import { CALLS, changes, LAYERS, missing, PACK_IDS, PACKS, packOf, SHOUTS, TUNES, VFX_STYLES, wearable, type Design, type Layer, type PackId } from '../profile/design';
+import { CALLS, changes, FORGES, LAYERS, missing, PACK_IDS, PACKS, packOf, SHOUTS, TUNES, VFX_STYLES, wearable, type Design, type ForgeId, type Layer, type PackId } from '../profile/design';
 import { CardThumb } from './art';
 import { Btn, Panel, Volume } from './bits';
+import { later } from './later';
+import { strikes } from './strikes';
 import { Icon } from './icons';
 import { CALL_ART, SHOUT_ART, TUNE_ART, VFX_ART } from './layerArt';
 import { choose, DesignLink, Picker, SlotBar, Symbols, ThemeArt, Worlds } from './Look';
@@ -27,6 +29,7 @@ export const TABS: { id: StudioTab; icon: string }[] = [
   { id: 'vfx', icon: 'spark' },
   { id: 'music', icon: 'music' },
   { id: 'calls', icon: 'shout' },
+  { id: 'forge', icon: 'anvil' },
 ];
 
 /** The next section, round and round: keys Q and E. */
@@ -41,7 +44,7 @@ const testCall = (): void => live.demo?.testCall();
 /** What a layer's choice is called. */
 const nameOf = <L extends Layer>(layer: L, id: Design[L]): string => {
   const { look, design: d } = t.value;
-  const names: Record<Layer, Record<string, string>> = { theme: look.themes, world: look.worlds, piles: d.piles, skin: look.skins, back: look.backs, vfx: d.vfx, music: d.music, call: d.calls, shout: d.shouts };
+  const names: Record<Layer, Record<string, string>> = { theme: look.themes, world: look.worlds, piles: d.piles, skin: look.skins, back: look.backs, vfx: d.vfx, music: d.music, call: d.calls, shout: d.shouts, forge: d.forges };
   return names[layer][id]!;
 };
 
@@ -159,7 +162,10 @@ const PackPanel = ({ id }: { id: PackId }) => {
 
 /* ------------------------------------------------------------ effects, music and calls */
 
-const ART = { vfx: VFX_ART, music: TUNE_ART, call: CALL_ART, shout: SHOUT_ART } as const;
+const ForgeWindow = later(async () => (await import('./ForgeWindow')).ForgeWindow);
+const ForgeThumb = later<{ id: ForgeId }>(async () => (await import('./ForgeWindow')).ForgeThumb);
+const FORGE_ART = Object.fromEntries(FORGES.map((id) => [id, () => <ForgeThumb id={id} />])) as unknown as Record<Design['forge'], () => preact.JSX.Element>;
+const ART = { vfx: VFX_ART, music: TUNE_ART, call: CALL_ART, shout: SHOUT_ART, forge: FORGE_ART } as const;
 
 /** One row per choice. Picking one also shows it, or lets it be heard. */
 const Rows = <L extends keyof typeof ART>({ layer, ids, text, after }: { layer: L; ids: readonly Design[L][]; text: Record<Design[L], string>; after?: () => void }) => (
@@ -255,6 +261,13 @@ const Section = ({ tab }: { tab: StudioTab }) => {
           <Rows layer="call" ids={CALLS} text={d.callsText} after={testCall} />
         </>
       );
+    case 'forge':
+      return (
+        <>
+          <p>{d.forgeHint}</p>
+          <Rows layer="forge" ids={FORGES} text={d.forgesText} after={() => strikes.value++} />
+        </>
+      );
   }
 };
 
@@ -303,8 +316,14 @@ const Sections = ({ on, pick }: { on: StudioTab; pick: (id: StudioTab) => void }
   </nav>
 );
 
-const Tests = () => {
+const Tests = ({ tab }: { tab: StudioTab }) => {
   const tr = t.value.design;
+  if (tab === 'forge')
+    return (
+      <Btn tone="red" icon="anvil" onClick={() => strikes.value++}>
+        {tr.testForge}
+      </Btn>
+    );
   return (
     <>
       <Btn tone="blue" icon="spark" onClick={testEffect}>
@@ -319,7 +338,7 @@ const Tests = () => {
 
 /** MyDesign as a tab of the lobby. Where the lobby is too small for a table next to it, there is only the way to the studio. */
 export const DesignBoard = () => {
-  const [tab, setTab] = useState<StudioTab>('packs');
+  const [tab, setTab] = useState<StudioTab>(firstTab.peek());
   const [roomy, setRoomy] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -349,11 +368,11 @@ export const DesignBoard = () => {
               <Section tab={tab} />
             </div>
           </section>
-          <TableWindow />
+          {tab === 'forge' ? <ForgeWindow /> : <TableWindow />}
           <div class="studio-acts">
             <Trying />
             <div>
-              <Tests />
+              <Tests tab={tab} />
               <Btn tone="ink" icon="expand" cls="full-btn" onClick={openStudio}>
                 {tr.open}
               </Btn>
@@ -405,7 +424,7 @@ export const Studio = () => {
           </>
         )}
       </section>
-      <TableWindow />
+      {tab === 'forge' ? <ForgeWindow /> : <TableWindow />}
       <div class="studio-acts">
         <Trying />
         <div>
@@ -415,7 +434,7 @@ export const Studio = () => {
               {gameOf(lobby.value?.game ?? '').waiting?.() ? t.value.hud.yourTurn : tr.back}
             </Btn>
           ) : (
-            <Tests />
+            <Tests tab={tab} />
           )}
           <Btn tone="ink" icon={full ? 'back' : 'expand'} cls="full-btn" onClick={() => (showcase.value = !full)}>
             {full ? tr.exitFull : tr.full}

@@ -1,6 +1,6 @@
 import { calm } from './settings';
 import { behind, Navigator, type Screen } from './route';
-import { askPack, modal, screen, showcase, studio, trial } from './state';
+import { askPack, bench, firstTab, modal, screen, showcase, studio, trial, workshop } from './state';
 
 /** The old television between the hub and a game. src/ui/tube.ts plugs itself in here. */
 export const tube = {
@@ -18,10 +18,11 @@ const nav = new Navigator(
     get: () => screen.peek(),
     set: (s) => {
       closeStudio();
+      workshop.value = null;
       // Nor does an open panel stay in the way when the match begins.
       modal.value = null;
       screen.value = s;
-      if (wanted) studio.value = 'packs';
+      if (wanted) studio.value = firstTab.peek();
       wanted = false;
     },
   },
@@ -32,7 +33,7 @@ export const go = (to: Screen): void => nav.go(to);
 
 export function openStudio(): void {
   modal.value = null;
-  if (screen.peek() !== 'hub') return void (studio.value = 'packs');
+  if (screen.peek() !== 'hub') return void (studio.value = firstTab.peek());
   wanted = true;
   go('menu');
 }
@@ -50,6 +51,9 @@ export function back(leave: () => void): boolean {
   else if (askPack.peek()) askPack.value = trial.value = null;
   else if (showcase.peek()) showcase.value = false;
   else if (studio.peek()) closeStudio();
+  else if (workshop.peek()) {
+    if (!bench.back()) workshop.value = null;
+  }
   else if (screen.peek() === 'lobby') leave();
   else {
     const to = behind[screen.peek()];

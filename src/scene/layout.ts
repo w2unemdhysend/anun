@@ -74,6 +74,15 @@ export interface HandBox {
   lift: number;
 }
 
+/** Somebody at the side of the table: the plate with their face and name, and the point of the rail they sit at. */
+export interface Place {
+  badge: Rect;
+  /** -1 on the left: there the face is on the right end of the plate. */
+  side: -1 | 1;
+  face: number;
+  at: Vector3;
+}
+
 export interface TableLayout {
   W: number;
   H: number;
@@ -117,6 +126,10 @@ export interface TableLayout {
   drawer: Rect;
   /** Worst remaining overlap in pixels, 0 when the solution is clean. */
   overlap: number;
+  /** Where everybody sits when a picture stands on the table, the viewer included, see mesa.ts. */
+  places?: Place[];
+  /** A picture stands on it. */
+  mesa?: true;
 }
 
 /* ----------------------------------------------------------- flat geometry */
@@ -213,7 +226,7 @@ export function hull(pts: Pt[]): Pt[] {
 /* ----------------------------------------------------------- camera */
 
 /** A camera over the middle of the table, reduced to numbers: hundreds of layouts are tried for one resize. */
-interface View {
+export interface Eye {
   W: number;
   H: number;
   f: number;
@@ -229,7 +242,7 @@ interface View {
 /** How steeply the camera looks down. Upright a little more, but still from a chair and not from the ceiling. */
 const downOf = (portrait: boolean): number => ((portrait ? 52 : 44) * Math.PI) / 180;
 
-function look(W: number, H: number, portrait: boolean, ppu: number, midY: number): View {
+export function look(W: number, H: number, portrait: boolean, ppu: number, midY: number): Eye {
   // A wide lens on an upright screen would pull the near half of a round table out into an egg.
   const fov = portrait ? 34 : 36;
   const pitch = downOf(portrait);
@@ -242,14 +255,14 @@ function look(W: number, H: number, portrait: boolean, ppu: number, midY: number
   return { W, H, f, y: sin * dist + cos * slide, z: cos * dist - sin * slide, sin, cos, fov, dist };
 }
 
-const project = (v: View, x: number, y: number, z: number): Pt => {
+export const project = (v: Eye, x: number, y: number, z: number): Pt => {
   const dy = y - v.y;
   const dz = z - v.z;
   const depth = -dy * v.sin - dz * v.cos;
   return { x: v.W / 2 + (v.f * x) / depth, y: v.H / 2 - (v.f * (dy * v.cos - dz * v.sin)) / depth };
 };
 
-function aim(cam: PerspectiveCamera, v: View): void {
+export function aim(cam: PerspectiveCamera, v: Eye): void {
   cam.fov = v.fov;
   cam.aspect = v.W / v.H;
   cam.near = v.dist * 0.12;
@@ -279,7 +292,7 @@ const bodyOf = (): { all: Vector3[]; foot: Pt[] } => {
 };
 
 /** Which way a hand at this point of the table looks. */
-function facing(v: View, x: number, z: number): number {
+function facing(v: Eye, x: number, z: number): number {
   const wish = Math.atan2(-x, -z);
   const eye = Math.abs(Math.atan2(-x, v.z - z));
   return Math.sign(wish) * Math.min(Math.abs(wish), SIDE, eye + AWAY);
@@ -298,7 +311,7 @@ const raysOf = (n: number, from: number, to: number): readonly (readonly [number
 };
 
 /** A hand in the direction (`dx`, `dz`) from the middle, as far out as the cloth reaches. */
-function stand(v: View, table: { x: number; z: number }, dx: number, dz: number, scale: number): { x: number; z: number; yaw: number } {
+function stand(v: Eye, table: { x: number; z: number }, dx: number, dz: number, scale: number): { x: number; z: number; yaw: number } {
   const X = (table.x - BRIM) ** 2;
   const Z = (table.z - BRIM) ** 2;
   const a = (dx * dx) / X + (dz * dz) / Z;
@@ -320,7 +333,7 @@ function stand(v: View, table: { x: number; z: number }, dx: number, dz: number,
   return { x: dx * far, z: dz * far, yaw };
 }
 
-function seatAt(v: View, x: number, z: number, yaw: number, scale: number, badge: Rect): SeatSpot {
+function seatAt(v: Eye, x: number, z: number, yaw: number, scale: number, badge: Rect): SeatSpot {
   const [c, s] = [Math.cos(yaw) * scale, Math.sin(yaw) * scale];
   const fan = hull(bodyOf().all.map((p) => project(v, x + p.x * c + p.z * s, p.y * scale, z + p.z * c - p.x * s)));
   return { pos: new Vector3(x, 0, z), yaw, scale, side: x < -1e-3 ? -1 : 1, air: scale * 0.95, badge, fan, hand: boxOf(fan) };
@@ -528,7 +541,7 @@ export function solveLayout(cam: PerspectiveCamera, W: number, H: number, oppone
       const hits = moved && shut.some((q) => q.x > badge.x - 3 && q.x < badge.x + bw + 3 && q.y > badge.y - 3 && q.y < badge.y + bh + 3);
       return { ...at, badge: hits || free.some((q) => bite(badge, q) > 0) ? null : badge };
     });
-    const path: Place[] = [];
+    const path: Stand[] = [];
     // Two or three rivals cannot be mixed up, however far their portraits are from their cards.
     const stray = opponents <= 3 ? 48 : opponents <= 6 ? 20 : 11;
     around.forEach((p, i) => {
@@ -544,7 +557,7 @@ export function solveLayout(cam: PerspectiveCamera, W: number, H: number, oppone
     const upper = path.filter((p) => Math.abs(Math.atan2(-p.x, -p.z)) <= round);
 
     /** As far from one another as they can be: `room` is 1 when neighbours just do not touch. */
-    const share = (list: readonly Place[]): { room: number; at: number[] } => {
+    const share = (list: readonly Stand[]): { room: number; at: number[] } => {
       const last = list.length - 1;
       if (opponents <= 3) {
         const at = opponents === 1 ? [last / 2] : opponents === 2 ? [0, last] : [0, last / 2, last];
@@ -581,7 +594,7 @@ export function solveLayout(cam: PerspectiveCamera, W: number, H: number, oppone
 
     const seats = plan.at.map((t): SeatSpot => {
       const [p, q] = [list[Math.floor(t)]!, list[Math.ceil(t)]!];
-      const mix = (k: keyof Place): number => (p[k] + q[k]) / 2;
+      const mix = (k: keyof Stand): number => (p[k] + q[k]) / 2;
       const badge = { x: mix('bx'), y: mix('by'), w: bw, h: bh };
       let [hx, hz] = [mix('x'), mix('z')];
       let seat = seatAt(v, hx, hz, mix('yaw'), held, badge);
@@ -703,7 +716,7 @@ export function solveLayout(cam: PerspectiveCamera, W: number, H: number, oppone
 }
 
 /** A layout on its way, and how good it is. */
-type Tried = TableLayout & { view: View; value: number };
+type Tried = TableLayout & { view: Eye; value: number };
 interface Size {
   avatar: number;
   zoom: number;
@@ -716,7 +729,7 @@ interface Try {
   long: number;
 }
 /** A place at the table: where the hand stands and which way it looks, and the corner of the portrait behind it. */
-interface Place {
+interface Stand {
   x: number;
   z: number;
   yaw: number;

@@ -1,10 +1,10 @@
 import type { ComponentChildren, FunctionComponent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { back, go } from '../app/nav';
+import { back, go, openStudio } from '../app/nav';
 import { rank } from '../app/profile';
 import { createRoom, joinRoom, leave, playSolo } from '../app/session';
 import { patch, settings, t } from '../app/settings';
-import { internet, invitedTo, modal, openProfile, studio } from '../app/state';
+import { internet, invitedTo, modal, openProfile } from '../app/state';
 import { gameOf } from '../games';
 import { CODE_LENGTH } from '../net/adapter';
 import { MAX_NAME } from '../net/protocol';
@@ -117,9 +117,9 @@ export const Menu = () => {
       {art ? <art.Logo /> : <Logo />}
       <p class="tagline">{words.tagline}</p>
       <nav ref={nav} aria-label={title}>
-        <Plate id="solo" tone="red" title={words.solo} text={words.soloHint} Art={art?.Solo ?? SoloArt} onClick={playSolo} />
+        <Plate id="solo" tone="red" title={words.solo} text={words.soloHint} Art={art?.Solo ?? SoloArt} onClick={art?.onSolo ?? playSolo} />
         <Plate id="friends" tone="blue" title={tr.friends} text={words.friendsHint} Art={art?.Friends ?? FriendsArt} onClick={() => go('online')} />
-        <Plate id="design" tone="yellow" title={tr.design} text={tr.designHint} Art={DesignArt} onClick={() => (studio.value = 'packs')} />
+        <Plate id="design" tone="yellow" title={tr.design} text={tr.designHint} Art={DesignArt} onClick={openStudio} />
         <div class="plate-row">
           <Btn tone="green" icon="medal" onClick={() => openProfile()}>
             {tr.profile}

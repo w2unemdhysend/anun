@@ -2,11 +2,11 @@ import { host } from '../../../app/session';
 import { t } from '../../../app/settings';
 import { lobby } from '../../../app/state';
 import { Btn } from '../../../ui/bits';
+import { Face } from '../../../ui/Face';
 import { Icon } from '../../../ui/icons';
 import { Rewards } from '../../../ui/News';
 import { teamOf, type Team } from '../engine';
 import { results, tx, verdict, view } from '../state';
-import { Face } from './Board';
 import { Emblem } from './emblems';
 
 /** The end of a match. It can be folded away: everybody wants to see what the board was hiding. */

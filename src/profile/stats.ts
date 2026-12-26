@@ -20,9 +20,12 @@ export const COUNTS = [
   'stickers',
   'gridWins',
   'gridWords',
+  'memes',
+  'memeFives',
+  'memeWins',
 ] as const;
 /** Personal bests. */
-export const PEAKS = ['stack', 'bestRound', 'table', 'combo', 'ownStickers'] as const;
+export const PEAKS = ['stack', 'bestRound', 'table', 'combo', 'ownStickers', 'bestMeme'] as const;
 export type CountId = (typeof COUNTS)[number];
 export type PeakId = (typeof PEAKS)[number];
 

@@ -188,6 +188,8 @@ const Ledger = () => {
     [tr.stack, s.stack ? `+${s.stack}` : 0],
     [tr.catches, s.catches],
     [tr.grid, s.gridWins],
+    [tr.memes, s.memes],
+    [tr.memeFives, s.memeFives],
   ];
   return (
     <dl class="ledger">

@@ -1,0 +1,169 @@
+/* MemeForge: buttons that make files of a meme. */
+
+.mf-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.mf-save.small {
+  display: inline-flex;
+  flex: none;
+}
+.mf-save-set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.mf-save-set small {
+  font-size: 13px;
+  font-weight: 600;
+}
+.mf-save-b > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.mf-save-b.btn {
+  padding-inline: 13px;
+  font: 700 15px/1.12 var(--body);
+}
+.mf-save-b.btn.square {
+  padding-inline: 0;
+}
+/* Places that give the small button a colour of their own must not take away the mark of the keyboard. */
+.mf-save.small > .btn.paper.mf-save-b:focus-visible {
+  --face: var(--yellow-l);
+  --edge: #fff;
+}
+/* Fills up while the file is made. Above the plate, below the words. */
+.mf-save-b i {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--accent-good);
+  opacity: 0.42;
+  transform: scaleX(var(--k));
+  transform-origin: 0 50%;
+  transition: transform 0.15s linear;
+}
+.mf-save-b.mf-wait {
+  opacity: 0.5;
+}
+.mf-save-w {
+  display: grid;
+  min-width: 3.6em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.mf-save-w b {
+  grid-area: 1 / 1;
+  font-weight: inherit;
+}
+.mf-save-w .under {
+  visibility: hidden;
+}
+.mf-save-no {
+  max-width: 300px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.mf-save-pop .mf-save-no {
+  max-width: 250px;
+  margin: 2px 4px 10px;
+}
+.mf-save-say {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ the choice behind the small button */
+
+.mf-save-pop {
+  position: fixed;
+  inset: auto;
+  z-index: 60;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  margin: 0;
+  padding: 10px 10px 12px;
+  overflow: auto;
+  border: 0;
+  border-radius: 14px;
+  color: var(--text-primary);
+  background: var(--bg-panel);
+  box-shadow: inset 0 0 0 2px var(--edge-panel), 0 5px 0 var(--edge-panel), 0 16px 34px rgb(10 0 2 / 0.55);
+  animation: mf-save-in 0.18s var(--pop);
+}
+[data-calm] .mf-save-pop {
+  animation: none;
+}
+@keyframes mf-save-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+.mf-save-pop .mf-save-b.btn.paper:not(:focus-visible) {
+  --face: var(--bg-raised);
+  --edge: var(--edge-raised);
+}
+.mf-save-pop .mf-save-set {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, calc(142px - var(--cols) * 14px)));
+  gap: 7px;
+}
+.mf-save-pop .mf-save-set + .mf-save-set {
+  margin-top: 7px;
+}
+.mf-save-pop .mf-save-set small {
+  grid-column: 1 / -1;
+  padding-left: 2px;
+  color: var(--text-muted);
+}
+.mf-save-pop .mf-save-b.btn {
+  min-height: 66px;
+  padding-inline: 4px;
+  font-size: 14px;
+}
+.mf-save-pop .mf-save-b > span {
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* No room for a row: the same tiles as in the choice. */
+@media (max-width: 700px) {
+  .mf-save:not(.small) {
+    flex-direction: column;
+    gap: 7px;
+    width: min(100%, 340px);
+  }
+  .mf-save:not(.small) > .mf-save-set {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    gap: 7px;
+    width: 100%;
+  }
+  .mf-save:not(.small) > .mf-save-set small {
+    grid-column: 1 / -1;
+  }
+  .mf-save:not(.small) .mf-save-b.btn {
+    min-height: 60px;
+    padding-inline: 4px;
+    font-size: 14px;
+  }
+  .mf-save:not(.small) .mf-save-b > span {
+    flex-direction: column;
+    gap: 4px;
+  }
+}

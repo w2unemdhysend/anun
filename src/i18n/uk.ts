@@ -2,15 +2,8 @@ import type { Theme, ThemeMode } from '../app/theme';
 import type { TitleId } from '../profile/cosmetics';
 import type { MedalId } from '../profile/medals';
 import type { Highlight } from '../scene/highlight';
-
-/** Ukrainian plural: 1 карта, 2 карти, 5 карт. */
-const plural = (n: number, one: string, few: string, many: string): string => {
-  const d = Math.abs(n) % 10;
-  const h = Math.abs(n) % 100;
-  if (d === 1 && h !== 11) return one;
-  if (d >= 2 && d <= 4 && (h < 12 || h > 14)) return few;
-  return many;
-};
+import { memes } from './memes/uk';
+import { plural } from './plural';
 
 export const uk = {
   langName: 'Українська',
@@ -180,8 +173,8 @@ export const uk = {
     slots: 'Збережені дизайни',
     slot: (n: number) => `Комірка ${n}`,
     worn: 'Вибрано',
-    tabs: { packs: 'Набори', boards: 'Арени', piles: 'Розклад', cards: 'Карти', vfx: 'Ефекти', music: 'Музика', calls: 'Вигуки' },
-    layers: { theme: 'Арена', world: 'Оточення', piles: 'Розклад столу', skin: 'Лице карт', back: 'Сорочка', vfx: 'Ефекти', music: 'Музика', call: 'Звук вигуку', shout: 'Анімація вигуку' },
+    tabs: { packs: 'Набори', boards: 'Арени', piles: 'Розклад', cards: 'Карти', vfx: 'Ефекти', music: 'Музика', calls: 'Вигуки', forge: 'Кузня' },
+    layers: { theme: 'Арена', world: 'Оточення', piles: 'Розклад столу', skin: 'Лице карт', back: 'Сорочка', vfx: 'Ефекти', music: 'Музика', call: 'Звук вигуку', shout: 'Анімація вигуку', forge: 'Кування мемів' },
     packs: {
       solar: { name: 'Сонячна класика', text: 'Початковий вигляд гри: червоний стіл і фанфари' },
       sakura: { name: 'Сутінки сакури', text: 'Вечір під сакурою, пелюстки й ліхтарики' },
@@ -268,6 +261,32 @@ export const uk = {
       neon: 'Вивіска на тросах засвічується літера за літерою',
       ribbon: 'Стрічка розмотується, а літери підводяться на ній',
     },
+    forges: { anvil: 'Молот і ковадло', press: 'Гідравлічний прес', pour: 'Лиття у форму', quench: 'Гартування', rollers: 'Прокатний стан', kiln: 'Піч', crane: 'Магнітний кран', laser: 'Лазерний різак', weld: 'Зварювання', mint: 'Карбування', conveyor: 'Конвеєр', letterpress: 'Друкарський верстат', layers: '3D-друк', clockwork: 'Годинниковий механізм', runes: 'Гномські руни', cat: 'Кіт-коваль', folds: 'Дамаська сталь', meteor: 'Метеорит', dragon: 'Драконяче горно', seal: 'Сургучева печатка' },
+    forgesText: {
+      anvil: 'Три удари молотом, і мем готовий',
+      press: 'Прес повільно їде вниз, а тоді б’є',
+      pour: 'Розплавлений метал заповнює форму й холоне',
+      quench: 'Розпечений мем пірнає у воду, здіймається пара',
+      rollers: 'Аркуш сталі виїжджає з-під валків уже з малюнком',
+      kiln: 'Дверцята відчиняються, мем виїжджає на лопаті',
+      crane: 'Кран опускає мем на ланцюгах',
+      laser: 'Промінь випалює малюнок рядок за рядком',
+      weld: 'Чотири шматки зварюються в один',
+      mint: 'Монета падає, крутиться й розгортається в мем',
+      conveyor: 'Механічні руки складають мем на стрічці',
+      letterpress: 'Літери, фарба й один оберт важеля',
+      layers: 'Мем росте шар за шаром',
+      clockwork: 'Шестерні крутяться й розсувають стулки',
+      runes: 'Руни спалахують одна за одною',
+      cat: 'Кіт стукає маленьким молотком',
+      folds: 'Сталь складається й розгортається вже з мемом',
+      meteor: 'Падає з неба й тріскається, а всередині мем',
+      dragon: 'Дракон дихає на заготовку вогнем',
+      seal: 'Конверт, гаряча печатка, і мем уже в дорозі',
+    },
+    forgeHint: 'Так кується твій мем у MemeForge, коли ти його надсилаєш. Мем, що переміг, усі бачать у твоїй кузні.',
+    forgeSample: ['Просто надіслати мем', 'Спершу викувати його'],
+    testForge: 'Скувати ще раз',
     testVfx: 'Показати ефект',
     testCall: 'Крикнути ANUN!',
     full: 'На весь екран',
@@ -422,6 +441,8 @@ export const uk = {
       stack: 'Найбільший стос',
       catches: 'Впіймано на ANUN!',
       grid: 'Перемоги у SpyGrid',
+      memes: 'Скуті меми',
+      memeFives: 'П’ятірки за меми',
       favourite: 'Улюблене правило',
       none: 'ще немає',
     },
@@ -1076,7 +1097,7 @@ export const uk = {
       },
     },
     words: { title: 'VoxRush', tagline: 'Поясни слово, не називаючи його' },
-    memes: { title: 'MemeForge', tagline: 'Придумай смішний підпис до картинки' },
+    memes,
   },
 };
 

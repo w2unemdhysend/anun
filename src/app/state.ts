@@ -55,14 +55,23 @@ export function openProfile(tab: ProfileTab = 'overview', part: ProfilePart = 'a
 export const trayOpen = signal(false);
 
 /** The MyDesign studio opens on top of the menu or a lobby. */
-export type StudioTab = 'packs' | 'boards' | 'piles' | 'cards' | 'vfx' | 'music' | 'calls';
+export type StudioTab = 'packs' | 'boards' | 'piles' | 'cards' | 'vfx' | 'music' | 'calls' | 'forge';
 export const studio = signal<StudioTab | null>(null);
+/** MemeForge's workshop: templates to work on alone, own packs, saved memes. */
+export type WorkshopTab = 'make' | 'packs' | 'album';
+export const workshop = signal<WorkshopTab | null>(null);
+/** One step back inside of it. Returns false when it has to close. */
+export const bench: { back: () => boolean } = { back: () => false };
 /** The lobby shows the designs with the table next to them. */
 export const styling = signal(false);
 /** The studio's full-screen look at the table. */
 export const showcase = signal(false);
 /** Another arena is being set up behind the one in the picture. */
 export const furnishing = signal(false);
+/** So many windows show a picture on the table. Meanwhile no cards lie there. */
+export const pictured = signal(0);
+/** The part of MyDesign that says most in the game that is put in. It opens there. */
+export const firstTab = signal<StudioTab>('packs');
 /** A choice tried on in the studio without wearing it: locked things can be looked at too. */
 export const trial = signal<Partial<Design> | null>(null);
 /** The pack whose list of changes is waiting for a yes. */

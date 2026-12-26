@@ -10,6 +10,7 @@ import { Room } from '../net/room';
 import { Courier, type StickerRef } from '../stickers/custom';
 import { received } from '../stickers/gallery';
 import { copyText } from './clipboard';
+import { files } from './files';
 import { go, tube } from './nav';
 import { isCover } from '../profile/bundle';
 import { mine as myStickers, ownBack, outfit, picture, rank, tellHost } from './profile';
@@ -51,6 +52,7 @@ async function rollCall(): Promise<void> {
 }
 /** Sends the picture of an own sticker before its first throw, and only its id after that. */
 const courier = new Courier((id) => myStickers.peek().find((s) => s.id === id)?.data);
+files.ask = (id) => send?.({ t: 'want', id });
 /** Bumped on every leave so that late async work from an old room is ignored. */
 let epoch = 0;
 
@@ -90,9 +92,9 @@ effect(look);
 
 const profile = (): Profile => {
   const s = settings.value;
-  const { frame, title, medal, back, skin, call, shout } = outfit.value;
+  const { frame, title, medal, back, skin, call, shout, forge } = outfit.value;
   const avatar = s.avatar === 'img' ? (picture.value ?? 'p0') : s.avatar;
-  return { name: s.name.trim() || t.value.menu.defaultName, avatar, back: wireBack(back), style: { back, skin, call, shout }, frame, title, medal, level: rank.value.level, ...(ownBack.value && { cover: ownBack.value }) };
+  return { name: s.name.trim() || t.value.menu.defaultName, avatar, back: wireBack(back), style: { back, skin, call, shout, forge }, frame, title, medal, level: rank.value.level, ...(ownBack.value && { cover: ownBack.value }) };
 };
 
 /** The address this page should have. The browser's Back button can bring up an older one for a moment. */
@@ -116,6 +118,7 @@ function startSolo(saved: Snapshot | null): void {
   courier.reset();
   const game = new HostGame('', null, setup(), saved);
   game.lang = () => settings.peek().lang;
+  game.files = (id) => files.here(id);
   host.value = game;
   send = game.attachLocal(playerToken(), profile(), receive);
 }
@@ -144,7 +147,11 @@ function openRoom(code: string): Room {
     covers: () => S.covers.peek(),
     mine: () => identity.beat(),
     online: () => S.internet.peek(),
-    hosting: (game) => here() && (host.value = game),
+    hosting: (game) => {
+      if (!here()) return;
+      if (game) game.files = (id) => files.here(id);
+      host.value = game;
+    },
     waiting: (what) => here() && (S.connecting.value = { kind: what === 'election' ? 'choosing' : 'reconnecting', code }),
     over: (why) => {
       if (!here()) return;
@@ -267,6 +274,9 @@ function receive(m: ToGuest): void {
       S.holding.value = m.still === true;
       table.onGame(m.game, { ...m, at: performance.now() });
       break;
+    case 'file':
+      files.take(m);
+      break;
     case 'art':
       received.add(m.id, m.data);
       break;
@@ -307,6 +317,7 @@ export function leave(silent = false): void {
   S.lobby.value = null;
   S.pictures.value = S.covers.value = {};
   received.clear();
+  files.clear();
   S.connecting.value = null;
   S.holding.value = false;
   S.modal.value = null;

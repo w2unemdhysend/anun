@@ -1,40 +1,67 @@
+import type { RefObject } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { live } from '../app/live';
 import { t } from '../app/settings';
 import { furnishing } from '../app/state';
 import { sfx } from '../audio/sfx';
+import type { Rect } from '../scene/layout';
+import type { Mesa } from '../scene/mesa';
 
 /** The last one to open is the one that is shown: the studio opens over a menu that has a window of its own. */
-const open: HTMLElement[] = [];
+interface Window {
+  el: HTMLElement;
+  /** Where a picture stands on the table in this window. Without it the table shows its cards. */
+  mesa?: (() => Mesa | null) | undefined;
+  /** The table has just moved to its place. */
+  moved?: (() => void) | undefined;
+}
+const open: Window[] = [];
 
 function aim(): void {
   const { arena } = live;
-  const el = open.at(-1);
+  // The menu waits hidden behind the studio, and its window may even have come later.
+  const top = [...open].reverse().find((w) => getComputedStyle(w.el).visibility !== 'hidden') ?? open.at(-1);
   if (!arena) return;
-  if (!el) return arena.frameIn(null);
-  const { x, y, width: w, height: h } = el.getBoundingClientRect();
-  if (w > 40 && h > 40) arena.frameIn({ x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) });
+  if (!top) return arena.frameIn(null);
+  const view = rectOf(top.el);
+  if (view.w <= 40 || view.h <= 40) return;
+  arena.frameIn(view, top.mesa?.() ?? null);
+  top.moved?.();
 }
 
-/** The free part of a menu through which the 3D table is seen. The cards in the hand can be played there, just for the look of it. */
-export const TableWindow = () => {
-  const ref = useRef<HTMLDivElement>(null);
+export const rectOf = (el: Element): Rect => {
+  const { x, y, width: w, height: h } = el.getBoundingClientRect();
+  return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+};
+
+/** Shows the table in this element for as long as it is on the page. A change of `key` asks for its place anew. */
+export function useWindow(ref: RefObject<HTMLElement | null>, { mesa, moved, on = true, key = '' }: { mesa?: () => Mesa | null; moved?: () => void; on?: boolean; key?: string | number } = {}): void {
+  const latest = useRef({ mesa, moved });
+  latest.current = { mesa, moved };
   useEffect(() => {
-    const el = ref.current!;
-    open.push(el);
+    if (!on) return;
+    const entry: Window = { el: ref.current!, mesa: mesa && (() => latest.current.mesa?.() ?? null), moved: () => latest.current.moved?.() };
+    open.push(entry);
     aim();
     const watch = new ResizeObserver(aim);
-    watch.observe(el);
+    watch.observe(entry.el);
     // The same size can still be another place.
     addEventListener('resize', aim);
     return () => {
       watch.disconnect();
       removeEventListener('resize', aim);
-      open.splice(open.indexOf(el), 1);
+      open.splice(open.indexOf(entry), 1);
       live.arena?.setFocus(-1);
       aim();
     };
-  }, []);
+  }, [on]);
+  useEffect(aim, [key]);
+}
+
+/** The free part of a menu through which the 3D table is seen. The cards in the hand can be played there, just for the look of it. */
+export const TableWindow = () => {
+  const ref = useRef<HTMLDivElement>(null);
+  useWindow(ref);
   const over = (e: { clientX: number; clientY: number }): number => live.arena?.pick(e.clientX, e.clientY) ?? -1;
   return (
     <div

@@ -6,6 +6,9 @@ import { isVoice, paceOf, Voices, type VoiceId } from './voice';
 
 type Wave = OscillatorType;
 
+/** One part of a sound that is written down as data. */
+export type Note = ({ kind: 'tone' } & ToneOptions) | ({ kind: 'noise' } & NoiseOptions);
+
 interface ToneOptions {
   f: number;
   to?: number;
@@ -87,6 +90,12 @@ class Sfx {
     this.route(flt, g, pan);
     s.start(t, Math.random());
     s.stop(t + dur + 0.03);
+  }
+
+  /** Plays a sound that is written down as data. */
+  notes(notes: readonly Note[]): void {
+    if (!this.ready) return;
+    for (const n of notes) n.kind === 'tone' ? this.tone(n) : this.noise(n);
   }
 
   /* ------------------------------------------------------------ cards */

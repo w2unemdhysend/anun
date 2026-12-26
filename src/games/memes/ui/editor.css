@@ -1,0 +1,1078 @@
+/* MemeForge: the editor, and the phase in which memes are written. It measures its own place, not the window, so it can stand anywhere. */
+
+.ed,
+.wr-wait {
+  /* The frame of a match lets everything through to the table. */
+  pointer-events: auto;
+}
+.ed {
+  container: ed / size;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  /* Height of a row of keys. */
+  --row: 38px;
+  --hot-1: #ffb347;
+  --hot-2: #e4521b;
+}
+/* On an upright phone: the picture, the words, and one set of tools at a time. */
+.ed-in {
+  height: 100%;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  gap: 6px;
+}
+
+/* ------------------------------------------------------------ the picture */
+
+/* The picture, and below it the frames of one that moves. */
+.ed-view {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ed-room {
+  container: room / size;
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  /* A long frame that is turned must not run over the clock. */
+  overflow: clip;
+  overflow-clip-margin: 14px;
+}
+/* A new picture is slipped into the frame from above. Outside of the frame it is not seen. */
+.ed-slot {
+  background: #1a0f14;
+}
+.ed-slot.in {
+  animation: ed-slip 0.42s cubic-bezier(0.25, 0.8, 0.35, 1) backwards;
+}
+@keyframes ed-slip {
+  from {
+    transform: translateY(-100%);
+    clip-path: inset(100% 0 0);
+  }
+  to {
+    transform: none;
+    clip-path: inset(0);
+  }
+}
+/* The tools come from the edge they lie at. */
+.wr-bench .ed-tools {
+  animation: ed-tools-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+}
+@keyframes ed-tools-in {
+  from {
+    opacity: 0;
+    transform: translateY(46px);
+  }
+}
+@keyframes ed-tools-side {
+  from {
+    opacity: 0;
+    transform: translateX(54px);
+  }
+}
+[data-calm] :is(.ed-slot, .ed-tools) {
+  animation: none;
+}
+/* Below the picture there is a line for the site it comes from. */
+.ed-ratio {
+  width: min(100cqw - 13px, (100cqh - 48px) * var(--ratio));
+}
+.ed-view:has(.ed-time) .ed-ratio {
+  margin-bottom: 12px;
+}
+.ed-sheet > .mf-src {
+  top: calc(100% + 13px);
+  bottom: auto;
+  right: 0;
+  height: 20px;
+  color: var(--ground-muted);
+}
+/* An iron frame, the one it is going to stand in on the table. */
+.ed-sheet {
+  container-type: inline-size;
+  position: relative;
+  box-shadow: 0 0 0 5px #4a3540, 0 0 0 6.5px #21131a, 0 10px 0 1px #150b10, 0 18px 30px #0007;
+}
+.ed-held {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* All of it is handled by the ground below. */
+.ed :is(.ed-spot, .ed-lock, .ed-frame) {
+  position: absolute;
+  pointer-events: none;
+}
+.ed-spot:focus-visible {
+  outline: none;
+}
+.ed-spot.away {
+  visibility: hidden;
+}
+/* An empty place. It has to be seen on a bright picture and on a dark one. */
+.ed-spot.blank {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: #1410146b;
+  border: 2px dashed #fff;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1.5px #14101499;
+}
+.ed-spot.blank span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font: 700 clamp(11px, 8cqmin + 6px, 17px) / 1 'Rubik Variable', sans-serif;
+  text-shadow: 0 1px 3px #000c;
+}
+@container (max-width: 104px) or (max-height: 20px) {
+  .ed-spot.blank b {
+    display: none;
+  }
+}
+.ed-lock {
+  border: 1.5px dotted #ffffff70;
+  border-radius: 4px;
+}
+.ed-lock i {
+  position: absolute;
+  top: -11px;
+  right: -7px;
+  padding: 3px;
+  color: #fff8ea;
+  background: #2a1b22;
+  border-radius: 6px;
+}
+
+.ed-frame {
+  border: 2px solid #fff;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1.5px #141014b0, inset 0 0 0 1.5px #14101466;
+}
+.ed-frame i {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  background: linear-gradient(var(--hot-1), var(--hot-2));
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px #141014b0;
+}
+.ed-frame :is(.nw, .sw) {
+  left: -1px;
+}
+.ed-frame :is(.ne, .se) {
+  left: calc(100% + 1px);
+}
+.ed-frame :is(.nw, .ne) {
+  top: -1px;
+}
+.ed-frame :is(.sw, .se) {
+  top: calc(100% + 1px);
+}
+.ed-frame :is(.w, .e) {
+  top: 50%;
+  width: 8px;
+  height: 18px;
+  margin: -9px -4px;
+  border-radius: 4px;
+}
+.ed-frame .w {
+  left: -1px;
+}
+.ed-frame .e {
+  left: calc(100% + 1px);
+}
+.ed-frame .turn {
+  left: 50%;
+  top: -34px;
+  width: 24px;
+  height: 24px;
+  margin: -12px;
+  display: grid;
+  place-items: center;
+  color: #2a1206;
+}
+.ed-frame .turn::after {
+  content: '';
+  position: absolute;
+  top: calc(100% + 2px);
+  left: calc(50% - 1px);
+  width: 2px;
+  height: 20px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #14101480;
+}
+.ed-frame.below .turn {
+  top: calc(100% + 34px);
+}
+.ed-frame.below .turn::after {
+  top: auto;
+  bottom: calc(100% + 2px);
+}
+/* While it moves, only the frame is left: the handles would lie on the words. */
+.ed-frame.moving i:not(.turn) {
+  opacity: 0.35;
+}
+.ed-frame output {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 24px);
+  padding: 3px 9px;
+  transform: translate(-50%, -50%) rotate(var(--turn));
+  font: 800 15px/1.2 'Rubik Variable', sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #fff8ea;
+  background: #1d0c12;
+  border-radius: 7px;
+}
+.ed-frame.below output {
+  top: -24px;
+}
+.ed-guide {
+  position: absolute;
+  background: #ffd36a;
+  box-shadow: 0 0 0 1px #14101470;
+  pointer-events: none;
+}
+.ed-guide.x {
+  inset-block: 0;
+  width: 1.5px;
+  margin-left: -0.75px;
+}
+.ed-guide.y {
+  inset-inline: 0;
+  height: 1.5px;
+  margin-top: -0.75px;
+}
+
+/* ------------------------------------------------------------ the panel */
+
+.ed-tools {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px;
+  color: var(--text-primary);
+  background: var(--bg-panel);
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1.5px var(--edge-panel), 0 4px 0 #0006;
+}
+.ed-key {
+  position: relative;
+  min-width: 0;
+  min-height: var(--row);
+  display: grid;
+  place-items: center;
+  color: var(--text-primary);
+  background: var(--bg-raised);
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-primary) 9%, transparent), 0 3px 0 var(--edge-raised);
+  transition: transform 0.08s, box-shadow 0.08s, background 0.12s;
+}
+.ed-key:hover:not(:disabled, .on) {
+  background: var(--bg-hover);
+}
+.ed-key:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-primary) 9%, transparent), 0 1px 0 var(--edge-raised);
+}
+.ed-key.on {
+  background: var(--bg-selected);
+  box-shadow: inset 0 0 0 2px var(--border-selected), 0 3px 0 var(--edge-selected);
+}
+.ed-key:disabled {
+  opacity: 0.42;
+}
+.ed-tools :is(button, input, textarea):focus-visible {
+  outline: 3px solid var(--focus-panel);
+  outline-offset: 1px;
+}
+.ed-key small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 11px/1.15 var(--body);
+  color: var(--text-muted);
+}
+.ed-key.on small {
+  color: inherit;
+}
+.ed-sample {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  color: inherit;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------ the words */
+
+.ed-field {
+  display: grid;
+  grid-template-columns: 40px 40px minmax(0, 1fr) 44px;
+  gap: 5px;
+}
+.ed-field .ed-key {
+  min-height: 42px;
+  height: 42px;
+  align-self: end;
+  margin-bottom: 3px;
+}
+.ed-add span,
+.ed-done,
+.ed-more {
+  display: none;
+}
+.ed-text {
+  position: relative;
+  display: block;
+}
+.ed-text textarea {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 45px;
+  max-height: clamp(45px, 13cqh, 92px);
+  field-sizing: content;
+  padding: 11px 11px 9px;
+  border: 0;
+  resize: none;
+  color: var(--text-primary);
+  background: var(--bg-sunken);
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 2px var(--border-strong);
+  /* Smaller letters would make a phone zoom in. */
+  font: 550 16px/1.3 var(--body);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.ed-text textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+.ed-text.near textarea {
+  padding-bottom: 20px;
+}
+.ed-text small {
+  position: absolute;
+  right: 9px;
+  bottom: 5px;
+  font: 700 11.5px/1 var(--body);
+  color: var(--accent-warn);
+  pointer-events: none;
+}
+.ed-text.full small {
+  color: var(--accent-bad);
+}
+
+/* ------------------------------------------------------------ the tools */
+
+.ed-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+.ed-tabs button {
+  min-width: 0;
+  min-height: 42px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  color: var(--text-muted);
+  border-radius: 8px;
+}
+.ed-tabs button span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 650 11px/1.1 var(--body);
+}
+.ed-tabs button.on {
+  color: var(--text-primary);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 -3px 0 var(--hot-2);
+}
+.ed-racks {
+  min-height: 0;
+  height: clamp(84px, 15cqh, 128px);
+}
+.ed-rack {
+  height: 100%;
+}
+.ed-rack:not(.open) {
+  display: none;
+}
+.ed-rack h3 {
+  display: none;
+}
+.ed-rack > div {
+  height: 100%;
+  display: grid;
+  gap: 6px 5px;
+  padding-bottom: 3px;
+  grid-auto-rows: minmax(0, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.ed-rack .ed-key {
+  min-height: 0;
+  height: 100%;
+}
+.ed-rack.for-look > div {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.ed-rack.for-colour > div {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.ed-rack.for-place > div {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+}
+/* Letters with an outline or a glow need a picture behind them to be judged. */
+.ed-shot {
+  overflow: hidden;
+  background: linear-gradient(160deg, #6f93a3, #7d7f6a 55%, #94694f);
+}
+.ed-shot:hover:not(:disabled, .on) {
+  background: linear-gradient(160deg, #82a7b7, #91937c 55%, #a97c60);
+}
+.ed-rack.for-look .ed-shot {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.ed-rack.for-look .ed-shot small {
+  width: 100%;
+  padding: 2px 0 4px;
+  text-align: center;
+  font-size: clamp(9px, 2.7cqw, 10.5px);
+  color: #fff8ea;
+  background: #1d0c12c7;
+}
+.ed-caps b {
+  font: 850 16px/1 var(--display);
+}
+.ed-tall {
+  align-content: center;
+  gap: 5px;
+}
+.ed-bin:hover:not(:disabled) {
+  color: #fff;
+  background: var(--red);
+}
+.ed-ink {
+  position: relative;
+  min-width: 0;
+  height: 100%;
+  background: var(--ink-is);
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text-primary) 38%, transparent), 0 3px 0 var(--edge-raised);
+}
+.ed-ink:disabled,
+.ed-ink:has(:disabled) {
+  opacity: 0.42;
+}
+.ed-ink.on {
+  box-shadow: inset 0 0 0 2px var(--bg-panel), 0 0 0 2.5px var(--text-primary);
+}
+.ed-ink.on::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: 7px;
+  height: 13px;
+  border: solid var(--tick, #fff);
+  border-width: 0 3px 3px 0;
+  transform: translate(-50%, -50%) rotate(42deg);
+}
+.ed-ink.mix {
+  display: block;
+  overflow: hidden;
+  background: linear-gradient(var(--ink-is), var(--ink-is)) 50% 50% / 46% 54% no-repeat, conic-gradient(from 30deg, #ff4b4b, #ffc53d, #57c84d, #3fc3d8, #4a6cf0, #b24be0, #ff4b4b);
+  cursor: pointer;
+}
+.ed-ink.mix.on::after {
+  display: none;
+}
+.ed-ink.mix input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.ed-ink.mix:focus-within:has(:focus-visible) {
+  outline: 3px solid var(--focus-panel);
+}
+.ed-keys {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+.ed-slide {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 46px;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+.ed-slide input {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  margin: 0;
+  background: linear-gradient(90deg, var(--hot-1), var(--hot-2)) 0 50% / calc(8px + (100% - 16px) * var(--v)) 7px no-repeat, linear-gradient(var(--groove), var(--groove)) 0 50% / 100% 7px no-repeat;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+.ed-slide input::-webkit-slider-runnable-track {
+  height: 36px;
+  background: none;
+}
+.ed-slide input::-webkit-slider-thumb {
+  appearance: none;
+  width: 17px;
+  height: 26px;
+  margin-top: 5px;
+  background: linear-gradient(90deg, transparent 7px, #21090e66 7px 10px, transparent 10px) 0 45% / 100% 11px no-repeat, linear-gradient(var(--paper) 0 calc(100% - 4px), var(--paper-3) 0);
+  border: 0;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px #21090e80;
+}
+.ed-slide input::-moz-range-thumb {
+  width: 17px;
+  height: 26px;
+  background: linear-gradient(var(--paper) 0 calc(100% - 4px), var(--paper-3) 0);
+  border: 0;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px #21090e80;
+}
+.ed-slide input:disabled {
+  opacity: 0.42;
+}
+.ed-value {
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border-radius: 7px;
+  color: var(--text-primary);
+  background: var(--bg-sunken);
+}
+.ed-value b {
+  font: 700 13px/1 var(--body);
+  font-variant-numeric: tabular-nums;
+}
+.ed-value.changed {
+  background: var(--bg-raised);
+  box-shadow: 0 2px 0 var(--edge-raised);
+}
+.ed-value .icon {
+  color: var(--accent-gold);
+}
+.ed-foot {
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  min-height: 46px;
+}
+
+/* ------------------------------------------------------------ frames of a GIF */
+
+.ed-time {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  max-width: 860px;
+  margin-inline: auto;
+  padding: 6px 8px 7px;
+  color: var(--text-primary);
+  background: var(--bg-panel);
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 1.5px var(--edge-panel);
+}
+.ed-time .ed-run {
+  flex: none;
+  width: 46px;
+  height: auto;
+}
+.ed-film {
+  /* Half of the handle: the lane below begins and ends where its middle can be. */
+  --half: 8.5px;
+  flex: 1;
+  min-width: 0;
+}
+.ed-film input {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 26px;
+  margin: 0;
+  background: linear-gradient(90deg, var(--hot-1), var(--hot-2)) 0 50% / calc(var(--half) + (100% - var(--half) * 2) * var(--v)) 7px no-repeat, linear-gradient(var(--groove), var(--groove)) 0 50% / 100% 7px no-repeat;
+  touch-action: none;
+  cursor: pointer;
+}
+.ed-film input::-webkit-slider-runnable-track {
+  height: 26px;
+  background: none;
+}
+.ed-film input::-webkit-slider-thumb {
+  appearance: none;
+  width: 17px;
+  height: 24px;
+  margin-top: 1px;
+  background: linear-gradient(var(--paper) 0 calc(100% - 4px), var(--paper-3) 0);
+  border: 0;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px #21090e80;
+}
+.ed-film input::-moz-range-thumb {
+  width: 17px;
+  height: 24px;
+  background: linear-gradient(var(--paper) 0 calc(100% - 4px), var(--paper-3) 0);
+  border: 0;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px #21090e80;
+}
+.ed-lane {
+  position: relative;
+  height: 20px;
+  margin-inline: var(--half);
+}
+.ed-lane small {
+  display: block;
+  margin-inline: calc(var(--half) * -1);
+  overflow: hidden;
+  font: 600 12.500px/20px var(--body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+.ed-lane > i {
+  position: absolute;
+  inset-block: 7px;
+  background: var(--accent-gold);
+  border-radius: 3px;
+  opacity: 0.55;
+}
+.ed-lane button {
+  position: absolute;
+  top: 0;
+  width: 20px;
+  height: 20px;
+  transform: translateX(-50%);
+}
+.ed-lane button::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  background: var(--accent-gold);
+  box-shadow: 0 0 0 2px var(--bg-panel);
+  rotate: 45deg;
+}
+.ed-lane button.on::before {
+  inset: 3px;
+  background: var(--hot-2);
+}
+.ed-moves {
+  display: none;
+}
+.ed-rack.for-time > div {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* While somebody types on a phone, there is only the picture and the words. */
+[data-typing] .ed :is(.ed-time, .ed-tabs, .ed-racks, .ed-foot, .ed-undo, .ed-redo, .ed-add) {
+  display: none;
+}
+[data-typing] .ed .ed-field {
+  grid-template-columns: minmax(0, 1fr) 46px;
+}
+[data-typing] .ed .ed-done {
+  display: grid;
+}
+[data-typing] .ed .ed-text textarea {
+  max-height: 68px;
+}
+
+/* A phone lying down: the same, side by side. */
+@container ed (min-width: 560px) and (max-height: 519px) {
+  .ed-in {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(320px, 50cqw, 460px);
+    gap: 8px;
+  }
+  .ed-tools {
+    align-self: center;
+    max-height: 100%;
+    gap: 5px;
+    padding: 6px;
+  }
+  .ed-racks {
+    flex: 0 1 clamp(84px, 26cqh, 128px);
+    height: auto;
+  }
+  .ed-field .ed-key {
+    height: 36px;
+    min-height: 36px;
+  }
+  .ed-text textarea {
+    min-height: 39px;
+    max-height: 64px;
+    padding-block: 8px 7px;
+  }
+  .ed-tabs button {
+    min-height: 32px;
+    gap: 1px;
+  }
+  .ed-tabs .icon {
+    width: 16px;
+    height: 16px;
+  }
+  .ed-tabs button span {
+    font-size: 10px;
+  }
+  .ed-rack > div {
+    gap: 5px;
+  }
+  .ed-slide input {
+    height: 28px;
+  }
+  .ed-slide input::-webkit-slider-runnable-track {
+    height: 28px;
+  }
+  .ed-slide input::-webkit-slider-thumb {
+    height: 22px;
+    margin-top: 3px;
+  }
+  .ed-value {
+    min-height: 26px;
+  }
+  .ed-foot {
+    min-height: 40px;
+  }
+}
+
+/* Hardly any height at all: the names of the tabs go, and the words get one line. */
+@container ed (min-width: 560px) and (max-height: 236px) {
+  .ed-tabs button {
+    min-height: 26px;
+  }
+  .ed-tabs button span {
+    display: none;
+  }
+  .ed-text textarea {
+    max-height: 38px;
+    min-height: 38px;
+  }
+  .ed-racks {
+    flex-basis: 78px;
+  }
+  .ed-foot {
+    min-height: 36px;
+  }
+}
+
+/* A computer: everything at once. */
+@container ed (min-width: 860px) and (min-height: 520px) {
+  .ed-in {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(396px, 35cqw, 580px);
+    gap: 16px;
+  }
+  .wr-bench .ed-tools {
+    animation-name: ed-tools-side;
+  }
+  .ed-tools {
+    --row: clamp(29px, 5.9cqh, 54px);
+    align-self: center;
+    max-height: 100%;
+    gap: clamp(6px, 1.4cqh, 16px);
+    padding: clamp(9px, 1.7cqh, 18px);
+  }
+  .ed-tools:has(.ed-racks.fine) {
+    --row: clamp(27px, 4.5cqh, 46px);
+    gap: clamp(5px, 1.1cqh, 14px);
+  }
+  .ed-tabs,
+  .ed-racks > .ed-rack.for-time,
+  .ed-racks:not(.fine) > :is(.for-font, .for-look, .for-colour) {
+    display: none;
+  }
+  .ed-more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 32px;
+    margin-block: -3px;
+    font: 650 13px/1 var(--body);
+    color: var(--text-muted);
+    border-radius: 8px;
+  }
+  .ed-more:hover {
+    color: var(--text-primary);
+    background: var(--bg-hover);
+  }
+  .ed-more .icon,
+  .ed-more svg {
+    transition: rotate 0.2s;
+  }
+  .ed-more[aria-expanded='true'] svg {
+    rotate: 180deg;
+  }
+  .ed-moves {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    gap: 5px;
+  }
+  .ed-moves .ed-key {
+    min-width: 62px;
+    height: auto;
+    padding-inline: 5px;
+  }
+  .ed-field {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 5px 5px;
+  }
+  .ed-text {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+  .ed-text textarea {
+    height: 100%;
+    max-height: none;
+    field-sizing: fixed;
+    padding: 9px 11px;
+  }
+  .ed-field .ed-key {
+    align-self: auto;
+    height: var(--row);
+    min-height: var(--row);
+  }
+  .ed-add {
+    grid-area: 1 / 2 / 2 / 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 12px;
+  }
+  .ed-add span {
+    display: block;
+    font: 700 13px/1 var(--body);
+  }
+  .ed-undo {
+    grid-area: 2 / 2;
+  }
+  .ed-redo {
+    grid-area: 2 / 3;
+  }
+  .ed-racks {
+    height: auto;
+    display: grid;
+    gap: clamp(6px, 1.4cqh, 16px);
+    overflow: hidden auto;
+    scrollbar-width: none;
+  }
+  .ed-rack,
+  .ed-rack:not(.open) {
+    height: auto;
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+  }
+  .ed-rack h3 {
+    display: block;
+    font: 650 13px/1.15 var(--body);
+    color: var(--text-muted);
+  }
+  .ed-rack > div {
+    height: auto;
+    grid-auto-rows: var(--row);
+  }
+  .ed-rack.for-colour > div {
+    grid-template-columns: repeat(11, minmax(0, 1fr));
+    grid-auto-rows: calc(var(--row) * 0.88);
+  }
+  .ed-rack.for-look > div {
+    grid-auto-rows: calc(var(--row) * 1.45);
+  }
+  .ed-rack.for-sheet > div {
+    grid-auto-rows: calc(var(--row) * 1.45);
+  }
+  .ed-tall {
+    gap: 3px;
+  }
+  .ed-key small,
+  .ed-rack.for-look .ed-shot small {
+    font-size: clamp(10.5px, 1.6cqh, 13px);
+  }
+  .ed-foot {
+    min-height: clamp(48px, 8cqh, 60px);
+    padding-top: clamp(6px, 1.4cqh, 16px);
+    border-top: 1.5px solid var(--border-subtle);
+  }
+}
+
+/* ------------------------------------------------------------ the phase around it */
+
+.wr-swap {
+  flex: none;
+  width: 58px;
+  height: auto;
+  margin-bottom: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.wr-swap b {
+  font: 800 15px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.wr-offers {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  gap: 5px;
+  padding: 2px 2px 3px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.wr-offers button {
+  position: relative;
+  flex: none;
+  width: 56px;
+  overflow: hidden;
+  border-radius: 7px;
+  box-shadow: 0 3px 0 var(--edge-raised);
+  opacity: 0.72;
+}
+.wr-offers button.on {
+  opacity: 1;
+  box-shadow: 0 0 0 2.5px var(--border-selected);
+}
+.wr-offers .meme {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto !important;
+  object-fit: cover;
+}
+.wr-send {
+  flex: 1 0 132px;
+  margin-left: auto;
+  display: flex;
+}
+.wr-send .btn {
+  flex: 1;
+  min-height: 100%;
+  white-space: nowrap;
+}
+.wr-send.shake0 {
+  animation: wr-shake-0 0.36s;
+}
+.wr-send.shake1 {
+  animation: wr-shake-1 0.36s;
+}
+[data-calm] .wr-send {
+  animation: none;
+}
+@keyframes wr-shake-0 {
+  25%,
+  75% {
+    transform: translateX(-5px);
+  }
+  50% {
+    transform: translateX(5px);
+  }
+}
+@keyframes wr-shake-1 {
+  25%,
+  75% {
+    transform: translateX(-5px);
+  }
+  50% {
+    transform: translateX(5px);
+  }
+}
+
+.wr-bench {
+  min-width: 0;
+  min-height: 0;
+}
+.wr-wait {
+  min-height: 0;
+  height: 100%;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  gap: 58px;
+}
+.wr-side {
+  justify-self: center;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px 28px;
+  padding: 11px 14px 16px 22px;
+  color: var(--text-primary);
+  background: linear-gradient(var(--bg-elevated) 0 calc(100% - 5px), var(--edge-elevated) 0);
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  transition: opacity 0.25s;
+}
+/* Nothing to be read or pressed while the hammer falls. */
+.wr-wait.forging .wr-side {
+  opacity: 0;
+  visibility: hidden;
+}
+.wr-side p {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  line-height: 1.2;
+}
+.wr-side b {
+  font: 800 20px/1.15 var(--display);
+}
+.wr-side span {
+  color: var(--text-muted);
+}
+.wr-side .btn {
+  --face: var(--bg-sunken);
+  --edge: var(--edge-raised);
+  flex: none;
+}
+@media (max-width: 1040px), (max-height: 560px) {
+  .wr-wait {
+    gap: clamp(30px, 13dvh, 130px);
+  }
+}

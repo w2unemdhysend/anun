@@ -37,7 +37,7 @@ import { backCell, drawAtlas } from './cardArt';
 import { GuestSheet, loadCover, type Cover } from './guests';
 import { fontsReady } from './cardInk';
 import { atlasTexture, Card3D, CardLayer, cardMaterial, cardUniforms, guestCode, THICK, type CardMaterial, type Flight } from './cardMesh';
-import { FORM_ID } from './outline';
+import { FORM_ID, type Form } from './outline';
 import { Callout } from './callout';
 import { ContactShade, Particles, TurnRing } from './effects';
 import { DeckGlow } from './deckGlow';
@@ -70,6 +70,7 @@ import { Vfx, type Moment } from './vfx';
 import { Site, Sites } from './site';
 import { dissolve } from './veil';
 import { landing, tableRoom, type Landing, type Room } from './landing';
+import { solveMesa, type Mesa } from './mesa';
 import { placePiles, type SpreadId } from './piles';
 import { freeSpots } from './yard';
 import type { VfxId, WorldId } from '../profile/design';
@@ -97,6 +98,13 @@ export interface View {
   y: number;
   w: number;
   h: number;
+}
+
+/** Things a game without cards puts on the table. The arena moves them on with every frame and lays their shadows with its own. */
+export interface Guest {
+  readonly group: Object3D;
+  update(dt: number, time: number, calm: number): void;
+  shade(contact: ContactShade): void;
 }
 
 const E = new Euler();
@@ -160,6 +168,8 @@ export interface FlightOptions {
 
 /** Cards that lie open on the table as real cards, however long the game is. */
 const DISCARD_LIMIT = 20;
+/** Seconds the eye takes from one place to the next. */
+const GLIDE = 0.8;
 /** Seconds a new size has to hold before the table is rebuilt to fit it. */
 const REST = 0.15;
 /** Milliseconds the next arena waits for its pictures while the old one is still there to look at, and at the very beginning. */
@@ -270,6 +280,12 @@ export class Arena {
   /** The camera that layout was made for. Under a window onto the table the real one looks past the middle. */
   private readonly plainCam = new PerspectiveCamera();
   private view: View | null = null;
+  /** A picture that stands on the table: in the whole window, and in the part of it that is shown right now. */
+  private mesa: Mesa | null = null;
+  private viewMesa: Mesa | null = null;
+  private guest: Guest | null = null;
+  /** The eye on its way from where it was to where it belongs. */
+  private readonly glide = { t: 1, from: new Vector3(), shift: 0 };
   /** The window in CSS pixels, and layout pixels per one of those: the layout may cover only a part of it. */
   private screen = { w: 1, h: 1, k: 1 };
   private tweens: Tween[] = [];
@@ -295,7 +311,7 @@ export class Arena {
   private painting = 0;
   private raf = 0;
   private glowTo = 1;
-  private calm = false;
+  calm = false;
   private lightSet = false;
   private show: Show = showOf({ bloom: 'off' }, 1, 0);
   private share = 1;
@@ -973,6 +989,9 @@ export class Arena {
   resize(): void {
     const w = this.canvas.clientWidth || innerWidth;
     const h = this.canvas.clientHeight || innerHeight;
+    const mesa = this.view ? this.viewMesa : this.mesa;
+    if (mesa) return this.stand(mesa, Math.max(280, w), Math.max(240, h));
+    this.glide.t = 1;
     const v = this.view ?? { x: 0, y: 0, w, h };
     // The layout needs some room to work with: a smaller window onto the table shows the same picture scaled down.
     // A window has no badges and buttons to leave room for: measured on a larger screen they hardly count, and the cards grow.
@@ -987,6 +1006,35 @@ export class Arena {
     if (this.view) this.layout.hand.bottom -= Math.round(this.layout.hand.cardH * 0.17);
     // The table is centred in its part of the window and simply carries on behind whatever covers the rest.
     if (this.view) this.baseCam.setViewOffset(W, H, -v.x * k, -v.y * k, w * k, h * k);
+    this.settleIn();
+  }
+
+  /** The same table under a picture. Where only the place of the picture has changed, the eye glides over there. */
+  private stand(mesa: Mesa, w: number, h: number): void {
+    const { baseCam, glide, screen } = this;
+    const near = !this.calm && !!this.layout?.mesa && screen.w === w && screen.h === h && this.last > 0;
+    // It may be on its way already: then it goes on from there.
+    if (near) Object.assign(glide, { from: this.eyeAt(new Vector3()), shift: this.shiftAt(), t: 0 });
+    else glide.t = 1;
+    this.screen = { w, h, k: 1 };
+    baseCam.clearViewOffset();
+    this.plainLayout = this.layout = solveMesa(baseCam, w, h, mesa, this.inset());
+    this.plainCam.copy(baseCam);
+    this.settleIn();
+  }
+
+  private eyeAt(out: Vector3): Vector3 {
+    const { t, from } = this.glide;
+    return out.lerpVectors(from, this.baseCam.position, ease.inOut(t));
+  }
+  private shiftAt(): number {
+    const { t, shift } = this.glide;
+    const to = this.baseCam.view?.offsetX ?? 0;
+    return shift + (to - shift) * ease.inOut(t);
+  }
+
+  /** Everything follows a new layout. */
+  private settleIn(): void {
     this.sizeCanvas();
     const l = this.layout;
     this.camera.copy(this.baseCam);
@@ -1033,11 +1081,39 @@ export class Arena {
   }
 
   /** Shows the table in a part of the window; null gives it the whole window back. */
-  frameIn(view: View | null): void {
-    const old = this.view;
-    if (old === view || (old && view && old.x === view.x && old.y === view.y && old.w === view.w && old.h === view.h)) return;
+  frameIn(view: View | null, mesa: Mesa | null = null): void {
+    if (JSON.stringify([view, mesa]) === JSON.stringify([this.view, this.viewMesa])) return;
     this.view = view;
+    this.viewMesa = mesa;
     this.resize();
+  }
+
+  /** A picture stands on the table: the table goes to where the page wants it. null gives the table back to the cards. */
+  setMesa(mesa: Mesa | null): void {
+    if (JSON.stringify(mesa) === JSON.stringify(this.mesa)) return;
+    this.mesa = mesa;
+    if (!this.view) this.resize();
+  }
+
+  /** What a game without cards puts on the table, or nothing. */
+  host(guest: Guest | null): void {
+    this.guest?.group.removeFromParent();
+    this.guest = guest;
+    if (!guest) return;
+    this.scene.add(guest.group);
+    // Its shaders are made aside. Otherwise the whole table would wait for them.
+    guest.group.visible = false;
+    void this.compile(guest.group).finally(() => void (guest.group.visible = true));
+  }
+
+  /** The room this table stands in, for metal that is to shine in it. */
+  get roomMap(): Texture | null {
+    return this.site.room?.map ?? null;
+  }
+  /** The rail of this table. */
+  get railing(): { wide: number; high: number; form: Form } {
+    const { rail, form } = BOARD[this.site.theme];
+    return { wide: rail.wide, high: rail.high, form: form ?? 'oval' };
   }
 
   setPointer(x: number, y: number): void {
@@ -1791,7 +1867,8 @@ export class Arena {
     return s ? s.pos.clone().setY(height && s.air) : this.groundAt(this.layout.W / 2, this.layout.hand.bottom - this.layout.hand.budget - 30).setY(height);
   }
 
-  private groundAt(x: number, y: number): Vector3 {
+  /** The point of the table under a point of the window. */
+  groundAt(x: number, y: number): Vector3 {
     const { w, h } = this.screen;
     const d = new Vector3((x / w) * 2 - 1, 1 - (y / h) * 2, 0.5).unproject(this.baseCam).sub(this.baseCam.position).normalize();
     return this.baseCam.position.clone().addScaledVector(d, -this.baseCam.position.y / d.y);
@@ -1899,6 +1976,11 @@ export class Arena {
   /** How hard it rains right now, 0..1. */
   get downpour(): number {
     return this.site.rain.now.rain;
+  }
+
+  /** Something heavy came down on the table: the lamp over it jumps. */
+  strike(power: number): void {
+    this.rig.strike(power);
   }
 
   setDanger(stack: number): void {
@@ -2149,7 +2231,14 @@ export class Arena {
     {
       const jolt = this.shake * amp * 1.5;
       // Nobody is aiming at cards in a menu, so the table may sway more there.
-      const drift = amp * (this.menu ? 2.4 : 1) * (1 - light.uCalm.value);
+      // A picture of the page that stands on it cannot sway along, so there it hardly moves at all.
+      const drift = amp * (this.layout.mesa ? 0.16 : this.menu ? 2.4 : 1) * (1 - light.uCalm.value);
+      if (this.glide.t < 1) {
+        this.glide.t = Math.min(1, this.glide.t + real / GLIDE);
+        this.eyeAt(this.camera.position);
+        const { w, h } = this.screen;
+        this.camera.setViewOffset(w, h, this.shiftAt(), 0, w, h);
+      }
       this.camera.translateX((pt.sx * 0.5 + Math.sin(this.time * 0.4) * 0.12) * drift + Math.sin(this.time * 71) * jolt);
       this.camera.translateY((-pt.sy * 0.35 + Math.cos(this.time * 0.33) * 0.1) * drift + Math.cos(this.time * 83) * jolt);
       this.camera.rotateZ(Math.sin(this.time * 64) * this.shake * 0.006);
@@ -2185,6 +2274,7 @@ export class Arena {
     this.particles.update(dt);
     this.reaction.update(dt, this.time, this.camera);
     this.stickers.update(dt);
+    this.guest?.update(dt, this.time, light.uCalm.value);
     const { W, H, portrait, stage } = this.layout;
     this.callout.update(dt, this.camera, H, Math.min(stage.w * 0.94, stage.h * 2.6, W * (portrait ? 0.86 : 0.46), 860), (stage.y + stage.h * 0.44) / H);
 
@@ -2231,6 +2321,7 @@ export class Arena {
   private ground(): void {
     const { contact, layout: l } = this;
     contact.begin();
+    this.guest?.shade(contact);
     if (this.pile.length && !this.away) contact.add(l.drawPos.x + 0.05, l.drawPos.z + 0.08, 1.75, 2.2, l.drawTwist);
     if (this.discard.some((c) => !c.flight)) contact.add(l.discardPos.x + 0.05, l.discardPos.z + 0.08, 1.9, 2.3, 0);
     l.seats.forEach((spot, i) => {
