@@ -51,21 +51,26 @@ export const SeatTile = ({ seat, hosting }: { seat: LobbySeat; hosting: boolean 
             <i />
           </button>
         ) : (
-          <small>
+          <small class={seat.isLoading ? 'seat-loading' : undefined}>
             {!seat.online && <Icon name="wifi-off" size={16} />}
-            {seat.online ? tr.profile.titles[seat.title] : tr.net.offline}
+            {seat.isLoading && (
+              <i aria-hidden="true">
+                <i />
+              </i>
+            )}
+            {!seat.online ? tr.net.offline : seat.isLoading ? tr.lobby.loading : tr.profile.titles[seat.title]}
           </small>
         )}
       </div>
+      {seat.medal && (
+        <i class="seat-medal" role="img" aria-label={tr.profile.medals.names[seat.medal.id]} title={tr.profile.medals.names[seat.medal.id]}>
+          <MedalArt {...seat.medal} size={36} />
+        </i>
+      )}
       <span class="seat-back">
         {/* Their deck: a face of it, and the back in front. */}
         <CardThumb width={26} face={7} skin={skinOf(seat) ?? 'prism'} />
         <CardThumb width={26} back={backOf(seat)} cover={coverOf(seat) && covers.value[seat.id]} />
-        {seat.medal && (
-          <i role="img" aria-label={tr.profile.medals.names[seat.medal.id]} title={tr.profile.medals.names[seat.medal.id]}>
-            <MedalArt {...seat.medal} size={30} />
-          </i>
-        )}
       </span>
       {hosting && !me && (
         <button type="button" class="seat-kick" aria-label={`${tr.lobby.kick}: ${seat.name}`} title={tr.lobby.kick} onClick={() => host.value?.kick(seat.id)}>

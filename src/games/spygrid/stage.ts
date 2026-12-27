@@ -5,7 +5,7 @@ import { settings } from '../../app/settings';
 import { modal } from '../../app/state';
 import { sfx } from '../../audio/sfx';
 import type { Arena } from '../../scene/arena';
-import { footOf, type Landing, type Room } from '../../scene/landing';
+import { openRoom, type Landing, type Room } from '../../scene/landing';
 import { stickers } from '../../stickers/pack';
 import { banner } from '../../ui/fx';
 import type { GameMessage, Stage } from '../types';
@@ -59,16 +59,8 @@ export function mountSpy(arena: Arena): Stage<PlayerView, GameEvent> {
   };
   /** The board fills the middle: what is left is the ground around it that no plate covers. */
   const room = (seat: number, lying: readonly Landing[]): Room => {
-    const [w, h, rim] = [innerWidth, innerHeight, 6];
-    const flat = arena.flat;
-    const plates = [...document.querySelectorAll('.spy-tally, .crew-plate, .spy-banner, .spy-board, .spy-dock, .spy-aside > *, .corner')].map((el) => el.getBoundingClientRect());
-    return {
-      near: seatPx(seat),
-      within: [{ x: rim, y: rim }, { x: w - rim, y: rim }, { x: w - rim, y: h - rim }, { x: rim, y: h - rim }],
-      taken: [...plates.filter((b) => b.width > 0).map((b) => ({ x: b.x, y: b.y, w: b.width, h: b.height })), ...lying.map((s) => footOf(s, flat))],
-      size: Math.max(66, Math.min(150, Math.min(w, h) * 0.2)),
-      flat,
-    };
+    const boards = [...document.querySelectorAll('.spy-tally, .crew-plate, .spy-banner, .spy-board, .spy-dock, .spy-aside > *, .corner')].map((el) => el.getBoundingClientRect());
+    return openRoom(seatPx(seat), boards.map((b) => ({ x: b.x, y: b.y, w: b.width, h: b.height })), lying, arena.flat, innerWidth, innerHeight);
   };
   const say = (text: string, tone: Parameters<typeof banner>[1], ms = 1100): void => {
     const b = boxOf('.spy-board');

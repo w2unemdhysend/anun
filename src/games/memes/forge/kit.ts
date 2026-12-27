@@ -28,7 +28,7 @@ export interface Box {
 export type Cue = readonly [at: number, sound: SoundId];
 
 export interface Forge {
-  /** From nothing to the finished meme, 1800 to 3200 ms. */
+  /** From nothing to the finished meme, 4 to 4.7 seconds. The driver waits that long for the last one of a round. */
   ms: number;
   /** The moment that shows best what it is, for the small picture in the list. */
   still: number;
@@ -46,6 +46,8 @@ export const span = (p: number, from: number, to: number): number => clamp01((p 
 export const easeIn = (k: number): number => k * k * k;
 export const easeOut = (k: number): number => 1 - (1 - k) ** 3;
 export const easeBoth = (k: number): number => (k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2);
+/** The time of a whole animation: iron takes a moment to get going, and nothing stops dead at the end. */
+export const flow = (t: number): number => t - (0.18 * Math.sin(t * Math.PI * 2)) / (Math.PI * 2);
 /** Goes a little too far and comes back. */
 export const spring = (k: number): number => (k <= 0 ? 0 : k >= 1 ? 1 : 1 + 2 ** (-9 * k) * Math.sin((k * 9 - 0.75) * 2.1));
 /** Always the same number, 0..1, for the same place: nothing jumps between two frames. */

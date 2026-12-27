@@ -661,21 +661,32 @@
 
 /* ------------------------------------------------------------ the main menu */
 
-/* Hammers and dragons need room: the window reaches up behind the keys in the corner, and left behind the choices. */
+/* Hammers and dragons need room: the window reaches up behind the keys in the corner and left behind the choices, and the picture takes less than half of it. */
 .deck .mfr-show {
   grid-row: 1 / -1;
   z-index: -1;
-  margin: 0 0 0 -110px;
-  padding: clamp(60px, 11vh, 110px) 13% clamp(70px, 15vh, 150px) calc(13% + 80px);
+  margin: 0 0 0 -60px;
+  padding: 27vh 26% 25vh calc(26% + 60px);
+  position: relative;
   pointer-events: none;
 }
 .mfr-show .mf-hero > canvas {
   pointer-events: none;
 }
+/* The site of the picture asks for a link. In the frame it would be the only word on a wordless picture. */
+.mfr-show > .mf-src {
+  right: calc(14px + var(--safe-r));
+  bottom: calc(10px + var(--safe-b));
+  color: var(--ground-muted);
+  pointer-events: auto;
+}
 @media (max-width: 860px) and (orientation: portrait), (max-width: 620px) {
   .deck .mfr-show {
     grid-area: table;
     margin: 0;
-    padding: 6px 12% 34px;
+    padding: 21% 22% 12%;
+  }
+  .mfr-show > .mf-src {
+    bottom: 2px;
   }
 }

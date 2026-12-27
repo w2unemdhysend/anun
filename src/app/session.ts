@@ -242,11 +242,20 @@ export async function joinRoom(code: string): Promise<void> {
 
 /* ------------------------------------------------------------ messages */
 
+/** The others have been told that this player still looks at the loading screen. */
+let told = false;
+effect(() => {
+  if (S.loading.value || !told) return;
+  told = false;
+  send?.({ t: 'loading', on: false });
+});
+
 function receive(m: ToGuest): void {
   switch (m.t) {
     case 'welcome':
       S.myId.value = m.id;
       S.connecting.value = null;
+      if ((told = S.loading.peek())) send?.({ t: 'loading', on: true });
       look();
       break;
     case 'lobby': {
@@ -343,7 +352,8 @@ export async function boot(): Promise<void> {
     S.invitedTo.value = code;
     // Here a newcomer is asked for a name, and if the room does not answer, the code is ready for another try.
     S.screen.value = 'online';
-    tube.on(calm.peek());
+    // The loading screen has a way through the television of its own.
+    if (!S.loading.peek()) tube.on(calm.peek());
     return to.kind === 'join' ? joinRoom(code) : undefined;
   }
   if (!code || !saved) return startSolo(saved);

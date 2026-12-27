@@ -72,6 +72,19 @@ export function landing({ near, within, taken, spare = [], size, flat }: Room, r
   return null;
 }
 
+/** The ground around the boards of a game that covers its table. They stand in front of it, so the far edge of a sticker, which rocks up and down, needs some air below them. */
+export function openRoom(near: Pt, boards: readonly Rect[], lying: readonly Landing[], flat: number, w: number, h: number): Room {
+  const size = Math.max(66, Math.min(150, Math.min(w, h) * 0.2));
+  const [rim, air] = [6, size * 0.13];
+  return {
+    near,
+    within: [{ x: rim, y: rim + air }, { x: w - rim, y: rim + air }, { x: w - rim, y: h - rim }, { x: rim, y: h - rim }],
+    taken: [...boards.filter((b) => b.w > 0).map((b) => ({ ...b, h: b.h + air })), ...lying.map((s) => footOf(s, flat))],
+    size,
+    flat,
+  };
+}
+
 /** The free cloth of a card table for the sticker of one seat, counted from the player's own. */
 export function tableRoom(l: TableLayout, cam: PerspectiveCamera, seat: number, lying: readonly Landing[]): Room {
   const see = (x: number, z: number): Pt => {

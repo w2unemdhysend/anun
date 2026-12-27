@@ -6,6 +6,7 @@ import { furnishing } from '../app/state';
 import { sfx } from '../audio/sfx';
 import type { Rect } from '../scene/layout';
 import type { Mesa } from '../scene/mesa';
+import { upright } from './upright';
 
 /** The last one to open is the one that is shown: the studio opens over a menu that has a window of its own. */
 interface Window {
@@ -17,7 +18,8 @@ interface Window {
 }
 const open: Window[] = [];
 
-function aim(): void {
+const aim = (): void => upright(look);
+function look(): void {
   const { arena } = live;
   // The menu waits hidden behind the studio, and its window may even have come later.
   const top = [...open].reverse().find((w) => getComputedStyle(w.el).visibility !== 'hidden') ?? open.at(-1);
@@ -30,7 +32,7 @@ function aim(): void {
 }
 
 export const rectOf = (el: Element): Rect => {
-  const { x, y, width: w, height: h } = el.getBoundingClientRect();
+  const { x, y, width: w, height: h } = upright(() => el.getBoundingClientRect());
   return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
 };
 

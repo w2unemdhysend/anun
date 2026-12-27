@@ -1,5 +1,5 @@
-import { Box3, type BufferGeometry, PerspectiveCamera, ShaderLib, Vector3, type Mesh, type MeshStandardMaterial } from 'three';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { Box3, type BufferGeometry, ExtrudeGeometry, PerspectiveCamera, ShaderLib, Vector3, type Mesh, type MeshStandardMaterial } from 'three';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Emblem, type Token } from './emblem';
 import { SUITS } from './palette';
 
@@ -41,6 +41,27 @@ beforeEach(() => {
   e = new Emblem();
   e.set(true);
   cam = camera();
+});
+
+describe('getting the signs ready', () => {
+  it('cuts them before anybody plays one, and leaves nothing in the air', () => {
+    const cut = vi.spyOn(ExtrudeGeometry.prototype, 'computeVertexNormals');
+    for (const t of e.usual) e.prepare(t);
+    expect(e.usual.length).toBeGreaterThan(2);
+    expect(seen()).toEqual([]);
+    const before = cut.mock.calls.length;
+    expect(before).toBeGreaterThan(0);
+    e.show('skip', CARD, 0);
+    e.show('+2', CARD, 1);
+    expect(cut.mock.calls.length).toBe(before);
+    cut.mockRestore();
+  });
+
+  it('does not touch a sign that somebody is looking at', () => {
+    e.show('+4', CARD, 0, true);
+    e.prepare('skip');
+    expect(e.holds('+4')).toBe(true);
+  });
 });
 
 describe('the sign of a card', () => {

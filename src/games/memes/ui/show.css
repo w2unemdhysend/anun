@@ -94,6 +94,15 @@
   background: linear-gradient(#5d4650, #3c2830 14% calc(100% - var(--foot)), var(--mf-iron-edge, #150b10) 0);
   clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
 }
+/* The four sides of the frame lean towards the picture: the light comes from the upper left, as everywhere on the table. */
+.mf-pic::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 var(--foot);
+  border: var(--rim) solid;
+  border-color: #8a6d78 #33212a #422e37 #6b525d;
+  pointer-events: none;
+}
 /* Where a picture stands on the table: its lower edge is the edge of the place. */
 .mf-board {
   position: relative;
@@ -125,7 +134,7 @@
   perspective-origin: 50% 70%;
 }
 .mf-dealt.open:not(.plain) .mf-pic {
-  animation: mf-turn-over 0.5s linear backwards;
+  animation: mf-turn-over 0.76s linear backwards;
 }
 @keyframes mf-turn-over {
   0% {
@@ -167,7 +176,7 @@
 }
 .mf-dealt.open .mf-back {
   visibility: hidden;
-  transition: visibility 0s 0.23s;
+  transition: visibility 0s 0.35s;
 }
 /* ------------------------------------------------------------ rating */
 
@@ -207,9 +216,11 @@
   background: none;
 }
 .mf.around .mf-show.verdict .mf-dock {
-  grid-template: minmax(0, 1fr) / minmax(110px, 1fr) minmax(220px, 380px) auto;
+  /* The name comes first: the bars can be read when they are narrow, half a name cannot. */
+  grid-template: minmax(0, 1fr) / minmax(176px, 1fr) minmax(200px, 1.7fr) auto;
 }
 .mf.around .mf-dock > .mf-marks {
+  max-width: 380px;
   padding: 0;
   background: none;
 }
@@ -645,6 +656,26 @@
 /* The frame lies ready, the picture is still being made. */
 .mf-hero.forging .mf-pic {
   opacity: 0;
+}
+/* It is done: the last picture of the forge melts into the real one, and the frame closes around it. */
+.mf-hero.melting > canvas {
+  pointer-events: none;
+  animation: mf-melt 0.42s ease-in-out forwards;
+}
+@keyframes mf-melt {
+  to {
+    opacity: 0;
+  }
+}
+.mf-hero.melting .mf-pic {
+  --in: var(--rim);
+  --up: calc(100% - var(--rim) - var(--foot));
+  animation: mf-framed 0.42s cubic-bezier(0.3, 0, 0.2, 1);
+}
+@keyframes mf-framed {
+  from {
+    clip-path: polygon(var(--in) var(--in), calc(100% - var(--in)) var(--in), calc(100% - var(--in)) var(--up), calc(100% - var(--in)) var(--up), var(--in) var(--up), var(--in) var(--in));
+  }
 }
 .mf-none {
   place-self: center;
@@ -1084,31 +1115,40 @@
   align-items: center;
   justify-content: space-between;
   gap: 2px;
-  padding: 10px 8px 9px;
-  background: linear-gradient(#ffffff2e 0 3px, #0000 0), linear-gradient(#55404a, #2a1b22);
-  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%, 0 10px);
+  --top: #7a5f6b;
+  --edge: #a58a95;
+  padding: 24px 8px 9px;
+  /* Its upper side, the edge that catches the light, and the front. */
+  background: linear-gradient(var(--top) 0 13px, var(--edge) 0 15.500px, #0000 0), var(--front, linear-gradient(#55404a, #2a1b22));
+  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 14px, 100% 100%, 0 100%, 0 14px);
 }
 .mf-step > b {
-  font: 900 clamp(18px, calc(var(--high) * 0.42), 64px) / 1 var(--display);
+  font: 900 clamp(18px, calc(var(--high) * 0.36), 60px) / 1 var(--display);
   color: #120a0e;
   text-shadow: 0 1px 0 #ffffff3d;
 }
 .p1 > .mf-step {
-  background: linear-gradient(#fff6cf 0 3px, #0000 0), linear-gradient(#ffd75c, #d98a12);
+  --top: #ffe48c;
+  --edge: #fff9dc;
+  --front: linear-gradient(#fcc62e, #cf800c);
 }
 .p1 > .mf-step > b {
   color: #7a4300;
   text-shadow: 0 1px 0 #ffeeb0;
 }
 .p2 > .mf-step {
-  background: linear-gradient(#fff 0 3px, #0000 0), linear-gradient(#cfc9d6, #837c90);
+  --top: #e6e1ec;
+  --edge: #fff;
+  --front: linear-gradient(#bcb5c5, #787186);
 }
 .p2 > .mf-step > b {
   color: #3a3444;
   text-shadow: 0 1px 0 #ffffff8a;
 }
 .p3 > .mf-step {
-  background: linear-gradient(#ffd3ae 0 3px, #0000 0), linear-gradient(#dd935d, #96502a);
+  --top: #f0ab78;
+  --edge: #ffdcbc;
+  --front: linear-gradient(#cf834c, #8c4824);
 }
 .p3 > .mf-step > b {
   color: #4d2208;
@@ -1189,6 +1229,7 @@
   font-size: 16px;
 }
 .mf-stage .mf-step {
+  padding-top: 10px;
   background: none;
   clip-path: none;
 }
@@ -1929,7 +1970,7 @@
     flex-direction: row;
     justify-content: center;
     gap: 10px;
-    padding-block: 3px;
+    padding-block: 17px 3px;
   }
   .mf-step > b {
     font-size: 19px;

@@ -43,7 +43,7 @@ describe('the clock of a match', () => {
     for (const seat of [0, 1, 2]) send(seat);
     vi.advanceTimersByTime(1500);
     expect(table.state.phase).toBe('write');
-    vi.advanceTimersByTime(2200);
+    vi.advanceTimersByTime(3700);
     expect(table.state.phase).toBe('show');
   });
 
@@ -62,7 +62,7 @@ describe('the clock of a match', () => {
     send(1);
     table.seats[2]!.online = false;
     driver.update();
-    vi.advanceTimersByTime(3700);
+    vi.advanceTimersByTime(5200);
     expect(table.state.phase).toBe('show');
   });
 

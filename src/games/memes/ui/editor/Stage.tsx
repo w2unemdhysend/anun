@@ -251,7 +251,7 @@ const Picture = ({ bench }: { bench: Bench }) => {
   void bench.letters.value;
   const there = useDrawing(bench.info) !== null;
   return (
-    <div key={bench.info.id} class={`ed-slot ${there ? 'in' : ''}`}>
+    <div key={bench.info.id} class={`ed-slot ${there ? 'in' : ''}`} data-plate>
       <MemeCanvas meme={bench.work.value} info={bench.info} at={bench.at.value} faint={bench.picked.value} skip={(i) => i === lifted} label={tx.value.editor.stage} />
     </div>
   );

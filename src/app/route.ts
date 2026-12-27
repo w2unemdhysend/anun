@@ -35,7 +35,7 @@ export class Navigator {
   constructor(
     private readonly at: { get(): Screen; set(s: Screen): void },
     /** Plays the transition and calls back once, when nothing of the old screen is visible. */
-    private readonly tube: (swap: () => void) => void,
+    private readonly tube: (swap: () => void, to: Screen) => void,
   ) {}
 
   go(to: Screen): void {
@@ -48,7 +48,7 @@ export class Navigator {
         const next = this.next!;
         this.next = null;
         this.at.set(next);
-      });
+      }, to);
     } else this.at.set(to);
   }
 }

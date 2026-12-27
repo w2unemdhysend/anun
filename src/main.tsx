@@ -8,6 +8,7 @@ import './frames.css';
 import './editor.css';
 import './performance.css';
 import './console.css';
+import './room.css';
 import './games/spygrid/spygrid.css';
 import './games/memes/ui/memes.css';
 import './games/memes/ui/editor.css';
@@ -40,7 +41,7 @@ import { loadCustomStickers } from './stickers/pack';
 import { mountFx } from './ui/fx';
 import { Hub } from './ui/Hub';
 import { mountInput, pressEsc } from './ui/input';
-import { loadLater } from './ui/later';
+import { insertGame } from './ui/loading';
 import { Lobby } from './ui/Lobby';
 import { Menu, Online } from './ui/Menu';
 import { Modals } from './ui/Modals';
@@ -50,6 +51,7 @@ import { ReportButton } from './ui/Report';
 import { Snow } from './ui/Snow';
 import { Studio } from './ui/Studio';
 import { Table } from './ui/Table';
+import { mountJourney } from './ui/journey';
 import { mountTube } from './ui/tube';
 
 const { boot, table } = session;
@@ -62,7 +64,6 @@ const OVERLAYS = Object.values(GAMES).flatMap((g) => (g.Overlay ? [g.Overlay as 
 
 const App = () => (
   <>
-    {screen.value === 'hub' && <Hub />}
     {screen.value === 'menu' && <Menu />}
     {screen.value === 'online' && <Online />}
     {screen.value === 'lobby' && <Lobby />}
@@ -77,6 +78,9 @@ const App = () => (
     {screen.value !== 'game' && <FpsMeter />}
   </>
 );
+
+/** The first screen has a root of its own under the table: on the way into a game the game is seen on its television. */
+const Den = () => (screen.value === 'hub' || state.staging.value ? <Hub /> : null);
 
 function start(): void {
   // Laptops with two graphics chips: wake the strong one only for the presets that need it.
@@ -193,9 +197,12 @@ function start(): void {
 
   mountInput(arena);
   mountTube();
+  mountJourney();
   live.demo.open();
-  if (FRAME) void import('./kit/scenes').then((kit) => kit.open(arena));
-  else {
+  if (FRAME) {
+    window.anunFirst?.gone();
+    void import('./kit/scenes').then((kit) => kit.open(arena));
+  } else {
     arena.start();
     const deeper = (): boolean => screen.value !== 'hub' || !!modal.value || !!studio.value || !!workshop.value || !!state.connecting.value || !!state.problem.value;
     const backstop = new Backstop({ push: () => history.pushState({ guard: true }, '', session.here.url), pop: () => history.back() }, deeper, pressEsc, history.state?.guard === true);
@@ -206,10 +213,9 @@ function start(): void {
     effect(() => backstop.sync());
     void loadCustomStickers();
     void profile.startProfile();
+    const open = insertGame(arena);
     void boot();
-    void keepGame();
-    // What is not needed in the first seconds must not hold them up.
-    setTimeout(() => void loadLater(), 3000);
+    void keepGame(open);
   }
   // Console handle for development. Vite drops this from the production bundle.
   if (import.meta.env.DEV) Object.assign(window, { anun: { live, session, state, settings, profile, perf, memes } });
@@ -228,12 +234,17 @@ document.addEventListener('click', (e) => {
 for (const type of ['dragover', 'drop'] as const) window.addEventListener(type, (e) => e.preventDefault());
 
 watchTrouble();
-if (KIT) void import('./kit/Kit').then((kit) => kit.open($('ui')));
-else try {
+if (KIT) {
+  window.anunFirst?.gone();
+  void import('./kit/Kit').then((kit) => kit.open($('ui')));
+} else try {
   start();
+  render(<Den />, $('room'));
   render(<App />, $('ui'));
 } catch (e) {
   console.error(e);
+  window.anunFirst?.gone();
+  state.loading.value = false;
   render(
     <div class="fatal">
       <p>{t.value.menu.noWebgl}</p>

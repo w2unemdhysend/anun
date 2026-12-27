@@ -582,6 +582,23 @@ export class Arena {
     });
   }
 
+  /**
+   * How much of the table is there, 0..1: its pictures, its shaders with the first drawing of everything, and the faces of the
+   * cards. 1 means that the next frame shows all of it and nothing has to be waited for any more.
+   */
+  get prepared(): number {
+    const site = this.next ?? this.site;
+    if (!this.plan || this.lost) return 0;
+    const pictures = this.shelf.share(site.needs.sets, this.plan.tex, site.needs.art);
+    const stands = site.ready && !this.next;
+    const faces = cardUniforms.uAtlas.value !== null;
+    const sky = this.plan.detail <= 1 || skyNow(BOARD[site.theme].room.sky) !== undefined;
+    // In a tab in the background nothing is drawn, and nobody waits there either.
+    const still = this.jobs.length === 0 && !this.shelf.waiting && (this.unseen <= 0 || document.hidden);
+    if (stands && faces && sky && still && pictures === 1) return 1;
+    return Math.min(0.97, pictures * 0.6 + Number(stands) * 0.25 + Number(faces) * 0.12);
+  }
+
   private prepare(site: Site): Promise<void> {
     return (site.work ??= this.equip(site)
       .catch((e: unknown) => {
@@ -610,6 +627,7 @@ export class Arena {
     // At the very beginning the cards and everything else on the table are new, too.
     const rest = this.site.ready ? [] : [this.scene];
     const cast: Mesh[] = this.model(site);
+    if (rest.length) for (const token of this.emblem.usual) await this.later(site, () => void cast.push(...this.emblem.prepare(token)));
     for (const root of [site.root, ...rest]) root.traverse((o) => o instanceof Mesh && cast.push(o));
     const drawn = this.forge(site, cast);
     // The place is painted by this very computer: it comes for sure.

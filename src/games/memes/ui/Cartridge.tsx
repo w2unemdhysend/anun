@@ -1,7 +1,6 @@
 import { BLUE, Cover, GREEN, INK, PAPER, RED, Stage, YELLOW } from '../../../ui/diagrams';
 import { Mark, Pawn, Pic } from './setup/pieces';
-
-
+import { Body, DRAWINGS } from './solids';
 
 /** Iron out of the fire: cold and dark on top, hot where it lay in the coals. */
 const STEEL = { face: '#c9c2cc', lit: '#f4eef2', dim: '#8d8492', deep: '#2b1a20', hot: '#ff7a1a', white: '#ffd36a' };
@@ -59,31 +58,15 @@ export const MemesLogo = () => (
   </svg>
 );
 
-const Anvil = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => (
-  <g transform={`translate(${x} ${y}) scale(${s})`} stroke-linejoin="round">
-    <path d="M-62-14h122v14c-14 3-26 9-30 20l12 14v12h-76v-12l14-14C-24 8-52 4-62-14z" fill={INK} stroke={INK} stroke-width="7" />
-    <path d="M-28 34h70l-2 10h-68z" fill="#57505c" />
-    <path d="M-18 8h44c-3 10-2 16 6 26h-58c8-10 10-16 8-26z" fill="#6d6470" />
-    <path d="M4 8h22c-3 10-2 16 6 26H10C12 24 10 14 4 8z" fill="#463d49" />
-    <path d="M-62-14h122v14c-8 2-20 4-32 8h-48C-40 6-56 0-62-14z" fill="#857b88" />
-    <path d="M-62-14h122v5H-60z" fill="#c9c2cc" />
-  </g>
-);
-const Hammer = ({ x, y, r = 0, s = 1 }: { x: number; y: number; r?: number; s?: number }) => (
-  <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`} stroke={INK} stroke-width="4" stroke-linejoin="round">
-    <path d="M-5 4h10l1 58a3 3 0 0 1-3 3h-6a3 3 0 0 1-3-3z" fill="#a8642a" />
-    <path d="M-26-14h44l8 8v10l-8 6h-44z" fill="#6d6470" />
-    <path d="M-24.500-12.500h42l3 3h-45z" fill="#c9c2cc" stroke="none" />
-    <path d="M-12-14v24M-26-14v24" stroke-width="3" />
-  </g>
-);
+const Anvil = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => <Body of={DRAWINGS.anvil} x={x} y={y} s={s} />;
+const Hammer = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => <Body of={DRAWINGS.hammer} x={x} y={y} s={s} />;
 
 /** The workshop: one anvil, one picture, nobody else. */
 export const SoloArt = () => (
   <Stage>
     <Anvil x={100} y={88} s={0.98} />
     <Pic x={92} y={45} r={-3} s={1.34} of="cat" />
-    <Hammer x={164} y={36} r={-58} s={1.02} />
+    <Hammer x={164} y={36} s={1.02} />
     <path d="M136 66l11 7M130 14l5 12M152 78l3-1" stroke={YELLOW.base} stroke-width="6" stroke-linecap="round" />
   </Stage>
 );
@@ -128,6 +111,6 @@ export const MemesArt = () => (
     <Anvil x={206} y={94} s={0.96} />
     <Pic x={196} y={49} r={-5} s={1.42} of="cat" />
     <path d="M239 74l-5 9M233 24l-2-12M250 80l6 8" stroke={PAPER} stroke-width="4.500" stroke-linecap="round" />
-    <Hammer x={262} y={42} r={-62} s={1.02} />
+    <Hammer x={262} y={42} s={1.02} />
   </Cover>
 );

@@ -1,70 +1,14 @@
-import { go } from '../app/nav';
-import { patch, settings, t } from '../app/settings';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { t } from '../app/settings';
 import { modal } from '../app/state';
-import { sfx } from '../audio/sfx';
-import { CARTRIDGES, type Cartridge } from '../games';
-import { isGameId } from '../games/cores';
-import { Logo } from './art';
+import { CARTRIDGES } from '../games';
 import { Btn, KeyHints, LangSwitch, SoundButton, ThemeButton } from './bits';
 import { useCode } from './code';
 import { Icon } from './icons';
+import { furnished } from './journey';
 import { ProfileCard } from './Profile';
-
-const BigCart = ({ cart }: { cart: Cartridge }) => {
-  const tr = t.value;
-  const { title, tagline } = cart.text(tr);
-  const seats = `${cart.minPlayers}–${cart.maxPlayers}`;
-  const inside = (
-    <>
-      <span class="gc-shell">
-        <i class="gc-grip" />
-        <span class="gc-label">
-          <cart.Art />
-          <span class="gc-seats" aria-label={`${cart.minPlayers}–${tr.common.players(cart.maxPlayers)}`}>
-            <Icon name="people" size={15} />
-            {seats}
-          </span>
-          {cart.planned && (
-            <span class="gc-soon">
-              <Icon name="lock" size={13} />
-              {tr.hub.soon}
-            </span>
-          )}
-        </span>
-        <span class="gc-plate">
-          <b>{title}</b>
-          <small>{tagline}</small>
-        </span>
-        {!cart.planned && (
-          <span class="gc-go">
-            <Icon name="play" size={18} />
-            {tr.hub.play}
-          </span>
-        )}
-      </span>
-    </>
-  );
-  return (
-    <li class={`gc ${cart.tone} ${cart.planned ? 'planned' : 'ready'}`}>
-      {cart.planned ? (
-        inside
-      ) : (
-        <button
-          type="button"
-          class="quiet"
-          data-first={cart.id === settings.value.game || undefined}
-          onClick={() => {
-            sfx.insert();
-            if (isGameId(cart.id)) patch({ game: cart.id });
-            go('menu');
-          }}
-        >
-          {inside}
-        </button>
-      )}
-    </li>
-  );
-};
+import { Room } from './Room';
+import { furnish, type Plan } from './roomPlan';
 
 /** Somebody read a code out loud: into their room from the very first screen. */
 const QuickJoin = () => {
@@ -81,12 +25,31 @@ const QuickJoin = () => {
   );
 };
 
-/** The shelf of the console: every game is a cartridge, and the ones still being made already stand there. */
+/** The first screen: a table with the cartridges of all games, the ones still being made too. */
 export const Hub = () => {
   const tr = t.value;
+  const page = useRef<HTMLElement>(null);
+  const bar = useRef<HTMLElement>(null);
+  const [plan, setPlan] = useState<Plan | null>(null);
+  useLayoutEffect(() => {
+    const measure = (): void => {
+      const { clientWidth: w, clientHeight: h } = page.current!;
+      const pad = getComputedStyle(page.current!);
+      // The keys are explained below the cartridges where there is a keyboard.
+      const keys = page.current!.querySelector<HTMLElement>('.keyhints')?.offsetHeight ?? 0;
+      if (w && h) setPlan(furnish(w, h, bar.current!.offsetTop + bar.current!.offsetHeight, parseFloat(pad.paddingBottom) + (keys ? keys + 10 : 2), CARTRIDGES.length));
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(page.current!);
+    watch.observe(bar.current!);
+    return () => watch.disconnect();
+  }, []);
+  furnished.plan = plan;
   return (
-    <main class="hub">
-      <header class="hub-top">
+    <main class="hub" ref={page}>
+      {plan && <Room plan={plan} />}
+      <header class="hub-top" ref={bar}>
         <ProfileCard />
         <QuickJoin />
         <div class="hub-tools">
@@ -96,17 +59,6 @@ export const Hub = () => {
           <Btn tone="ink" cls="square" icon="gear" label={tr.menu.settings} onClick={() => (modal.value = 'settings')} />
         </div>
       </header>
-      <div class="hub-head">
-        <Logo />
-        <h1>{tr.hub.pick}</h1>
-      </div>
-      <section class="rack" aria-label={tr.hub.title}>
-        <ul>
-          {CARTRIDGES.map((cart) => (
-            <BigCart key={cart.id} cart={cart} />
-          ))}
-        </ul>
-      </section>
       <KeyHints top />
     </main>
   );

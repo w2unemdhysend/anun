@@ -4,7 +4,7 @@ import { keyOf, type Action, type GameState, type Rules } from './engine';
 /** A phone needs a moment to send what is on its screen when the time is up. */
 const LAST_CALL = 2600;
 /** The last meme is still being forged on its author's screen. */
-const FORGING = 3500;
+export const FORGING = 5000;
 const BLINK = 700;
 
 /** How long a phase lasts, in ms. 0: until everybody is ready, or the host moves on. */

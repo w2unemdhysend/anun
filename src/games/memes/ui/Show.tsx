@@ -112,7 +112,7 @@ export const Show = ({ v }: { v: PlayerView }) => {
           <Dealt key={now} meme={entry.meme} info={info} hidden={v.phase === 'show'} />
         )}
       </div>
-      <div class="mf-dock" ref={dock}>
+      <div class="mf-dock" ref={dock} data-plate>
         {v.phase === 'verdict' ? (
           <Opened key={v.key} v={v} entry={entry} />
         ) : relax ? (

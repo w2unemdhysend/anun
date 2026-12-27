@@ -2,10 +2,10 @@ import { calm } from './settings';
 import { behind, Navigator, type Screen } from './route';
 import { askPack, bench, firstTab, modal, screen, showcase, studio, trial, workshop } from './state';
 
-/** The old television between the hub and a game. src/ui/tube.ts plugs itself in here. */
+/** The old television between the hub and a game. src/ui/tube.ts and src/ui/journey.ts plug themselves in here. */
 export const tube = {
   /** The picture goes out, `swap` changes the screen in the dark, and the new picture comes up. */
-  play: (swap: () => void, _calm: boolean): void => swap(),
+  play: (swap: () => void, _calm: boolean, _to?: Screen): void => swap(),
   /** Only the second half, for someone who came straight from an invite link. */
   on: (_calm: boolean): void => {},
 };
@@ -26,7 +26,7 @@ const nav = new Navigator(
       wanted = false;
     },
   },
-  (swap) => tube.play(swap, calm.peek()),
+  (swap, to) => tube.play(swap, calm.peek(), to),
 );
 
 export const go = (to: Screen): void => nav.go(to);

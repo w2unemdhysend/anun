@@ -8,6 +8,10 @@ import type { Screen } from './route';
 export type Problem = 'notFound' | 'network' | 'unsupported' | 'taken' | 'full' | 'version' | 'playing' | 'kicked' | 'hostLeft' | 'lost' | 'elsewhere';
 
 export const screen = signal<Screen>('hub');
+/** The table with the cartridges stays behind the game for as long as the camera is on its way between the two. */
+export const staging = signal(false);
+/** The cartridge of the loading screen is still on its way in. Everything else goes on behind it. */
+export const loading = signal(false);
 export const lobby = signal<LobbyState | null>(null);
 export const myId = signal('');
 /** Uploaded avatars by seat id, delivered separately from the lobby state. */

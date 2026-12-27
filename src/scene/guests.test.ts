@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { CardLayer, Card3D, cardMaterial, guestCode } from './cardMesh';
-import { Shelf } from './guests';
+import type { Texture, WebGLRenderer } from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CardLayer, Card3D, cardMaterial, cardUniforms, guestCode } from './cardMesh';
+import { GuestSheet, Shelf } from './guests';
 
 describe('the places on the sheet for other players’ cards', () => {
   it('gives the same print the same place, and says when it still has to be painted', () => {
@@ -25,6 +26,26 @@ describe('the places on the sheet for other players’ cards', () => {
     const back = shelf.take('back', true).cell;
     for (const n of ['a', 'b', 'c']) expect(shelf.take(n).cell).not.toBe(back);
     expect(shelf.take('back', true)).toEqual({ cell: back, fresh: false });
+  });
+});
+
+describe('the sheet itself', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    cardUniforms.uGuests.value = null;
+  });
+
+  // It is made in the middle of a match, when the first of these cards is thrown: megabytes of nothing must not be sent then.
+  it('is only given room by the graphics card, and no empty picture is sent there', () => {
+    const pen = new Proxy({}, { get: (_, key) => (key === 'canvas' ? undefined : () => undefined) });
+    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => pen }) });
+    const made: Texture[] = [];
+    const renderer = { capabilities: { getMaxAnisotropy: () => 4 }, initTexture: (t: Texture) => made.push(t), copyTextureToTexture: vi.fn() } as unknown as WebGLRenderer;
+    new GuestSheet(renderer).cover('a back', {} as HTMLImageElement);
+    expect(made).toHaveLength(1);
+    expect(made[0]!.source.dataReady).toBe(false);
+    expect((made[0]!.image as { width: number }).width).toBeGreaterThan(1000);
+    expect(renderer.copyTextureToTexture).toHaveBeenCalledTimes(1);
   });
 });
 

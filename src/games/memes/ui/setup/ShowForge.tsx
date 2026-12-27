@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { calm } from '../../../../app/settings';
 import { modal, studio, workshop } from '../../../../app/state';
-import { FORGES, type ForgeId } from '../../../../profile/design';
-import { ALL_TEMPLATES, type Template } from '../../catalog';
-import { fit } from '../../letters';
-import { sheetOf, startBoxes, type Meme } from '../../meme';
-import { tx } from '../../state';
+import { TEMPLATES } from '../../catalog';
+import { bare, SHOW_WAYS, SHOWCASE } from '../../showcase';
 import { ForgeTable, type Forged } from '../ForgeTable';
 import { printMeme } from '../MemeCanvas';
+import { Source } from '../Source';
 
 /** How long a finished meme stands there. */
-const REST = 2600;
+const REST = 3400;
 
 /** Goes through a list in random order, and never shows the same thing twice in a row. */
 function* around<T>(list: readonly T[]): Generator<T, never> {
@@ -22,23 +20,12 @@ function* around<T>(list: readonly T[]): Generator<T, never> {
   }
 }
 
-/** Somebody's words in the first place that the template has for them. */
-function caption(info: Template, words: string, g: CanvasRenderingContext2D): Meme {
-  const [box] = startBoxes(info, 'over');
-  if (!box) return { tpl: info.id, sheet: 'over', boxes: [] };
-  const sheet = sheetOf('over', info);
-  const said = { ...box, s: words };
-  return { tpl: info.id, sheet: 'over', boxes: [{ ...said, z: fit(g, said, sheet.w, (info.slots[0]?.h ?? 0.2) * info.h, box.z) }] };
-}
-
-/** Forges one meme after another next to the choices of the menu, each in another way. It makes no sound. */
+/** Forges one famous picture after another next to the choices of the menu, each in another way. There is no word on them, and no sound. */
 export const ShowForge = () => {
   const [now, setNow] = useState<Forged | null>(null);
-  const words = tx.value.setup.show;
   const go = useRef<{ next(): void; rest(ms: number): void } | null>(null);
   useEffect(() => {
-    const pen = document.createElement('canvas').getContext('2d')!;
-    const [ways, pictures, lines] = [around<ForgeId>(FORGES), around(ALL_TEMPLATES), around(words)];
+    const [ways, pictures] = [around(SHOW_WAYS), around(SHOWCASE)];
     let gone = false;
     let count = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -51,8 +38,8 @@ export const ShowForge = () => {
     const next = async (): Promise<void> => {
       if (gone) return;
       if (count && covered()) return rest(700);
-      const info = pictures.next().value;
-      const meme = caption(info, lines.next().value, pen);
+      const info = TEMPLATES[pictures.next().value]!;
+      const meme = bare(info.id);
       const there = await printMeme(meme, info, 600).catch(() => null);
       if (gone) return;
       // A picture that could not be fetched: the next one, after a breath.
@@ -65,7 +52,11 @@ export const ShowForge = () => {
       gone = true;
       clearTimeout(timer);
     };
-  }, [words]);
+  }, []);
   // In Eye-Comfort one finished meme stands there, and stays.
-  return <ForgeTable now={now} quiet cls="mfr-show" done={() => !calm.peek() && go.current?.rest(REST + Math.min(now?.info.ms ?? 0, 1500))} />;
+  return (
+    <ForgeTable now={now} quiet plain cls="mfr-show" done={() => !calm.peek() && go.current?.rest(REST + Math.min(now?.info.ms ?? 0, 1500))}>
+      {now && <Source id={now.meme.tpl} />}
+    </ForgeTable>
+  );
 };

@@ -1,0 +1,406 @@
+/* The first picture of the page: a console that takes in its cartridge. It stands in the page itself, so nothing of the game
+   has to be there for it. The colours are those of the shelf in theme.css; src/boot/first.test.ts keeps them together. */
+#load {
+  --wall-top: #4a1723;
+  --wall-mid: #2c0d15;
+  --wall-low: #1a070c;
+  --wall-beam: #ffb060;
+  --slot-top: #0c0306;
+  --slot-low: #1d080e;
+  --lip-light: #96465a;
+  --lip-top: #6a2a3a;
+  --lip-face: #4c1a27;
+  --lip-low: #1d080e;
+  /* The cartridge: everything else is measured by its width. */
+  --w: min(37.5vw, 28.5vh, 34vh - 45px, 330px);
+  --h: calc(var(--w) * 1.08);
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto minmax(calc(var(--w) * 0.24 + 112px), 1fr);
+  justify-items: center;
+  overflow: hidden;
+  color: #fff3e0;
+  font-family: 'Unbounded Variable', system-ui, sans-serif;
+  background:
+    repeating-linear-gradient(90deg, rgb(26 7 12 / 0.45) 0 2px, transparent 2px 118px),
+    linear-gradient(var(--wall-top), var(--wall-mid) 62%, var(--wall-low));
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* The light from the window falls across the wall and the board alike. */
+#load::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(115deg, transparent 0 18%, rgb(255 176 96 / 0.12) 18% 34%, transparent 34% 41%, rgb(255 176 96 / 0.07) 41% 47%, transparent 47%);
+}
+#load i {
+  display: block;
+}
+#load [hidden] {
+  display: none;
+}
+.ld-set {
+  position: relative;
+  grid-row: 2;
+}
+/* The board it stands on goes from wall to wall: its top runs back to the wall, its edge is turned to us. */
+.ld-set::before {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  left: calc(50% - 50vw);
+  top: calc(var(--w) * 1.5);
+  width: 100vw;
+  height: calc(var(--w) * 1.36);
+  background:
+    linear-gradient(rgb(12 3 6 / 0.5), transparent 9%) 0 0 / 100% 88% no-repeat,
+    linear-gradient(#3d131f, #571f2e 80%, #6b2b3b 87.2%, #a0566a 87.2% 88.3%, #45161f 88.3% 98%, #14050a 0);
+}
+.ld-unit {
+  position: relative;
+  width: calc(var(--w) * 2.56);
+  height: calc(var(--w) * 2.62);
+}
+
+/* Everything solid is a box in one room, seen from above and from the right. Lengths are in widths of the cartridge, and the
+   middle of the room is the middle of the slot. A box is as wide as --x, as high as --y and as deep as --z. */
+.ld-view {
+  position: absolute;
+  inset: 0;
+  perspective: calc(var(--w) * 6.4);
+  perspective-origin: 50% 24%;
+}
+.ld-cam {
+  position: absolute;
+  left: 52%;
+  top: 48.5%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(-25deg) rotateY(-27deg);
+}
+.ld-box {
+  position: absolute;
+  transform-style: preserve-3d;
+}
+.ld-box > * {
+  position: absolute;
+  box-sizing: border-box;
+  backface-visibility: hidden;
+}
+/* Neighbouring faces reach one pixel into each other. With smooth edges side by side the wall would shine through. */
+.ld-box > .ld-front {
+  left: calc(var(--w) * var(--x) / -2);
+  top: 0;
+  width: calc(var(--w) * var(--x));
+  height: calc(var(--w) * var(--y));
+  transform: translateZ(calc(var(--w) * var(--z) / 2));
+}
+.ld-box > .ld-side {
+  left: calc(var(--w) * var(--z) / -2 - 0.5px);
+  top: 0;
+  width: calc(var(--w) * var(--z) + 1px);
+  height: calc(var(--w) * var(--y));
+  transform: translateX(calc(var(--w) * var(--x) / 2)) rotateY(90deg);
+}
+.ld-box > .ld-up {
+  left: calc(var(--w) * var(--x) / -2);
+  top: calc(var(--w) * var(--z) / -2 - 0.5px);
+  width: calc(var(--w) * var(--x));
+  height: calc(var(--w) * var(--z) + 1px);
+  transform: rotateX(90deg);
+}
+
+/* The console. It is higher than the part of the cartridge that goes into it. */
+.ld-deck {
+  --x: 1.96;
+  --y: 0.55;
+  --z: 1.2;
+  transform: translate3d(0, calc(var(--w) * 0.11), calc(var(--w) * 0.14));
+}
+.ld-deck > .ld-up {
+  background:
+    linear-gradient(90deg, rgb(12 3 6 / 0.5), transparent) 97.5% 32% / 17% 46% no-repeat,
+    repeating-linear-gradient(90deg, rgb(12 3 6 / 0.55) 0 5%, rgb(180 92 112 / 0.35) 5% 7%, transparent 7% 14.2%) 5% 20% / 10% 56% no-repeat,
+    linear-gradient(90deg, rgb(255 214 190 / 0.34) 0 0.7%, transparent 0.7%),
+    linear-gradient(0deg, rgb(255 214 190 / 0.5) 0 1.4%, transparent 1.4%),
+    linear-gradient(100deg, #96465a, #7a3547 45%, #5e2434);
+}
+.ld-deck > .ld-side {
+  background:
+    repeating-linear-gradient(90deg, rgb(12 3 6 / 0.6) 0 3.2%, transparent 3.2% 10%) 50% 34% / 62% 30% no-repeat,
+    linear-gradient(transparent 82%, rgb(12 3 6 / 0.55) 82%),
+    linear-gradient(90deg, #37121b, #260b12);
+}
+/* A raised collar around the slot. */
+.ld-neck {
+  --x: 1.34;
+  --y: 0.11;
+  --z: 0.5;
+}
+.ld-neck > .ld-front {
+  background: linear-gradient(#b8667b 0 14%, #7a3547 14% 78%, #4c1a27);
+}
+.ld-neck > .ld-side {
+  background: linear-gradient(#5e2434 0 14%, #3d131f 14%);
+}
+.ld-neck > .ld-up {
+  background:
+    linear-gradient(var(--slot-top), var(--slot-low)) 50% 50% / 79.2% 48% no-repeat,
+    linear-gradient(rgb(12 3 6 / 0.5), rgb(255 200 180 / 0.45)) 50% 50% / 81.6% 54% no-repeat,
+    linear-gradient(100deg, #a9556b, #8a3f53 60%, #6d2c3c);
+}
+/* The corners of the slot that are nearest to us: what is below them is inside. The script looks here where to cut. */
+.ld-lip {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.ld-lip {
+  transform: translate3d(calc(var(--w) * -0.53), 0, calc(var(--w) * 0.12));
+}
+.ld-lip + .ld-lip {
+  transform: translate3d(calc(var(--w) * 0.53), 0, calc(var(--w) * 0.12));
+}
+.ld-lip + .ld-lip + .ld-lip {
+  transform: translate3d(calc(var(--w) * 0.53), 0, calc(var(--w) * -0.12));
+}
+/* What it keeps from the light, on the board. */
+.ld-shade {
+  position: absolute;
+  left: calc(var(--w) * -1);
+  top: calc(var(--w) * -0.6);
+  width: calc(var(--w) * 2.3);
+  height: calc(var(--w) * 1.35);
+  background: rgb(12 3 6 / 0.78);
+  filter: blur(calc(var(--w) * 0.05));
+  transform: translate3d(0, calc(var(--w) * 0.66), 0) rotateX(90deg);
+}
+
+/* The cartridge */
+.ld-cart {
+  position: absolute;
+  left: 0;
+  top: calc(var(--h) * -1);
+  width: 0;
+  height: var(--h);
+  transform-style: preserve-3d;
+  transform: translateY(-19%);
+  will-change: transform;
+}
+.ld-shell {
+  --x: 1;
+  --y: 1.08;
+  --z: 0.17;
+}
+.ld-shell > .ld-front {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: calc(var(--w) * 0.03) calc(var(--w) * 0.055) calc(var(--w) * 0.09);
+  background:
+    linear-gradient(90deg, #ffffff 0 1.4%, transparent 1.4%),
+    linear-gradient(#ffffff 0 1.2%, transparent 1.2%),
+    linear-gradient(#fff1dc 0 93.4%, #c9ac84 93.4% 95%, #e9d6b6 95% 97%, #b08a63 0);
+}
+.ld-shell > .ld-side {
+  background:
+    linear-gradient(90deg, #d9bd95 0 6%, transparent 6%),
+    linear-gradient(90deg, transparent 0 44%, #7d5c3f 44% 56%, transparent 56%),
+    linear-gradient(#c6a67c, #a98561);
+}
+.ld-shell > .ld-up {
+  background:
+    linear-gradient(0deg, #ffffff 0 9%, transparent 9%),
+    linear-gradient(90deg, transparent 0 34%, #cdb18a 34% 66%, transparent 66%) 0 50% / 100% 46% no-repeat,
+    linear-gradient(90deg, #fffaf0, #f1dfc2);
+}
+.ld-grip {
+  height: calc(var(--w) * 0.07);
+  margin: calc(var(--w) * 0.016) 9% calc(var(--w) * 0.03);
+  background: repeating-linear-gradient(#b99b74 0 26%, #fffdf6 26% 34%, transparent 34% 50%);
+}
+.ld-label {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 90% 62% at 50% 24%, #6d2636, transparent),
+    #3a1420;
+  border-radius: calc(var(--w) * 0.028);
+  box-shadow: 0 0 0 calc(var(--w) * 0.008) #21090e;
+}
+.ld-label svg {
+  position: absolute;
+  left: 7%;
+  top: 9%;
+  width: 86%;
+}
+/* The four suits, printed across the lower half. */
+.ld-print {
+  position: absolute;
+  inset: 44% 0 0;
+  background: linear-gradient(168deg, transparent 0 37%, #e5232b 37.5% 50.3%, #fccb12 50.8% 63.8%, #1fa53a 64.3% 77.3%, #1a66ee 77.8%);
+}
+/* The sticker is glossy: the window is seen in it. */
+.ld-gloss {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, rgb(255 255 255 / 0.17) 0 19%, transparent 19% 24%, rgb(255 255 255 / 0.1) 24% 29%, transparent 29%);
+}
+.ld-teeth {
+  --x: 0.82;
+  --y: 0.1;
+  --z: 0.05;
+  top: calc(var(--h) - 1px);
+}
+.ld-teeth > .ld-front {
+  background:
+    linear-gradient(rgb(12 3 6 / 0.55), transparent 50%),
+    repeating-linear-gradient(90deg, #ffd84a 0 5.2%, #a87400 5.2% 6%, #164c2b 6% 8.36%);
+}
+.ld-teeth > .ld-side {
+  background: linear-gradient(#08210f, #164c2b);
+}
+
+.ld-face {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--w) * 0.08);
+  padding: 0 calc(var(--w) * 0.12) calc(var(--w) * 0.03);
+  background:
+    linear-gradient(90deg, transparent 99.2%, rgb(255 190 170 / 0.26) 0) 0 0 / 100% 82% no-repeat,
+    linear-gradient(var(--lip-light) 0 2.4%, var(--lip-top) 2.4% 9%, var(--lip-face) 9% 82%, #2b0d15 82% 85%, #37121b 85%);
+}
+.ld-lamps {
+  display: flex;
+  gap: calc(var(--w) * 0.03);
+}
+.ld-lamps i {
+  --lit: #ff4a45;
+  width: calc(var(--w) * 0.075);
+  height: calc(var(--w) * 0.13);
+  background: color-mix(in srgb, var(--lit) 24%, #1d080e);
+  box-shadow: inset 0 calc(var(--w) * 0.007) 0 rgb(0 0 0 / 0.42);
+  transition: background-color 0.25s;
+}
+.ld-lamps i:nth-child(2) {
+  --lit: #ffd42e;
+}
+.ld-lamps i:nth-child(3) {
+  --lit: #3fd65c;
+}
+.ld-lamps i:nth-child(4) {
+  --lit: #4a8dff;
+}
+.ld-lamps .on {
+  background: var(--lit);
+  box-shadow: inset 0 calc(var(--w) * 0.012) 0 rgb(255 255 255 / 0.5), 0 0 calc(var(--w) * 0.04) color-mix(in srgb, var(--lit) 45%, transparent);
+}
+.ld-lamps .next {
+  animation: ld-next 2.2s ease-in-out infinite;
+}
+@keyframes ld-next {
+  50% {
+    background: color-mix(in srgb, var(--lit) 58%, #1d080e);
+  }
+}
+.ld-vents {
+  flex: 1;
+  height: calc(var(--w) * 0.15);
+  background: repeating-linear-gradient(90deg, rgb(12 3 6 / 0.62) 0 calc(var(--w) * 0.014), rgb(150 70 90 / 0.4) calc(var(--w) * 0.014) calc(var(--w) * 0.02), transparent 0 calc(var(--w) * 0.048));
+}
+.ld-glass {
+  padding: calc(var(--w) * 0.018) calc(var(--w) * 0.03);
+  background: #12050a;
+  box-shadow: inset 0 calc(var(--w) * 0.012) 0 #000, 0 calc(var(--w) * 0.006) 0 rgb(150 70 90 / 0.6);
+}
+.ld-digits {
+  display: block;
+  height: calc(var(--w) * 0.17);
+  transform: skewX(-5deg);
+}
+.ld-digits path {
+  fill: #35160f;
+}
+.ld-digits .on {
+  fill: #ffc64a;
+}
+
+.ld-below {
+  grid-row: 3;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: clamp(8px, 1.6vh, 18px);
+  max-width: calc(100vw - 32px);
+  padding: calc(var(--w) * 0.24 + clamp(4px, 1vh, 14px)) 0 calc(10px + env(safe-area-inset-bottom, 0px));
+  text-align: center;
+}
+.ld-word {
+  min-height: 1.25em;
+  margin: 0;
+  font-size: clamp(14px, calc(var(--w) * 0.062), 19px);
+  font-weight: 750;
+  line-height: 1.25;
+  text-wrap: balance;
+  color: #dfbfae;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.ld-word.on {
+  opacity: 1;
+}
+.ld-enter,
+.ld-fail button {
+  min-height: 48px;
+  padding: 10px 22px 12px;
+  font: inherit;
+  color: #fff3e0;
+  background: linear-gradient(#4b222d 0 calc(100% - 4px), #2b0f17 0);
+  border: 0;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  cursor: pointer;
+}
+.ld-enter:hover,
+.ld-enter:focus-visible,
+.ld-fail button:hover,
+.ld-fail button:focus-visible {
+  outline: none;
+  background: linear-gradient(#653341 0 calc(100% - 4px), #ffe15a 0);
+}
+.ld-enter b,
+.ld-enter small {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.ld-enter small {
+  font: 600 13px/1.3 'Rubik Variable', system-ui, sans-serif;
+  color: #dfbfae;
+}
+.ld-fail p {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 700;
+}
+/* A phone on its side has no room under the console: what can be pressed stands next to it. */
+@media (max-height: 480px) and (orientation: landscape) {
+  #load {
+    --w: min(24vw, 32vh);
+    grid-template-rows: minmax(0, 1fr) auto minmax(calc(var(--w) * 0.24 + 26px), 1fr);
+  }
+  .ld-below {
+    padding-block: calc(var(--w) * 0.24 + 2px) 0;
+  }
+  .ld-enter,
+  .ld-fail {
+    position: absolute;
+    right: calc(16px + env(safe-area-inset-right, 0px));
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    max-width: 25vw;
+  }
+}

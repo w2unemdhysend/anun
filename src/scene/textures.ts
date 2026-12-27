@@ -173,6 +173,12 @@ export class Shelf {
     await Promise.all(this.names(size ? sets : [], size, art).map((key) => this.due.get(key)));
   }
 
+  /** How many of these pictures have been hung, 0..1. A stand-in counts as well: nothing better will come. */
+  share(sets: readonly SetId[], size: number, art: readonly ArtId[]): number {
+    const all = this.names(size ? sets : [], size, art);
+    return all.length ? all.filter((key) => this.kept.get(key)?.userData.here).length / all.length : 1;
+  }
+
   private names(sets: readonly SetId[], size: number, art: readonly ArtId[]): string[] {
     return [...sets.flatMap((id) => (['albedo', 'normal', 'arm'] as const).map((p) => `${id}@${size}/${p}`)), ...art.map((id) => `art/${id}`)];
   }

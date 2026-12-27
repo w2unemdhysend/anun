@@ -1,6 +1,8 @@
 import type { ComponentChildren } from 'preact';
 import { BLUE, GREEN, INK, PAPER, RED, YELLOW } from '../../../../ui/diagrams';
 import type { SuitTone } from '../../../../scene/palette';
+import { Body, burstOf, bustOf, cardOf, CARD_SIDE, DRAWINGS, markOf, SIDES, suit } from '../solids';
+import type { Matter } from '../../forge/solid';
 
 /** What the pictures on MemeForge's rule cards are built from: little memes, the people who make them, and iron. */
 
@@ -96,31 +98,38 @@ const Motif = ({ id, rest }: { id: MotifId; rest: boolean }) => {
   }
 };
 
-const FRAME = 'M-23-20.500h46a2.500 2.500 0 0 1 2.500 2.500v38a2.500 2.500 0 0 1-2.500 2.500h-46a2.500 2.500 0 0 1-2.500-2.500v-38a2.500 2.500 0 0 1 2.500-2.500z';
-
 /** A meme, 48 × 42 units around its middle. The words are lines: nobody has to read a language here. */
 export const Pic = ({ x, y, r = 0, s = 1, of = 'cat', rest = false, words = INK, cls = '', i = 0, children }: { x: number; y: number; r?: number; s?: number; of?: MotifId; rest?: boolean; words?: string | null; cls?: string; i?: number; children?: ComponentChildren }) => (
   <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`}>
     <g class={cls} style={{ '--i': i }}>
-      <path d={FRAME} fill={INK} opacity=".38" transform="translate(1 4)" />
-      <path d={FRAME} fill={PAPER} stroke={INK} stroke-width="2" />
-      <path d="M-21-17h42v30.500h-42z" fill={FIELD[of]} />
-      <path d="M21-17v30.500H-9z" fill="#000" opacity=".1" />
-      <Motif id={of} rest={rest} />
-      {words && <path class="words" d="M-14 18h28" stroke={words} stroke-width="4" />}
-      {children}
+      <Body of={cardOf()} />
+      <g transform={CARD_SIDE}>
+        <path d="M-21-17h42v30.500h-42z" fill={FIELD[of]} />
+        <path d="M21-17v30.500H-9z" fill="#000" opacity=".1" />
+        <Motif id={of} rest={rest} />
+        <path d="M-21 13.500V-17h42" fill="none" stroke="#000" stroke-width="1.600" opacity=".3" />
+        {words && <path class="words" d="M-14 18h28" stroke={words} stroke-width="4" />}
+        {children}
+      </g>
     </g>
   </g>
 );
 
+const known = new Map<SuitTone, Matter>();
+const suits = (tone: SuitTone): Matter => {
+  if (!known.has(tone)) known.set(tone, suit(tone));
+  return known.get(tone)!;
+};
 /** The other side of a meme: nobody knows yet whose it is. */
 export const Hidden = ({ x, y, r = 0, s = 1, tone = RED, cls = '', i = 0 }: { x: number; y: number; r?: number; s?: number; tone?: SuitTone; cls?: string; i?: number }) => (
   <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`}>
     <g class={cls} style={{ '--i': i }}>
-      <path d={FRAME} fill={INK} opacity=".38" transform="translate(1 4)" />
-      <path d={FRAME} fill={tone.base} stroke={INK} stroke-width="2" />
-      <path d="M-23-20.500h46L-25.500 14v-32a2.500 2.500 0 0 1 2.500-2.500z" fill={tone.light} opacity=".4" />
-      <path d="M-6-6.500c0-4 2.500-6 6.200-6 3.800 0 6.300 2.200 6.300 5.500 0 5-6.500 5-6.500 10.500M0 10v1" fill="none" stroke={PAPER} stroke-width="5" stroke-linecap="square" />
+      <Body of={cardOf(suits(tone))} />
+      <g transform={CARD_SIDE}>
+        <path d="M-24-20h47L-24 14z" fill={tone.light} opacity=".4" />
+        <path d="M-6-6.500c0-4 2.500-6 6.200-6 3.800 0 6.300 2.200 6.300 5.500 0 5-6.500 5-6.500 10.500M0 10v1" fill="none" stroke={tone.deep} stroke-width="5" stroke-linecap="square" transform="translate(1.400 1.600)" />
+        <path d="M-6-6.500c0-4 2.500-6 6.200-6 3.800 0 6.300 2.200 6.300 5.500 0 5-6.500 5-6.500 10.500M0 10v1" fill="none" stroke={PAPER} stroke-width="5" stroke-linecap="square" />
+      </g>
     </g>
   </g>
 );
@@ -129,10 +138,8 @@ export const Hidden = ({ x, y, r = 0, s = 1, tone = RED, cls = '', i = 0 }: { x:
 export const Pawn = ({ x, y, s = 1, tone, crown = false, cls = '', i = 0, children }: { x: number; y: number; s?: number; tone: SuitTone; crown?: boolean; cls?: string; i?: number; children?: ComponentChildren }) => (
   <g transform={`translate(${x} ${y}) scale(${s})`}>
     <g class={cls} style={{ '--i': i }}>
-      <path d="M-18 24C-18 9-11 4 0 4S18 9 18 24z" fill={tone.base} stroke={INK} stroke-width="3.500" stroke-linejoin="round" />
-      <path d="M4 6c7 1.500 12 6.500 12 16H8C9 16 8 10 4 6z" fill={tone.dark} />
-      <circle cy="-6" r="10.500" fill="#ffd9a8" stroke={INK} stroke-width="3.500" />
-      {crown && <path d="M-10-13l-2-12 7 5 5-8 5 8 7-5-2 12z" fill={YELLOW.base} stroke={INK} stroke-width="3" stroke-linejoin="round" />}
+      <Body of={bustOf(tone)} />
+      {crown && <Body of={DRAWINGS.smallCrown} y={-12} s={0.6} />}
       {children}
     </g>
   </g>
@@ -140,35 +147,34 @@ export const Pawn = ({ x, y, s = 1, tone, crown = false, cls = '', i = 0, childr
 
 /** The five marks, from "not funny" to tears of laughter. */
 const MARKS = [
-  { c: RED.base, d: 'M-5 6c3-3.500 7-3.500 10 0' },
-  { c: EMBER, d: 'M-4.500 5c3-1.800 6-1.800 9 0' },
-  { c: YELLOW.base, d: 'M-4.500 4.500h9' },
-  { c: '#8ccf3f', d: 'M-5 3c3 3.500 7 3.500 10 0' },
-  { c: GREEN.base, d: 'M-6 1.500H6C5.500 9-5.500 9-6 1.500z' },
+  'M-5 6c3-3.500 7-3.500 10 0',
+  'M-4.500 5c3-1.800 6-1.800 9 0',
+  'M-4.500 4.500h9',
+  'M-5 3c3 3.500 7 3.500 10 0',
+  'M-6 1.500H6C5.500 9-5.500 9-6 1.500z',
 ] as const;
-export const Mark = ({ n, x, y, s = 1, cls = '', i = 0 }: { n: 1 | 2 | 3 | 4 | 5; x: number; y: number; s?: number; cls?: string; i?: number }) => {
-  const { c, d } = MARKS[n - 1]!;
-  return (
+export const Mark = ({ n, x, y, s = 1, cls = '', i = 0 }: { n: 1 | 2 | 3 | 4 | 5; x: number; y: number; s?: number; cls?: string; i?: number }) => (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
       <g class={cls} style={{ '--i': i }}>
-        <circle cy="2.500" r="12.500" fill={INK} />
-        <circle r="12" fill={c} stroke={INK} stroke-width="2.500" />
-        <path d={d} fill={n === 5 ? INK : 'none'} stroke={INK} stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" />
+        <Body of={markOf(n)} />
+        <g transform={SIDES.mark}>
+        <path d={MARKS[n - 1]!} fill={n === 5 ? INK : 'none'} stroke={INK} stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" />
         <path d={n === 5 ? 'M-7.500-2l3-2.500 3 2.500M1.500-2l3-2.500 3 2.500' : n === 1 ? 'M-7-5.500l4 2M7-5.500l-4 2' : 'M-4.500-4v1.500M4.500-4v1.500'} fill="none" stroke={INK} stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
       </g>
     </g>
-  );
-};
+);
 
 /** A burst with a number or a sign in it. */
 export const Burst = ({ x, y, s = 1, r = 0, text, tone = YELLOW, cls = '' }: { x: number; y: number; s?: number; r?: number; text: string; tone?: SuitTone; cls?: string }) => (
   <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`}>
     <g class={cls}>
-      <path d="M0-24l5.500 6.500L14-20l1.500 8.500L24-9l-3.500 8L26 6l-8 3.500L17 18l-8.500-1.500L3 23.500l-6-6.500-8.500 2.500-1.500-8.500L-21.500 8l3-8-6-6.500 8-3.500L-15.500-18.500l8.500 1z" fill={INK} transform="translate(1 3.500)" />
-      <path d="M0-24l5.500 6.500L14-20l1.500 8.500L24-9l-3.500 8L26 6l-8 3.500L17 18l-8.500-1.500L3 23.500l-6-6.500-8.500 2.500-1.500-8.500L-21.500 8l3-8-6-6.500 8-3.500L-15.500-18.500l8.500 1z" fill={tone.base} stroke={INK} stroke-width="2.500" stroke-linejoin="round" />
+      <Body of={burstOf(tone)} />
+      <g transform={SIDES.burst}>
       <text class="dg-num" x="1" y={text.length > 1 ? 6 : 7.500} font-size={text.length > 1 ? 17 : 21} text-anchor="middle" fill={PAPER} stroke={INK} stroke-width="5" paint-order="stroke" stroke-linejoin="round">
         {text}
       </text>
+      </g>
     </g>
   </g>
 );
@@ -176,8 +182,8 @@ export const Burst = ({ x, y, s = 1, r = 0, text, tone = YELLOW, cls = '' }: { x
 /** Minutes and seconds on a plate, the same in every language. */
 export const TimePlate = ({ x, y, sec, s = 1 }: { x: number; y: number; sec: number; s?: number }) => (
   <g transform={`translate(${x} ${y}) scale(${s})`}>
-    <path d="M-25-11h50a3 3 0 0 1 3 3V9a3 3 0 0 1-3 3h-50a3 3 0 0 1-3-3V-8a3 3 0 0 1 3-3z" fill={INK} />
-    <text class="dg-num" y="7" font-size="17" text-anchor="middle" fill={YELLOW.light}>
+    <Body of={DRAWINGS.time} />
+    <text class="dg-num" y="6" font-size="17" text-anchor="middle" fill={YELLOW.light}>
       {`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`}
     </text>
   </g>

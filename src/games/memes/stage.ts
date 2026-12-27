@@ -3,7 +3,7 @@ import { act } from '../../app/session';
 import { modal } from '../../app/state';
 import { sfx } from '../../audio/sfx';
 import type { Arena } from '../../scene/arena';
-import { footOf, type Landing, type Room } from '../../scene/landing';
+import { openRoom, type Landing, type Room } from '../../scene/landing';
 import { banner } from '../../ui/fx';
 import type { GameMessage, Stage } from '../types';
 import { deedsOf } from './deeds';
@@ -63,16 +63,8 @@ export function mountMemes(arena: Arena): Stage<PlayerView, GameEvent> {
   };
   /** Stickers lie around the picture, never on it: everybody wants to read what is written there. */
   const room = (seat: number, lying: readonly Landing[]): Room => {
-    const [w, h, rim] = [innerWidth, innerHeight, 6];
-    const flat = arena.flat;
-    const plates = [...document.querySelectorAll('.mf-bar, .mf-crowd li, .mf [data-plate], .corner')].map((el) => el.getBoundingClientRect());
-    return {
-      near: seatPx(seat),
-      within: [{ x: rim, y: rim }, { x: w - rim, y: rim }, { x: w - rim, y: h - rim }, { x: rim, y: h - rim }],
-      taken: [...plates.filter((b) => b.width > 0).map((b) => ({ x: b.x, y: b.y, w: b.width, h: b.height })), ...lying.map((s) => footOf(s, flat))],
-      size: Math.max(66, Math.min(150, Math.min(w, h) * 0.2)),
-      flat,
-    };
+    const boards = [...document.querySelectorAll('.mf-bar, .mf-crowd li, .mf [data-plate], .corner')].map((el) => el.getBoundingClientRect());
+    return openRoom(seatPx(seat), boards.map((b) => ({ x: b.x, y: b.y, w: b.width, h: b.height })), lying, arena.flat, innerWidth, innerHeight);
   };
   const say = (text: string, tone: Parameters<typeof banner>[1], ms = 1100): void => {
     const b = boxOf('.mf-main');

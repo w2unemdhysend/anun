@@ -3,7 +3,7 @@ import { guessTier, readDevice } from '../perf/device';
 import { hardOf, Scaler } from '../perf/scaler';
 import { pick, planOf, stepDown, stepUp, tierOf, TIERS, tune, type Knobs, type Perf, type Plan, type Preset, type Tier } from '../perf/tiers';
 import { patch, settings } from './settings';
-import { modal, screen, studio, styling } from './state';
+import { loading, modal, screen, studio, styling } from './state';
 
 /** What this device looks like. Sharpened once a WebGL context can name the graphics chip. */
 let device = readDevice();
@@ -45,8 +45,8 @@ export function setMeter(meter: boolean): void {
 /** How much of the table can be seen: all of it, a dim backdrop behind a screen, or nothing. The CSS reads the same value. */
 export type Cover = 'open' | 'dim' | 'covered';
 export const cover = computed<Cover>(() => {
-  // The shelf of cartridges has a room of its own.
-  if (screen.value === 'hub') return 'covered';
+  // The shelf of cartridges has a room of its own, and so has the loading screen.
+  if (screen.value === 'hub' || loading.value) return 'covered';
   const m = modal.value;
   // Settings and the in-game menu stay see-through: that is where the look of the table is being changed.
   const over = m !== null && m !== 'settings' && m !== 'leave';

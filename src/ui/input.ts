@@ -3,7 +3,7 @@ import { back } from '../app/nav';
 import { mine } from '../app/profile';
 import { leave } from '../app/session';
 import { settings, toggleSound } from '../app/settings';
-import { askPack, connecting, lobby, modal, problem, screen, showcase, studio, trayOpen, workshop } from '../app/state';
+import { askPack, connecting, loading, lobby, modal, problem, screen, showcase, studio, trayOpen, workshop } from '../app/state';
 import { sfx } from '../audio/sfx';
 import type { Arena } from '../scene/arena';
 import { pinned } from '../stickers/gallery';
@@ -21,7 +21,8 @@ function walk(dir: Dir): void {
   if (!all.length) return;
   const at = all.indexOf(document.activeElement as HTMLElement);
   const boxes = all.map((el) => {
-    const { x, y, width: w, height: h } = el.getBoundingClientRect();
+    // A cartridge is a solid thing: what is seen of it is its front.
+    const { x, y, width: w, height: h } = (el.querySelector('.gc-shell') ?? el).getBoundingClientRect();
     return { x, y, w, h };
   });
   const to = at < 0 ? Math.max(0, all.findIndex((el) => el.dataset.first !== undefined)) : nextFocus(boxes, at, dir);
@@ -50,6 +51,16 @@ export function mountInput(arena: Arena): void {
     if (!modal.value && arena.pick(e.clientX, e.clientY) < 0 && arena.greet(e.clientX, e.clientY)) sfx.pop(2, (e.clientX / innerWidth) * 2 - 1);
   });
 
+  // What stands behind the loading screen cannot be seen, so no key may reach it.
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (!loading.value || e.ctrlKey || e.metaKey || e.altKey || /^F\d/.test(e.key) || (e.target as HTMLElement).closest?.('#load')) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    },
+    { capture: true },
+  );
   window.addEventListener('keydown', (e) => {
     // On the way through the television there is nothing to press.
     if (e.ctrlKey || e.metaKey || e.altKey || document.documentElement.hasAttribute('data-tube')) return;

@@ -92,9 +92,15 @@
 .seat-face .lvl,
 .player-face .lvl {
   position: absolute;
-  left: 50%;
-  bottom: -9px;
-  translate: -50% 0;
+  /* At the corner: in the middle it would lie over the mouth. */
+  left: -8px;
+  bottom: -8px;
+}
+.seat-face .lvl {
+  min-width: 20px;
+  height: 19px;
+  padding: 0 4px 3px;
+  font-size: 11px;
 }
 .pcard-text {
   flex: 1;
@@ -872,6 +878,10 @@
   justify-items: center;
   gap: 24px;
   font: 800 19px/1.2 var(--display);
+}
+/* A frame reaches three tenths of the portrait past it: the title stands below that. */
+.player-top:has(.framed:not(.f-none)) {
+  gap: 41px;
 }
 .player-face {
   position: relative;

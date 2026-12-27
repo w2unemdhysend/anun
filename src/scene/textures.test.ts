@@ -53,6 +53,22 @@ describe('texture shelf', () => {
     expect(albedo.image).toBe(picture);
   });
 
+  it('tells how many of the pictures somebody needs are hung', async () => {
+    const s = shelf(async () => ({ width: 8, height: 8 }));
+    s.queued = true;
+    expect(s.share([], 0, [])).toBe(1);
+    expect(s.share(['brass'], 1024, ['spark'])).toBe(0);
+    void s.arrived(['brass'], 1024, ['spark']);
+    await settled();
+    // On the page, but not on the graphics card yet.
+    expect(s.share(['brass'], 1024, ['spark'])).toBe(0);
+    s.unpack();
+    expect(s.share(['brass'], 1024, ['spark'])).toBe(0.25);
+    while (s.unpack());
+    expect(s.share(['brass'], 1024, ['spark'])).toBe(1);
+    expect(s.share(['brass'], 1024, ['spark', 'foil'])).toBe(0.8);
+  });
+
   it('hangs one picture at a time when it is told to, and says when all of them are here', async () => {
     const picture = { width: 1024, height: 1024 };
     const s = shelf(async () => picture);

@@ -1,5 +1,6 @@
 import { BLUE, GREEN, INK, PAPER, RED, YELLOW } from '../../../../ui/diagrams';
 import type { Mode, Rules } from '../../engine';
+import { Body, bubbleOf, DRAWINGS, SIDES } from '../solids';
 import { Burst, EMBER, Hidden, IRON, Mark, MOTIFS, Pawn, Pic, Scene, TimePlate } from './pieces';
 
 /** One picture for every rule of MemeForge. Each shows what the setting does, and another one when it is changed. */
@@ -31,9 +32,10 @@ export const ModeArt = ({ mode }: { mode: Mode }) => (
     {mode === 'topic' && (
       <>
         <path d="M52 32v20M120 32v20M188 32v20" stroke={INK} stroke-width="3" />
-        <path d="M22 9h196l-9 13 9 13H22l9-13z" fill={INK} transform="translate(0 4)" />
-        <path d="M22 9h196l-9 13 9 13H22l9-13z" fill={YELLOW.base} stroke={INK} stroke-width="3" stroke-linejoin="round" />
-        <path d="M62 22h34M106 22h18M134 22h44" stroke={INK} stroke-width="6" />
+        <Body of={DRAWINGS.ribbon} x={120} y={22} />
+        <g transform="translate(120 22)">
+          <path d="M-58 0h34M-14 0h18M14 0h44" stroke={INK} stroke-width="6" transform={SIDES.ribbon} />
+        </g>
         {([
           [52, 'fish'],
           [120, 'cactus'],
@@ -47,15 +49,14 @@ export const ModeArt = ({ mode }: { mode: Mode }) => (
       <>
         <Pic x={120} y={60} s={2.1} of="cat" words={null} />
         {([
-          [40, 34, RED, 'M-34-14h64v11l12 6-12 3v8h-64z'],
-          [200, 30, BLUE, 'M34-14h-64v9l-13 7 13 3v9h64z'],
-          [204, 88, GREEN, 'M34-14h-64v6l-13 4 13 6v12h64z'],
-        ] as const).map(([x, y, tone, d], i) => (
+          [40, 34],
+          [200, 30],
+          [204, 88],
+        ] as const).map(([x, y], i) => (
           <g key={x} transform={`translate(${x} ${y})`}>
             <g class="say" style={{ '--i': i }}>
-              <path d={d} fill={INK} transform="translate(0 4)" />
-              <path d={d} fill={tone.base} stroke={INK} stroke-width="3" stroke-linejoin="round" />
-              <path d={i === 1 ? 'M-20-3h42M-20 6h26' : 'M-24-3h42M-24 6h26'} stroke={PAPER} stroke-width="5" />
+              <Body of={bubbleOf(i as 0 | 1 | 2)} />
+              <path d={i ? 'M-20-4h42M-20 5h26' : 'M-24-4h42M-24 5h26'} stroke={PAPER} stroke-width="5" transform={SIDES.burst} />
             </g>
           </g>
         ))}
@@ -68,8 +69,9 @@ export const ModeArt = ({ mode }: { mode: Mode }) => (
           <path d="M-15-12.500h30" stroke={INK} stroke-width="7.500" />
           <path d="M-14-12.500h28" stroke={YELLOW.light} stroke-width="5" />
         </Pic>
-        <path d="M100 50h22V39l22 18-22 18V64h-22z" fill={INK} transform="translate(0 4)" />
-        <path class="pass" d="M100 50h22V39l22 18-22 18V64h-22z" fill={PAPER} stroke={INK} stroke-width="3" stroke-linejoin="round" />
+        <g class="pass">
+          <Body of={DRAWINGS.arrow} x={122} y={57} />
+        </g>
         <Pic x={188} y={46} s={1.6} r={4} of="toast" words={null}>
           <path d="M-15-12.500h30" stroke={INK} stroke-width="7.500" />
           <path d="M-14-12.500h28" stroke={YELLOW.light} stroke-width="5" />
@@ -81,13 +83,16 @@ export const ModeArt = ({ mode }: { mode: Mode }) => (
     )}
     {mode === 'relax' && (
       <>
-        <path d="M30 118V22M210 118V22" stroke={INK} stroke-width="13" stroke-linecap="round" />
-        <path d="M30 116V24M210 116V24" stroke="#8a5a34" stroke-width="7" stroke-linecap="round" />
+        <Body of={DRAWINGS.post} x={28} y={116} />
+        <Body of={DRAWINGS.post} x={212} y={116} />
         <g class="rock">
           <path d="M33 32C60 48 74 74 92 84M207 32C180 48 166 74 148 84M33 32C70 44 84 60 96 70M207 32C170 44 156 60 144 70" fill="none" stroke={INK} stroke-width="3" />
           <Pic x={120} y={56} r={-3} s={1.45} of="cat" rest />
           <path d="M62 58C80 122 160 122 178 58 158 86 82 86 62 58z" fill={YELLOW.base} stroke={INK} stroke-width="3.500" stroke-linejoin="round" />
           <path d="M82 76l9 17M99 81.500l5 20M120 83v21M141 81.500l-5 20M158 76l-9 17" stroke={RED.base} stroke-width="6" />
+          {/* It bulges towards us: light along the hem, shade below. */}
+          <path d="M65 62C84 86 156 86 175 62" fill="none" stroke={PAPER} stroke-width="2.600" opacity=".75" />
+          <path d="M71 81C92 118 148 118 169 81 150 100 90 100 71 81z" fill={INK} opacity=".2" />
         </g>
       </>
     )}
@@ -120,17 +125,17 @@ export const WriteArt = ({ s }: { s: number }) => {
       <g transform="translate(84 91)">
         <g class="pencil">
           <path d="M0 0l3-14L36-50l12 11L14-4z" fill={INK} opacity=".3" transform="translate(3 5)" />
-          <path d="M0 0l3-14L36-50l12 11L14-4z" fill={YELLOW.base} stroke={INK} stroke-width="3" stroke-linejoin="round" />
-          <path d="M0 0l3-14 11 10z" fill="#ffd9a8" stroke={INK} stroke-width="3" stroke-linejoin="round" />
-          <path d="M31-44.500l12 11 5-5.500L36-50z" fill={RED.base} stroke={INK} stroke-width="3" stroke-linejoin="round" />
+          <Body of={DRAWINGS.pencil} />
+          <path d="M-.500 .500l4-.500-3-3z" fill={INK} />
         </g>
       </g>
       <g transform="translate(133 72)">
-        <circle cy="3" r="23" fill={INK} />
-        <circle r="22" fill={PAPER} stroke={INK} stroke-width="3.500" />
+        <Body of={DRAWINGS.dial} />
+        <g transform={SIDES.dial}>
         {s < 300 ? <path d={`M0 0V-17A17 17 0 ${s > 150 ? 1 : 0} 1 ${(Math.sin(a) * 17).toFixed(1)} ${(-Math.cos(a) * 17).toFixed(1)}z`} fill={s <= 60 ? RED.base : s <= 120 ? EMBER : GREEN.base} /> : <circle r="17" fill={GREEN.base} />}
         <path class="hand" d="M0 3V-16" stroke={INK} stroke-width="3.500" stroke-linecap="round" />
         <circle r="3.500" fill={INK} />
+        </g>
       </g>
       <TimePlate x={130} y={105} sec={s} />
     </Scene>
@@ -158,8 +163,7 @@ export const SwapsArt = ({ n }: { n: number }) => (
         <Pic x={80} y={58} s={2.150} of="cactus" />
         {[[-46, -37], [46, -37], [-46, 40], [46, 40]].map(([x, y]) => (
           <g key={`${x}${y}`} transform={`translate(${80 + x!} ${58 + y!})`}>
-            <circle cy="2" r="8.500" fill={INK} />
-            <circle r="7.500" fill={IRON.light} stroke={INK} stroke-width="2.500" />
+            <Body of={DRAWINGS.bolt} />
             <path d="M-4-2.500l8 5" stroke={INK} stroke-width="3" />
           </g>
         ))}
@@ -173,7 +177,7 @@ export const SwapsArt = ({ n }: { n: number }) => (
         <Round x={82} y={84} s={1.15} />
         {n === 9 ? (
           <g transform="translate(130 96)">
-            <path d="M-26-15h52a4 4 0 0 1 4 4v22a4 4 0 0 1-4 4h-52a4 4 0 0 1-4-4v-22a4 4 0 0 1 4-4z" fill={INK} />
+            <Body of={DRAWINGS.time} s={1.16} />
             <path d="M0 0c-6-8-9-9-13-9a9 9 0 0 0 0 18c4 0 7-1 13-9s9-9 13-9a9 9 0 0 1 0 18c-4 0-7-1-13-9z" fill="none" stroke={YELLOW.light} stroke-width="4.500" />
           </g>
         ) : (
@@ -200,10 +204,10 @@ export const RevealArt = ({ v }: { v: Rules['reveal'] }) => (
         <Hidden x={32} y={42} r={-6} s={1.02} tone={RED} cls="wait" />
         <Hidden x={80} y={36} r={1} s={1.02} tone={BLUE} cls="wait" i={1} />
         <Hidden x={128} y={42} r={7} s={1.02} tone={GREEN} cls="wait" i={2} />
-        <path d="M22 118v-16h36V84h44v24h36v10z" fill={INK} transform="translate(0 2)" />
-        <path d="M22 118v-15h37v15zM101 118v-9h37v9z" fill={IRON.base} stroke={INK} stroke-width="3" stroke-linejoin="round" />
-        <path d="M59 118V88h42v30z" fill={YELLOW.base} stroke={INK} stroke-width="3" stroke-linejoin="round" />
-        <path d="M80 93l3.500 7 7.500 1-5.500 5 1.500 7.500-7-3.600-7 3.600 1.500-7.500-5.500-5 7.500-1z" fill={PAPER} stroke={INK} stroke-width="2.500" stroke-linejoin="round" />
+        <Body of={DRAWINGS.second} x={40} y={117} />
+        <Body of={DRAWINGS.third} x={120} y={117} />
+        <Body of={DRAWINGS.first} x={80} y={117} />
+        <path d="M80 92l3.500 7 7.500 1-5.500 5 1.500 7.500-7-3.600-7 3.600 1.500-7.500-5.500-5 7.500-1z" fill={PAPER} stroke={INK} stroke-width="2.500" stroke-linejoin="round" />
       </>
     )}
   </Scene>
@@ -213,10 +217,7 @@ export const RevealArt = ({ v }: { v: Rules['reveal'] }) => (
 export const FinaleArt = ({ on }: { on: boolean }) => {
   const stack = (x: number, coins: number, gold: boolean) =>
     Array.from({ length: coins }, (_, i) => (
-      <g key={`${x}.${i}`} transform={`translate(${x} ${102 - i * 12})`}>
-        <path d="M-19-5v8c0 4 8 7 19 7s19-3 19-7v-8z" fill={gold ? YELLOW.dark : IRON.dark} stroke={INK} stroke-width="3" />
-        <ellipse cy="-5" rx="19" ry="7" fill={gold ? YELLOW.base : IRON.light} stroke={INK} stroke-width="3" />
-      </g>
+      <Body key={`${x}.${i}`} of={gold ? DRAWINGS.gold : DRAWINGS.silver} x={x} y={102 - i * 11} />
     ));
   return (
     <Scene story="finale">
@@ -240,10 +241,10 @@ export const PaceArt = ({ v }: { v: Rules['pace'] }) => (
           <Pic x={118} y={50} s={1.25} of="fish" />
           <Pic x={194} y={50} s={1.25} of="toast" />
         </g>
-        <path d="M-60 82h280v24H-60z" fill={INK} />
-        <path d="M-60 80h280v5H-60z" fill={IRON.light} />
+        <path d="M-60 90h280v18H-60z" fill={INK} />
+        <Body of={DRAWINGS.belt} x={80} y={84} />
         {Array.from({ length: 11 }, (_, i) => (
-          <g key={i} transform={`translate(${-52 + i * 26} 95)`}>
+          <g key={i} transform={`translate(${-52 + i * 26} 103)`}>
             <g class="roll">
               <circle r="8" fill={IRON.base} stroke={IRON.light} stroke-width="2.500" />
               <path d="M0-6V6" stroke={IRON.light} stroke-width="2.500" />
@@ -254,11 +255,9 @@ export const PaceArt = ({ v }: { v: Rules['pace'] }) => (
     ) : (
       <>
         <Pawn x={46} y={64} s={1.75} tone={BLUE} crown />
-        <path d="M84 110l7-24h46l7 24z" fill={IRON.base} stroke={INK} stroke-width="3.500" stroke-linejoin="round" />
-        <path d="M91 86h46l2 7H89z" fill={IRON.light} />
+        <Body of={DRAWINGS.button} x={114} y={107} />
         <g class="press">
-          <path d="M97 84V74h34v10z" fill={RED.dark} stroke={INK} stroke-width="3.500" stroke-linejoin="round" />
-          <ellipse cx="114" cy="74" rx="17" ry="7" fill={RED.base} stroke={INK} stroke-width="3.500" />
+          <Body of={DRAWINGS.cap} x={114} y={88} />
         </g>
         <path class="tap" d="M66 92c8 6 20-2 26-14 3-6 8-10 14-9 5 1 6 6 2 8l-7 4c-6 14-20 28-36 25z" fill="#ffd9a8" stroke={INK} stroke-width="3.500" stroke-linejoin="round" />
         <path class="ring" d="M114 56V44M94 60l-7-10M134 60l7-10" stroke={PAPER} stroke-width="5" stroke-linecap="round" />
@@ -279,17 +278,23 @@ export const LateArt = ({ on }: { on: boolean }) => (
           <path d="M14 12l12-16" stroke={INK} stroke-width="12" stroke-linecap="round" />
           <path d="M14 12l12-16" stroke="#ffd9a8" stroke-width="6" stroke-linecap="round" />
         </Pawn>
-        <path d="M52 112V20L24 8v112z" fill="#a8642a" stroke={INK} stroke-width="3.500" stroke-linejoin="round" />
-        <path d="M46 40V26l-15-6v14zM46 98V58L31 54v48z" fill="#7c4a20" />
-        <circle cx="45" cy="70" r="3" fill={YELLOW.base} />
+        <g transform="translate(78 66)">
+          <Body of={DRAWINGS.leaf} />
+          <g transform={SIDES.leaf}>
+            <path d="M-21-36h42v28h-42zM-21 0h42v38h-42z" fill="#7c4a20" />
+            <path d="M-21-8v-28h42M-21 38V0h42" fill="none" stroke="#5a2e12" stroke-width="3" />
+            <circle cx="-23" cy="-4" r="4" fill={YELLOW.base} stroke={INK} stroke-width="2" />
+          </g>
+        </g>
       </>
     ) : (
       <>
-        <path d="M52 112V20h60v92z" fill="#a8642a" />
-        <path d="M60 28h44v28H60zM60 64h44v40H60z" fill="#7c4a20" />
+        <Body of={DRAWINGS.shut} x={82} y={66} />
+        <path d="M61 30h42v26H61zM61 64h42v38H61z" fill="#7c4a20" />
+        <path d="M61 56V30h42M61 102V64h42" fill="none" stroke="#5a2e12" stroke-width="3" />
         <path d="M74 66v-8a8.500 8.500 0 0 1 17 0v8" fill="none" stroke={INK} stroke-width="10" />
         <path d="M74 66v-8a8.500 8.500 0 0 1 17 0v8" fill="none" stroke={IRON.light} stroke-width="4.500" />
-        <path d="M65 64h35v27H65z" fill={YELLOW.base} stroke={INK} stroke-width="3.500" stroke-linejoin="round" />
+        <Body of={DRAWINGS.lock} x={82.5} y={78} />
         <path d="M82.500 73v8" stroke={INK} stroke-width="6" stroke-linecap="round" />
         <Pawn x={142} y={92} s={0.95} tone={GREEN} />
       </>
@@ -300,7 +305,8 @@ export const LateArt = ({ on }: { on: boolean }) => (
 /** A piece of film: the same duck, three moments. */
 const Film = ({ x, y, r = 0, s = 1 }: { x: number; y: number; r?: number; s?: number }) => (
   <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`}>
-    <path d="M-26-58h52V58h-52z" fill={INK} />
+    <Body of={DRAWINGS.film} />
+    <g transform={SIDES.film}>
     <path d="M-20.500-54v108M20.500-54v108" stroke={PAPER} stroke-width="5" stroke-dasharray="6 6" />
     {[-37, 0, 37].map((y0, i) => (
       <g key={y0} transform={`translate(0 ${y0})`}>
@@ -313,6 +319,7 @@ const Film = ({ x, y, r = 0, s = 1 }: { x: number; y: number; r?: number; s?: nu
         </g>
       </g>
     ))}
+    </g>
   </g>
 );
 export const MovingArt = ({ v }: { v: Rules['moving'] }) => (
@@ -328,9 +335,8 @@ export const MovingArt = ({ v }: { v: Rules['moving'] }) => (
       <>
         <Film x={62} y={60} r={-7} s={1.02} />
         <g transform="translate(120 66)">
-          <circle cy="3.500" r="23" fill={INK} />
-          <circle r="22" fill={RED.base} stroke={INK} stroke-width="3.500" />
-          <path d="M-7-11l18 11-18 11z" fill={PAPER} />
+          <Body of={DRAWINGS.play} />
+          <path d="M-7-11l18 11-18 11z" fill={PAPER} transform={SIDES.dial} />
         </g>
       </>
     )}
@@ -363,15 +369,10 @@ export const OwnArt = ({ n }: { n: number }) => (
         <path d="M50 60h60v54H50z" fill="none" stroke={PAPER} stroke-width="4" stroke-dasharray="9 7" opacity=".8" />
       )}
     </g>
-    <path d="M30 14h100a6 6 0 0 1 6 6v38a6 6 0 0 1-6 6H30a6 6 0 0 1-6-6V20a6 6 0 0 1 6-6z" fill={INK} transform="translate(0 4)" />
-    <path d="M30 14h100a6 6 0 0 1 6 6v38a6 6 0 0 1-6 6H30a6 6 0 0 1-6-6V20a6 6 0 0 1 6-6z" fill={PAPER} stroke={INK} stroke-width="3.500" />
-    <path d="M24 46h112v12a6 6 0 0 1-6 6H30a6 6 0 0 1-6-6z" fill={IRON.base} stroke={INK} stroke-width="3.500" />
-    <path d="M44 59h72" stroke={INK} stroke-width="5" stroke-linecap="round" />
-    <circle cx="80" cy="34" r="19" fill={IRON.dark} stroke={INK} stroke-width="3.500" />
-    <circle cx="80" cy="34" r="11" fill={BLUE.dark} stroke={INK} stroke-width="3" />
-    <path d="M74 31a7 7 0 0 1 6-4.500" fill="none" stroke={BLUE.light} stroke-width="3" stroke-linecap="round" />
-    <path d="M108 20h20v13h-20z" fill={YELLOW.light} stroke={INK} stroke-width="3" stroke-linejoin="round" />
-    <circle cx="41" cy="27" r="6" fill={RED.base} stroke={INK} stroke-width="3" />
+    <Body of={DRAWINGS.camera} x={80} y={40} />
+    <g transform="translate(80 40)">
+      <path d="M-6-3a7 7 0 0 1 6-4.500" fill="none" stroke={BLUE.light} stroke-width="3" stroke-linecap="round" transform={SIDES.lens} />
+    </g>
   </Scene>
 );
 
@@ -385,8 +386,7 @@ const SLIPS = [
 ] as const;
 export const TopicsArt = ({ n }: { n: number }) => (
   <Scene story="topics">
-    <ellipse cx="80" cy="66" rx="66" ry="16" fill={IRON.base} stroke={INK} stroke-width="3.500" />
-    <ellipse cx="80" cy="66" rx="51" ry="10" fill={INK} />
+    <Body of={DRAWINGS.hat} x={80} y={62} />
     {SLIPS.slice(0, Math.min(n, 5))
       .reverse()
       .map(([x, y, r, c]) => (
@@ -397,8 +397,6 @@ export const TopicsArt = ({ n }: { n: number }) => (
           </g>
         </g>
       ))}
-    <path d="M28 66c4 8 100 8 104 0l-9 45c-2 8-84 8-86 0z" fill={IRON.dark} stroke={INK} stroke-width="3.500" stroke-linejoin="round" />
-    <path d="M29.500 75c18 9 83 9 101 0l-3 14c-17 8-78 8-95 0z" fill={RED.base} stroke={INK} stroke-width="3" />
-    <path d="M14 66a66 16 0 0 0 132 0h-15a51 10 0 0 1-102 0z" fill={IRON.light} stroke={INK} stroke-width="3.500" stroke-linejoin="round" />
+    <Body of={DRAWINGS.hatFront} x={80} y={62} />
   </Scene>
 );

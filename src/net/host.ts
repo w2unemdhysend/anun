@@ -271,6 +271,8 @@ export class HostGame {
       this.owners.assign(seat.id, who, line);
       delete seat.isLazyAuto;
     }
+    // Whoever has just come in says so again.
+    delete seat.isLoading;
     seat.token = token;
     seat.player = who.playerId;
     this.applyProfile(seat, p);
@@ -350,6 +352,7 @@ export class HostGame {
     if (!seat || seat.bot) return;
     seat.online = false;
     delete seat.isLazyAuto;
+    delete seat.isLoading;
     if (forGood) seat.seen = 0;
     if (!this.state) this.clear((s) => this.isLongGone(s));
     this.syncLobby();
@@ -697,6 +700,12 @@ export class HostGame {
         if (!this.state || typeof m.on !== 'boolean' || m.on === !!seat.isLazyAuto) break;
         if (m.on) seat.isLazyAuto = true;
         else delete seat.isLazyAuto;
+        this.syncLobby();
+        break;
+      case 'loading':
+        if (typeof m.on !== 'boolean' || m.on === !!seat.isLoading) break;
+        if (m.on) seat.isLoading = true;
+        else delete seat.isLoading;
         this.syncLobby();
         break;
       case 'act': {

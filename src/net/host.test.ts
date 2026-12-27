@@ -908,3 +908,37 @@ describe('the sign of somebody whose turns play themselves', () => {
     expect(tag(cat.lobby(), 'Cat')).toBeUndefined();
   });
 });
+
+describe('the sign of somebody whose game is still loading', () => {
+  const tag = (l: LobbyState, name: string) => l.seats.find((s) => s.name === name)!.isLoading;
+
+  it('is shown to everybody, in the lobby and during a match, and taken away again', () => {
+    const { host, me, join } = room();
+    const [ann, bob] = [join('Ann'), join('Bob')];
+    expect(tag(bob.lobby(), 'Ann')).toBeUndefined();
+    ann.say({ t: 'loading', on: true });
+    for (const box of [me, ann, bob]) expect(tag(box.lobby(), 'Ann')).toBe(true);
+    host.start();
+    ann.say({ t: 'loading', on: false });
+    expect(tag(bob.lobby(), 'Ann')).toBeUndefined();
+  });
+
+  it('is only sent on when it changes, and ignored when it makes no sense', () => {
+    const { join } = room();
+    const [ann, bob] = [join('Ann'), join('Bob')];
+    const lobbies = () => bob.got.filter((m) => m.t === 'lobby').length;
+    const before = lobbies();
+    for (const on of [false, 'yes', undefined]) ann.say({ t: 'loading', on });
+    expect(lobbies()).toBe(before);
+  });
+
+  it('does not outlive the connection', () => {
+    const { join } = room();
+    const [ann, bob] = [join('Ann'), join('Bob')];
+    ann.say({ t: 'loading', on: true });
+    ann.hangUp();
+    expect(tag(bob.lobby(), 'Ann')).toBeUndefined();
+    const again = join('Ann');
+    expect(tag(again.lobby(), 'Ann')).toBeUndefined();
+  });
+});

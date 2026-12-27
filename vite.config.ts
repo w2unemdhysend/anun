@@ -2,7 +2,11 @@ import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { defineConfig, type Connect, type Plugin } from 'vite';
+import { gzipSync } from 'node:zlib';
+import { defineConfig, minify, transformWithOxc, type Connect, type Plugin } from 'vite';
+import { dress } from './src/boot/dress.ts';
+import { en } from './src/i18n/en.ts';
+import { uk } from './src/i18n/uk.ts';
 import { hasDrawing } from './src/stickers/fallback.ts';
 import { IMAGE, matchSlot, type ResolvedSlot, type StickerSlot } from './src/stickers/match.ts';
 
@@ -88,6 +92,33 @@ function offline(): Plugin {
   };
 }
 
+/** The console that takes in its cartridge while the game is on its way. It stands in the page itself, so it is there at once. */
+function firstPicture(): Plugin {
+  const read = (name: string): string => readFileSync(resolve(import.meta.dirname, 'src/boot', name), 'utf8');
+  return {
+    name: 'anun-first-picture',
+    configureServer: (server) =>
+      void server.watcher.on('change', (file) => {
+        if (/src[\\/]boot[\\/]first\.(css|html|ts)$/.test(file)) server.ws.send({ type: 'full-reload' });
+      }),
+    transformIndexHtml: {
+      order: 'post',
+      async handler(page, { bundle }) {
+        const { code } = await transformWithOxc(read('first.ts'), 'first.ts');
+        const js = code.replace(/^export (?=const|function|async)/gm, '').replace(/^export \{.*$/gm, '');
+        // Weights on the wire. Without a build there is nothing to weigh, and the cartridge creeps.
+        const files: Record<string, number> = {};
+        for (const [, name = ''] of page.matchAll(/(?:src|href)="\.\/(assets\/[^"]+)"/g)) {
+          const file = bundle?.[name];
+          if (file) files[name] = gzipSync(file.type === 'chunk' ? file.code : file.source).length;
+        }
+        const small = bundle ? (await minify('first.js', js, { module: false })).code : js;
+        return dress(page, { css: read('first.css').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*\n\s*/g, bundle ? '' : '\n'), html: read('first.html').trim(), js: small, files, words: { uk: uk.boot, en: en.boot } });
+      },
+    },
+  };
+}
+
 /** Names the build in a report about a problem. */
 function build(): string {
   let commit = process.env.GITHUB_SHA ?? '';
@@ -103,7 +134,7 @@ export default defineConfig({
   define: { __BUILD__: JSON.stringify(build()) },
   // Relative base: the same build works on user pages, project pages and any static host.
   base: './',
-  plugins: [bluemojiPack(), invitePage(), offline()],
+  plugins: [bluemojiPack(), invitePage(), firstPicture(), offline()],
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 900,

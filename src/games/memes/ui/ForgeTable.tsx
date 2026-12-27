@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { live } from '../../../app/live';
 import { calm } from '../../../app/settings';
@@ -21,7 +22,7 @@ export interface Forged {
  * A window onto the player's own table with the stand of the forge on it: what is made there looks as it does in a match. The meme
  * before goes to the pile. Where another game is being played on the table, the forge has a dark room of its own.
  */
-export const ForgeTable = ({ now, quiet = false, cls = '', onClick, done }: { now: Forged | null; quiet?: boolean; cls?: string; onClick?: () => void; done?: () => void }) => {
+export const ForgeTable = ({ now, quiet = false, plain = false, cls = '', onClick, done, children }: { now: Forged | null; quiet?: boolean; /** The frame does not say where the picture is from: that stands elsewhere. */ plain?: boolean; cls?: string; onClick?: () => void; done?: () => void; children?: ComponentChildren }) => {
   const root = useRef<HTMLDivElement>(null);
   const board = useRef<HTMLDivElement>(null);
   const match = useRef(!!live.stage).current;
@@ -70,8 +71,9 @@ export const ForgeTable = ({ now, quiet = false, cls = '', onClick, done }: { no
             }}
           />
         )}
-        {now && <Hero key={now.key} meme={now.meme} info={now.info} forge={now.way} quiet={quiet} done={() => done?.()} />}
+        {now && <Hero key={now.key} meme={now.meme} info={now.info} forge={now.way} quiet={quiet} plain={plain} wait={old ? 430 : 0} done={() => done?.()} />}
       </div>
+      {children}
     </div>
   );
 };

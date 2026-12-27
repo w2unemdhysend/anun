@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { openStudio } from '../app/nav';
 import { host, leave, setBots, setRules } from '../app/session';
 import { t } from '../app/settings';
@@ -57,7 +57,23 @@ const Rivals = ({ seats, max, teams }: { seats: readonly LobbySeat[]; max: numbe
   );
 };
 
+/** Whose game is still on its way in. The host can wait for them: then the match starts by itself. */
+const Start = ({ slow, blocked, waiting, wait }: { slow: number; blocked: string | null; waiting: boolean; wait: (on: boolean) => void }) => {
+  const tr = t.value.lobby;
+  useEffect(() => {
+    if (!waiting || (slow && !blocked)) return;
+    wait(false);
+    if (!blocked) host.value?.start();
+  }, [waiting, slow, blocked]);
+  return (
+    <Btn tone={waiting ? 'yellow' : 'red'} cls="start" icon="play" disabled={blocked !== null} onClick={() => (slow && !waiting ? wait(true) : host.value?.start())}>
+      {blocked ?? (waiting ? tr.startNow : tr.start)}
+    </Btn>
+  );
+};
+
 export const Lobby = () => {
+  const [waiting, wait] = useState(false);
   const [tab, setTab] = useState<'players' | 'rules' | 'look'>(() => (matchMedia('(max-width: 980px)').matches ? 'players' : 'rules'));
   const room = lobby.value;
   if (!room) return null;
@@ -68,6 +84,7 @@ export const Lobby = () => {
   const chairs = Math.min(ROOM_SEATS, game.maxPlayers);
   const free = Math.max(0, chairs - n);
   const note = game.note?.(tr, n, room.rules);
+  const slow = room.seats.filter((s) => s.isLoading);
   const blocked = game.blocked ? game.blocked(tr, room) : n < game.minPlayers ? tr.lobby.needPlayers(game.minPlayers) : n > game.maxPlayers ? tr.lobby.tooMany(game.maxPlayers) : null;
   return (
     <main class="lobby" data-tab={tab}>
@@ -153,8 +170,8 @@ export const Lobby = () => {
         <p>
           <Icon name="cards" size={20} />
           <span>
-            <b>{note?.title ?? game.text(tr).title}</b>
-            <small>{hosting ? note?.text : tr.lobby.hostOnly}</small>
+            <b>{slow.length ? tr.lobby.stillLoading(slow.length, slow.map((s) => s.name).join(', ')) : (note?.title ?? game.text(tr).title)}</b>
+            <small>{hosting ? (waiting ? tr.lobby.startSoon : note?.text) : tr.lobby.hostOnly}</small>
           </span>
         </p>
         <div class="foot-design">
@@ -162,9 +179,7 @@ export const Lobby = () => {
           <Btn tone="ink" cls="square" icon="brush" label={tr.design.open} onClick={openStudio} />
         </div>
         {hosting ? (
-          <Btn tone="red" cls="start" icon="play" disabled={blocked !== null} onClick={() => host.value?.start()}>
-            {blocked ?? tr.lobby.start}
-          </Btn>
+          <Start slow={slow.length} blocked={blocked} waiting={waiting} wait={wait} />
         ) : (
           <div class="waiting">
             <i />

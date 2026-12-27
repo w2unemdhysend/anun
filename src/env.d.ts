@@ -1,6 +1,10 @@
 /// <reference types="vite/client" />
 /** The commit this build was made from, and the day. */
 declare const __BUILD__: string;
+interface Window {
+  /** The loading screen that index.html brings along (src/boot/first.ts). */
+  anunFirst?: import('./boot/first').First;
+}
 declare module 'virtual:bluemoji' {
   import type { ResolvedSlot } from './stickers/match';
   const slots: ResolvedSlot[];

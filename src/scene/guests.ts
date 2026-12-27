@@ -127,16 +127,12 @@ export class GuestSheet {
     this.stamp = null;
   }
 
-  /** An empty sheet. As with the big one, its canvas is given back as soon as the texture exists. */
+  /** An empty sheet. It is made while a card is on its way to the table, so the graphics card only gives it room: nothing is sent there yet. */
   private sheet(): CanvasTexture {
     const height = (this.width * DH) / DW;
-    const canvas = document.createElement('canvas');
-    canvas.width = this.width * GUEST_COLS;
-    canvas.height = height * GUEST_ROWS;
-    canvas.getContext('2d');
-    const tex = atlasTexture(canvas, Math.min(4, this.renderer.capabilities.getMaxAnisotropy()));
+    const tex = atlasTexture({ width: this.width * GUEST_COLS, height: height * GUEST_ROWS } as HTMLCanvasElement, Math.min(4, this.renderer.capabilities.getMaxAnisotropy()));
+    tex.source.dataReady = false;
     this.renderer.initTexture(tex);
-    canvas.width = canvas.height = 1;
     return tex;
   }
 

@@ -166,6 +166,17 @@ export class Emblem {
   private paper: MeshStandardMaterial | null = null;
   private readonly hue = new Color();
 
+  /** The signs of nearly every match. */
+  readonly usual: readonly Token[] = ['skip', 'reverse', '+2', '+4'];
+  /** Cutting a sign takes a moment, so it is done before anybody plays one. Gives back what its first drawing may be tried with. */
+  prepare(token: Token): Mesh[] {
+    if (!this.pieces.length || this.pieces.some((p) => p.token)) return [];
+    this.show(token, BESIDE, 0);
+    const [one] = this.pieces[0]!.group.children as Mesh[];
+    this.clear();
+    return one ? [one] : [];
+  }
+
   /** This sum stands by the pile and will not leave by itself. */
   holds(token: Token): boolean {
     return this.pieces.some((p) => p.token === token && p.stays && !p.flight);

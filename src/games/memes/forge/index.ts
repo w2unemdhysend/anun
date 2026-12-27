@@ -1,12 +1,29 @@
 import type { ForgeId } from '../../../profile/design';
-import { CRAFT } from './craft';
-import { HOT } from './hot';
-import type { Box, Forge, SoundId } from './kit';
+import { flow, type Box, type Forge, type SoundId } from './kit';
 import { ring } from './sounds';
-import { WILD } from './wild';
+import { anvil } from './ways/anvil';
+import { cat } from './ways/cat';
+import { clockwork } from './ways/clockwork';
+import { conveyor } from './ways/conveyor';
+import { crane } from './ways/crane';
+import { dragon } from './ways/dragon';
+import { folds } from './ways/folds';
+import { kiln } from './ways/kiln';
+import { laser } from './ways/laser';
+import { layers } from './ways/layers';
+import { letterpress } from './ways/letterpress';
+import { meteor } from './ways/meteor';
+import { mint } from './ways/mint';
+import { pour } from './ways/pour';
+import { press } from './ways/press';
+import { quench } from './ways/quench';
+import { rollers } from './ways/rollers';
+import { runes } from './ways/runes';
+import { seal } from './ways/seal';
+import { weld } from './ways/weld';
 
 /** The ways a finished meme is made. Which one a player sees is a part of MyDesign. */
-export const FORGE: Readonly<Record<ForgeId, Forge>> = { ...HOT, ...CRAFT, ...WILD };
+export const FORGE: Readonly<Record<ForgeId, Forge>> = { anvil, press, pour, quench, rollers, kiln, crane, laser, weld, mint, conveyor, letterpress, layers, clockwork, runes, cat, folds, meteor, dragon, seal };
 
 /** Where a picture of that shape lies on a stage when everything is done. */
 export function restOf(w: number, h: number, ratio: number, fill = 0.86): Box {
@@ -47,14 +64,14 @@ export function runForge(canvas: HTMLCanvasElement, id: ForgeId, meme: HTMLCanva
   // A hidden tab draws nothing, and the game goes on all the same.
   const guard = setTimeout(stop, forge.ms + 400);
   const frame = (now: number): void => {
-    const p = Math.min(1, (now - start) / forge.ms);
+    const p = flow(Math.max(0, Math.min(1, (now - start) / forge.ms)));
     while (next < forge.cues.length && forge.cues[next]![0] <= p) {
       if (!quiet) ring(forge.cues[next]![1]);
       hit?.(forge.cues[next]![1]);
       next++;
     }
     if (p >= 1) return stop();
-    paintForge(canvas, id, meme, Math.max(0, p), calm, fill(), table);
+    paintForge(canvas, id, meme, p, calm, fill(), table);
     raf = requestAnimationFrame(frame);
   };
   raf = requestAnimationFrame(frame);

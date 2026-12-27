@@ -6,18 +6,18 @@ import { sfx } from '../audio/sfx';
  * An old television between the shelf of cartridges and a game: the picture folds into a line, the line into a dot,
  * and the next picture opens the same way back. Only transforms and opacity move, so a phone's compositor does all of it.
  */
-const FOLD = 190;
-const PINCH = 130;
-const DARK = 50;
-const LINE = 90;
-const OPEN = 210;
+const FOLD = 290;
+const PINCH = 200;
+const DARK = 90;
+const LINE = 140;
+const OPEN = 380;
 /** Eye-Comfort: a plain cross-fade through a dark, warm grey. */
-const FADE = [190, 260] as const;
+const FADE = [260, 360] as const;
 
 const FLAT = 'scaleY(.004)';
 const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 /** Until the browser has drawn the new screen. A page in the background gets no frames, so it does not wait for them for long. */
-const drawn = (): Promise<unknown> => Promise.race([new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))), wait(120)]);
+export const drawn = (): Promise<unknown> => Promise.race([new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))), wait(120)]);
 
 export function mountTube(): void {
   const root = document.documentElement;
@@ -27,7 +27,8 @@ export function mountTube(): void {
   box.innerHTML = '<i class="tube-wash"></i><i class="tube-lines"></i><i class="tube-beam"></i><i class="tube-dot"></i>';
   document.body.append(box);
   const [wash, lines, beam, dot] = [...box.children] as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
-  const picture = ['stage', 'ui', 'fx'].map((id) => document.getElementById(id)!);
+  /** The loading screen is part of the picture for as long as it stands there. */
+  const picture = ['load', 'room', 'stage', 'ui', 'fx'].flatMap((id) => document.getElementById(id) ?? []);
 
   let running: Animation[] = [];
   const move = (els: HTMLElement[], frames: Keyframe[], duration: number, easing = 'linear'): void => {
