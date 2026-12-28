@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "ANUN.io",
+  "short_name": "ANUN.io",
+  "description": "Free browser party games for 2–12 players. Open a room and play with friends.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1d080d",
+  "theme_color": "#1d080d",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "./icons/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/app-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

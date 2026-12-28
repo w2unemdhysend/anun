@@ -1,7 +1,31 @@
-/** What reaches a player who is looking at something else: the title of the tab, and a screen that does not go dark. */
+/** What reaches a player who is looking at something else: the title of the tab, a nudge from the phone, a screen that does not go dark. */
 
 const NAME = 'ANUN.io';
 export const tabTitle = (away: boolean, waited: boolean, words: string): string => (away && waited ? `${words} · ${NAME}` : NAME);
+
+/** Shorter than this between two waits, and it is still the same turn: a card was only being shown. */
+const PAUSE = 2500;
+
+/** The phone shakes once when the table starts to wait for its player. */
+export class Nudge {
+  private waited = false;
+  private since = -Infinity;
+
+  constructor(
+    private readonly shake: () => unknown,
+    private readonly now: () => number = () => performance.now(),
+  ) {}
+
+  set(waited: boolean, on: boolean): void {
+    if (waited === this.waited) return;
+    this.waited = waited;
+    if (!waited) this.since = this.now();
+    else if (on && this.now() - this.since > PAUSE) this.shake();
+  }
+}
+
+/** Only phones and tablets: some desktop browsers know the word, too, but have nothing to shake. */
+export const canShake = (): boolean => typeof navigator.vibrate === 'function' && matchMedia('(pointer: coarse)').matches;
 
 interface Lock {
   release(): Promise<void>;

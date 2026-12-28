@@ -256,7 +256,7 @@
 .spy-log,
 .spy-watchers,
 .spy-count,
-.spy-say p {
+.spy-say > p {
   --text-primary: var(--ground-text);
   --text-muted: var(--ground-muted);
   --border-subtle: var(--ground-line);

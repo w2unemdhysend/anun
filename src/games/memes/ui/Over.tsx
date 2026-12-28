@@ -3,7 +3,7 @@ import { lobby } from '../../../app/state';
 import { AfterMatch } from '../../../ui/AfterMatch';
 import { Btn } from '../../../ui/bits';
 import { Face } from '../../../ui/Face';
-import { Rewards } from '../../../ui/News';
+import { Tally } from '../../../ui/Night';
 import { templateIn, type PlayerView, type Prize, type ShownEntry } from '../engine';
 import { sheetOf } from '../meme';
 import { results, tx, view } from '../state';
@@ -185,7 +185,7 @@ export const Over = () => {
           )}
         </div>
         <div class="mf-over-foot">
-          <Rewards />
+          <Tally />
           <footer>
             {album.value.length > 0 && (
               <Btn tone="paper" icon="eye" cls="look" label={tr.over.look} onClick={() => (results.value = false)}>

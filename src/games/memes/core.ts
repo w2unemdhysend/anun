@@ -1,3 +1,4 @@
+import { placesOf } from '../places';
 import type { GameCore } from '../types';
 import { PACK_IDS } from './catalog';
 import { MemeDriver } from './driver';
@@ -83,6 +84,7 @@ export const memes: GameCore<GameState, Action, GameEvent, PlayerView, Rules> = 
   defaultRules: DEFAULT_RULES,
   cleanRules,
   create: createMatch,
+  result: ({ phase, rules, scores }) => (phase === 'over' ? { places: rules.mode !== 'relax' && scores.some((n) => n > 0) ? placesOf(scores) : null } : null),
   grow,
   files: (rules) => rules.own.map((t) => t.id),
   reduce: applyAction,

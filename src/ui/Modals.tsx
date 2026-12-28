@@ -1,6 +1,9 @@
 import { useState } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
 import { host, joinRoom, leave } from '../app/session';
+import { canShake } from '../app/attention';
+import { install, way } from '../app/install';
+import { keep, restart } from '../app/lessons';
 import { winter } from '../app/season';
 import { patch, settings, t } from '../app/settings';
 import { connecting, internet, lobby, modal, myId, openProfile, problem, screen, wayBack, type Problem } from '../app/state';
@@ -10,8 +13,10 @@ import { SwitchGame } from './AfterMatch';
 import { Btn, Drop, LangSwitch, NetSign, Panel, Switch, Volume } from './bits';
 import { Icon } from './icons';
 import { InvitePanel } from './Invite';
+import { lessonsLeft, noLessons } from './Lesson';
 import { LightControls } from './LightControls';
 import { DesignLink } from './Look';
+import { NightPanel } from './Night';
 import { PerfControls } from './Performance';
 import { PlayerPanel, ProfilePanel } from './Profile';
 import { ReportButton } from './Report';
@@ -28,6 +33,7 @@ const SoundControls = () => (
 const SettingsPanel = () => {
   const tr = t.value.settings;
   const s = settings.value;
+  const icon = way();
   return (
     <Panel title={tr.title} cls="wide">
       <DesignLink />
@@ -67,6 +73,39 @@ const SettingsPanel = () => {
             <Switch on={s.festive} label={tr.festive} onChange={(festive) => patch({ festive })} />
           </div>
         )}
+        {canShake() && (
+          <div class="set-row">
+            <b>{tr.shake}</b>
+            <Switch
+              on={s.shake}
+              label={tr.shake}
+              onChange={(shake) => {
+                patch({ shake });
+                if (shake) navigator.vibrate(70);
+              }}
+            />
+          </div>
+        )}
+        {icon && (
+          <div class={`set-row ${icon === 'button' ? 'with-button' : ''}`}>
+            <b>
+              {tr.install}
+              <small>{icon === 'button' ? tr.installHint : tr.installSteps}</small>
+            </b>
+            {icon === 'button' && (
+              <Btn tone="paper" icon="plus" onClick={install}>
+                {tr.installAdd}
+              </Btn>
+            )}
+          </div>
+        )}
+        <div class="set-row">
+          <b>
+            {tr.lessons}
+            <small>{tr.lessonsHint}</small>
+          </b>
+          <Switch on={lessonsLeft()} label={tr.lessons} onChange={(on) => (on ? keep(restart()) : noLessons())} />
+        </div>
         <div class="set-row with-button">
           <b>
             {tr.report}
@@ -288,6 +327,7 @@ export const Modals = () => {
       {m === 'stickers' && <StickerPanel />}
       {m === 'help' && <HelpPanel />}
       {m === 'invite' && <InvitePanel />}
+      {m === 'night' && <NightPanel />}
       {m === 'leave' && screen.value === 'game' && <LeavePanel />}
       {m === 'leave' && screen.value === 'lobby' && <LeaveRoom />}
       <Net />

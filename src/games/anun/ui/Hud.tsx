@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'preact/hooks';
 import { plan } from '../../../app/perf';
 import { t } from '../../../app/settings';
 import { layout, lobby, pictures } from '../../../app/state';
@@ -8,7 +7,9 @@ import { Avatar } from '../../../ui/art';
 import { Btn } from '../../../ui/bits';
 import { Frame } from '../../../ui/frames';
 import { Icon } from '../../../ui/icons';
+import { Lesson, useLesson } from '../../../ui/Lesson';
 import { canStack, colorOf, mustPlayDrawn, type Color } from '../engine';
+import { anunLessons } from '../lessons';
 import { callAnun, calling, catchable, catchThem, challenge, chooseColor, chooseTarget, draw, isMyTurn, keep, playable, tryPlay } from '../play';
 import { clock, hud, pileAt, prompt, tx, wordAbove } from '../state';
 import { LazyKeys, LazyPill } from './Lazy';
@@ -199,28 +200,22 @@ const Ask = () => {
   return null;
 };
 
-const Hint = () => {
-  const h = hud.value!;
-  const [gone, setGone] = useState(() => sessionStorage.getItem('anun.hint') === '1');
-  const first = h.view.round === 1 && isMyTurn() && h.view.stack === 0 && h.view.phase === 'play' && !prompt.value;
-  const played = h.view.counts[h.view.me]! < 7;
-  useEffect(() => {
-    if (!played || gone) return;
-    sessionStorage.setItem('anun.hint', '1');
-    setGone(true);
-  }, [played]);
-  if (gone || !first) return null;
-  return <div class="hint">{matchMedia('(pointer: coarse)').matches ? tx.value.table.hintTouch : tx.value.table.hintMouse}</div>;
+/** Advice for the first match. */
+const Tip = () => {
+  const { view: v, settled } = hud.value!;
+  const touch = matchMedia('(pointer: coarse)').matches;
+  const id = useLesson('anun', anunLessons({ mine: isMyTurn() && !prompt.value, phase: v.phase, stack: v.stack, bluff: v.challengeable >= 0, playable: v.hand.filter(playable).length, call: calling(), silent: settled && catchable(v) >= 0, touch }));
+  return id ? <Lesson game="anun" id={id} text={tx.value.lessons[id](touch)} cls="hint" /> : null;
 };
 
-/** What the table is asking for right now, or a first hint, above the hand. */
+/** What the table is asking for right now, or advice for the first match, above the hand. */
 export const Prompt = () =>
   hud.value && lobby.value ? (
     <>
       <Ask />
       <LazyPill />
       <Note />
-      <Hint />
+      <Tip />
       <Intro />
     </>
   ) : null;

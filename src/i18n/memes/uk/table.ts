@@ -1,3 +1,4 @@
+import type { MemesLesson } from '../../../games/memes/lessons';
 import { plural } from '../../plural';
 
 /** What MemeForge says about itself, and the frame around all its screens. */
@@ -30,6 +31,11 @@ export const table = {
   left: (s: number) => `${s} с`,
   noClock: 'Далі веде власник кімнати',
   gone: 'вийшов з гри',
+  lessons: {
+    write: 'Напиши щось смішне просто на мемі й натисни «Надіслати», доки є час',
+    move: 'Текст можна перетягнути, розтягнути й повернути просто на картинці',
+    rate: 'Оцінки таємні, доки всі не проголосують. Тоді покажемо й автора',
+  } as Record<MemesLesson, string>,
   start: 'До горна!',
   lastRound: 'Останній раунд',
   passed: 'Допиши чужий мем',

@@ -140,6 +140,12 @@ export const P: Record<string, JSX.Element> = {
       <circle cx="12" cy="12" r="3.3" fill="currentColor" />
     </>
   ),
+  bulb: (
+    <>
+      <path d="M8.300 15.600C6.500 14.300 5.400 12.300 5.400 10a6.600 6.600 0 0 1 13.200 0c0 2.300-1.100 4.300-2.900 5.600v2H8.300z" />
+      <path d="M9.500 21h5" />
+    </>
+  ),
   shield: <path fill="currentColor" d="M12 2.500l8 3v6c0 5-3.5 8.3-8 10-4.5-1.7-8-5-8-10v-6z" />,
   target: (
     <>

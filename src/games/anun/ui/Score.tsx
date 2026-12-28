@@ -7,7 +7,7 @@ import { Avatar } from '../../../ui/art';
 import { Btn } from '../../../ui/bits';
 import { Framed } from '../../../ui/frames';
 import { Icon } from '../../../ui/icons';
-import { Rewards } from '../../../ui/News';
+import { Tally } from '../../../ui/Night';
 import { sortHand, TARGET_SCORE } from '../engine';
 import { act } from '../play';
 import { clock, hud, scoreboard, tx } from '../state';
@@ -80,7 +80,7 @@ export const Score = () => {
             );
           })}
         </div>
-        <Rewards />
+        <Tally />
         <footer>
           {final ? (
             <AfterMatch />

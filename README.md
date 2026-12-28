@@ -37,7 +37,7 @@ ANUN's menu has six ways to go: **Play with bots** (1 to 11 rivals, three levels
 
 - **Create a room** gives you a 6-character code and an invite link, `join#CODE`. The older form, `?room=CODE`, works too. For friends next to you, the button beside it shows the link as a QR code (`src/app/qr.ts`, no library).
 - The host picks a cartridge on the shelf in the lobby. Everyone else sees the choice and its rules, and can vote for another game.
-- After a match the host chooses **Play again** or **Switch game**, which takes everybody back to the lobby. Friends, bots and votes stay. **Switch game** is also in the in-game menu.
+- After a match the results show **What next?** with every game. The host picks one and it starts at once, for the same people in the same seats. Guests press the game they would like, and everybody sees who wants what. The host can also take everybody back to the lobby. **Switch game** is in the in-game menu, too.
 - The host's browser runs the game. Each guest receives only what that seat may see: in ANUN, their own hand; in SpyGrid, the colours of closed words go to captains only; in MemeForge, nobody learns who made a meme or how others rated it before the scores. The host's browser holds everything, so a curious host could look.
 - **The room outlives its host.** If the host reloads, the room comes back and guests reconnect on their own. If the host's browser is gone for good, the others notice after about 14 seconds, agree on a new host within a few more, and play on with the same cards, scores and turn. The old host can come back through the same link as an ordinary player. This takes at least three people: with two, the game waits for the host for about a minute and then ends, because a single guest would otherwise have to hold a readable copy of the host's cards.
 - A host who leaves through the menu passes the table on right away, with any number of people, and a bot plays in the empty seat. The new host has to keep the tab open now.
@@ -46,6 +46,21 @@ ANUN's menu has six ways to go: **Play with bots** (1 to 11 rivals, three levels
 - A guest who joins a running game takes over a bot's seat, or that of somebody who left on purpose or has been gone for over a minute. In SpyGrid a late guest watches until the next match. In MemeForge there are no bots: a late guest gets a seat of their own and writes from the next round on, unless the host has switched that off.
 - Empty seats can be filled with bots: Chill, Smart or Ruthless.
 - Everyone in a room needs the same version of the site. After an update, friends with an old tab open have to refresh it.
+
+### The score of the evening
+
+Every finished match in a room counts, whatever the game: 3 points for the first place, 2 for the second, 1 for the third and nothing for the last. A team shares its place. MemeForge's mode without points does not count. Bots take places but have no line in the table, and people who leave and come back keep their points. The table opens from the results and from the lobby. When the host closes the evening, everybody sees the winner, and the next match starts a new count. The rules are in `src/net/night.ts`; they move to the next host together with the table.
+
+### The first match
+
+Somebody who has never played a game gets a few short tips right at the table: what fits, what the button is for, when to press ANUN! Each is shown once, and all of them end with that match. Profiles with matches behind them see none. **Settings → Tips at the table** switches them off or brings them back (`src/app/lessons.ts`, and a `lessons.ts` in every game that decides which tip suits the moment).
+
+### On a phone
+
+- **Vibration.** A phone shakes once when it is its player's turn. The switch is in **Settings**. Browsers on iPhones cannot do this, so the switch is not shown there.
+- **An icon on the home screen.** Where the browser allows it, **Settings** has a button for it; on an iPhone it shows which menu to use. The game then opens without the address bar. On an iPhone that copy has a storage of its own, so the profile has to be moved with **Export profile** and **Import profile**. The description is `public/manifest.webmanifest`, the pictures are in `public/icons`.
+
+### The network behind it
 
 Connections use the free public PeerJS broker for the introduction and then go directly between browsers. When a direct connection does not open within four seconds (a VPN, some mobile operators, strict routers), the game switches by itself to a backup path: free public MQTT relays, `broker.hivemq.com` and `broker.emqx.io`. The second one drops what goes beyond ten messages a second, so it is only used when the first does not answer, and more slowly. Messages are encrypted end to end, so the relays only see random-looking data.
 
@@ -250,7 +265,7 @@ Keys: `1` to `5` rate, `Ctrl` + `Enter` sends, arrows move the chosen piece of t
 
 **Adding a game.** A game is a `GameModule` (see `src/games/types.ts`), in two halves:
 
-1. **Core**, which runs only in the host's browser: rules with their defaults, `minPlayers`, `maxPlayers`, and a driver that applies actions. Add it to `CORES` in `src/games/cores.ts`.
+1. **Core**, which runs only in the host's browser: rules with their defaults, `minPlayers`, `maxPlayers`, and a driver that applies actions. `result` tells the places of a finished match for the score of the evening. Add it to `CORES` in `src/games/cores.ts`.
 2. **Face**, which everybody sees: cartridge art, rule cards, arena and result screen. Add it to `GAMES` in `src/games/index.tsx`.
 3. Texts go to `games.<id>` in both `uk.ts` and `en.ts`. If the game was on the planned list, remove it from `PLANNED`.
 4. Raise `PROTOCOL` in `src/net/protocol.ts`, so that old and new versions do not meet in one room.

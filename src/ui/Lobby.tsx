@@ -9,6 +9,7 @@ import { Logo } from './art';
 import { Btn, LangSwitch, NetSign, SoundButton, ThemeButton } from './bits';
 import { Icon } from './icons';
 import { InviteButton } from './Invite';
+import { NightButton } from './Night';
 import { SlotBar } from './Look';
 import { ProfileCard } from './Profile';
 import { LEVELS, SeatTile } from './SeatTile';
@@ -128,6 +129,7 @@ export const Lobby = () => {
       <section class="crew">
         <h2>
           {tr.lobby.players}
+          <NightButton />
           <em>
             {n}/{chairs}
           </em>

@@ -1,0 +1,694 @@
+/* What comes after a match in every game: the score of the evening, and the choice of what to play next. */
+
+/* ------------------------------------------------------------ rewards and the leaders of the evening */
+
+.tally {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+.tally:empty {
+  display: none;
+}
+.tally > .rewards {
+  flex: 1 1 330px;
+  flex-wrap: nowrap;
+}
+.night-strip {
+  flex: 1 1 380px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  min-height: 58px;
+  padding: 6px 14px 10px 12px;
+  color: var(--ground-text);
+  background: linear-gradient(var(--ground-raised) 0 calc(100% - 4px), var(--ground-edge) 0);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  text-align: left;
+  transition: background-color 0.12s, filter 0.12s;
+}
+.night-strip:hover {
+  filter: brightness(1.14);
+}
+.night-strip > .icon {
+  flex: none;
+  margin-left: auto;
+  color: var(--ground-muted);
+}
+.night-name {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.night-name .icon {
+  color: var(--ground-gold);
+}
+.night-name > span {
+  display: grid;
+  gap: 1px;
+}
+.night-name b {
+  font: 800 15px/1.1 var(--display);
+}
+.night-name small {
+  font: 500 13px/1.2 var(--body);
+  color: var(--ground-muted);
+  white-space: nowrap;
+}
+:is(.night-strip ol, .night-table, .night-steps) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* One line of leaders. Whoever does not fit wraps on to a second line, which is cut off. */
+.night-strip ol {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 14px;
+  min-width: 0;
+  height: 36px;
+  overflow: hidden;
+}
+.night-strip li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  animation: row-in 0.3s ease-out backwards;
+  animation-delay: calc(var(--i) * 0.05s + 0.3s);
+}
+.night-strip li .avatar {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+.night-strip li > span:not(.avatar) {
+  display: grid;
+  max-width: 92px;
+}
+.night-strip li small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 12px/1.2 var(--body);
+  color: var(--ground-muted);
+}
+.night-strip li b {
+  font: 850 17px/1.05 var(--display);
+}
+.night-strip li.p1 b {
+  color: var(--ground-gold);
+}
+.night-gain {
+  flex: none;
+  font: 800 13px/1 var(--display);
+  font-style: normal;
+  color: var(--ground-good);
+}
+
+.night-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 34px;
+  margin: 0 10px 0 auto;
+  padding: 0 10px 3px 8px;
+  font: 700 12px/1.1 var(--display);
+  color: var(--ground-text);
+  background: linear-gradient(var(--ground-raised) 0 calc(100% - 3px), var(--ground-edge) 0);
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+}
+.night-button:hover {
+  filter: brightness(1.14);
+}
+.night-button .icon {
+  flex: none;
+  color: var(--ground-gold);
+}
+
+/* ------------------------------------------------------------ what next */
+
+.next {
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 8px 8px 16px;
+  color: var(--ground-text);
+  background: color-mix(in srgb, var(--ground-sunken) 88%, transparent);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+.next > p {
+  flex: 1;
+  align-self: center;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.next > p b {
+  font: 850 20px/1.1 var(--display);
+}
+.next > p small {
+  font: 500 14px/1.3 var(--body);
+  color: var(--ground-muted);
+}
+.score .next .btn {
+  min-width: 0;
+  min-height: 0;
+}
+.next-game {
+  --face: var(--red);
+  --edge: var(--red-d);
+  flex: 0 1 158px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 86px;
+  padding: 3px 3px 6px;
+  color: var(--ink);
+  background: linear-gradient(var(--face) 0 calc(100% - 4px), var(--edge) 0);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  transition: transform 0.16s var(--pop), filter 0.12s;
+}
+.next-game.green {
+  --face: var(--green);
+  --edge: var(--green-d);
+}
+.next-game.yellow {
+  --face: var(--yellow);
+  --edge: var(--yellow-d);
+}
+.next-game.blue {
+  --face: var(--blue);
+  --edge: var(--blue-d);
+}
+.next-game:hover {
+  filter: brightness(1.08);
+  transform: translateY(-2px);
+}
+.next-game:active {
+  transform: translateY(2px);
+}
+.next-art {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%, 0 8px);
+}
+.next-art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.next-name {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 29px;
+  padding: 0 6px;
+  font: 800 14px/1 var(--display);
+  white-space: nowrap;
+  color: var(--ground-text);
+  background: var(--ink);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+}
+.next-name .icon {
+  flex: none;
+}
+/* The one that starts at once with a single press looks like the button it is. */
+.next-game.same .next-name {
+  color: #fff;
+  background: var(--green-d);
+}
+.next-game.on {
+  --face: var(--yellow-l);
+  --edge: var(--yellow-d);
+}
+.next-game.on .next-name {
+  color: var(--ink);
+  background: var(--yellow-l);
+}
+.next-votes {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  display: flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 8px 0 3px;
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 13px;
+  box-shadow: 0 0 0 2px var(--ink);
+  animation: vote-in 0.32s var(--pop);
+}
+@keyframes vote-in {
+  from {
+    scale: 0.4;
+  }
+}
+.next-votes .avatar {
+  width: 22px;
+  height: 22px;
+  margin-right: -7px;
+}
+.next-votes b {
+  margin-left: 11px;
+  font: 850 15px/1 var(--display);
+}
+
+.over-look {
+  flex: none;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ the window with the whole evening */
+
+.panel.night {
+  width: min(100%, 560px);
+}
+/* The coloured stripes of the heading are for looking at, not for reading on. */
+.panel.night > header h2 {
+  max-width: 60%;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.night .panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.night .panel-body > * {
+  flex: none;
+}
+.night-sum {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+}
+.night-sum b {
+  font: 800 18px/1.2 var(--display);
+}
+.night-sum span {
+  flex: 1 1 260px;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+.night-table {
+  display: grid;
+  gap: 5px;
+}
+.night-table li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  padding: 5px 16px 9px 12px;
+  background: linear-gradient(var(--bg-raised) 0 calc(100% - 4px), var(--edge-raised) 0);
+  clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+  animation: row-in 0.3s ease-out backwards;
+  animation-delay: calc(var(--i) * 0.04s + 0.08s);
+}
+.night-table li.p1 {
+  background: linear-gradient(var(--bg-selected) 0 calc(100% - 4px), var(--edge-selected) 0);
+}
+.night-table em {
+  flex: none;
+  width: 24px;
+  text-align: center;
+  font: 850 18px/1 var(--display);
+  color: var(--text-muted);
+}
+.night-table .p1 em {
+  color: var(--accent-gold);
+}
+.night-table .avatar {
+  flex: none;
+  width: 38px;
+  height: 38px;
+}
+.night-table li > span:not(.avatar) {
+  flex: 1;
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.night-table b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 750 16px/1.2 var(--display);
+}
+.night-table .me b::after {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: var(--accent-good);
+  vertical-align: 2px;
+}
+.night-table small {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.night-table span > i {
+  height: 5px;
+  margin-top: 2px;
+  background: linear-gradient(var(--accent-gold) 0 0) 0 / calc(var(--share) * 100%) 100% no-repeat color-mix(in srgb, var(--text-primary) 16%, transparent);
+}
+.night-table strong {
+  flex: none;
+  min-width: 34px;
+  text-align: right;
+  font: 850 22px/1 var(--display);
+}
+.night-table .night-gain {
+  font-size: 15px;
+  color: var(--accent-good);
+}
+/* They are not here any more, but what they have won stays. */
+.night-table .absent .avatar {
+  filter: grayscale(1);
+}
+.night .panel-body > .btn {
+  width: 100%;
+  min-height: 60px;
+}
+
+/* The three best on their steps, once the evening is over. */
+.night-steps {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 150px);
+  align-items: end;
+  justify-content: center;
+  gap: 8px;
+}
+.night-steps li {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.night-steps li > .icon {
+  margin-bottom: -4px;
+  color: var(--accent-gold);
+}
+.night-steps li > .framed,
+.night-steps li > .avatar {
+  width: 68px;
+  height: 68px;
+}
+.night-steps .p1 > .framed,
+.night-steps .p1 > .avatar {
+  width: 88px;
+  height: 88px;
+}
+/* A frame takes its room, so that it stays off the name. */
+.night-steps li > .framed:not(.f-none) {
+  margin-block: 12px 20px;
+}
+.night-steps li > b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 800 17px/1.2 var(--display);
+}
+.night-steps li > span:not(.framed, .avatar) {
+  width: 100%;
+  height: 58px;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 3px;
+  padding-top: 9px;
+  color: var(--ink);
+  background: linear-gradient(#e9e2ea 0 7px, #b9aebd 0);
+  transform-origin: bottom;
+  animation: step-up 0.42s var(--pop) backwards;
+  animation-delay: calc(var(--i) * 0.16s);
+}
+.night-steps .p1 > span:not(.framed, .avatar) {
+  height: 92px;
+  padding-top: 16px;
+  background: linear-gradient(var(--yellow-l) 0 7px, var(--yellow) 0);
+}
+.night-steps .p3 > span:not(.framed, .avatar) {
+  height: 50px;
+  background: linear-gradient(#f3b184 0 7px, #cf7a45 0);
+}
+@keyframes step-up {
+  from {
+    transform: scaleY(0);
+  }
+}
+.night-steps em {
+  font: 900 24px/1 var(--display);
+}
+.night-steps .p3 em {
+  font-size: 18px;
+}
+.night-steps strong {
+  font: 750 13px/1.1 var(--display);
+}
+[data-calm] :is(.night-strip li, .night-table li, .night-steps span, .next-votes) {
+  animation-duration: 0.01s;
+  animation-delay: 0s;
+}
+
+/* ------------------------------------------------------------ smaller screens */
+
+@media (max-width: 760px) {
+  .night-strip {
+    flex-basis: 100%;
+    gap: 10px;
+    min-height: 50px;
+    padding: 4px 10px 8px;
+  }
+  .night-name > span,
+  .night-strip li > span small {
+    display: none;
+  }
+  .night-strip ol {
+    gap: 12px 11px;
+  }
+  .night-strip li {
+    gap: 5px;
+  }
+  .night-strip li .avatar {
+    width: 28px;
+    height: 28px;
+  }
+  .score .over-look {
+    width: 48px;
+    padding-inline: 0;
+  }
+  .score .over-look > span {
+    display: none;
+  }
+  .next {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 7px;
+  }
+  .next > p {
+    flex: 1 1 100%;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 9px;
+    padding-left: 5px;
+  }
+  .next > p b {
+    font-size: 17px;
+  }
+  .next > p small {
+    font-size: 13px;
+  }
+  .score .next .btn {
+    flex: 0 0 52px;
+    padding-inline: 0;
+  }
+  .score .next .btn > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .next-game {
+    flex: 1 1 0;
+    height: 70px;
+  }
+  .next-name {
+    height: 25px;
+    padding: 0 3px;
+    font-size: 12px;
+  }
+  .next-name .icon {
+    display: none;
+  }
+  .next-votes {
+    top: 4px;
+    left: 4px;
+    height: 22px;
+  }
+  .next-votes .avatar {
+    width: 18px;
+    height: 18px;
+  }
+}
+@media (max-width: 420px) {
+  .next-name {
+    font-size: 11px;
+  }
+}
+@media (max-width: 360px) {
+  .next {
+    gap: 4px;
+  }
+  .score .next .btn {
+    flex-basis: 42px;
+  }
+  .next-name {
+    font-size: 9.5px;
+    letter-spacing: -0.03em;
+  }
+}
+/* Phones on their side: everything that follows the table fits into two low lines. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .tally {
+    flex-wrap: nowrap;
+  }
+  .night-strip {
+    flex: 1 1 0;
+    min-height: 40px;
+    padding-block: 2px 6px;
+  }
+  .night-strip ol,
+  .night-strip li {
+    height: 32px;
+  }
+  .tally > .rewards {
+    flex: 1 1 0;
+  }
+  .next {
+    flex-wrap: nowrap;
+    padding: 5px 5px 5px 12px;
+  }
+  .next > p {
+    flex: 1 1 0;
+    display: grid;
+  }
+  .next-game {
+    flex: 0 1 132px;
+    height: 58px;
+  }
+  .next-name {
+    height: 24px;
+    font-size: 12px;
+  }
+}
+/* Where the players have a tab of their own, its name already says "players": only the way to the evening is left here. */
+@media (max-width: 980px) {
+  .crew h2:has(.night-button) {
+    display: flex;
+    flex: none;
+    min-height: 0;
+    font-size: 0;
+  }
+  .crew h2 em {
+    display: none;
+  }
+  .crew .night-button {
+    flex: 1;
+    justify-content: center;
+    margin: 0;
+    height: 38px;
+    font-size: 14px;
+  }
+}
+
+/* ------------------------------------------------------------ advice in the first match of a game */
+
+.lesson {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  min-height: 38px;
+  padding: 3px 4px 3px 12px;
+  color: var(--ink);
+  background: var(--paper);
+  clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+  animation: ask-in 0.28s var(--pop);
+}
+.lesson.hint {
+  text-shadow: none;
+}
+.lesson > .icon {
+  flex: none;
+  color: var(--red-d);
+}
+/* Also where a game has a style of its own for the lines around it. */
+.lesson > p {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  text-wrap: pretty;
+  font: 600 clamp(12.5px, 2.4cqw, 15px) / 1.2 var(--body);
+  color: inherit;
+  background: none;
+}
+.lesson > button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 32px;
+  color: var(--ink);
+  border-radius: 6px;
+}
+.lesson > button:hover {
+  background: rgb(33 9 14 / 0.12);
+}
+.mf > .lesson {
+  justify-self: center;
+}
+.mf:has(> .lesson) {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .lesson {
+    min-height: 28px;
+    padding-block: 1px;
+  }
+  .lesson > p {
+    font-size: 12px;
+    line-height: 1.1;
+  }
+  .lesson > button {
+    width: 32px;
+    height: 26px;
+  }
+}
+[data-calm] .lesson {
+  animation: none;
+}

@@ -1,6 +1,7 @@
+import { placesOf } from '../places';
 import type { GameCore } from '../types';
 import { SpyDriver } from './driver';
-import { applyAction, createMatch, DEFAULT_RULES, PACK_IDS, remember, viewFor, type Action, type GameEvent, type GameState, type PlayerView, type Role, type Rules } from './engine';
+import { applyAction, createMatch, DEFAULT_RULES, leftOf, PACK_IDS, remember, teamOf, viewFor, type Action, type GameEvent, type GameState, type PlayerView, type Role, type Rules } from './engine';
 import { customWords } from './deal';
 import { seating } from './seats';
 
@@ -27,6 +28,15 @@ function cleanRules(raw: unknown): Rules {
 /** Seconds each event takes to show. */
 const PACE: Record<GameEvent['t'], number> = { start: 1.6, clue: 1.1, reveal: 1.15, out: 1.2, turn: 0.7, over: 1.4 };
 
+/** Everybody has the place of their team. A team that is out is behind one that was still searching. */
+function result(s: GameState): { places: (number | null)[] } | null {
+  const { phase, outcome, out, players } = s;
+  if (phase !== 'over' || !outcome) return null;
+  // Where all play together there is only the board to lose to.
+  const teams = out.length === 1 ? [outcome.winner === 0 ? 1 : 2] : placesOf(out.map((gone, i) => (i === outcome.winner ? 1 : gone ? -1000 : -leftOf(s, i))));
+  return { places: players.map((role) => teams[teamOf(role) ?? -1] ?? null) };
+}
+
 /** SpyGrid as the host runs it. The rules themselves live in ./engine. */
 export const spygrid: GameCore<GameState, Action, GameEvent, PlayerView, Rules> = {
   id: 'spygrid',
@@ -35,6 +45,7 @@ export const spygrid: GameCore<GameState, Action, GameEvent, PlayerView, Rules> 
   defaultRules: DEFAULT_RULES,
   cleanRules,
   create: createMatch,
+  result,
   memory: remember,
   seating,
   reduce: applyAction,

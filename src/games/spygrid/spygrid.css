@@ -788,7 +788,7 @@
   grid-area: 1 / 1;
   justify-self: center;
 }
-.spy-say p {
+.spy-say > p {
   padding: 3px 12px 4px;
   text-align: center;
   text-wrap: balance;
@@ -798,14 +798,14 @@
   border-radius: 7px;
   color: var(--text-primary);
 }
-.spy-say p:empty {
+.spy-say > p:empty {
   display: none;
 }
-.spy-say p.bad {
+.spy-say > p.bad {
   color: var(--ink);
   background: var(--yellow);
 }
-.spy-say:has(.toast) p {
+.spy-say:has(.toast) > :is(p, .lesson) {
   visibility: hidden;
 }
 
@@ -1397,7 +1397,7 @@
     padding-inline: 14px;
     font-size: 14px;
   }
-  .spy-say p {
+  .spy-say > p {
     font-size: 12.5px;
   }
 }
@@ -1678,8 +1678,19 @@
   .spy-row input {
     padding-inline: 9px;
   }
+  /* The buttons on the left take more room than those on the right, so the middle of what is left is a little to the side. */
   .spy-tally {
-    gap: 4px;
+    gap: 3px;
+    transform: translateX(24px);
+  }
+  .spy-tally span {
+    gap: 3px;
+    padding: 4px 5px 5px;
+    font-size: 14px;
+  }
+  .spy-tally .emblem {
+    width: 11px;
+    height: 11px;
   }
   .spy-tally:has(:nth-child(3)) span {
     gap: 3px;
@@ -1777,7 +1788,7 @@
   .spy-say {
     min-height: 21px;
   }
-  .spy-say p {
+  .spy-say > p {
     padding: 2px 9px;
     font-size: 11.5px;
     line-height: 1.15;

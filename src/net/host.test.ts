@@ -46,10 +46,10 @@ const shelf: Shelf = { cores: { ...SHELF.cores, spies }, planned: [{ id: 'later'
 /** A room whose guests talk over an in-memory link, through JSON like the real thing. */
 const profile = (name: string): Profile => ({ name, avatar: 'e1', back: 'ember', frame: 'none', title: 'rookie', level: 1, medal: null });
 
-function room(setup: ConstructorParameters<typeof HostGame>[2] = { game: 'anun', rules: {} }, saved: ReturnType<typeof savedHost> = null, name = 'Host') {
+function room(setup: ConstructorParameters<typeof HostGame>[2] = { game: 'anun', rules: {} }, saved: ReturnType<typeof savedHost> = null, name = 'Host', games: Shelf = shelf) {
   let arrive: (l: Link) => void = () => {};
   const port: HostPort = { onGuest: (cb) => void (arrive = cb), close: () => {} };
-  const host = new HostGame('ROOM42', port, setup, saved, shelf);
+  const host = new HostGame('ROOM42', port, setup, saved, games);
   const inbox = () => {
     const got: ToGuest[] = [];
     return {
@@ -940,5 +940,176 @@ describe('the sign of somebody whose game is still loading', () => {
     expect(tag(bob.lobby(), 'Ann')).toBeUndefined();
     const again = join('Ann');
     expect(tag(again.lobby(), 'Ann')).toBeUndefined();
+  });
+});
+
+/* ------------------------------------------------------------ the evening */
+
+/** Ends as soon as somebody says so, in the order of the seats. */
+interface Race {
+  over: boolean;
+  players: number;
+}
+const race = (id: string, extra: Partial<GameCore<Race, { type: 'end' } | { type: 'dull' }, never, Race, object>> = {}): GameCore<Race, { type: 'end' } | { type: 'dull' }, never, Race, object> => ({
+  id,
+  minPlayers: 2,
+  maxPlayers: 4,
+  defaultRules: {},
+  cleanRules: () => ({}),
+  create: ({ players }) => ({ state: { over: false, players }, events: [] }),
+  reduce: (s, a) => (a.type === 'end' ? { state: { ...s, over: true }, events: [] } : { state: s, events: [] }),
+  claim: (raw) => raw as { type: 'end' },
+  viewFor: (s) => s,
+  eventsFor: (e) => e,
+  seconds: () => 0,
+  driver: () => ({ update: () => {}, stop: () => {} }),
+  result: (s) => (s.over ? { places: [1, 2, 3, 4].slice(0, s.players) } : null),
+  ...extra,
+});
+
+describe('the score of the evening', () => {
+  const races: Shelf = { cores: { race: race('race'), dash: race('dash'), calm: race('calm', { result: (s) => (s.over ? { places: null } : null) }), duo: race('duo', { minPlayers: 4 }) }, planned: [] };
+  const open = (saved: ReturnType<typeof savedHost> = null) => room({ game: 'race', rules: {} }, saved, 'Host', races);
+  const end = (r: ReturnType<typeof open>) => {
+    r.host.start();
+    r.me.say({ t: 'act', action: { type: 'end' } });
+  };
+
+  it('is told to everybody when a match is over, without any secret', () => {
+    const r = open();
+    const ann = r.join('Ann', { token: 'ann-secret', player: 'ann-player' });
+    expect(ann.lobby().night).toBeUndefined();
+    r.host.start();
+    expect(ann.lobby().night).toBeUndefined();
+    r.me.say({ t: 'act', action: { type: 'end' } });
+    const { night } = ann.lobby();
+    expect(night).toMatchObject({ matches: 1, fresh: true, rows: [{ name: 'Host', points: 3, place: 1, last: 3 }, { name: 'Ann', points: 0, place: 2 }] });
+    expect(night!.rows[1]!.id).toBe(ann.id());
+    expect(JSON.stringify(ann.got)).not.toMatch(/ann-secret|ann-player|host-token/);
+  });
+
+  it('goes on over several matches and games, and counts each one once', () => {
+    const r = open();
+    r.join('Ann');
+    end(r);
+    r.me.say({ t: 'act', action: { type: 'end' } });
+    expect(r.me.lobby().night!.matches).toBe(1);
+    r.host.start();
+    expect(r.me.lobby().night).toMatchObject({ matches: 1, fresh: false });
+    r.host.backToLobby();
+    r.host.selectGame('dash');
+    end(r);
+    expect(r.me.lobby().night).toMatchObject({ matches: 2, fresh: true, rows: [{ points: 6, wins: 2 }, { points: 0 }] });
+  });
+
+  it('is not touched by a match nobody can win', () => {
+    const r = open();
+    r.join('Ann');
+    r.host.selectGame('calm');
+    end(r);
+    expect(r.me.lobby().night).toBeUndefined();
+  });
+
+  it('comes back after the host reloads, and does not count the same match again', () => {
+    const r = open();
+    r.join('Ann');
+    end(r);
+    r.host.suspend();
+    const again = open(savedHost());
+    again.me.say({ t: 'act', action: { type: 'end' } });
+    expect(again.me.lobby().night).toMatchObject({ matches: 1, rows: [{ points: 3 }, { points: 0 }] });
+  });
+
+  it('moves on to the next host', () => {
+    const r = open();
+    const ann = r.join('Ann', { token: 'ann', player: 'ann', heir: true });
+    end(r);
+    const copy = JSON.parse(JSON.stringify(r.host.copy())) as NonNullable<ReturnType<typeof savedHost>>;
+    const next = open(inherited(copy, ann.id()!, {}));
+    expect(next.me.lobby().night).toMatchObject({ matches: 1, rows: [{ name: 'Host', points: 3 }, { points: 0 }] });
+  });
+
+  it('is closed by the host and begins anew with the next match', () => {
+    const r = open();
+    const ann = r.join('Ann');
+    r.host.closeNight(true);
+    expect(ann.lobby().night).toBeUndefined();
+    end(r);
+    r.host.closeNight(true);
+    expect(ann.lobby().night).toMatchObject({ done: true, matches: 1 });
+    r.host.closeNight(false);
+    expect(ann.lobby().night!.done).toBe(false);
+    r.host.closeNight(true);
+    r.host.start();
+    expect(ann.lobby().night).toBeUndefined();
+  });
+
+  it('gives nothing to a player who has been removed', () => {
+    const r = open();
+    const ann = r.join('Ann');
+    r.host.start();
+    r.host.kick(ann.id()!);
+    r.me.say({ t: 'act', action: { type: 'end' } });
+    expect(r.me.lobby().night!.rows.map((x) => x.name)).toEqual(['Host']);
+  });
+
+  describe('and what comes next', () => {
+    it('takes votes for the same game only once the match is over', () => {
+      const r = open();
+      const ann = r.join('Ann');
+      const vote = (game: string | null) => ann.say({ t: 'vote', game });
+      const mine = () => ann.lobby().seats[1]!.vote;
+      vote('race');
+      expect(mine()).toBeNull();
+      r.host.start();
+      vote('race');
+      expect(mine()).toBeNull();
+      r.me.say({ t: 'act', action: { type: 'end' } });
+      vote('race');
+      expect(mine()).toBe('race');
+      // It has been heard: the match goes on.
+      r.host.start();
+      expect(mine()).toBeNull();
+    });
+
+    it('forgets such a vote on the way to the lobby, and keeps the others', () => {
+      const r = open();
+      const [ann, bob] = [r.join('Ann'), r.join('Bob')];
+      end(r);
+      ann.say({ t: 'vote', game: 'race' });
+      bob.say({ t: 'vote', game: 'dash' });
+      r.host.backToLobby();
+      expect(r.me.lobby().seats.map((s) => s.vote)).toEqual([null, null, 'dash']);
+    });
+
+    it('leads straight into another game, without a look at the lobby', () => {
+      const r = open();
+      const ann = r.join('Ann');
+      end(r);
+      ann.say({ t: 'vote', game: 'dash' });
+      const from = ann.got.length;
+      r.host.next('dash');
+      const heard = ann.got.slice(from);
+      expect(heard.filter((m) => m.t === 'lobby').every((m) => m.t === 'lobby' && m.lobby.playing)).toBe(true);
+      expect(heard.filter((m) => m.t === 'game').at(-1)).toMatchObject({ game: 'dash' });
+      expect(ann.lobby()).toMatchObject({ game: 'dash', playing: true, night: { matches: 1, fresh: false } });
+      expect(ann.lobby().seats[1]!.vote).toBeNull();
+    });
+
+    it('stops in the lobby when the other game cannot start with these people', () => {
+      const r = open();
+      const ann = r.join('Ann');
+      end(r);
+      r.host.next('duo');
+      expect(ann.lobby()).toMatchObject({ game: 'duo', playing: false });
+    });
+
+    it('does nothing in the middle of a match', () => {
+      const r = open();
+      const ann = r.join('Ann');
+      r.host.start();
+      r.host.next('dash');
+      expect(ann.lobby()).toMatchObject({ game: 'race', playing: true });
+    });
   });
 });

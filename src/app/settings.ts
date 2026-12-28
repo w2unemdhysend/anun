@@ -32,6 +32,8 @@ export interface Settings extends Identity {
   /** Stickers that other players uploaded are replaced by a neutral Bluemoji. */
   hideCustom: boolean;
   auto: boolean;
+  /** The phone shakes when it is this player's turn. */
+  shake: boolean;
   /** Snow in the menus during the winter holidays. */
   festive: boolean;
   /** Glow strength the player chose, 0..1. */
@@ -64,6 +66,7 @@ const DEFAULTS: Settings = {
   spam: true,
   hideCustom: false,
   auto: true,
+  shake: true,
   festive: true,
   glow: 1,
   cardGlow: 'subtle',
@@ -119,6 +122,7 @@ function load(): Settings {
       cardGlow: oneOf(raw.cardGlow, HIGHLIGHTS, DEFAULTS.cardGlow),
       comfort: typeof raw.comfort === 'boolean' ? raw.comfort : wantsCalm(),
       festive: raw.festive !== false,
+      shake: raw.shake !== false,
       game: isGameId(raw.game) ? raw.game : DEFAULTS.game,
       gameRules: cleanAllRules(raw.gameRules ?? { anun: rules }),
       bots: Number.isInteger(raw.bots) ? Math.min(ROOM_SEATS - 1, Math.max(1, raw.bots!)) : DEFAULTS.bots,

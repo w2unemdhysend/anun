@@ -41,7 +41,7 @@ export const layout = signal<TableLayout | null>(null);
 /** A short refusal. The game on the table knows what the key means. */
 export const toast = signal<{ key: string; at: number } | null>(null);
 
-export type Modal = 'settings' | 'stickers' | 'profile' | 'player' | 'help' | 'leave' | 'invite' | null;
+export type Modal = 'settings' | 'stickers' | 'profile' | 'player' | 'help' | 'leave' | 'invite' | 'night' | null;
 export const modal = signal<Modal>(null);
 
 /** Whose plate the 'player' panel shows. */

@@ -1,10 +1,9 @@
-import { host } from '../../../app/session';
-import { t } from '../../../app/settings';
 import { lobby } from '../../../app/state';
+import { AfterMatch } from '../../../ui/AfterMatch';
 import { Btn } from '../../../ui/bits';
 import { Face } from '../../../ui/Face';
 import { Icon } from '../../../ui/icons';
-import { Rewards } from '../../../ui/News';
+import { Tally } from '../../../ui/Night';
 import { teamOf, type Team } from '../engine';
 import { results, tx, verdict, view } from '../state';
 import { Emblem } from './emblems';
@@ -31,6 +30,9 @@ export const Over = () => {
             <h2>{title}</h2>
             <p>{tr.reason[o.reason]}</p>
           </div>
+          <Btn tone="paper" icon="eye" cls="over-look" label={tr.look} onClick={() => (results.value = 'folded')}>
+            {tr.look}
+          </Btn>
         </div>
         <div class="over-teams">
           {order.map((i, row) => {
@@ -54,24 +56,9 @@ export const Over = () => {
             );
           })}
         </div>
-        <Rewards />
+        <Tally />
         <footer>
-          <Btn tone="paper" icon="eye" onClick={() => (results.value = 'folded')}>
-            {tr.look}
-          </Btn>
-          {host.value ? (
-            <>
-              <Btn tone="blue" icon="people" cls="tall" onClick={() => host.value?.backToLobby()}>
-                {tr.reseat}
-                <small>{tr.reseatHint}</small>
-              </Btn>
-              <Btn tone="green" icon="refresh" onClick={() => host.value?.start()}>
-                {t.value.match.again}
-              </Btn>
-            </>
-          ) : (
-            <span>{t.value.match.waitHost}</span>
-          )}
+          <AfterMatch lobby={{ text: tr.reseat, hint: tr.reseatHint }} />
         </footer>
       </div>
     </div>

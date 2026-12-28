@@ -189,7 +189,8 @@ export function createMatch({ players, rules, seed, roles, lang: hostLang, past:
 
 export const remember = (s: GameState): Memory => ({ used: s.used, first: s.first });
 
-const leftOf = (s: GameState, team: number): number => s.key.reduce<number>((n, c, i) => n + Number(c === team && !s.open[i]), 0);
+/** How many words a team still has to find. */
+export const leftOf = (s: GameState, team: number): number => s.key.reduce<number>((n, c, i) => n + Number(c === team && !s.open[i]), 0);
 
 /** Closes the turn and hands it to the next team still in the game. */
 function pass(s: GameState, events: GameEvent[], reason: PassReason): GameState {

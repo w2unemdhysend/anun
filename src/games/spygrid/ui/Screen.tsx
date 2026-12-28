@@ -5,11 +5,13 @@ import { Btn } from '../../../ui/bits';
 import { Face } from '../../../ui/Face';
 import { Icon } from '../../../ui/icons';
 import { useAboveKeyboard } from '../../../ui/keyboard';
+import { Lesson, useLesson } from '../../../ui/Lesson';
 import { FpsMeter, PerfOffer } from '../../../ui/Performance';
 import { Toast } from '../../../ui/Table';
 import { botsKnow } from '../bots';
 import { checkClue, MAX_CLUE } from '../clue';
 import { ENDLESS, guessLimit, isAgent, isCaptain, teamOf, type PlayerView, type Team } from '../engine';
+import { spyLessons } from '../lessons';
 import { clock, results, tx, verdict, view } from '../state';
 import { Board, canGuess, Keycard } from './Board';
 import { Emblem } from './emblems';
@@ -262,13 +264,16 @@ const ClueForm = ({ v }: { v: PlayerView }) => {
   );
 };
 
-/** One line under the controls. A refusal takes its place for a moment. */
-const Say = ({ text, bad = false }: { text: string; bad?: boolean }) => (
-  <div class="spy-say">
-    <p class={bad ? 'bad' : ''}>{text}</p>
-    <Toast errors={tx.value.errors} />
-  </div>
-);
+/** One line under the controls. In the first match it gives advice instead, and a refusal takes its place for a moment. */
+const Say = ({ text, bad = false }: { text: string; bad?: boolean }) => {
+  const id = useLesson('spygrid', spyLessons(view.value!));
+  return (
+    <div class="spy-say">
+      {id && !bad ? <Lesson game="spygrid" id={id} text={tx.value.lessons[id]} /> : <p class={bad ? 'bad' : ''}>{text}</p>}
+      <Toast errors={tx.value.errors} />
+    </div>
+  );
+};
 
 const Guess = ({ v }: { v: PlayerView }) => {
   const tr = tx.value.table;

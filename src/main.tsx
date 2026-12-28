@@ -9,6 +9,7 @@ import './editor.css';
 import './performance.css';
 import './console.css';
 import './room.css';
+import './evening.css';
 import './games/spygrid/spygrid.css';
 import './games/memes/ui/memes.css';
 import './games/memes/ui/editor.css';
@@ -18,8 +19,9 @@ import './games/memes/ui/workshop.css';
 import './games/memes/ui/save.css';
 import { effect, signal } from '@preact/signals';
 import { render, type FunctionComponent } from 'preact';
-import { Awake, tabTitle } from './app/attention';
+import { Awake, Nudge, tabTitle } from './app/attention';
 import { Backstop } from './app/backstop';
+import { watchInstall } from './app/install';
 import { keepGame } from './app/keep';
 import { live, showSticker } from './app/live';
 import * as perf from './app/perf';
@@ -179,9 +181,11 @@ function start(): void {
   // Somebody who looks elsewhere is called back by the title of the tab. During a match the screen of a phone stays on.
   const away = signal(document.hidden);
   document.addEventListener('visibilitychange', () => (away.value = document.hidden));
+  const nudge = new Nudge(() => navigator.vibrate?.(70));
   effect(() => {
     const waited = screen.value === 'game' && !!gameOf(state.lobby.value?.game ?? '').waiting?.();
     document.title = tabTitle(away.value, waited, t.value.hud.yourTurn);
+    nudge.set(waited, settings.value.shake);
   });
   // A phone somebody has put away in the middle of a match may go to sleep all the same.
   const asleep = signal(false);
@@ -234,6 +238,7 @@ document.addEventListener('click', (e) => {
 for (const type of ['dragover', 'drop'] as const) window.addEventListener(type, (e) => e.preventDefault());
 
 watchTrouble();
+watchInstall();
 if (KIT) {
   window.anunFirst?.gone();
   void import('./kit/Kit').then((kit) => kit.open($('ui')));

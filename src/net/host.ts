@@ -11,6 +11,7 @@ import { CUSTOM_LIMIT, StickerCache, stickerId } from '../stickers/custom';
 import { Cooldown, LATE } from '../stickers/cooldown';
 import type { HostPort, Link } from './adapter';
 import { cut, GAP, type FilePiece } from './files';
+import { count, freshNight, reopen, standings, type Night, type NightView } from './night';
 import { cleanProfile, PROTOCOL, ROOM_SEATS, wireBack, type LobbySeat, type LobbyState, type Profile, type RefuseReason, type ToGuest, type ToHost } from './protocol';
 
 interface Seat extends LobbySeat {
@@ -72,6 +73,8 @@ export interface Snapshot {
   state: unknown;
   /** What each game remembers of its last match in this room. */
   past?: Record<string, unknown>;
+  /** The score of the evening, over all games. */
+  night?: Night;
   at: number;
   /** Which host in a row, the version of the room, and when the match last changed. Older saves have none. */
   term?: number;
@@ -121,6 +124,7 @@ export class HostGame {
   private readonly rules: Record<string, unknown>;
   private state: unknown = null;
   private past: Record<string, unknown> = {};
+  private night = freshNight();
   private readonly owners: SeatLedger<Line>;
   /** Places of people who dropped out of the lobby, by token: a long absence does not cost anybody their team. */
   private readonly kept = new Map<string, string>();
@@ -165,6 +169,7 @@ export class HostGame {
       this.seats = restore.seats.map((s) => ({ ...s, online: s.bot !== null || !!restore.here?.includes(s.id), seen: s.seen && Date.now() }));
       this.state = restore.state;
       this.past = restore.past ?? {};
+      this.night = restore.night ?? this.night;
     }
     this.seq = restore?.seq ?? 0;
     this.term = restore?.term ?? 0;
@@ -525,11 +530,44 @@ export class HostGame {
   /** Puts another game on the table. Everybody stays in their seat. */
   selectGame(id: string): void {
     if (this.state || id === this.game || !this.playable(id)) return;
+    this.insert(id);
+    this.syncLobby();
+  }
+
+  private insert(id: string): void {
     this.game = id;
-    for (const s of this.seats) if (s.vote === id) s.vote = null;
+    this.heard();
     if (this.core.bots === false) this.clear((s) => s.bot !== null);
     this.checkRoles();
     this.fillIdle();
+  }
+
+  /** The game that was asked for is on the table. */
+  private heard(): void {
+    for (const s of this.seats) if (s.vote === this.game) s.vote = null;
+  }
+
+  /** Somebody has won, or everybody has had enough. The results are on the table until the host goes on. */
+  private get over(): boolean {
+    return !!this.state && !!this.core.result?.(this.state);
+  }
+
+  /** After a match straight on to the next one, in any game. If it cannot start like this, the room stops in the lobby with its cartridge in. */
+  next(id: string): void {
+    if (!this.over || !this.playable(id)) return;
+    if (id !== this.game) {
+      this.endMatch();
+      this.clear((s) => this.isLongGone(s));
+      this.insert(id);
+    }
+    this.start();
+    if (!this.state) this.backToLobby();
+  }
+
+  /** Ends the evening, so that everybody sees who has won it, or goes on with it after all. */
+  closeNight(done: boolean): void {
+    if (!this.night.matches || this.night.done === done) return;
+    this.night = { ...this.night, done };
     this.syncLobby();
   }
 
@@ -559,6 +597,8 @@ export class HostGame {
     if (players < core.minPlayers || players > core.maxPlayers) return;
     this.endMatch();
     this.waiting = [];
+    this.night = reopen(this.night);
+    this.heard();
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
     const { state, events } = core.create({ players, rules, seed, lang: this.lang(), past: this.past[this.game], ...(core.seating && { roles: roles() }) });
     this.state = state;
@@ -570,6 +610,7 @@ export class HostGame {
   backToLobby(): void {
     this.endMatch();
     for (const s of this.seats) delete s.isLazyAuto;
+    this.heard();
     this.clear((s) => this.isLongGone(s));
     this.syncLobby();
   }
@@ -595,8 +636,8 @@ export class HostGame {
 
   /** The whole room as the next host needs it. Uploaded pictures stay out: they are heavy, and every guest has them already. */
   copy(): Snapshot {
-    const { code, game, rules, state, past, term, seq, moved } = this;
-    return { v: PROTOCOL, code, game, rules, seats: this.seats.map((s) => ({ ...s, image: null, cover: null })), state, past, term, seq, moved, turns: this.inbox.save(), at: Date.now() };
+    const { code, game, rules, state, past, night, term, seq, moved } = this;
+    return { v: PROTOCOL, code, game, rules, seats: this.seats.map((s) => ({ ...s, image: null, cover: null })), state, past, night, term, seq, moved, turns: this.inbox.save(), at: Date.now() };
   }
 
   /** Nobody plays, bots neither, and the clock stops. Moves that arrive are kept. */
@@ -687,7 +728,8 @@ export class HostGame {
         break;
       case 'vote': {
         const wish = m.game;
-        const known = typeof wish === 'string' && wish !== this.game && (this.playable(wish) || this.shelf.planned.some((g) => g.id === wish));
+        // "The same again" only makes sense once there is something to repeat.
+        const known = typeof wish === 'string' && (wish !== this.game || this.over) && (this.playable(wish) || this.shelf.planned.some((g) => g.id === wish));
         if (seat.host || !(known || wish === null)) break;
         seat.vote = wish;
         this.syncLobby();
@@ -804,11 +846,34 @@ export class HostGame {
       rules: this.rules[this.game],
       playing: this.state !== null,
       open: this.port !== null,
+      ...(this.night.matches && { night: this.tonight() }),
       // Secrets, uploaded pictures and timings stay here.
       seats: this.seats.map(({ token: _t, player: _p, image: _i, cover: _o, seen: _s, since: _c, able: _a, ...seat }) => seat),
     };
     this.broadcast({ t: 'lobby', lobby });
     this.touch();
+  }
+
+  /** The evening as everybody may see it. Whoever is here goes by their present name. */
+  private tonight(): NightView {
+    const { matches, counted, done } = this.night;
+    const rows = standings(this.night).map((row) => {
+      const seat = this.seats.find((s) => s.id === row.id && !s.bot);
+      return seat ? { ...row, name: seat.name, avatar: seat.avatar } : row;
+    });
+    return { matches, fresh: counted, done, rows };
+  }
+
+  /** Puts the end of a match into the score of the evening. Returns whether there was one. */
+  private tally(): boolean {
+    const places = this.state && !this.night.counted ? this.core.result?.(this.state)?.places : null;
+    if (!places) return false;
+    this.night = count(
+      this.night,
+      this.seats.map((s) => (s.bot || !s.token ? null : { who: s.player ?? s.token, id: s.id, name: s.name, avatar: s.avatar })),
+      places,
+    );
+    return true;
   }
 
   /** After every change: a new version, saved here and in pieces with the guests. */
@@ -871,7 +936,8 @@ export class HostGame {
     const roles = this.core.seating?.roles(r.state);
     const moved = roles ? this.seats.filter((s, i) => roles[i] !== undefined && roles[i] !== s.role) : [];
     for (const s of moved) s.role = roles![this.seats.indexOf(s)]!;
-    if (moved.length) this.syncLobby();
+    const counted = this.tally();
+    if (moved.length || counted) this.syncLobby();
     this.publish(r.events);
     return null;
   }

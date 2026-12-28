@@ -3,9 +3,11 @@ import { calm, lang } from '../../../app/settings';
 import { layout, lobby } from '../../../app/state';
 import { Face } from '../../../ui/Face';
 import { Icon } from '../../../ui/icons';
+import { Lesson, useLesson } from '../../../ui/Lesson';
 import { FpsMeter, PerfOffer } from '../../../ui/Performance';
 import { Toast } from '../../../ui/Table';
 import type { PlayerView } from '../engine';
+import { memesLessons } from '../lessons';
 import { clock, results, tx, view } from '../state';
 import { around } from '../table/ground';
 import { topicText } from '../topics';
@@ -113,6 +115,12 @@ const Crowd = ({ v }: { v: PlayerView }) => {
   );
 };
 
+/** Advice for the first match, on a line of its own under the topic. */
+const Tip = ({ v }: { v: PlayerView }) => {
+  const id = useLesson('memes', memesLessons({ phase: v.phase, mode: v.rules.mode, sent: v.desk?.sent ?? false, mine: v.entry?.mine ?? false }));
+  return id ? <Lesson game="memes" id={id} text={tx.value.lessons[id]} /> : null;
+};
+
 /** The frame around every phase of a round. */
 export const Screen = () => {
   const v = view.value;
@@ -120,6 +128,7 @@ export const Screen = () => {
   return (
     <div class={`mf ${v.phase} ${around.value ? 'around' : ''} ${results.value ? 'behind' : ''}`}>
       <Bar v={v} />
+      <Tip v={v} />
       <div class="mf-main">
         {v.phase === 'write' && <Write key={v.key} v={v} />}
         {(v.phase === 'show' || v.phase === 'verdict') && <Show v={v} />}

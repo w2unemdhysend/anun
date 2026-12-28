@@ -4,6 +4,7 @@ import type { BotLevel, GameMessage } from '../games/types';
 import { SessionIdentity } from '../network/resilience/sessionIdentity';
 import { inviteUrl, NetError, newRoomCode, type NetworkAdapter } from '../net/adapter';
 import { forgetHost, HostGame, savedHost, type Snapshot } from '../net/host';
+import type { NightView } from '../net/night';
 import { signalOf } from '../net/quality';
 import { wireBack, type Profile, type ToGuest, type ToHost } from '../net/protocol';
 import { Room } from '../net/room';
@@ -250,6 +251,12 @@ effect(() => {
   send?.({ t: 'loading', on: false });
 });
 
+/** The host has closed the evening: everybody sees who has won it. The next match takes that window away. */
+function evening(before: NightView | undefined, now: NightView | undefined): void {
+  if (now?.done && before && !before.done) S.modal.value = 'night';
+  else if (S.modal.peek() === 'night' && (!now || (before?.fresh && !now.fresh))) S.modal.value = null;
+}
+
 function receive(m: ToGuest): void {
   switch (m.t) {
     case 'welcome':
@@ -262,6 +269,9 @@ function receive(m: ToGuest): void {
       const boss = m.lobby.seats.find((s) => s.host);
       if (boss && chief && boss.id !== chief) tellHost(boss.id === S.myId.peek() ? null : boss.name);
       chief = boss?.id ?? chief;
+      // Straight from one game to another: the old table is cleared before anybody looks for the new one on it.
+      if (S.screen.value === 'game' && m.lobby.playing && S.lobby.peek()?.game !== m.lobby.game) table.onLeave();
+      evening(S.lobby.peek()?.night, m.lobby.night);
       S.lobby.value = m.lobby;
       // The room's cartridge is the one that is in: leaving the room leads to that game's own menu.
       if (isGameId(m.lobby.game) && m.lobby.game !== settings.peek().game) patch({ game: m.lobby.game });

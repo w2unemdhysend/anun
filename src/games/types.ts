@@ -94,6 +94,11 @@ export interface GameCore<State = unknown, Action = unknown, Event = unknown, Vi
   /** Saved rules can come from an older version: anything unknown falls back to the default. */
   cleanRules(raw: unknown): Rules;
   create(setup: MatchSetup<Rules>): Step<State, Event>;
+  /**
+   * How a match has ended, or null while it goes on. `places` go by seat: 1 for the winners, the same number for whoever
+   * shares a place, null for spectators. No places at all where nobody could win.
+   */
+  result?(state: State): { places: readonly (number | null)[] | null } | null;
   /** What the next match in the same room should know about this one. */
   memory?(state: State): unknown;
   /** One more seat at the end, for somebody who comes in the middle of a match. null keeps them out. */

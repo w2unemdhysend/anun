@@ -1341,14 +1341,8 @@
 
 .mf-over-foot {
   flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px 16px;
-}
-.mf-over-foot .rewards {
-  flex: 0 1 500px;
-  margin-right: auto;
+  display: grid;
+  gap: 10px;
 }
 .mf-over footer {
   flex-wrap: nowrap;
@@ -1697,13 +1691,7 @@
     grid-column: 5;
   }
   .mf-over-foot {
-    flex-direction: column;
-    align-items: stretch;
     gap: 7px;
-  }
-  .mf-over-foot .rewards {
-    flex: none;
-    margin: 0;
   }
   .mf-over .rewards {
     gap: 5px 10px;
@@ -1987,13 +1975,7 @@
     --row: 44px;
     margin-bottom: 8px;
   }
-  .mf-over-foot {
-    flex-direction: row;
-    align-items: center;
-  }
   .mf-over-foot .rewards {
-    flex: 1 1 300px;
-    flex-wrap: nowrap;
     min-width: 0;
     padding-block: 5px 8px;
     gap: 5px 10px;

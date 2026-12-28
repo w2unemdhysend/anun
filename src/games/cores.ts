@@ -17,6 +17,8 @@ export interface Shelf {
 }
 export const SHELF: Shelf = { cores: CORES, planned: PLANNED };
 
+export const GAME_IDS = Object.keys(CORES) as GameId[];
+
 export const isGameId = (id: unknown): id is GameId => typeof id === 'string' && Object.hasOwn(CORES, id);
 
 /** Saved rules of all games, each one checked by its own game. */

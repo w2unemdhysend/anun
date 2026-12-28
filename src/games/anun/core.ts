@@ -1,3 +1,4 @@
+import { placesOf } from '../places';
 import type { GameCore } from '../types';
 import { paceOf } from './blitz';
 import { AnunDriver } from './driver';
@@ -25,6 +26,13 @@ function cleanRules(raw: unknown): Rules {
   };
 }
 
+/** In a short match the fewest points left in hand come first, in a long one the most points won. */
+function result({ phase, rules, result: r }: GameState): { places: number[] } | null {
+  if (phase !== 'matchEnd' || !r) return null;
+  const rows = [...r.rows].sort((a, b) => a.seat - b.seat);
+  return { places: placesOf(rows.map((row) => (rules.format === 'classic' ? row.total : row.seat === r.winner ? Infinity : -row.points))) };
+}
+
 /** ANUN as the host runs it. The rules themselves live in ./engine. */
 export const anun: GameCore<GameState, Action, GameEvent, PlayerView, Rules> = {
   id: 'anun',
@@ -33,6 +41,7 @@ export const anun: GameCore<GameState, Action, GameEvent, PlayerView, Rules> = {
   defaultRules: DEFAULT_RULES,
   cleanRules,
   create: createMatch,
+  result,
   reduce: applyAction,
   claim: (raw, seat, host) => {
     const action = raw as Action;

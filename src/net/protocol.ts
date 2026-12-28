@@ -1,5 +1,6 @@
 import type { BotLevel, GameMessage } from '../games/types';
 import type { FilePiece } from './files';
+import type { NightView } from './night';
 import type { MigrationMessage, Roster, Turn } from '../network/resilience/hostMigration';
 import type { BackupPiece } from '../network/resilience/sealedBackup';
 import { isCover, isPicture } from '../profile/bundle';
@@ -85,6 +86,8 @@ export interface LobbyState {
   playing: boolean;
   /** false when the room only exists on this device. */
   open: boolean;
+  /** The score of the evening, from the end of the first match on. Older tabs do not read it. */
+  night?: NightView;
 }
 
 /** elsewhere: the same player has come in from another tab. */

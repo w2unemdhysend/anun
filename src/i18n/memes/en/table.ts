@@ -30,6 +30,11 @@ export const table: typeof uk = {
   left: (s) => `${s} s`,
   noClock: 'The host moves on',
   gone: 'has left',
+  lessons: {
+    write: 'Write something funny right on the meme and press “Send” before time runs out',
+    move: 'You can drag, stretch and turn the text right on the picture',
+    rate: 'Ratings stay secret until everybody has voted. Then the author is shown, too',
+  },
   start: 'To the forge!',
   lastRound: 'Last round',
   passed: 'Finish somebody’s meme',

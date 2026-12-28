@@ -1,7 +1,8 @@
 /** Who stands where, and numbers as they are written. No browser code. */
 
-/** Equal scores share a place, and the next one is skipped: 1, 1, 3. */
-export const placesOf = (scores: readonly number[]): number[] => scores.map((n) => 1 + scores.filter((m) => m > n).length);
+import { placesOf } from '../../../places';
+
+export { placesOf };
 
 /** Seats from first to last. */
 export const orderOf = (scores: readonly number[]): number[] => scores.map((_, seat) => seat).sort((a, b) => scores[b]! - scores[a]! || a - b);
