@@ -56,6 +56,26 @@
   opacity: 0;
 }
 
+/* VATRA is on its way. Its own look comes with it. */
+.vatra-door {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  padding: 24px;
+  color: #e9dfc8;
+  text-align: center;
+  background: #07080a;
+}
+.vatra-door button {
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1px solid #b08a4a;
+}
+
 /* ------------------------------------------------------------ the first screen */
 
 .hub {
@@ -237,6 +257,50 @@
   .gc-seats {
     padding: 4px 6px 5px;
     font-size: 11.5px;
+  }
+}
+/* Five of them in a low window, or three rows on a phone: the arrow alone says it, and the picture keeps its place. */
+@container gc (max-width: 146px) {
+  .gc-shell > * {
+    min-width: 0;
+  }
+  .gc-plate {
+    min-height: 0;
+    padding: 4px 7px 5px;
+  }
+  .gc-plate b,
+  .gc.ready .gc-plate b {
+    font-size: clamp(9px, 9.6cqw, 13px);
+  }
+  .gc-go {
+    min-height: 0;
+    height: clamp(18px, 20cqw, 26px);
+    margin-top: 5px;
+    padding: 0 0 3px;
+    font-size: 0;
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  }
+  .gc-go svg {
+    display: block;
+    width: 15px;
+    height: 15px;
+  }
+  .gc-seats,
+  .gc-soon {
+    gap: 3px;
+    padding: 3px 5px 4px;
+    font-size: clamp(8.5px, 8cqw, 11px);
+  }
+  .gc-seats svg {
+    display: none;
+  }
+  .gc-soon svg {
+    width: 10px;
+    height: 10px;
+  }
+  .gc-grip {
+    height: 7px;
+    margin: 3px 8% 5px;
   }
 }
 /* Yellow on yellow is no button. */

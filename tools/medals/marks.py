@@ -1,4 +1,4 @@
-"""The 22 medals as enamel pins, on a grid of 64 units, y downwards.
+"""The 23 medals as enamel pins, on a grid of 64 units, y downwards.
 
 A pin is a pile of flat cells. Every cell is struck metal with a rim of wire around it, and its field is filled with
 enamel. Later cells lie on top of earlier ones. Colours are names, see make.py:
@@ -32,7 +32,7 @@ def line(d, w=1.0):
 TRACK = {name: track for track, names in {
     'classic': 'winner regular finale jackpot collector clean rules',
     'social': 'storm combo crowd company rival host artist',
-    'action': 'actions stack ears detector jump thief four loud',
+    'action': 'actions stack ears detector jump thief four loud vatra',
 }.items() for name in names.split()}
 
 PINS = {
@@ -206,5 +206,14 @@ PINS = {
         ('M14 28h36l-4 27H18z', 'k'),
         ('M15.500 39h33l-1.200 8H16.700z', 'g', 0.8),
         ('M4 53h56c0 5-5 8-11 8H15C9 61 4 58 4 53z', 'k'),
+    ],
+    # A fire in an iron bowl, with a stone set into the bowl.
+    'vatra': [
+        ('M17 48l5 3-5 11h-6zM47 48l-5 3 5 11h6z', 'm'),
+        ('M35 2c2 8 15 13 15 27 0 8-4 13-9 15H22c-5-2-8-7-8-13 0-7 4-11 7-15 0 4 1 7 4 8 3-8 4-14 10-22z', 'o'),
+        ('M34 17c2 5 8 9 8 17 0 5-3 9-8 10h-5c-4-1-7-4-7-9 0-4 2-7 4-9 1 2 2 3 3 3 2-4 3-7 5-12z', 'y', 0.8),
+        ('M9 42h46c-1 9-10 16-23 16C19 58 10 51 9 42z', 'k'),
+        (box(5, 37, 54, 7, 2.5), 'm'),
+        (dot(32, 50, 4.6, 5.2), 'g', 0.8),
     ],
 }

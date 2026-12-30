@@ -21,19 +21,28 @@ export interface Hold {
   yaw: number;
   pitch: number;
 }
+export interface Size {
+  w: number;
+  h: number;
+  d: number;
+}
 export interface Plan {
   w: number;
   h: number;
   /** The television stands on a chest behind the console: a phone that is held upright has no room beside it. */
   tall: boolean;
   lens: Lens;
-  cart: { w: number; h: number; d: number };
-  spots: { x: number; z: number; yaw: number }[];
+  cart: Size;
+  /** Where every cartridge lies, and how high above the table. The legendary one comes last. */
+  spots: { x: number; z: number; yaw: number; lift: number }[];
+  /** The forged tray under the legendary cartridge, which has a size of its own. */
+  tray: { x: number; z: number; w: number; h: number; d: number; cart: Size };
   /** The front of the television, its lower edge at y. */
   tv: { x: number; y: number; z: number; w: number; h: number; d: number };
   /** The middle of the glass. `share` is how large the picture of the window is on it. */
   glass: { x: number; y: number; z: number; w: number; h: number; share: number };
-  deck: { x: number; z: number; w: number; h: number; d: number; collar: number; slot: number };
+  /** `neck` is how wide the rim around the slot is. */
+  deck: { x: number; z: number; w: number; h: number; d: number; collar: number; slot: number; neck: number };
   shots: { rest: Shot; look: Shot; screen: Shot };
 }
 
@@ -47,6 +56,11 @@ const part = (t: number, from: number, to: number): number => clamp((t - from) /
 const YAW = [-3.5, 2.5, -2, 4];
 /** How much of a cartridge goes into the console. */
 const DEEP = 0.36;
+/** The legendary cartridge and its tray, all in widths of an ordinary cartridge. Its picture is 900 by 956. */
+const CROWN = { w: 1.1, h: 1.168, side: 0.1, lip: 0.2, back: 0.08, high: 0.055, gap: 0.14 };
+
+/** The same room for whoever carries cartridge `i`: the legendary one is not as long as the others. */
+export const holding = (plan: Plan, i: number): Plan => (i < plan.spots.length - 1 ? plan : { ...plan, cart: plan.tray.cart });
 
 export const between = (a: Shot, b: Shot, k: number): Shot => ({
   point: [mix(a.point[0], b.point[0], k), mix(a.point[1], b.point[1], k), mix(a.point[2], b.point[2], k)],
@@ -91,12 +105,12 @@ function frame(lens: Lens, points: readonly Point[], tilt: number, box: { l: num
   return shot;
 }
 
-/** Furnishes the room for a window: `top` is where the top bar ends, `low` what has to stay free at the bottom. */
+/** Furnishes the room for a window: `top` is where the top bar ends, `low` what has to stay free at the bottom. `count` cartridges and the legendary one. */
 export function furnish(w: number, h: number, top: number, low: number, count: number): Plan {
   const tall = w / h < 0.62 || (w <= 620 && h > w);
   // A low window shows the television only in part: there the cartridges come first.
   if (h < 560) return arrange(w, h, top, low, count, tall, 0.52)[0];
-  for (let share = h > w ? 0.52 : 0.41; ; share -= 0.02) {
+  for (let share = tall ? 0.62 : h > w ? 0.54 : 0.41; ; share -= 0.02) {
     const [plan, fits] = arrange(w, h, top, low, count, tall, share);
     if (fits || share < 0.3) return plan;
   }
@@ -107,25 +121,48 @@ function arrange(w: number, h: number, top: number, low: number, count: number, 
   const lens: Lens = { x: w / 2, y: h / 2, far: Math.max(w, h) * 1.5 };
   const cols = w <= 860 && h > w ? 2 : count;
   const rows = Math.ceil(count / cols);
+  // Beside the others in the middle of the row, or in a row of its own nearest to the thumb.
+  const beside = cols === count;
   const tilt = -43;
   const steep = Math.sin((-tilt * Math.PI) / 180);
   const free = h - top - low;
   // As wide as there is room for, but the cartridges leave the console and the television their part of the window.
   const ratio = cols < count ? 1.3 : 1.2;
-  const cw = Math.min((w - 26) / (cols * 1.17 + 0.02), (free * share) / rows / 1.06 / steep / ratio, 330);
+  const slab = { w: CROWN.w + CROWN.side * 2, d: CROWN.h + CROWN.lip + CROWN.back };
+  // Far from the middle the camera sees them turned aside: there they need more room.
+  const pitch = beside ? 1.2 : 1.17;
+  const wide = beside ? (count - 2) * pitch + 2 + slab.w + CROWN.gap * 2 + 0.2 : Math.max(cols * pitch, slab.w) + 0.02;
+  const deep = beside ? 1.06 * Math.max(ratio, slab.d) : rows * 1.06 * ratio + slab.d + 0.08;
+  const cw = Math.min((w - 26) / wide, (free * share) / deep / steep, 330);
   const cart = { w: cw, h: cw * ratio, d: cw * 0.15 };
   const step = cart.h * 1.09;
+  const tray = {
+    x: 0,
+    z: 0,
+    // A row of its own is as wide as the two cartridges above it.
+    w: cw * (beside ? slab.w : 2.14),
+    h: cw * CROWN.high,
+    d: cw * slab.d,
+    cart: { w: cw * CROWN.w, h: cw * CROWN.h, d: cart.d },
+  };
+  /** The middle of the last row of ordinary cartridges. */
+  const last = beside ? 0 : -(tray.d + cart.h) / 2 - cw * 0.08;
+  const half = Math.ceil(count / 2);
+  /** From the middle of the tray to the middle of the cartridge next to it. */
+  const next = tray.w / 2 + cw * (CROWN.gap + 0.5);
   const spots = Array.from({ length: count }, (_, i) => ({
-    x: ((i % cols) - (cols - 1) / 2) * cw * 1.17,
-    z: (Math.floor(i / cols) - (rows - 1)) * step,
+    x: beside ? (i < half ? -next - (half - 1 - i) * cw * pitch : next + (i - half) * cw * pitch) : ((i % cols) - (cols - 1) / 2) * cw * pitch,
+    z: last + (Math.floor(i / cols) - (rows - 1)) * step,
     yaw: YAW[i % YAW.length]! * (cols < count ? 0.7 : 1),
+    lift: 0,
   }));
-  const near = cart.h / 2 + cw * 0.05;
+  spots.push({ x: tray.x, z: tray.z + (cw * (CROWN.back - CROWN.lip)) / 2, yaw: 0, lift: tray.h });
+  const near = Math.max(tray.d / 2, last + cart.h / 2) + cw * 0.05;
   const rest: Shot = { point: [0, 0, near], tilt, at: [w / 2, h - low], zoom: 1 };
   const pose = poseOf({ lens }, rest);
 
-  const deck = { x: 0, z: 0, w: cw * 1.72, h: cw * 0.5, d: cw * 0.98, collar: cw * 0.07, slot: 0 };
-  deck.z = -(rows - 1) * step - cart.h / 2 - cw * 0.2 - deck.d / 2;
+  const deck = { x: 0, z: 0, w: cw * 1.72, h: cw * 0.5, d: cw * 0.98, collar: cw * 0.07, slot: 0, neck: cw * 1.32 };
+  deck.z = Math.min(last - (rows - 1) * step - cart.h / 2, -tray.d / 2) - cw * 0.2 - deck.d / 2;
   const aspect = clamp(w / h, 1.2, 1.78);
 
   /** The television with a glass of this width, and everything that depends on it. */
@@ -159,7 +196,7 @@ function arrange(w: number, h: number, top: number, low: number, count: number, 
     });
   const { tv, glass } = stand(Math.max(least, room));
 
-  const plan: Plan = { w, h, tall, lens, cart, spots, tv, glass, deck, shots: { rest, look: rest, screen: { point: [glass.x, glass.y, glass.z], tilt: 0, at: [w / 2, h / 2], zoom: 1 / glass.share } } };
+  const plan: Plan = { w, h, tall, lens, cart, spots, tray, tv, glass, deck, shots: { rest, look: rest, screen: { point: [glass.x, glass.y, glass.z], tilt: 0, at: [w / 2, h / 2], zoom: 1 / glass.share } } };
   const raised = pushed(plan, 0);
   const pad = Math.min(w, h) * 0.035;
   plan.shots.look = frame(
@@ -188,9 +225,9 @@ export function seat(plan: Pick<Plan, 'deck' | 'cart'>, t: number): Hold {
 
 /** Where cartridge `i` lies. */
 export function lies({ spots, cart }: Pick<Plan, 'spots' | 'cart'>, i: number): Hold {
-  const { x, z, yaw } = spots[i]!;
+  const { x, z, yaw, lift } = spots[i]!;
   const a = (yaw * Math.PI) / 180;
-  return { x: x + (Math.sin(a) * cart.h) / 2, y: -cart.d / 2, z: z + (Math.cos(a) * cart.h) / 2, yaw, pitch: 90 };
+  return { x: x + (Math.sin(a) * cart.h) / 2, y: -cart.d / 2 - lift, z: z + (Math.cos(a) * cart.h) / 2, yaw, pitch: 90 };
 }
 
 /** From the table over the slot, as a hand would do it: up first, turned on the way, and still for a moment at the end. */
@@ -212,5 +249,5 @@ export function flight(plan: Plan, i: number, t: number, a = lies(plan, i)): Hol
 /** How far the table and the wall go, so that no shot ever looks past them. */
 export function reach({ w, h, tv, deck, cart, tall }: Plan) {
   const back = Math.min(tv.z - tv.d, deck.z - deck.d / 2) - cart.w * (tall ? 0.1 : 0.2);
-  return { table: { back, front: cart.h / 2 + h * 0.7, w: Math.max(w, h) * 2.6 }, wall: { w: Math.max(w, h) * 2.6, h: Math.max(w * 0.9, h * 2.2) } };
+  return { table: { back, front: cart.h / 2 + cart.w * 0.3 + h * 0.7, w: Math.max(w, h) * 2.6 }, wall: { w: Math.max(w, h) * 2.6, h: Math.max(w * 0.9, h * 2.2) } };
 }

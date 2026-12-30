@@ -25,7 +25,7 @@ export const COUNTS = [
   'memeWins',
 ] as const;
 /** Personal bests. */
-export const PEAKS = ['stack', 'bestRound', 'table', 'combo', 'ownStickers', 'bestMeme'] as const;
+export const PEAKS = ['stack', 'bestRound', 'table', 'combo', 'ownStickers', 'bestMeme', 'vatra'] as const;
 export type CountId = (typeof COUNTS)[number];
 export type PeakId = (typeof PEAKS)[number];
 

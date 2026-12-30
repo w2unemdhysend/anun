@@ -1,0 +1,65 @@
+Where the sounds of VATRA come from
+===================================
+
+Every file in this folder is made by scripts/vatra/sound/build.py from the recordings named here: cut, cleaned, layered,
+turned higher or lower and brought to one loudness. All of them are given away under Creative Commons Zero 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/). Nobody has to name them. We do it with thanks.
+
+The Complete Designer's Choice SFX Collection
+  by Nicholas A. Judy
+  https://archive.org/details/designers-choice-complete
+  CC0 1.0
+
+USC Optical Sound Effects Library: Red Library and Sunset Editorial (SSE) Library
+  restored by Craig Smith, USC School of Cinematic Arts
+  CC0 1.0
+  https://archive.org/details/Red_Library_Creaks
+  https://archive.org/details/Red_Library_Foley_Props_1
+  https://archive.org/details/Red_Library_Footsteps_1
+  https://archive.org/details/Red_Library_Footsteps_2
+  https://archive.org/details/Red_Library_Footsteps_3
+  https://archive.org/details/Red_Library_Footsteps_4
+  https://archive.org/details/Red_Library_Impacts
+  https://archive.org/details/Red_Library_Metal
+  https://archive.org/details/Red_Library_Weapons_Swords
+  https://archive.org/details/SSE_Library_AIR
+  https://archive.org/details/SSE_Library_ANIMALS
+  https://archive.org/details/SSE_Library_BELLS
+  https://archive.org/details/SSE_Library_BIRDS
+  https://archive.org/details/SSE_Library_CERAMICS
+  https://archive.org/details/SSE_Library_CHAINS
+  https://archive.org/details/SSE_Library_CREATURES
+  https://archive.org/details/SSE_Library_DIRT_SAND
+  https://archive.org/details/SSE_Library_DOORS
+  https://archive.org/details/SSE_Library_ELECTRICITY
+  https://archive.org/details/SSE_Library_FIGHT
+  https://archive.org/details/SSE_Library_FIRE
+  https://archive.org/details/SSE_Library_FOOTSTEPS
+  https://archive.org/details/SSE_Library_GEOTHERMAL
+  https://archive.org/details/SSE_Library_GLASS
+  https://archive.org/details/SSE_Library_ICE
+  https://archive.org/details/SSE_Library_MACHINES
+  https://archive.org/details/SSE_Library_METAL
+  https://archive.org/details/SSE_Library_ROCKS
+  https://archive.org/details/SSE_Library_SNOW
+  https://archive.org/details/SSE_Library_SWOOSHES
+  https://archive.org/details/SSE_Library_WATER
+  https://archive.org/details/SSE_Library_WEAPONS
+  https://archive.org/details/SSE_Library_WIND
+  https://archive.org/details/SSE_Library_WOOD
+
+Impact Sounds, RPG Audio
+  by Kenney
+  https://www.kenney.nl
+  CC0 1.0
+
+Micro packs: Organic Wooshes, CaptSubtle Melon, Kitchen Knives, Toolbox Rummaging
+  by Ben Burnes (Abstraction)
+  https://abstractionmusic.com
+  CC0 1.0
+
+Kenney's and Ben Burnes' packs were taken from the collection
+  https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds
+
+Which file of which pack went into the work stands in scripts/vatra/sound/sources.tsv, and what each sound is made of in
+scripts/vatra/sound/recipes.py. Sounds that have no recording are drawn by the game itself (src/games/vatra/audio).

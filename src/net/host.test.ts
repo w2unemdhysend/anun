@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SHELF, type Shelf } from '../games/cores';
 import { chooseAction, type PlayerView } from '../games/anun/engine';
 import type { GameCore } from '../games/types';
+import { FRAMES, gateOf, isAward } from '../profile/cosmetics';
 import type { HostPort, Link } from './adapter';
 import { HostGame, inherited, savedHost } from './host';
 import { stickerId } from '../stickers/custom';
@@ -808,7 +809,10 @@ describe('designs across versions', () => {
     for (const seat of me.lobby().seats) {
       expect(OLD_BACKS).toContain(seat.back);
       expect(BACKS).toContain(backOf(seat));
-      if (seat.bot) expect(SKINS).toContain(skinOf(seat));
+      if (!seat.bot) continue;
+      expect(SKINS).toContain(skinOf(seat));
+      // What has to be earned stays with those who earned it.
+      for (const gate of [gateOf('back', backOf(seat)), FRAMES.find((f) => f.id === seat.frame)]) expect(isAward(gate)).toBe(false);
     }
   });
 

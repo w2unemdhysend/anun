@@ -1,5 +1,5 @@
 import { Peer, type DataConnection, type PeerOptions } from 'peerjs';
-import { NetError, type HostPort, type Link, type NetworkAdapter } from './adapter';
+import { NetError, type HostPort, type Link, type NetworkAdapter, type Quick } from './adapter';
 
 const PREFIX = 'anun-io-v1-';
 const JOIN_TIMEOUT = 16000;
@@ -20,6 +20,35 @@ function options(): PeerOptions {
   return o;
 }
 
+/** Both ends open the quick channel themselves under this number. PeerJS counts its own up from 0. */
+const QUICK_ID = 77;
+/** So many bytes may wait. That is more than one round of packets, and less than anybody would notice as a delay. */
+export const QUICK_FULL = 32_768;
+
+/** The channel of PeerJS sends everything again until it arrives, and one lost packet holds up all the others. This one does not. */
+function openQuick(pc: RTCPeerConnection): Quick | undefined {
+  try {
+    const channel = pc.createDataChannel('quick', { ordered: false, maxRetransmits: 0, negotiated: true, id: QUICK_ID });
+    channel.binaryType = 'arraybuffer';
+    const ears: ((bytes: ArrayBuffer) => void)[] = [];
+    channel.onmessage = ({ data }: MessageEvent<unknown>) => {
+      if (data instanceof ArrayBuffer) ears.forEach((cb) => cb(data));
+    };
+    return {
+      get open() {
+        return channel.readyState === 'open';
+      },
+      send: (bytes) => {
+        // An old packet is worth nothing, so none of them waits in a queue.
+        if (channel.readyState === 'open' && channel.bufferedAmount <= QUICK_FULL) channel.send(bytes);
+      },
+      onData: (cb) => void ears.push(cb),
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 function wrap(conn: DataConnection, onDispose?: () => void): Link {
   let closed = false;
   const closers: (() => void)[] = [];
@@ -34,7 +63,11 @@ function wrap(conn: DataConnection, onDispose?: () => void): Link {
   conn.on('iceStateChanged', (s) => {
     if (s === 'failed' || s === 'closed') shut();
   });
+  let quick: { way: Quick | undefined } | null = null;
   return {
+    get quick() {
+      return (quick ??= { way: openQuick(conn.peerConnection) }).way;
+    },
     send: (data) => {
       if (!closed && conn.open) void conn.send(data);
     },

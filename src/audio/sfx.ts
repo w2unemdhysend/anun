@@ -421,9 +421,16 @@ class Sfx {
   }
 
   /** And comes back: the degauss coil thumps and hums down. */
-  tubeOn(): void {
+  /** `deep`: a set that takes its time, for the legendary cartridge. */
+  tubeOn(deep = false): void {
     if (!this.ready) return;
     this.noise({ dur: 0.01, f: 2400, q: 0.8, gain: 0.45, attack: 0.001 });
+    if (deep) {
+      this.tone({ f: 41, to: 36, dur: 1.5, gain: 0.6 });
+      this.tone({ f: 62, to: 61, dur: 1.3, type: 'sawtooth', gain: 0.05, attack: 0.3 });
+      this.noise({ dur: 1.1, f: 300, to: 1400, q: 0.5, gain: 0.06, at: 0.05, attack: 0.4 });
+      return;
+    }
     this.tone({ f: 58, to: 50, dur: 0.5, gain: 0.55 });
     this.tone({ f: 100, to: 98, dur: 0.42, type: 'sawtooth', gain: 0.06 });
     this.tone({ f: 200, to: 197, dur: 0.3, type: 'square', gain: 0.025 });

@@ -1,0 +1,92 @@
+{
+  "cliffs": {
+   "size": 2048,
+   "models": {
+    "cliff-blocks": {"src": "namaqualand_cliff_01", "front": true, "tris": [7000, 1800, 560], "dense": 1.3, "far": 2.5},
+    "cliff-broken-a": {"src": "namaqualand_cliff_02", "front": true, "tris": [7000, 1800, 560], "dense": 1, "far": 2.5, "cut": [0, 0.52]},
+    "cliff-broken-b": {"src": "namaqualand_cliff_02", "front": true, "tris": [7000, 1800, 560], "dense": 1, "far": 2.5, "cut": [0.48, 1]},
+    "cliff-coast-a": {"src": "coastal_cliff_02", "front": true, "tris": [7000, 1800, 560], "dense": 0.8, "far": 2.5, "cut": [0, 0.34]},
+    "cliff-coast-b": {"src": "coastal_cliff_02", "front": true, "tris": [7000, 1800, 560], "dense": 0.8, "far": 2.5, "cut": [0.33, 0.67]},
+    "cliff-coast-c": {"src": "coastal_cliff_02", "front": true, "tris": [7000, 1800, 560], "dense": 0.8, "far": 2.5, "cut": [0.66, 1]},
+    "cliff-slope": {"src": "mountainside", "front": true, "tris": [7000, 1800, 560], "dense": 0.9, "far": 2.5},
+    "face-a": {"src": "rock_face_01", "front": true, "tris": [3600, 900, 200], "dense": 1.7, "far": 2.5},
+    "face-b": {"src": "rock_face_02", "front": true, "tris": [3600, 900, 200], "dense": 2.2, "far": 2.5}
+   }
+  },
+  "rocks": {
+   "size": 2048,
+   "models": {
+    "boulder-a": {"src": "boulder_01", "tris": [2600, 700, 160], "dense": 1, "far": 0.7, "big": 2.4},
+    "boulder-b": {"src": "namaqualand_boulder_03", "tris": [2600, 700, 160], "dense": 1, "far": 0.7},
+    "boulder-c": {"src": "namaqualand_boulder_04", "tris": [2600, 700, 160], "dense": 1, "far": 0.7},
+    "boulder-d": {"src": "namaqualand_boulder_05", "tris": [2600, 700, 160], "dense": 1, "far": 0.7, "big": 2.2},
+    "boulder-e": {"src": "namaqualand_boulder_06", "tris": [2600, 700, 160], "dense": 1, "far": 0.7, "big": 2.2},
+    "boulder-f": {"src": "rock_07", "tris": [2600, 700, 160], "dense": 1, "far": 0.7, "big": 2.4},
+    "boulder-g": {"src": "rock_09", "tris": [2600, 700, 160], "dense": 1, "far": 0.7, "big": 2.2},
+    "boulders": {"src": "namaqualand_boulder_02", "tris": [3600, 900, 200], "dense": 1, "far": 0.7, "big": 3.4},
+    "rock-a": {"src": "rock_moss_set_01", "parts": "rock01$", "tris": [1400, 420, 110], "dense": 0.8, "far": 0.7},
+    "rock-b": {"src": "rock_moss_set_01", "parts": "rock02$", "tris": [1400, 420, 110], "dense": 0.8, "far": 0.7},
+    "rock-c": {"src": "rock_moss_set_01", "parts": "rock03$", "tris": [1400, 420, 110], "dense": 0.8, "far": 0.7},
+    "rock-d": {"src": "rock_moss_set_01", "parts": "rock04$", "tris": [1400, 420, 110], "dense": 0.8, "far": 0.7},
+    "rock-e": {"src": "rock_moss_set_01", "parts": "rock05$", "tris": [1400, 420, 110], "dense": 0.8, "far": 0.7},
+    "rock-f": {"src": "rock_moss_set_01", "parts": "rock06$", "tris": [1400, 420, 110], "dense": 0.8, "far": 0.7},
+    "rock-g": {"src": "rock_moss_set_02", "parts": "rock07$", "tris": [1100, 340, 90], "dense": 1, "far": 0.7},
+    "rock-h": {"src": "rock_moss_set_02", "parts": "rock08$", "tris": [1100, 340, 90], "dense": 1, "far": 0.7},
+    "rock-i": {"src": "rock_moss_set_02", "parts": "rock09$", "tris": [1100, 340, 90], "dense": 1, "far": 0.7},
+    "rock-j": {"src": "rock_moss_set_02", "parts": "rock10$", "tris": [1100, 340, 90], "dense": 1, "far": 0.7},
+    "rock-k": {"src": "rock_moss_set_02", "parts": "rock11$", "tris": [1100, 340, 90], "dense": 1, "far": 0.7},
+    "rock-l": {"src": "rock_moss_set_02", "parts": "rock12$", "tris": [1100, 340, 90], "dense": 1, "far": 0.7},
+    "rock-m": {"src": "rock_moss_set_02", "parts": "rock13$", "tris": [1100, 340, 90], "dense": 1, "far": 0.7},
+    "stone-a": {"src": "stone_01", "tris": [420, 140, 40], "dense": 2.2, "far": 0.15, "big": 0.34},
+    "stone-b": {"src": "namaqualand_stones_01", "parts": "_a$", "tris": [420, 140, 40], "dense": 2.2, "far": 0.15, "big": 0.24},
+    "stone-c": {"src": "namaqualand_stones_01", "parts": "_b$", "tris": [420, 140, 40], "dense": 2.2, "far": 0.15, "big": 0.24},
+    "stone-d": {"src": "namaqualand_stones_01", "parts": "_c$", "tris": [420, 140, 40], "dense": 2.2, "far": 0.15, "big": 0.24},
+    "stone-e": {"src": "namaqualand_stones_01", "parts": "_d$", "tris": [420, 140, 40], "dense": 2.2, "far": 0.15, "big": 0.24},
+    "stone-f": {"src": "namaqualand_stones_01", "parts": "_e$", "tris": [420, 140, 40], "dense": 2.2, "far": 0.15, "big": 0.24},
+    "stone-g": {"src": "namaqualand_rocks_01", "parts": "_a$", "tris": [420, 140, 40], "dense": 2.2, "far": 0.15, "big": 0.42},
+    "stone-h": {"src": "namaqualand_rocks_01", "parts": "_b$", "tris": [420, 140, 40], "dense": 2.2, "far": 0.15, "big": 0.42},
+    "stone-i": {"src": "namaqualand_rocks_01", "parts": "_c$", "tris": [420, 140, 40], "dense": 2.2, "far": 0.15, "big": 0.42},
+    "stone-j": {"src": "namaqualand_rocks_01", "parts": "_d$", "tris": [420, 140, 40], "dense": 2.2, "far": 0.15, "big": 0.42}
+   }
+  },
+  "wood": {
+   "size": 2048,
+   "models": {
+    "roots-a": {"src": "root_cluster_01", "tris": [6500, 1600, 340], "dense": 0.8, "far": 0.4},
+    "stump-a": {"src": "tree_stump_01", "tris": [3000, 800, 180], "dense": 1, "far": 0.4},
+    "stump-b": {"src": "tree_stump_02", "tris": [3000, 800, 180], "dense": 1, "far": 0.4},
+    "log-a": {"src": "dead_tree_trunk", "tris": [2200, 600, 140], "dense": 1, "far": 0.4},
+    "log-b": {"src": "dead_tree_trunk_02", "tris": [3000, 800, 180], "dense": 1, "far": 0.4},
+    "branch-a": {"src": "dry_branches_medium_01", "parts": "_a$", "tris": [1100, 320, 80], "dense": 1.2, "far": 0.4},
+    "branch-b": {"src": "dry_branches_medium_01", "parts": "_b$", "tris": [1100, 320, 80], "dense": 1.2, "far": 0.4},
+    "branch-c": {"src": "dry_branches_medium_01", "parts": "_c$", "tris": [1100, 320, 80], "dense": 1.2, "far": 0.4}
+   }
+  },
+  "things": {
+   "size": 2048,
+   "models": {
+    "barrel-broken": {"src": "wooden_barrels_01", "parts": "piece01$", "tris": [1500, 760, 480], "dense": 1.3, "far": 0.3},
+    "stave-a": {"src": "wooden_barrels_01", "parts": "piece02$", "tris": [500, 280, 180], "dense": 1.3, "far": 0.3},
+    "stave-b": {"src": "wooden_barrels_01", "parts": "piece05$", "tris": [500, 160, 50], "dense": 1.3, "far": 0.3},
+    "stave-c": {"src": "wooden_barrels_01", "parts": "piece08$", "tris": [500, 240, 160], "dense": 1.3, "far": 0.3},
+    "bucket": {"src": "wooden_bucket_01", "tris": [1600, 640, 420], "dense": 2, "far": 0.3},
+    "table": {"src": "WoodenTable_01", "tris": [900, 440, 300], "dense": 1.1, "far": 0.3},
+    "candles-a": {"src": "brass_candleholders", "parts": "_01$", "tris": [900, 400, 280], "dense": 3, "far": 0.3},
+    "candles-b": {"src": "brass_candleholders", "parts": "_02$", "tris": [1800, 900, 620], "dense": 2.4, "far": 0.3},
+    "candles-c": {"src": "brass_candleholders", "parts": "_03$", "tris": [4000, 1800, 1200], "dense": 1.5, "far": 0.3, "big": 1.5},
+    "vase-brass": {"src": "brass_vase_03", "tris": [1200, 520, 360], "dense": 1.8, "far": 0.3, "big": 0.62},
+    "goblet": {"src": "brass_goblets", "parts": "_01$", "tris": [1100, 560, 400], "dense": 3, "far": 0.3},
+    "estoc": {"src": "antique_estoc", "tris": [1400, 560, 420], "dense": 1.8, "far": 0.3},
+    "shield": {"src": "kite_shield", "tris": [1600, 640, 460], "dense": 1.7, "far": 0.3}
+   }
+  },
+  "statues": {
+   "size": 1024,
+   "models": {
+    "bust": {"src": "marble_bust_01", "tris": [4000, 1500, 560], "dense": 1, "far": 0.3, "big": 0.85},
+    "lion": {"src": "lion_head", "tris": [4500, 1700, 680], "dense": 1, "far": 0.3, "big": 0.9},
+    "horse": {"src": "horse_head", "tris": [3200, 1300, 480], "dense": 1, "far": 0.3, "big": 0.95},
+    "cat": {"src": "concrete_cat_statue", "tris": [2000, 800, 320], "dense": 1, "far": 0.3, "big": 0.8}
+   }
+  }
+}

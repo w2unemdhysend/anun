@@ -45,8 +45,8 @@ export function setMeter(meter: boolean): void {
 /** How much of the table can be seen: all of it, a dim backdrop behind a screen, or nothing. The CSS reads the same value. */
 export type Cover = 'open' | 'dim' | 'covered';
 export const cover = computed<Cover>(() => {
-  // The shelf of cartridges has a room of its own, and so has the loading screen.
-  if (screen.value === 'hub' || loading.value) return 'covered';
+  // The shelf of cartridges has a room of its own, and so have VATRA and the loading screen.
+  if (screen.value === 'hub' || screen.value === 'vatra' || loading.value) return 'covered';
   const m = modal.value;
   // Settings and the in-game menu stay see-through: that is where the look of the table is being changed.
   const over = m !== null && m !== 'settings' && m !== 'leave';
@@ -90,7 +90,9 @@ export function onFrame(ms: number): void {
       spent = frames = 0;
     }
   }
-  if (!p.dynamic || screen.value !== 'game' || cover.value !== 'open') return scaler.reset();
+  // VATRA has a picture of its own. It only gets fewer pixels: how it runs says nothing about the table.
+  const night = screen.value === 'vatra';
+  if (!p.dynamic || !(night || (screen.value === 'game' && cover.value === 'open'))) return scaler.reset();
   const auto = p.preset === 'auto';
   const now = tier.value;
   const at = TIERS.indexOf(now);
@@ -98,14 +100,14 @@ export function onFrame(ms: number): void {
   const move = scaler.sample(ms, {
     budget: 1000 / (fps === 'max' ? 60 : fps),
     // Ultra-Lite changes a lot, so the player decides about that last step.
-    down: auto && at > TIERS.indexOf('low'),
+    down: !night && auto && at > TIERS.indexOf('low'),
     // A phone could go higher for a minute and then grow hot. A computer may prove the guess too modest by one level.
-    up: auto && at < TIERS.indexOf(guess.value) + (device.mobile ? 0 : 1) && at < TIERS.length - 1,
+    up: !night && auto && at < TIERS.indexOf(guess.value) + (device.mobile ? 0 : 1) && at < TIERS.length - 1,
     hard: hardOf(now),
   });
   if (move === 'down') save(stepDown(p, guess.value));
   else if (move === 'up') save(stepUp(p, guess.value));
-  else if (move === 'floor') suggest();
+  else if (move === 'floor' && !night) suggest();
   share.value = scaler.scale;
 }
 

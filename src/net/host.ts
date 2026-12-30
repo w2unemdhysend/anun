@@ -4,7 +4,7 @@ import type { BotLevel, Driver, GameCore } from '../games/types';
 import { TurnInbox, type PlayedTurns, type Roster } from '../network/resilience/hostMigration';
 import { LEASE, SeatLedger, type Claim } from '../network/resilience/sessionIdentity';
 import { compareStamps, type Stamp } from '../network/resilience/snapshotSync';
-import { FRAMES, PORTRAIT_COUNT } from '../profile/cosmetics';
+import { FRAMES, gateOf, isAward, PORTRAIT_COUNT } from '../profile/cosmetics';
 import { CALLS, SHOUTS } from '../profile/design';
 import { BACKS, SKINS } from '../scene/palette';
 import { CUSTOM_LIMIT, StickerCache, stickerId } from '../stickers/custom';
@@ -429,7 +429,7 @@ export class HostGame {
     const worn = new Set(this.seats.map((s) => s.avatar));
     const faces = Array.from({ length: PORTRAIT_COUNT }, (_, i) => `p${i}`).filter((p) => !worn.has(p));
     const any = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;
-    const back = any(BACKS);
+    const back = any(BACKS.filter((id) => !isAward(gateOf('back', id))));
     this.seats.push({
       id: crypto.randomUUID().slice(0, 8),
       token: '',
@@ -438,7 +438,7 @@ export class HostGame {
       image: null,
       back: wireBack(back),
       style: { back, skin: any(SKINS), call: any(CALLS), shout: any(SHOUTS) },
-      frame: any(FRAMES).id,
+      frame: any(FRAMES.filter((f) => !isAward(f))).id,
       title: 'rookie',
       level: 1,
       medal: null,

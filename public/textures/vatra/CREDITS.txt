@@ -1,0 +1,299 @@
+VATRA: where the pictures and models of public/textures/vatra and public/assets/vatra come from.
+Everybody appends a block of their own. Paths are those inside of public/.
+
+=== Made for this game ===
+
+The project's own:
+textures/vatra/slate-wall, slate-floor, basalt-wall, basalt-floor, obsidian-wall, obsidian-floor: surfaces
+textures/vatra/trim-slate, trim-basalt, trim-obsidian, relief, old-gold, lava, ice, decals: surfaces
+textures/vatra/steel, leather, cloth, bone: surfaces
+textures/vatra/deep-ice, astral, foundry, coast, citadel, canals: surfaces of single lands
+textures/vatra/glass, banners, doors, panels: sheets of windows, cloths, leaves of doors and carved stone
+assets/vatra/models/k-*.glb, kits-*.webp, lands-*.webp: carved stone and what belongs to the lands, built in Blender
+
+Taken as it is:
+assets/vatra/draco/*: the decoder for the models, by the authors of Draco (Google), Apache License 2.0, https://github.com/google/draco
+
+=== Scans from open libraries (written by scripts/vatra/fetch_credits.py) ===
+
+All of these are given away under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/),
+see https://polyhaven.com/license and https://docs.ambientcg.com/license. No credit is asked for; here it is all the same, with thanks.
+All were changed for this game: made smaller and lighter, coloured anew, some laid over each other.
+
+textures/vatra/blocks-moss/*.webp
+    "Medieval Blocks 03" by Rob Tuytel, Poly Haven, CC0 1.0, https://polyhaven.com/a/medieval_blocks_03
+    "Moss002" by Lennart Demes, ambientCG, CC0 1.0, https://ambientcg.com/a/Moss002
+textures/vatra/fieldstone/*.webp
+    "Mossy Stone Wall" by Amal Kumar, Poly Haven, CC0 1.0, https://polyhaven.com/a/mossy_stone_wall
+textures/vatra/rubble/*.webp
+    "Castle Wall Slates" by Rob Tuytel, Poly Haven, CC0 1.0, https://polyhaven.com/a/castle_wall_slates
+textures/vatra/ashlar/*.webp
+    "Seaworn Stone Tiles" by Dimitrios Savva, Poly Haven, CC0 1.0, https://polyhaven.com/a/seaworn_stone_tiles
+textures/vatra/sandstone/*.webp
+    "Sandstone Blocks 05" by Rob Tuytel, Poly Haven, CC0 1.0, https://polyhaven.com/a/sandstone_blocks_05
+textures/vatra/redstone/*.webp
+    "Medieval Blocks 05" by Rob Tuytel, Poly Haven, CC0 1.0, https://polyhaven.com/a/medieval_blocks_05
+textures/vatra/worn-stone/*.webp
+    "Rock Face 03" by Dario Barresi, Rico Cilliers, Poly Haven, CC0 1.0, https://polyhaven.com/a/rock_face_03
+textures/vatra/needles/*.webp
+    "Forest Leaves 04" by Rob Tuytel, Poly Haven, CC0 1.0, https://polyhaven.com/a/forest_leaves_04
+    "Moss002" by Lennart Demes, ambientCG, CC0 1.0, https://ambientcg.com/a/Moss002
+textures/vatra/jungle-litter/*.webp
+    "Forest Leaves 03" by Rob Tuytel, Dimitrios Savva, Poly Haven, CC0 1.0, https://polyhaven.com/a/forest_leaves_03
+    "Mud Forest" by eye-candy.xyz, Poly Haven, CC0 1.0, https://polyhaven.com/a/mud_forest
+textures/vatra/amber-leaves/*.webp
+    "Dry Decay Leaves" by Amal Kumar, Poly Haven, CC0 1.0, https://polyhaven.com/a/dry_decay_leaves
+    "Leaves Forest Ground" by Dario Barresi, Dimitrios Savva, Poly Haven, CC0 1.0, https://polyhaven.com/a/leaves_forest_ground
+textures/vatra/cobbles/*.webp
+    "Cobblestone 01" by Rob Tuytel, Poly Haven, CC0 1.0, https://polyhaven.com/a/cobblestone_01
+textures/vatra/flagstones/*.webp
+    "Grey Stone Path" by Amal Kumar, Poly Haven, CC0 1.0, https://polyhaven.com/a/grey_stone_path
+textures/vatra/temple-floor/*.webp
+    "Grassy Cobblestone" by Dario Barresi, Charlotte Baglioni, Poly Haven, CC0 1.0, https://polyhaven.com/a/grassy_cobblestone
+    "Moss002" by Lennart Demes, ambientCG, CC0 1.0, https://ambientcg.com/a/Moss002
+textures/vatra/black-sand/*.webp
+    "Damp Beach Sand 02" by Dimitrios Savva, Poly Haven, CC0 1.0, https://polyhaven.com/a/damp_beach_sand_02
+    "Ganges River Pebbles" by Amal Kumar, Poly Haven, CC0 1.0, https://polyhaven.com/a/ganges_river_pebbles
+textures/vatra/dune-sand/*.webp
+    "Ground098" by Lennart Demes, ambientCG, CC0 1.0, https://ambientcg.com/a/Ground098
+textures/vatra/snow/*.webp
+    "Snow010A" by Lennart Demes, ambientCG, CC0 1.0, https://ambientcg.com/a/Snow010A
+textures/vatra/gravel/*.webp
+    "Rocks Ground 01" by Rob Tuytel, Poly Haven, CC0 1.0, https://polyhaven.com/a/rocks_ground_01
+textures/vatra/cave-earth/*.webp
+    "Brown Mud 02" by Rob Tuytel, Poly Haven, CC0 1.0, https://polyhaven.com/a/brown_mud_02
+    "Gray Rocks" by Dimitrios Savva, Poly Haven, CC0 1.0, https://polyhaven.com/a/gray_rocks
+textures/vatra/basalt-cliff/*.webp
+    "Dark Rock 02" by Amal Kumar, Poly Haven, CC0 1.0, https://polyhaven.com/a/dark_rock_02
+textures/vatra/moss-rock/*.webp
+    "Rock Face 03" by Dario Barresi, Rico Cilliers, Poly Haven, CC0 1.0, https://polyhaven.com/a/rock_face_03
+    "Moss002" by Lennart Demes, ambientCG, CC0 1.0, https://ambientcg.com/a/Moss002
+textures/vatra/cave-rock/*.webp
+    "Marble Rock 03" by Amal Kumar, Poly Haven, CC0 1.0, https://polyhaven.com/a/marble_rock_03
+textures/vatra/layered-rock/*.webp
+    "Cliff Side" by James Ray Cock, Jenelle van Heerden, Dario Barresi, Poly Haven, CC0 1.0, https://polyhaven.com/a/cliff_side
+textures/vatra/bark-pine/*.webp
+    "Pine Bark" by Dimitrios Savva, Poly Haven, CC0 1.0, https://polyhaven.com/a/pine_bark
+textures/vatra/bark-moss/*.webp
+    "Bark Brown 02" by Rob Tuytel, Poly Haven, CC0 1.0, https://polyhaven.com/a/bark_brown_02
+textures/vatra/bark-grey/*.webp
+    "Bark Willow 02" by Charlotte Baglioni, Poly Haven, CC0 1.0, https://polyhaven.com/a/bark_willow_02
+textures/vatra/plaster-brick/*.webp
+    "Damaged Plaster" by Amal Kumar, Poly Haven, CC0 1.0, https://polyhaven.com/a/damaged_plaster
+textures/vatra/plaster-damp/*.webp
+    "Worn Mossy Plasterwall" by Amal Kumar, Poly Haven, CC0 1.0, https://polyhaven.com/a/worn_mossy_plasterwall
+textures/vatra/roof-clay/*.webp
+    "Roof 09" by Rob Tuytel, Poly Haven, CC0 1.0, https://polyhaven.com/a/roof_09
+textures/vatra/shingles/*.webp
+    "Roof Slates 02" by Rob Tuytel, Poly Haven, CC0 1.0, https://polyhaven.com/a/roof_slates_02
+textures/vatra/iron-plates/*.webp
+    "MetalPlates013" by Lennart Demes, ambientCG, CC0 1.0, https://ambientcg.com/a/MetalPlates013
+textures/vatra/iron-rust/*.webp
+    "MetalPlates010" by Lennart Demes, ambientCG, CC0 1.0, https://ambientcg.com/a/MetalPlates010
+textures/vatra/iron-floor/*.webp
+    "Metal Plate 02" by Rob Tuytel, Poly Haven, CC0 1.0, https://polyhaven.com/a/metal_plate_02
+textures/vatra/old-planks/*.webp
+    "Weathered Planks" by Dario Barresi, Dimitrios Savva, Poly Haven, CC0 1.0, https://polyhaven.com/a/weathered_planks
+textures/vatra/dark-marble/*.webp
+    "Marble016" by Lennart Demes, ambientCG, CC0 1.0, https://ambientcg.com/a/Marble016
+textures/vatra/sky/storm.webp
+    "Overcast Soil (Pure Sky)" by Jarod Guest, Sergej Majboroda, Poly Haven, CC0 1.0, https://polyhaven.com/a/overcast_soil_puresky
+textures/vatra/sky/dusk.webp
+    "Belfast Sunset (Pure Sky)" by Greg Zaal, Dimitrios Savva, Jarod Guest, Poly Haven, CC0 1.0, https://polyhaven.com/a/belfast_sunset_puresky
+textures/vatra/sky/low.webp
+    "Scythian Tombs (Pure Sky)" by Jarod Guest, Sergej Majboroda, Poly Haven, CC0 1.0, https://polyhaven.com/a/scythian_tombs_puresky
+textures/vatra/sky/pale.webp
+    "Snow Field 2 (Pure Sky)" by Jarod Guest, Sergej Majboroda, Poly Haven, CC0 1.0, https://polyhaven.com/a/snow_field_2_puresky
+textures/vatra/sky/veil.webp
+    "Kloofendal Overcast (Pure Sky)" by Greg Zaal, Poly Haven, CC0 1.0, https://polyhaven.com/a/kloofendal_overcast_puresky
+
+textures/vatra/models/cliffs-albedo.webp, cliffs-normal.webp, cliffs-orm.webp: baked from the scans of the models below
+assets/vatra/models/cliff-blocks.glb
+    "Namaqualand Cliff 01" by Jenelle van Heerden, Rico Cilliers, Poly Haven, CC0 1.0, https://polyhaven.com/a/namaqualand_cliff_01
+assets/vatra/models/cliff-broken-a.glb
+    "Namaqualand Cliff 02" by Dario Barresi, Rico Cilliers, Poly Haven, CC0 1.0, https://polyhaven.com/a/namaqualand_cliff_02
+assets/vatra/models/cliff-broken-b.glb
+    "Namaqualand Cliff 02" by Dario Barresi, Rico Cilliers, Poly Haven, CC0 1.0, https://polyhaven.com/a/namaqualand_cliff_02
+assets/vatra/models/cliff-coast-a.glb
+    "Coastal Cliff 02" by Rob Tuytel, Poly Haven, CC0 1.0, https://polyhaven.com/a/coastal_cliff_02
+assets/vatra/models/cliff-coast-b.glb
+    "Coastal Cliff 02" by Rob Tuytel, Poly Haven, CC0 1.0, https://polyhaven.com/a/coastal_cliff_02
+assets/vatra/models/cliff-coast-c.glb
+    "Coastal Cliff 02" by Rob Tuytel, Poly Haven, CC0 1.0, https://polyhaven.com/a/coastal_cliff_02
+assets/vatra/models/cliff-slope.glb
+    "Mountainside" by Dario Barresi, Rico Cilliers, Poly Haven, CC0 1.0, https://polyhaven.com/a/mountainside
+assets/vatra/models/face-a.glb
+    "Rock Face 01" by Dario Barresi, Poly Haven, CC0 1.0, https://polyhaven.com/a/rock_face_01
+assets/vatra/models/face-b.glb
+    "Rock Face 02" by Dario Barresi, Rico Cilliers, Poly Haven, CC0 1.0, https://polyhaven.com/a/rock_face_02
+
+textures/vatra/models/rocks-albedo.webp, rocks-normal.webp, rocks-orm.webp: baked from the scans of the models below
+assets/vatra/models/boulder-a.glb
+    "Boulder 01" by Rico Cilliers, Poly Haven, CC0 1.0, https://polyhaven.com/a/boulder_01
+assets/vatra/models/boulder-b.glb
+    "Namaqualand Boulder 03" by Jenelle van Heerden, Dario Barresi, Poly Haven, CC0 1.0, https://polyhaven.com/a/namaqualand_boulder_03
+assets/vatra/models/boulder-c.glb
+    "Namaqualand Boulder 04" by Jenelle van Heerden, Poly Haven, CC0 1.0, https://polyhaven.com/a/namaqualand_boulder_04
+assets/vatra/models/boulder-d.glb
+    "Namaqualand Boulder 05" by Jenelle van Heerden, Dario Barresi, Poly Haven, CC0 1.0, https://polyhaven.com/a/namaqualand_boulder_05
+assets/vatra/models/boulder-e.glb
+    "Namaqualand Boulder 06" by Greg Zaal, Jenelle van Heerden, Poly Haven, CC0 1.0, https://polyhaven.com/a/namaqualand_boulder_06
+assets/vatra/models/boulder-f.glb
+    "Rock 07" by Jenelle van Heerden, Poly Haven, CC0 1.0, https://polyhaven.com/a/rock_07
+assets/vatra/models/boulder-g.glb
+    "Rock 09" by Jenelle van Heerden, Poly Haven, CC0 1.0, https://polyhaven.com/a/rock_09
+assets/vatra/models/boulders.glb
+    "Namaqualand Boulder 02" by Greg Zaal, Rico Cilliers, Poly Haven, CC0 1.0, https://polyhaven.com/a/namaqualand_boulder_02
+assets/vatra/models/rock-a.glb
+    "Rock Moss Set 01" by Kless Gyzen, Poly Haven, CC0 1.0, https://polyhaven.com/a/rock_moss_set_01
+assets/vatra/models/rock-b.glb
+    "Rock Moss Set 01" by Kless Gyzen, Poly Haven, CC0 1.0, https://polyhaven.com/a/rock_moss_set_01
+assets/vatra/models/rock-c.glb
+    "Rock Moss Set 01" by Kless Gyzen, Poly Haven, CC0 1.0, https://polyhaven.com/a/rock_moss_set_01
+assets/vatra/models/rock-d.glb
+    "Rock Moss Set 01" by Kless Gyzen, Poly Haven, CC0 1.0, https://polyhaven.com/a/rock_moss_set_01
+assets/vatra/models/rock-e.glb
+    "Rock Moss Set 01" by Kless Gyzen, Poly Haven, CC0 1.0, https://polyhaven.com/a/rock_moss_set_01
+assets/vatra/models/rock-f.glb
+    "Rock Moss Set 01" by Kless Gyzen, Poly Haven, CC0 1.0, https://polyhaven.com/a/rock_moss_set_01
+assets/vatra/models/rock-g.glb
+    "Rock Moss Set 02" by Kless Gyzen, Poly Haven, CC0 1.0, https://polyhaven.com/a/rock_moss_set_02
+assets/vatra/models/rock-h.glb
+    "Rock Moss Set 02" by Kless Gyzen, Poly Haven, CC0 1.0, https://polyhaven.com/a/rock_moss_set_02
+assets/vatra/models/rock-i.glb
+    "Rock Moss Set 02" by Kless Gyzen, Poly Haven, CC0 1.0, https://polyhaven.com/a/rock_moss_set_02
+assets/vatra/models/rock-j.glb
+    "Rock Moss Set 02" by Kless Gyzen, Poly Haven, CC0 1.0, https://polyhaven.com/a/rock_moss_set_02
+assets/vatra/models/rock-k.glb
+    "Rock Moss Set 02" by Kless Gyzen, Poly Haven, CC0 1.0, https://polyhaven.com/a/rock_moss_set_02
+assets/vatra/models/rock-l.glb
+    "Rock Moss Set 02" by Kless Gyzen, Poly Haven, CC0 1.0, https://polyhaven.com/a/rock_moss_set_02
+assets/vatra/models/rock-m.glb
+    "Rock Moss Set 02" by Kless Gyzen, Poly Haven, CC0 1.0, https://polyhaven.com/a/rock_moss_set_02
+assets/vatra/models/stone-a.glb
+    "Stone 01" by Dario Barresi, Rico Cilliers, Poly Haven, CC0 1.0, https://polyhaven.com/a/stone_01
+assets/vatra/models/stone-b.glb
+    "Namaqualand Stones 01" by Greg Zaal, Jenelle van Heerden, Poly Haven, CC0 1.0, https://polyhaven.com/a/namaqualand_stones_01
+assets/vatra/models/stone-c.glb
+    "Namaqualand Stones 01" by Greg Zaal, Jenelle van Heerden, Poly Haven, CC0 1.0, https://polyhaven.com/a/namaqualand_stones_01
+assets/vatra/models/stone-d.glb
+    "Namaqualand Stones 01" by Greg Zaal, Jenelle van Heerden, Poly Haven, CC0 1.0, https://polyhaven.com/a/namaqualand_stones_01
+assets/vatra/models/stone-e.glb
+    "Namaqualand Stones 01" by Greg Zaal, Jenelle van Heerden, Poly Haven, CC0 1.0, https://polyhaven.com/a/namaqualand_stones_01
+assets/vatra/models/stone-f.glb
+    "Namaqualand Stones 01" by Greg Zaal, Jenelle van Heerden, Poly Haven, CC0 1.0, https://polyhaven.com/a/namaqualand_stones_01
+assets/vatra/models/stone-g.glb
+    "Namaqualand Rocks 01" by Greg Zaal, Jenelle van Heerden, Poly Haven, CC0 1.0, https://polyhaven.com/a/namaqualand_rocks_01
+assets/vatra/models/stone-h.glb
+    "Namaqualand Rocks 01" by Greg Zaal, Jenelle van Heerden, Poly Haven, CC0 1.0, https://polyhaven.com/a/namaqualand_rocks_01
+assets/vatra/models/stone-i.glb
+    "Namaqualand Rocks 01" by Greg Zaal, Jenelle van Heerden, Poly Haven, CC0 1.0, https://polyhaven.com/a/namaqualand_rocks_01
+assets/vatra/models/stone-j.glb
+    "Namaqualand Rocks 01" by Greg Zaal, Jenelle van Heerden, Poly Haven, CC0 1.0, https://polyhaven.com/a/namaqualand_rocks_01
+
+textures/vatra/models/wood-albedo.webp, wood-normal.webp, wood-orm.webp: baked from the scans of the models below
+assets/vatra/models/roots-a.glb
+    "Root Cluster 01" by Jenelle van Heerden, Rico Cilliers, Poly Haven, CC0 1.0, https://polyhaven.com/a/root_cluster_01
+assets/vatra/models/stump-a.glb
+    "Tree Stump 01" by Rob Tuytel, Poly Haven, CC0 1.0, https://polyhaven.com/a/tree_stump_01
+assets/vatra/models/stump-b.glb
+    "Tree Stump 02" by Rob Tuytel, Poly Haven, CC0 1.0, https://polyhaven.com/a/tree_stump_02
+assets/vatra/models/log-a.glb
+    "Dead Tree Trunk" by Rob Tuytel, Poly Haven, CC0 1.0, https://polyhaven.com/a/dead_tree_trunk
+assets/vatra/models/log-b.glb
+    "Dead Tree Trunk 02" by Jenelle van Heerden, Rico Cilliers, Poly Haven, CC0 1.0, https://polyhaven.com/a/dead_tree_trunk_02
+assets/vatra/models/branch-a.glb
+    "Dry Branches Medium 01" by Rico Cilliers, Poly Haven, CC0 1.0, https://polyhaven.com/a/dry_branches_medium_01
+assets/vatra/models/branch-b.glb
+    "Dry Branches Medium 01" by Rico Cilliers, Poly Haven, CC0 1.0, https://polyhaven.com/a/dry_branches_medium_01
+assets/vatra/models/branch-c.glb
+    "Dry Branches Medium 01" by Rico Cilliers, Poly Haven, CC0 1.0, https://polyhaven.com/a/dry_branches_medium_01
+
+textures/vatra/models/things-albedo.webp, things-normal.webp, things-orm.webp: baked from the scans of the models below
+assets/vatra/models/barrel-broken.glb
+    "Wooden Barrels 01" by James Ray Cock, Poly Haven, CC0 1.0, https://polyhaven.com/a/wooden_barrels_01
+assets/vatra/models/stave-a.glb
+    "Wooden Barrels 01" by James Ray Cock, Poly Haven, CC0 1.0, https://polyhaven.com/a/wooden_barrels_01
+assets/vatra/models/stave-b.glb
+    "Wooden Barrels 01" by James Ray Cock, Poly Haven, CC0 1.0, https://polyhaven.com/a/wooden_barrels_01
+assets/vatra/models/stave-c.glb
+    "Wooden Barrels 01" by James Ray Cock, Poly Haven, CC0 1.0, https://polyhaven.com/a/wooden_barrels_01
+assets/vatra/models/bucket.glb
+    "Wooden Bucket 01" by James Ray Cock, Poly Haven, CC0 1.0, https://polyhaven.com/a/wooden_bucket_01
+assets/vatra/models/table.glb
+    "Wooden Table 01" by Ethan Place, Poly Haven, CC0 1.0, https://polyhaven.com/a/WoodenTable_01
+assets/vatra/models/candles-a.glb
+    "Brass Candleholders" by Tina, Poly Haven, CC0 1.0, https://polyhaven.com/a/brass_candleholders
+assets/vatra/models/candles-b.glb
+    "Brass Candleholders" by Tina, Poly Haven, CC0 1.0, https://polyhaven.com/a/brass_candleholders
+assets/vatra/models/candles-c.glb
+    "Brass Candleholders" by Tina, Poly Haven, CC0 1.0, https://polyhaven.com/a/brass_candleholders
+assets/vatra/models/vase-brass.glb
+    "Brass Vase 03" by Rico Cilliers, Poly Haven, CC0 1.0, https://polyhaven.com/a/brass_vase_03
+assets/vatra/models/goblet.glb
+    "Brass Goblets" by Tina, Poly Haven, CC0 1.0, https://polyhaven.com/a/brass_goblets
+assets/vatra/models/estoc.glb
+    "Antique Estoc" by James Ray Cock, Ulan Cabanilla, Poly Haven, CC0 1.0, https://polyhaven.com/a/antique_estoc
+assets/vatra/models/shield.glb
+    "Kite Shield" by Ulan Cabanilla, Poly Haven, CC0 1.0, https://polyhaven.com/a/kite_shield
+
+textures/vatra/models/statues-albedo.webp, statues-normal.webp, statues-orm.webp: baked from the scans of the models below
+assets/vatra/models/bust.glb
+    "Marble Bust 01" by Rico Cilliers, Poly Haven, CC0 1.0, https://polyhaven.com/a/marble_bust_01
+assets/vatra/models/lion.glb
+    "Lion Head" by Tina, Poly Haven, CC0 1.0, https://polyhaven.com/a/lion_head
+assets/vatra/models/horse.glb
+    "Horse Head" by Tina, Poly Haven, CC0 1.0, https://polyhaven.com/a/horse_head
+assets/vatra/models/cat.glb
+    "Concrete Cat Statue" by Rico Cilliers, Riley Queen, Poly Haven, CC0 1.0, https://polyhaven.com/a/concrete_cat_statue
+
+=== End of the scans ===
+
+=== Plants (written by hand, see scripts/vatra/grove.mjs) ===
+
+assets/vatra/models/g-*.glb and g-*.leaf: trees, bushes, ferns, ivy, fungi, moss
+textures/vatra/grove/*.webp: their bark, leaves and twigs
+    Grown with ProcThreeTree (TreeGen Studio) 2.33.0 by SamG-Coder and contributors, MIT License,
+    https://github.com/SamG-Coder/ProcThreeTree
+    Changed for this game: fewer triangles in three levels, shade in the corners, other colours, roots that go on below the ground,
+    pictures made smaller, boughs of pines and spruces put together out of its single shoots, fewer leaflets on far palms.
+    All of these models and pictures come from there and from nowhere else.
+    The tables of measured plants that lie in the same library (src/studies) have not been used.
+    The blades of grass are not from there: they are made by the game itself (src/games/vatra/stage/grove/grass.ts).
+
+MIT License
+
+Copyright (c) 2026 SamG-Coder and contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+=== End of the plants ===
+
+=== Movement (written by hand, see scripts/vatra/motion/gaits.py) ===
+
+Built with Meta Llama 3
+
+src/games/vatra/animation/motion.ts (goes into the code of the game, there is no file of its own in public/)
+    How people walk, jog and run, ahead, backwards and with a load. Generated for this game's author with the motion model
+    Kimodo-SOMA-RP-v1.2 (NVIDIA), https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1.2, NVIDIA Open Model License.
+    The model reads its descriptions with Meta-Llama-3-8B-Instruct (Meta), Meta Llama 3 Community License, https://www.llama.com/llama3/license/
+    It is no recording of a living actor. Cut to whole strides and brought down to a few waves for each part of the body.
+    Neither the models nor their code nor the raw movements are part of this game.
+
+=== End of the movement ===

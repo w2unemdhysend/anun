@@ -124,8 +124,8 @@
 }
 .deck-neck > .f-up {
   background:
-    linear-gradient(var(--slot-top), var(--slot-low)) 50% 50% / 84% 46% no-repeat,
-    linear-gradient(rgb(12 3 6 / 0.5), rgb(255 200 180 / 0.45)) 50% 50% / 86% 54% no-repeat,
+    linear-gradient(var(--slot-top), var(--slot-low)) 50% 50% / 86% 46% no-repeat,
+    linear-gradient(rgb(12 3 6 / 0.5), rgb(255 200 180 / 0.45)) 50% 50% / 88% 54% no-repeat,
     linear-gradient(100deg, #a9556b, #8a3f53 60%, #6d2c3c);
 }
 .deck-face {
@@ -396,6 +396,100 @@ button.gc-body:focus-visible .gc-shell {
   transform: var(--spot) rotateX(84deg);
 }
 
+/* ------------------------------------------------------------ the legendary cartridge */
+
+/* Black forged iron with brass edges, and embers under it. Nothing here follows the colours of the toys around it. */
+.legend .gc-body {
+  outline: none;
+}
+/* It has a gable and a narrow foot, so it is no box: as many shapes one behind the other as make it solid. */
+.legend .gc-body > .lg-leaf {
+  background: #0d0e10;
+  mask: var(--cut) 0 0 / 100% 100%;
+  transform: translateZ(calc(var(--z) * var(--at)));
+}
+.legend .gc-body > .lg-leaf:nth-child(2) {
+  background: #3c3221;
+}
+.legend .gc-body > .f-down {
+  clip-path: inset(0 7.5%);
+  background:
+    linear-gradient(rgb(0 0 0 / 0.5), transparent 40%) 50% 50% / 80% 52% no-repeat,
+    repeating-linear-gradient(90deg, #b08a4a 0 7px, #4f3a1a 7px 8px, #0a0b0c 8px 13px) 50% 50% / 80% 52% no-repeat,
+    linear-gradient(#1c1d20, #0a0b0c);
+}
+.lg-front > img {
+  filter: brightness(1.16);
+}
+.lg-front > :is(img, svg) {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* The runes on both sides breathe: a soft light over them, drawn on the face itself. */
+.lg-breath {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 7% 33% at 7.8% 55%, rgb(255 140 40 / 0.7), transparent),
+    radial-gradient(ellipse 7% 33% at 92.2% 55%, rgb(255 140 40 / 0.7), transparent),
+    radial-gradient(circle at 50% 12%, rgb(255 60 20 / 0.5), transparent 9%);
+  opacity: calc(0.7 * var(--glow));
+  mix-blend-mode: screen;
+  animation: lg-breath 5.5s ease-in-out infinite;
+}
+@keyframes lg-breath {
+  50% {
+    opacity: calc(0.22 * var(--glow));
+  }
+}
+.legend .gc-body:is(:hover, :focus-visible) .lg-breath {
+  animation: none;
+  opacity: var(--glow);
+}
+.legend .gc-body:focus-visible .lg-front {
+  filter: brightness(1.25);
+}
+.legend .gc-body:focus-visible ~ .lg-tray .lg-hole {
+  stroke: #ffd08a;
+  stroke-width: 3;
+}
+.lg-tray > .f-up {
+  background: linear-gradient(118deg, #24262a, #141518 46%, #1d1f22 72%, #101113);
+}
+.lg-tray > .f-front {
+  background: linear-gradient(#b08a4a 0 1.5px, #1a1b1e 1.5px, #08090a);
+}
+.lg-tray > :is(.f-left, .f-right) {
+  background: linear-gradient(#5a4a2c 0 1.5px, #121315 1.5px, #08090a);
+}
+.lg-tray svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* The hollow the cartridge lies in: when it is away one sees the embers in there. */
+.lg-hole {
+  fill: #2a0f05;
+  stroke: rgb(255 138 40 / calc(0.35 + 0.5 * var(--glow)));
+  stroke-width: 1.5;
+}
+.lg-edge {
+  fill: none;
+  stroke: #6e5630;
+}
+.lg-runes {
+  color: #c9791f;
+}
+.lg-pool {
+  position: absolute;
+  background: radial-gradient(closest-side, rgb(255 128 34 / calc(0.75 * var(--glow))), rgb(255 110 24 / calc(0.3 * var(--glow))) 66%, transparent);
+}
+[data-calm] .lg-breath {
+  animation: none;
+}
+
 /* ------------------------------------------------------------ on the way into a game and back */
 
 [data-journey] .hub > :is(.hub-top, .keyhints) {
@@ -471,6 +565,21 @@ button.gc-body:focus-visible .gc-shell {
   84% {
     transform: translate(-38px, -139px);
   }
+}
+/* Into VATRA the set takes longer, and its static is warm like embers. */
+[data-ember] #pane .pane-static {
+  filter: sepia(1) saturate(3.4) hue-rotate(-18deg) brightness(calc(0.3 + 0.25 * var(--glow)));
+  animation-duration: 0.9s;
+}
+[data-ember] #pane .pane-half {
+  background: #070505;
+}
+[data-ember] #pane .pane-beam {
+  background: #ffd9a0;
+  box-shadow: 0 0 calc(46px * var(--glow)) calc(10px * var(--glow)) rgb(255 128 34 / 0.75);
+}
+[data-ember] .deck-lamps i {
+  --lit: #ff9a34 !important;
 }
 #pane .pane-lines {
   background: repeating-linear-gradient(rgb(6 2 16 / 0.5) 0 3px, transparent 3px 7px);

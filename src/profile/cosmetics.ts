@@ -69,8 +69,17 @@ const FRAME_LIST = [
   ['dragon', 32, 700],
   ['royal', 35, 800],
 ] as const;
-export type FrameId = (typeof FRAME_LIST)[number][0];
-export const FRAMES: readonly (Gate & { id: FrameId })[] = FRAME_LIST.map(([id, level, price]) => ({ id, key: `frame:${id}`, level, price }));
+/** Frames that come with a medal. No level and no coins open them. */
+const FRAME_AWARDS = [
+  ['forged', 'vatra', 1],
+  ['horizon', 'vatra', 2],
+  ['ashen', 'vatra', 3],
+] as const satisfies readonly (readonly [string, MedalId, Tier])[];
+export type FrameId = (typeof FRAME_LIST)[number][0] | (typeof FRAME_AWARDS)[number][0];
+export const FRAMES: readonly (Gate & { id: FrameId })[] = [
+  ...FRAME_LIST.map(([id, level, price]) => ({ id, key: `frame:${id}`, level, price })),
+  ...FRAME_AWARDS.map(([id, medal, tier]) => ({ id, key: `frame:${id}`, level: 1, price: 0, medal: { id: medal, tier } })),
+];
 
 const TITLE_LIST = [
   ['rookie', null],
@@ -88,6 +97,9 @@ const TITLE_LIST = [
   ['handThief', ['thief', 1]],
   ['bluffArchitect', ['four', 2]],
   ['loudest', ['loud', 1]],
+  ['vatraWalker', ['vatra', 1]],
+  ['horizonBreaker', ['vatra', 2]],
+  ['ashenSovereign', ['vatra', 3]],
 ] as const satisfies readonly (readonly [string, readonly [MedalId, Tier] | null])[];
 export type TitleId = (typeof TITLE_LIST)[number][0] | 'legend';
 export const TITLES: readonly (Gate & { id: TitleId })[] = [
@@ -111,13 +123,19 @@ const DESIGN_GATES: { readonly [L in Layer]: Partial<Record<Design[L], readonly 
   shout: {},
   forge: { crane: [2, 30], kiln: [3, 40], seal: [3, 40], press: [4, 60], folds: [5, 70], rollers: [6, 80], weld: [7, 90], conveyor: [8, 100], pour: [8, 100], layers: [9, 110], letterpress: [11, 120], meteor: [11, 120], mint: [12, 130], runes: [13, 140], clockwork: [14, 150], dragon: [16, 170] },
 };
-const DESIGN_GATE_LIST: readonly Gate[] = Object.entries(DESIGN_GATES).flatMap(([layer, gates]) => Object.entries(gates).map(([id, [level, price]]) => ({ key: `${layer}:${id}`, level, price })));
+const DESIGN_GATE_LIST: readonly Gate[] = [
+  ...Object.entries(DESIGN_GATES).flatMap(([layer, gates]) => Object.entries(gates).map(([id, [level, price]]) => ({ key: `${layer}:${id}`, level, price }))),
+  { key: 'back:vatra', level: 1, price: 0, medal: { id: 'vatra', tier: 2 } },
+];
 const byKey = new Map(DESIGN_GATE_LIST.map((g) => [g.key, g]));
 /** What keeps a choice closed, or undefined when it is free for everybody. */
 export const gateOf = <L extends Layer>(layer: L, id: Design[L]): Gate | undefined => byKey.get(`${layer}:${id}`);
 
 /** Everything that can be earned. */
 export const ALL_GATES: readonly Gate[] = [...FRAMES, ...TITLES, ...DESIGN_GATE_LIST];
+
+/** What is given for something the player has done. Bots leave it alone. */
+export const isAward = (gate: Gate | undefined): boolean => !!gate?.medal;
 
 export const isFrame = (id: unknown): id is FrameId => FRAMES.some((f) => f.id === id);
 export const isTitle = (id: unknown): id is TitleId => TITLES.some((x) => x.id === id);

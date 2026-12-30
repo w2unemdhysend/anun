@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- An invite link, join#CODE. Chats read the tags below and show an invite; people are sent on to the room at once. -->
+<!-- An invite link, join#CODE, or join#VATRA-CODE for a room of VATRA. Chats read the tags below and show an invite; people are sent on to the room at once. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -33,10 +33,14 @@
         document.querySelector('meta[name=theme-color]').content = '#1d080d';
         var asked = new URLSearchParams(location.search);
         var clean = function (raw) { return (raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); };
-        var code = clean(new URLSearchParams('room=' + location.hash.slice(1)).get('room')) || clean(asked.get('room'));
+        var said = new URLSearchParams('room=' + location.hash.slice(1)).get('room') || '';
+        // Only with the dash and a whole code behind it: the code of a card room may begin with any letters.
+        var vatra = /^\s*vatra-([a-z0-9]{6})(?![a-z0-9])/i.exec(said);
+        vatra = clean(vatra ? vatra[1] : said ? '' : asked.get('vatra'));
+        var code = vatra || clean(said) || clean(asked.get('room'));
         // GitHub Pages adds the slash to /join. Where a host does not, the game is one step nearer.
         var to = new URL(/\/join$/.test(location.pathname) ? './' : '../', location.href);
-        if (code) to.searchParams.set('room', code);
+        if (code) to.searchParams.set(vatra ? 'vatra' : 'room', code);
         ['game', 'net'].forEach(function (name) {
           if (asked.get(name)) to.searchParams.set(name, asked.get(name));
         });

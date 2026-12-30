@@ -3,10 +3,12 @@ import { patch, settings, t } from '../app/settings';
 import { CARTRIDGES, type Cartridge } from '../games';
 import { isGameId } from '../games/cores';
 import { go } from '../app/nav';
+import { loadVatra } from '../games/vatra/door';
 import { Logo } from './art';
 import { css } from './camera';
 import { Icon } from './icons';
-import { poseOf, reach, type Hold, type Plan } from './roomPlan';
+import { LegendFaces, TrayTop } from './Legend';
+import { holding, poseOf, reach, type Hold, type Plan } from './roomPlan';
 
 const px = (v: number): string => `${v.toFixed(2)}px`;
 export const held = ({ x, y, z, yaw, pitch }: Hold): string => `translate3d(${px(x)}, ${px(y)}, ${px(z)}) rotateY(${yaw.toFixed(3)}deg) rotateX(${pitch.toFixed(3)}deg)`;
@@ -98,6 +100,43 @@ const Cart = ({ cart, plan, i }: { cart: Cartridge; plan: Plan; i: number }) => 
   );
 };
 
+/** VATRA is no toy: forged iron on a tray of its own, with embers under it. The tray belongs to the table and stays when the cartridge goes. */
+const Legend = ({ plan }: { plan: Plan }) => {
+  const { tray } = plan;
+  const i = plan.spots.length - 1;
+  const { cart } = holding(plan, i);
+  const { x, z, lift } = plan.spots[i]!;
+  // Whoever reaches for it will want it: by the time it is in the console it is here.
+  const reached = (): void => void loadVatra();
+  const place = { l: (tray.w - cart.w) / 2 + x - tray.x, t: (tray.d - cart.h) / 2 + z - tray.z, w: cart.w, h: cart.h };
+  return (
+    <li class="gc legend" data-cart="vatra">
+      <button
+        type="button"
+        class="box gc-body quiet"
+        style={{ '--x': px(cart.w), '--y': px(cart.h), '--z': px(cart.d), '--spot': `${at(x, -cart.d / 2 - lift, z)} translateZ(${px(cart.h / 2)})` }}
+        aria-label={t.value.hub.vatra}
+        onPointerEnter={reached}
+        onFocus={reached}
+        onPointerDown={reached}
+        onClick={() => go('vatra')}
+      >
+        <LegendFaces />
+      </button>
+      <i class="shade gc-shade" style={{ width: px(cart.w), height: px(cart.h), left: px(-cart.w / 2), top: px(-cart.h / 2), transform: `${at(x + cart.d * 0.2, -lift - 0.6, z)} rotateX(90deg)` }} />
+      <i class="lg-pool" style={{ width: px(tray.w * 1.5), height: px(tray.d * 1.4), left: px(-tray.w * 0.75), top: px(-tray.d * 0.7), transform: `${at(tray.x, -0.5, tray.z)} rotateX(90deg)` }} />
+      <div class="box lg-tray" style={{ '--x': px(tray.w), '--y': px(tray.h), '--z': px(tray.d), transform: at(tray.x, 0, tray.z) }}>
+        <span class="f-up">
+          <TrayTop w={tray.w} d={tray.d} place={place} />
+        </span>
+        <i class="f-left" />
+        <i class="f-right" />
+        <i class="f-front" />
+      </div>
+    </li>
+  );
+};
+
 /** Cartridges on a table, and behind them the console and the old television they are played on. */
 export const Room = ({ plan }: { plan: Plan }) => {
   const tr = t.value;
@@ -153,13 +192,14 @@ export const Room = ({ plan }: { plan: Plan }) => {
               <i class="deck-port" />
             </div>
           </Box>
-          <Box cls="deck-neck" x={cart.w * 1.24} y={deck.collar} z={cart.d * 2.5} place={at(deck.x, -deck.h, deck.slot)} />
+          <Box cls="deck-neck" x={deck.neck} y={deck.collar} z={cart.d * 2.5} place={at(deck.x, -deck.h, deck.slot)} />
         </div>
 
         <ul>
           {CARTRIDGES.map((c, i) => (
             <Cart key={c.id} cart={c} plan={plan} i={i} />
           ))}
+          <Legend plan={plan} />
         </ul>
       </div>
     </section>

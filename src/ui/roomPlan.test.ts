@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { project, type Point } from './camera';
-import { flight, furnish, poseOf, pushed, reach, type Plan } from './roomPlan';
+import { flight, furnish, holding, poseOf, pushed, reach, type Plan } from './roomPlan';
 
 const WINDOWS = [
   [1440, 810, 92, 44],
@@ -11,6 +11,8 @@ const WINDOWS = [
   [390, 844, 122, 14],
   [360, 640, 122, 14],
   [320, 568, 122, 14],
+  [1366, 768, 120, 44],
+  [768, 1024, 128, 14],
   [844, 390, 60, 10],
   [667, 375, 60, 10],
 ] as const;
@@ -25,13 +27,16 @@ const seen = (plan: Plan, pose = poseOf(plan, plan.shots.rest), points: Point[])
 /** The corners of a box that stands on y with its middle at x and z. */
 const box = (x: number, y: number, z: number, w: number, h: number, d: number): Point[] => [-1, 1].flatMap((i) => [0, 1].flatMap((j) => [-1, 1].map((k): Point => [x + (i * w) / 2, y - j * h, z + (k * d) / 2])));
 const lying = (plan: Plan, i: number): Point[] => {
-  const { x, z, yaw } = plan.spots[i]!;
+  const { x, z, yaw, lift } = plan.spots[i]!;
+  const { cart } = holding(plan, i);
   const a = (yaw * Math.PI) / 180;
   return [-1, 1].flatMap((u) => [-1, 1].map((v): Point => {
-    const [p, q] = [(u * plan.cart.w) / 2, (v * plan.cart.h) / 2];
-    return [x + p * Math.cos(a) + q * Math.sin(a), -plan.cart.d, z - p * Math.sin(a) + q * Math.cos(a)];
+    const [p, q] = [(u * cart.w) / 2, (v * cart.h) / 2];
+    return [x + p * Math.cos(a) + q * Math.sin(a), -cart.d - lift, z - p * Math.sin(a) + q * Math.cos(a)];
   }));
 };
+/** How wide the hole in the neck of the console is. src/room.css draws it that wide. */
+const deckSlot = (plan: Plan): number => plan.deck.neck * 0.86;
 const apart = (a: Rect, b: Rect): boolean => a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t;
 
 describe('the room with the console', () => {
@@ -44,8 +49,8 @@ describe('the room with the console', () => {
         expect(r.t).toBeGreaterThan(top);
         expect(r.b).toBeLessThanOrEqual(h - low + 1);
         for (const other of rects.slice(i + 1)) expect(apart(r, other)).toBe(true);
-        // The slowest finger still hits it.
-        expect(r.b - r.t).toBeGreaterThan(70);
+        // The slowest finger still hits it. The smallest phone has three rows of them.
+        expect(r.b - r.t).toBeGreaterThan(w < 340 ? 58 : 70);
       }
     });
 
@@ -56,20 +61,43 @@ describe('the room with the console', () => {
       expect(Math.min(set.l, console.l)).toBeGreaterThanOrEqual(0);
       expect(Math.max(set.r, console.r)).toBeLessThanOrEqual(w);
       if (h >= 560) expect(set.t).toBeGreaterThanOrEqual(top);
-      for (let i = 0; i < 4; i++) expect(console.b).toBeLessThan(seen(plan, undefined, lying(plan, i)).b);
+      for (const i of plan.spots.keys()) expect(console.b).toBeLessThan(seen(plan, undefined, lying(plan, i)).b);
     });
 
-    it(`${name}: a cartridge in the console does not stand in front of the picture`, () => {
+    it(`${name}: the legendary cartridge lies on its own tray, and nothing else touches that`, () => {
+      const { tray, spots } = plan;
+      const last = spots.length - 1;
+      expect(spots).toHaveLength(5);
+      const slab = seen(plan, undefined, box(tray.x, 0, tray.z, tray.w, tray.h, tray.d));
+      const own = seen(plan, undefined, lying(plan, last));
+      expect([spots[last]!.lift, spots[last]!.yaw]).toEqual([tray.h, 0]);
+      expect(tray.w).toBeGreaterThan(tray.cart.w);
+      expect(tray.d).toBeGreaterThan(tray.cart.h);
+      expect(Math.abs(spots[last]!.x - tray.x)).toBeLessThan((tray.w - tray.cart.w) / 2);
+      expect(Math.abs(spots[last]!.z - tray.z)).toBeLessThan((tray.d - tray.cart.h) / 2);
+      expect(slab.l).toBeGreaterThanOrEqual(4);
+      expect(slab.r).toBeLessThanOrEqual(w - 4);
+      expect(slab.b).toBeLessThanOrEqual(h - low + 1);
+      // In the middle of the window, where the eye goes first.
+      expect(Math.abs((own.l + own.r) / 2 - w / 2)).toBeLessThan(2);
+      for (let i = 0; i < last; i++) expect(apart(slab, seen(plan, undefined, lying(plan, i)))).toBe(true);
+      // The slot of the console takes it.
+      expect(deckSlot(plan)).toBeGreaterThan(tray.cart.w);
+      expect(deckSlot(plan)).toBeGreaterThan(plan.cart.w);
+      expect(plan.deck.neck).toBeLessThan(plan.deck.w);
+    });
+
+    it.each([0, plan.spots.length - 1])(`${name}: cartridge %i in the console does not stand in front of the picture`, (which) => {
       const pose = poseOf(plan, plan.shots.look);
-      const { deck, cart, glass } = plan;
-      const foot = pushed(plan, 1);
+      const { deck, cart, glass } = holding(plan, which);
+      const foot = pushed(holding(plan, which), 1);
       const stands = seen(plan, pose, box(deck.x, foot.y, deck.slot, cart.w, cart.h, cart.d));
       expect(apart(stands, seen(plan, pose, box(glass.x, glass.y + glass.h / 2, glass.z, glass.w, glass.h, 0)))).toBe(true);
       // It goes in, and not through the bottom.
       expect(foot.y).toBeLessThan(0);
       expect(foot.y).toBeGreaterThan(-deck.h);
       // All that happens is in the window.
-      const above = pushed(plan, 0);
+      const above = pushed(holding(plan, which), 0);
       const all = seen(plan, pose, [...box(deck.x, above.y, deck.slot, cart.w, cart.h, cart.d), ...box(deck.x, 0, deck.z, deck.w, deck.h, deck.d), ...box(glass.x, glass.y + glass.h / 2, glass.z, glass.w, glass.h, 0)]);
       expect(all.l).toBeGreaterThanOrEqual(-1);
       expect(all.r).toBeLessThanOrEqual(w + 1);
@@ -91,20 +119,21 @@ describe('the room with the console', () => {
   }
 
   it('takes a cartridge from its place and brings it over the slot, clear of the television', () => {
-    for (const { plan } of rooms) {
-      for (const i of plan.spots.keys()) {
+    for (const { plan: whole } of rooms) {
+      for (const i of whole.spots.keys()) {
+        const plan = holding(whole, i);
         const [from, to] = [flight(plan, i, 0), flight(plan, i, 1)];
-        const { x, z, yaw } = plan.spots[i]!;
+        const { x, z, yaw, lift } = plan.spots[i]!;
         const a = (yaw * Math.PI) / 180;
         expect(from.x).toBeCloseTo(x + (Math.sin(a) * plan.cart.h) / 2, 6);
         expect(from.z).toBeCloseTo(z + (Math.cos(a) * plan.cart.h) / 2, 6);
-        expect([from.y, from.yaw, from.pitch]).toEqual([-plan.cart.d / 2, yaw, 90]);
+        expect([from.y, from.yaw, from.pitch]).toEqual([-plan.cart.d / 2 - lift, yaw, 90]);
         expect(to).toEqual(pushed(plan, 0));
         // The mouse had already raised it: it goes on from there.
         expect(flight(plan, i, 0, { ...from, pitch: 74 }).pitch).toBe(74);
         for (let t = 0; t <= 1; t += 0.05) {
           const at = flight(plan, i, t);
-          expect(at.y).toBeLessThanOrEqual(-plan.cart.d / 2 + 1e-6);
+          expect(at.y).toBeLessThanOrEqual(-plan.cart.d / 2 - lift + 1e-6);
           // The upper edge leans back while it turns.
           const back = at.z - Math.sin((at.pitch * Math.PI) / 180) * plan.cart.h - plan.cart.d;
           const beside = Math.abs(at.x - plan.tv.x) > (plan.tv.w + plan.cart.w) / 2;

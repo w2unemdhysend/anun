@@ -2,7 +2,7 @@
 
 /** New names go to the end of a list: a card back's place in it is also its place in the card texture. */
 export const SKINS = ['prism', 'bloc', 'noir', 'manga', 'pixel', 'hud', 'tarot', 'pop', 'ink', 'ice', 'bolt', 'glow'] as const;
-export const BACKS = ['ember', 'orbit', 'lattice', 'tide', 'petals', 'signal', 'manga', 'pixel', 'hud', 'tarot', 'pop', 'ink', 'ice', 'bolt', 'glow', 'velvet', 'hearth', 'cosmos'] as const;
+export const BACKS = ['ember', 'orbit', 'lattice', 'tide', 'petals', 'signal', 'manga', 'pixel', 'hud', 'tarot', 'pop', 'ink', 'ice', 'bolt', 'glow', 'velvet', 'hearth', 'cosmos', 'vatra'] as const;
 export const THEMES = ['arena', 'neon', 'club', 'frost', 'reef', 'foundry', 'sakura', 'arcade', 'tavern', 'orbital', 'rain', 'glade', 'camp', 'raft', 'carpet', 'ink'] as const;
 export type SkinId = (typeof SKINS)[number];
 export type BackId = (typeof BACKS)[number];

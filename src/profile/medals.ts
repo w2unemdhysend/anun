@@ -37,6 +37,8 @@ const LIST = [
   { id: 'thief', track: 'action', goals: [1, 10, 40], value: (s) => s.swaps },
   { id: 'four', track: 'action', goals: [5, 25, 100], value: (s) => s.wild4 },
   { id: 'loud', track: 'action', goals: [5, 30, 150], value: (s) => s.shouts },
+  /** The steps are counted in VATRA itself: see its progression/rewards.ts. */
+  { id: 'vatra', track: 'action', goals: [1, 2, 3], value: (s) => s.vatra },
 ] as const satisfies readonly MedalDef[];
 
 export type MedalId = (typeof LIST)[number]['id'];

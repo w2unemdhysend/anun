@@ -11,7 +11,10 @@ import { BACKS, SUITS, type BackId, type SkinId } from './palette';
  */
 export const ATLAS_COLS = 9;
 export const ATLAS_ROWS = 8;
+const CELLS = ATLAS_COLS * ATLAS_ROWS;
 export const backCell = (back: BackId): number => FACE_COUNT + BACKS.indexOf(back);
+/** The atlas is full. Backs that came later are painted on the sheet of the guests, and only when somebody plays with them. */
+export const isLateBack = (back: BackId): boolean => backCell(back) >= CELLS;
 
 /* ------------------------------------------------------------ faces */
 
@@ -423,7 +426,7 @@ export async function drawAtlas(canvas: HTMLCanvasElement, skin: SkinId, symbols
   canvas.width = cellW * ATLAS_COLS;
   canvas.height = cellH * ATLAS_ROWS;
   const c = canvas.getContext('2d')!;
-  const cells = FACE_COUNT + BACKS.length;
+  const cells = Math.min(FACE_COUNT + BACKS.length, CELLS);
   let since = performance.now();
   for (let i = 0; i < cells; i++) {
     if (performance.now() - since > 7) {

@@ -1,0 +1,1337 @@
+/* The large pages: the altar, the satchel, the book of the forge and the codex, the end of a run, the way into a land. */
+
+.va .vt-altar,
+.va .vb-page,
+.va .vt-end {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  align-items: stretch;
+  justify-content: flex-start;
+  overflow: hidden;
+  padding: var(--t) max(var(--r), calc(50vw - 560px)) var(--b) max(var(--l), calc(50vw - 560px));
+  background: rgb(5 6 8 / 0.88);
+  animation: va-in 0.22s ease-out;
+}
+.va :is(.vt-altar, .vb-page, .vt-end)::before,
+.va :is(.vt-altar, .vb-page, .vt-end)::after {
+  display: none;
+}
+/* What stands on the screen while one plays does not shine through a page that is read. */
+.va:has(.vt-altar, .vb-page, .vt-end, .vh-pause) .va-hud,
+.va:has(.vr-choose[data-over]) :is(.vr-before, .vh-near, .vr-notes, .vh-line, .vr-mark) {
+  opacity: 0;
+}
+.va :is(.vt-altar, .vb-page) > header {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  padding-bottom: 14px;
+}
+.va :is(.vt-altar, .vb-page) .va-back {
+  position: relative;
+  inset: auto;
+  flex: none;
+  font-size: 14px;
+}
+.va .vb-page > header .va-back:not(.vh-purse + .va-back) {
+  margin-left: auto;
+}
+.va .vh-purse .ve {
+  width: 24px;
+  height: 24px;
+}
+.va .vh-cost .ve {
+  width: 19px;
+  height: 19px;
+}
+/* Whatever is long rolls between the head and the foot. */
+.va .vt-body,
+.va .vb-body,
+.va .vb-cols,
+.va .vt-cols {
+  flex: 1;
+  min-height: 0;
+  margin-inline: -8px;
+  padding: 2px 8px 18px;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: #4a4132 transparent;
+  overscroll-behavior: contain;
+}
+.va .vt-altar h4,
+.va .vb-page h4,
+.va .vt-end h4 {
+  margin: 14px 0 6px;
+  color: var(--dim);
+  font: 400 15px/1.2 var(--sans);
+}
+.va .vb-say {
+  max-width: 68ch;
+  color: #cfc6b2;
+  text-wrap: pretty;
+}
+.va .vb-ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+
+/* ------------------------------------------------------------ the altar */
+
+.va .vt-book {
+  margin-left: auto;
+}
+.va .vt-altar .vh-purse {
+  margin-left: 0;
+}
+.va .vt-book .ve {
+  width: 25px;
+  height: 25px;
+}
+.va .vt-modules {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+  padding-top: 3px;
+}
+.va .vt-module {
+  position: relative;
+  display: grid;
+  align-items: end;
+  overflow: hidden;
+  height: 168px;
+  padding: 0;
+  border: 0;
+  background: #0c0d10;
+  box-shadow: 0 0 0 1px #34302a;
+  color: #cfc6b2;
+  font: 400 16px/1.15 var(--serif);
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow 0.15s;
+}
+.va .vt-module > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: saturate(0.55) brightness(0.66);
+  transition: filter 0.2s;
+}
+.va .vt-module > span {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 52px;
+  padding: 22px 10px 10px;
+  background: linear-gradient(0deg, rgb(6 7 9 / 0.94) 45%, transparent);
+}
+.va .vt-module b {
+  font-weight: 400;
+}
+.va .vt-module .ve {
+  width: 26px;
+  height: 26px;
+}
+.va .vt-module > small {
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  color: #d8c394;
+  font: 400 12.5px/1 var(--sans);
+  text-shadow: 0 0 4px #000, 0 0 2px #000;
+}
+.va .vt-module:is(:hover, :focus):not(:disabled) {
+  box-shadow: 0 0 0 2px var(--brass);
+  color: var(--bone);
+}
+.va .vt-module:is(:hover, :focus, [aria-pressed='true']) > svg {
+  filter: none;
+}
+.va .vt-module[aria-pressed='true'],
+.va .vt-module[aria-pressed='true']:is(:hover, :focus) {
+  box-shadow: 0 0 0 2px var(--amber);
+  color: #ffe9c4;
+}
+.va .vt-module:focus:not(:disabled) {
+  box-shadow: 0 0 0 2px #fff0cc;
+}
+.va .vt-module:disabled {
+  cursor: default;
+}
+.va .vt-say {
+  min-height: 50px;
+  margin: 14px 0 16px;
+  color: #ddd4c0;
+  font-size: 18px;
+  line-height: 1.38;
+  text-wrap: pretty;
+}
+.va .vt-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: 34px;
+  align-items: start;
+}
+.va .vt-land {
+  position: relative;
+  display: grid;
+  grid-template-columns: 66px 1fr;
+  gap: 16px;
+  align-items: center;
+  overflow: hidden;
+  padding: 14px 16px;
+  background: linear-gradient(90deg, #17181c, #0e0f12);
+}
+.va .vt-land > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.85) 70%);
+}
+.va .vt-land > * {
+  position: relative;
+}
+.va .vt-land h3 {
+  font-size: 21px;
+  text-shadow: 0 0 6px #000, 0 0 3px #000;
+}
+.va .vt-land p {
+  color: var(--shine);
+  text-shadow: 0 0 4px #000, 0 0 2px #000;
+}
+.va .vt-stone {
+  --shine: #d8c9a4;
+}
+/* A slab of dressed stone with a light inside of it. Marked and rare ones have a second and a third line cut in. */
+.va .vt-slab {
+  --shine: #d8c9a4;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 54px;
+  padding: 0;
+  border: 0;
+  clip-path: polygon(50% 0, 100% 18%, 100% 82%, 50% 100%, 0 82%, 0 18%);
+  background: linear-gradient(160deg, #5b5e64, #24262b 45%, #15161a);
+  color: var(--shine);
+  font-size: 18px;
+  font-style: normal;
+  cursor: pointer;
+}
+.va .vt-slab::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  clip-path: inherit;
+  background: radial-gradient(ellipse 55% 45% at 50% 52%, color-mix(in srgb, var(--shine) 34%, transparent), transparent), linear-gradient(165deg, #2b2e34, #131519);
+}
+.va .vt-slab b {
+  position: relative;
+  font: 400 1em/1 var(--serif);
+  font-variant-numeric: lining-nums;
+}
+.va .vt-slab::after {
+  content: '';
+  position: absolute;
+  bottom: 20%;
+  width: 34%;
+  height: 0;
+  border: solid var(--shine);
+  border-width: 0;
+}
+.va :is(.vt-slab[data-rarity='marked'], [data-rarity='marked'] .vt-land .vt-slab)::after {
+  border-width: 1.5px 0 0;
+}
+.va :is(.vt-slab[data-rarity='rare'], [data-rarity='rare'] .vt-land .vt-slab)::after {
+  height: 5px;
+  border-width: 1.5px 0;
+}
+.va :is(.vt-stone, .vt-slab)[data-rarity='marked'],
+.va .vt-stone[data-rarity='marked'] .vt-land .vt-slab {
+  --shine: #8fc0ee;
+}
+.va :is(.vt-stone, .vt-slab)[data-rarity='rare'],
+.va .vt-stone[data-rarity='rare'] .vt-land .vt-slab {
+  --shine: #ffb95c;
+}
+.va .vt-land .vt-slab {
+  width: 66px;
+  height: 82px;
+  font-size: 30px;
+  cursor: default;
+}
+.va .vt-slab[aria-pressed='true'] {
+  background: linear-gradient(160deg, #ffe0ad, var(--shine) 40%, #7a4a18);
+}
+.va button.vt-slab:is(:hover, :focus) {
+  background: #fff2d8;
+}
+.va .vt-affixes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 18px;
+  margin-top: 10px;
+  color: #cfc6b2;
+}
+.va .vt-affixes .calm {
+  color: var(--dim);
+}
+.va .vt-affixes .gain {
+  color: var(--amber);
+}
+.va .vt-stones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.va .vt-seed {
+  display: block;
+  margin-top: 12px;
+  color: #8b8474;
+  font-size: 13px;
+}
+.va .vt-seals h3 {
+  margin-bottom: 11px;
+}
+.va .vt-seals h3 b {
+  color: var(--amber);
+  font-weight: 400;
+}
+.va .vt-seals > [role='group'] {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+/* A seal of wax: grey and cold while it is off, pressed in and warm when it is on. */
+.va .vt-seal {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  align-content: start;
+  padding: 10px 3px 9px;
+  border: 0;
+  background: rgb(18 20 24 / 0.72);
+  box-shadow: inset 0 0 0 1px #2d2a26;
+  color: #b8af9b;
+  font: 400 14.5px/1.15 var(--serif);
+  text-align: center;
+  cursor: pointer;
+}
+.va .vt-seal .ve {
+  width: 54px;
+  height: 54px;
+  margin-bottom: 3px;
+  filter: grayscale(0.85) brightness(0.72);
+  transition: filter 0.15s;
+}
+.va .vt-seal b {
+  font-weight: 400;
+}
+.va .vt-seal small {
+  color: var(--dim);
+  font: 400 13.5px/1.2 var(--sans);
+}
+.va .vt-seal:is(:hover, :focus):not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--brass);
+  color: var(--bone);
+}
+.va .vt-seal:focus:not(:disabled) {
+  box-shadow: inset 0 0 0 2px #fff0cc;
+}
+.va .vt-seal[aria-pressed='true'] {
+  background: linear-gradient(0deg, rgb(255 140 40 / 0.2), rgb(18 20 24 / 0.72));
+  box-shadow: inset 0 0 0 1px var(--amber), inset 0 -3px 0 var(--amber);
+  color: #ffe9c4;
+}
+.va .vt-seal[aria-pressed='true'] .ve {
+  filter: none;
+}
+.va .vt-seal[aria-pressed='true'] small {
+  color: var(--amber);
+}
+.va .vt-seal:disabled {
+  cursor: default;
+}
+.va .vt-told {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-height: 76px;
+  margin-top: 11px;
+  color: #cfc6b2;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.va .vt-told b {
+  color: var(--bone);
+  font: 400 1em/1.2 var(--serif);
+}
+.va .vt-rules {
+  margin-top: 8px;
+  border-top: 1px solid #26282c;
+}
+.va .vt-rules summary {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 46px;
+  color: #b8af9b;
+  cursor: pointer;
+  list-style: none;
+  outline: none;
+}
+.va .vt-rules summary::-webkit-details-marker {
+  display: none;
+}
+.va .vt-rules summary b {
+  margin-left: auto;
+  color: var(--amber);
+  font-weight: 400;
+}
+.va .vt-rules summary:is(:hover, :focus) {
+  color: var(--bone);
+}
+.va .vt-rules summary:focus {
+  box-shadow: inset 0 -1px 0 var(--amber);
+}
+.va .vt-rules p {
+  margin-top: 8px;
+  color: var(--amber);
+}
+.va .vt-altar > footer {
+  display: flex;
+  gap: 14px 24px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 14px;
+  border-top: 1px solid rgb(176 138 74 / 0.4);
+}
+.va .vt-altar > footer p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  min-width: 0;
+}
+.va .vt-altar > footer .ve {
+  width: 30px;
+  height: 30px;
+}
+.va .vt-altar > footer p > .ve:first-child {
+  width: 40px;
+  height: 40px;
+}
+.va .vt-altar > footer p span {
+  margin-right: 6px;
+  color: #b8af9b;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.va .vt-altar > footer p b {
+  display: block;
+  color: var(--bone);
+  font: 400 18px/1.2 var(--serif);
+}
+.va .vt-altar > footer em {
+  color: var(--amber);
+  font: 400 20px/1 var(--serif);
+  font-style: normal;
+}
+.va .vt-light {
+  flex: none;
+  min-width: 270px;
+}
+.va .vt-light[aria-pressed='true'],
+.va .vt-wait[data-lit] {
+  color: var(--amber);
+}
+.va .vt-wait {
+  color: var(--dim);
+  font: 400 19px/1.2 var(--serif);
+}
+
+/* ------------------------------------------------------------ the satchel */
+
+.va .vb-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 26px 44px;
+  align-items: start;
+  outline: none;
+}
+.va :is(.vb-page, .vt-end) h3 {
+  margin: 0 0 13px;
+  font-size: 18px;
+}
+.va .vb-page section > h3:not(:first-child),
+.va .vb-body > h3 {
+  margin-top: 26px;
+}
+.va .vb-page h3 .ve {
+  width: 27px;
+  height: 27px;
+}
+.va .vb-page h3 span {
+  margin-left: auto;
+  color: var(--dim);
+  font: 400 15px/1 var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.va .vb-list {
+  display: grid;
+  gap: 12px;
+}
+.va .vb-list li {
+  --s: 46px;
+  display: grid;
+  grid-template-columns: 46px 1fr;
+  gap: 15px;
+  align-items: center;
+  color: #c9c0ac;
+  font-size: 15.5px;
+  line-height: 1.3;
+}
+.va .vb-list > li > .ve {
+  width: 46px;
+  height: 46px;
+}
+.va .vb-list b:not(.ve-token b) {
+  display: block;
+  color: var(--bone);
+  font: 400 17px/1.2 var(--serif);
+}
+.va .vb-list small {
+  float: right;
+  margin: -1.45em 0 0 1em;
+  font-size: 13px;
+}
+.va .vb-shards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  margin-top: 18px;
+}
+.va .vb-shards li {
+  --s: 32px;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  color: #b8af9b;
+  font-size: 15px;
+}
+
+/* ------------------------------------------------------------ the book */
+
+.va .vb-book > header nav {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+.va .vb-tab {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 15px 0 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: #b8af9b;
+  font: 400 17px/1.1 var(--serif);
+  cursor: pointer;
+}
+.va .vb-tab .ve {
+  width: 28px;
+  height: 28px;
+  filter: grayscale(0.7) brightness(0.8);
+}
+.va .vb-tab:is(:hover, :focus) {
+  color: var(--bone);
+  background: rgb(176 138 74 / 0.13);
+}
+.va .vb-tab[aria-selected='true'] {
+  border-color: var(--amber);
+  color: #ffe9c4;
+}
+.va .vb-tab[aria-selected='true'] .ve {
+  filter: none;
+}
+.va .vb-tab:focus-visible {
+  box-shadow: inset 0 0 0 1px #fff0cc;
+}
+.va .vb-body > .vb-say {
+  margin-bottom: 18px;
+}
+.va .vb-forge {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 30px;
+}
+.va .vb-passive {
+  display: grid;
+  grid-template-columns: 60px 1fr auto;
+  gap: 16px;
+  align-items: center;
+  min-height: 92px;
+  padding: 11px 14px;
+  background: linear-gradient(90deg, rgb(24 26 31 / 0.86), rgb(13 14 17 / 0.7));
+  color: #cbc2ad;
+  font-size: 15.5px;
+  line-height: 1.3;
+}
+.va .vb-passive > .ve {
+  width: 60px;
+  height: 60px;
+}
+.va .vb-passive[data-level='none'] > .ve {
+  filter: grayscale(0.8) brightness(0.72);
+}
+.va .vb-passive h3 {
+  display: inline;
+  margin: 0;
+  font-size: 17px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.va .vb-steps {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 11px;
+}
+.va .vb-steps i {
+  width: 13px;
+  height: 6px;
+  box-shadow: inset 0 0 0 1px #6d6452;
+}
+.va .vb-steps .on {
+  background: linear-gradient(90deg, var(--ember), var(--amber));
+}
+.va .vb-passive > em {
+  color: var(--amber);
+  font: 400 15px/1.2 var(--serif);
+  font-style: normal;
+}
+.va .vb-open {
+  display: grid;
+  grid-template-columns: 46px 1fr auto;
+  gap: 18px;
+  align-items: center;
+  margin-top: 26px;
+  padding: 15px 14px;
+  border-top: 1px solid #2c2a26;
+  color: #b8af9b;
+  font-size: 15.5px;
+  line-height: 1.35;
+}
+.va .vb-open > .ve {
+  width: 46px;
+  height: 46px;
+}
+.va .vb-open h3 {
+  margin: 0 0 3px;
+  font-size: 17px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.va .vb-open[data-on] h3 {
+  color: var(--amber);
+}
+
+.va .vb-codex {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 34px;
+  align-items: start;
+}
+.va .vb-lands {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+  gap: 9px;
+  margin: 14px 0 20px;
+}
+.va .vb-lands button {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  padding: 0;
+  border: 0;
+  background: #101114;
+  box-shadow: 0 0 0 1px #34302a;
+  color: #d8cfbb;
+  font: 400 14.5px/1.12 var(--serif);
+  text-align: left;
+  cursor: pointer;
+}
+.va .vb-land {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.va .vb-land[data-dark] {
+  filter: grayscale(1) brightness(0.16) blur(3px);
+}
+.va .vb-lands b {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 16px 8px 6px;
+  background: linear-gradient(0deg, rgb(6 7 9 / 0.9) 40%, transparent);
+  font-weight: 400;
+}
+.va .vb-lands button:not([data-known]) {
+  color: #9a927f;
+  font-size: 13px;
+}
+.va .vb-lands button:hover {
+  box-shadow: 0 0 0 2px var(--brass);
+}
+.va .vb-lands button[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--amber);
+}
+.va .vb-lands button:focus-visible {
+  box-shadow: 0 0 0 2px #fff0cc;
+}
+.va .vb-found {
+  --s: 38px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.va .vb-found [data-none] .ve-token {
+  opacity: 0.5;
+}
+.va .vb-found [data-none] .ve-token > .ve {
+  filter: brightness(0);
+}
+.va .vb-leaf {
+  position: sticky;
+  top: 0;
+  color: #cbc2ad;
+  font-size: 16px;
+  line-height: 1.38;
+}
+.va .vb-leaf .vb-land {
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 14px;
+}
+.va .vb-leaf h3 {
+  margin-bottom: 6px;
+  font-size: 22px;
+}
+.va .vb-leaf dl,
+.va .vb-bests {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 22px;
+  margin-top: 13px;
+}
+.va .vb-leaf dl div,
+.va .vb-bests div {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  border-bottom: 1px solid #28261f;
+}
+.va :is(.vb-leaf, .vb-bests) dt {
+  color: var(--dim);
+}
+.va :is(.vb-leaf, .vb-bests) dd {
+  color: var(--bone);
+  font-variant-numeric: tabular-nums;
+}
+.va .vb-leaf .master {
+  color: var(--amber);
+  font: 400 18px/1.2 var(--serif);
+}
+.va .vb-leaf li + li {
+  margin-top: 5px;
+}
+.va .vb-leaf li b {
+  color: var(--bone);
+  font-weight: 400;
+}
+.va .vb-leaf.closed {
+  position: relative;
+  color: var(--dim);
+  text-align: center;
+}
+.va .vb-leaf.closed .ve {
+  position: absolute;
+  top: 78px;
+  left: 50%;
+  width: 58px;
+  height: 58px;
+  translate: -50% 0;
+}
+
+.va .vb-mastery {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 30px;
+}
+.va .vb-mastery li {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 16px;
+  align-items: center;
+  color: #c4bba7;
+  font-size: 15.5px;
+  line-height: 1.3;
+}
+.va .vb-mastery .va-face {
+  width: 72px;
+  outline: 1px solid var(--seam);
+}
+.va .vb-mastery [data-step='0'] .va-face {
+  filter: grayscale(0.8) brightness(0.62);
+}
+.va .vb-mastery [data-step='3'] .va-face {
+  outline: 2px solid var(--amber);
+}
+.va .vb-mastery h3 {
+  display: inline;
+  margin: 0;
+  font-size: 17px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.va .vb-marks {
+  display: inline-flex;
+  gap: 5px;
+  margin-left: 12px;
+}
+.va .vb-marks i {
+  width: 11px;
+  height: 11px;
+  box-shadow: inset 0 0 0 1px #6d6452;
+  rotate: 45deg;
+}
+.va .vb-marks .on {
+  background: var(--amber);
+}
+.va .vb-prizes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.va .vb-prize {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 0 26px;
+  align-items: center;
+  min-height: 116px;
+  padding: 24px 18px 20px 30px;
+  background: linear-gradient(90deg, rgb(24 26 31 / 0.86), rgb(13 14 17 / 0.7));
+  color: #c4bba7;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.va .vb-prizes .vb-prize {
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto 1fr;
+  gap: 24px;
+  height: 100%;
+}
+.va .vb-prizes .vb-prize > div {
+  grid-column: 1 / -1;
+}
+.va .vb-framed {
+  display: block;
+  width: 62px;
+  height: 62px;
+}
+.va .vb-back {
+  display: block;
+  rotate: 5deg;
+}
+.va .vb-prize h4 {
+  margin: 0 0 3px;
+  color: var(--bone);
+  font: 400 18px/1.2 var(--serif);
+}
+.va .vb-prize small {
+  display: block;
+  margin-top: 4px;
+  color: var(--dim);
+  font-size: 13.5px;
+}
+.va .vb-prize[data-won] p {
+  color: var(--amber);
+}
+.va .vb-prize > .ve {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 27px;
+  height: 27px;
+}
+.va .vb-bests {
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 20px;
+}
+.va .vb-trophies {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px 26px;
+}
+.va .vb-trophies li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.va .vb-trophies .ve {
+  width: 32px;
+  height: 32px;
+}
+.va .vb-trophies b {
+  font: 400 16px/1.15 var(--serif);
+}
+.va .vb-trophies span {
+  margin-left: auto;
+  color: var(--amber);
+}
+.va .vb-trophies [data-none] {
+  color: var(--dim);
+}
+.va .vb-trophies [data-none] span {
+  color: var(--dim);
+  font-size: 14px;
+}
+.va .vb-trophies [data-none] .ve {
+  filter: brightness(0.25);
+}
+
+.va .vb-file {
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+}
+.va .vb-file > .ve {
+  width: 92px;
+  height: 92px;
+}
+.va .vb-file > [role='status'] {
+  min-height: 24px;
+  color: var(--amber);
+}
+.va .vb-theirs {
+  display: grid;
+  gap: 15px;
+  max-width: 620px;
+  padding: 18px 20px;
+  border-left: 1px solid var(--brass);
+  background: rgb(18 20 24 / 0.72);
+}
+.va .vb-theirs h3 {
+  margin: 0;
+}
+.va .vb-theirs > div {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 18px;
+  align-items: center;
+  color: #b8af9b;
+  font-size: 15.5px;
+  line-height: 1.3;
+}
+.va .vb-theirs .va-sure {
+  color: #ff9c80;
+}
+
+/* ------------------------------------------------------------ the end of a run */
+
+.va .vt-end > header {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  padding: 6px 0 20px;
+}
+.va .vt-end > header > .ve {
+  width: 84px;
+  height: 84px;
+}
+.va .vt-end.won h2 {
+  color: #ffe3b0;
+}
+.va .vt-end header p {
+  margin-top: 5px;
+  color: #cfc6b2;
+}
+.va .vt-end header .dim {
+  color: var(--dim);
+}
+.va .vt-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(430px, 100%), 1fr));
+  gap: 26px 48px;
+  align-content: start;
+}
+.va .vt-sum {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 16px 26px;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.va .vt-sum dt {
+  color: var(--dim);
+  font-size: 15px;
+}
+.va .vt-sum dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  min-height: 46px;
+  font: 400 31px/1 var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.va .vt-sum .ve {
+  width: 29px;
+  height: 29px;
+}
+.va .vt-sum .vt-slab {
+  width: 32px;
+  height: 40px;
+  font-size: 15px;
+  cursor: default;
+}
+.va .vt-end .vh-sum {
+  width: 100%;
+  margin-bottom: 24px;
+}
+.va .vt-end .vh-sum thead th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.va .vt-end .vh-sum tbody th > span:last-child {
+  flex: 1;
+  text-align: left;
+}
+.va .vt-share {
+  display: block;
+  height: 3px;
+  margin-top: 6px;
+  background: linear-gradient(90deg, var(--ember), var(--amber)) 0 0 / calc(var(--v) * 100%) 100% no-repeat #24252a;
+}
+.va .vt-carried {
+  --s: 42px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.va .vt-carried li {
+  position: relative;
+}
+/* A small ember in the corner: found for the first time. */
+.va .vt-first i {
+  width: 11px;
+  height: 11px;
+  background: var(--amber);
+  outline: 2px solid #0b0c0f;
+  rotate: 45deg;
+}
+.va .vt-carried [data-first-time]::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  z-index: 1;
+  width: 11px;
+  height: 11px;
+  background: var(--amber);
+  outline: 2px solid #0b0c0f;
+  rotate: 45deg;
+}
+.va .vt-first {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  margin-top: 13px;
+  color: #cfc6b2;
+}
+.va .vt-end .vb-prize {
+  margin-bottom: 12px;
+}
+.va .vt-news {
+  display: grid;
+  gap: 9px;
+  margin-top: 6px;
+}
+.va .vt-news li {
+  padding-left: 18px;
+  border-left: 1px solid var(--brass);
+  color: #ddd4c0;
+}
+.va .vt-end > footer {
+  display: flex;
+  justify-content: center;
+  padding-top: 14px;
+}
+.va .vt-end > footer .va-big {
+  min-width: 260px;
+}
+.va .vt-end > footer p {
+  color: #cfc6b2;
+}
+
+/* ------------------------------------------------------------ on the way into a land */
+
+.va .va-far {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mask-image: radial-gradient(ellipse 75% 70% at 50% 46%, rgb(0 0 0 / 0.5), transparent);
+  filter: saturate(0.8);
+}
+.va .va-load p {
+  max-width: min(560px, 84vw);
+  color: #cfc6b2;
+  text-align: center;
+  text-shadow: 0 0 5px #000;
+  text-wrap: pretty;
+}
+.va .va-load p b {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--bone);
+  font: 400 21px/1.2 var(--serif);
+}
+
+/* Where the tabs have no room for words, the page says its name itself. */
+.va .vb-name {
+  display: none;
+}
+
+/* ------------------------------------------------------------ small screens */
+
+@media (max-width: 1000px) {
+  .va .vb-passive {
+    grid-template-columns: 48px 1fr;
+    gap: 8px 14px;
+  }
+  .va .vb-passive > .ve {
+    width: 48px;
+    height: 48px;
+  }
+  .va .vb-passive > :is(.va-btn, em) {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .va .vt-modules {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .va .vt-module {
+    height: 128px;
+  }
+  .va .vb-tab span {
+    display: none;
+  }
+  .va .vb-tab[aria-selected='true'] span {
+    display: inline;
+  }
+  .va .vb-tab {
+    padding: 0 10px;
+  }
+  .va .vb-prizes,
+  .va .vb-trophies {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .va .vt-desk,
+  .va .vb-cols,
+  .va .vb-forge,
+  .va .vb-codex,
+  .va .vb-mastery,
+  .va .vb-prizes {
+    grid-template-columns: 1fr;
+  }
+  .va .vt-desk {
+    gap: 24px;
+  }
+  .va .vb-codex > .vb-leaf {
+    position: static;
+    order: -1;
+  }
+  .va .vb-prizes .vb-prize {
+    grid-template-columns: auto auto 1fr;
+    grid-template-rows: auto;
+  }
+  .va .vb-prizes .vb-prize > div {
+    grid-column: 3;
+  }
+  .va .vb-prizes .vb-prize:not(:has(.vb-back)) > div {
+    grid-column: 2 / -1;
+  }
+}
+@media (max-width: 560px) {
+  .va .vb-tab[aria-selected='true'] span {
+    display: none;
+  }
+  .va .vb-name {
+    display: block;
+    margin-bottom: 12px;
+    font-size: 22px;
+  }
+  .va :is(.vt-altar, .vb-page) > header {
+    gap: 12px;
+    padding-bottom: 10px;
+  }
+  .va :is(.vt-altar, .vb-page) > header h2 {
+    font-size: 22px;
+  }
+  .va .vt-book {
+    padding: 0 10px;
+    font-size: 0 !important;
+  }
+  .va .vt-modules {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .va .vt-module {
+    height: 104px;
+  }
+  .va .vt-say {
+    min-height: 74px;
+    margin: 12px 0;
+    font-size: 16.5px;
+  }
+  .va .vt-seals > [role='group'] {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .va .vt-altar > footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding-top: 10px;
+  }
+  .va .vt-altar > footer p > .ve:first-child {
+    width: 32px;
+    height: 32px;
+  }
+  .va .vt-light {
+    min-width: 0;
+  }
+  .va .vb-open {
+    grid-template-columns: 40px 1fr;
+  }
+  .va .vb-open > :is(.va-btn, .vb-ask) {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .va .vb-lands {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .va .vb-trophies,
+  .va .vb-bests,
+  .va .vb-theirs > div {
+    grid-template-columns: 1fr;
+  }
+  .va .vb-theirs > div {
+    gap: 7px;
+  }
+  .va .vt-sum {
+    grid-template-columns: 1fr 1fr;
+  }
+  .va .vt-end > header {
+    gap: 14px;
+    padding-bottom: 12px;
+  }
+  .va .vt-end > header > .ve {
+    width: 56px;
+    height: 56px;
+  }
+  .va .vb-prize {
+    gap: 0 20px;
+    padding-left: 26px;
+  }
+}
+@media (max-height: 500px) {
+  .va .vt-modules {
+    grid-template-columns: repeat(6, minmax(112px, 1fr));
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .va .vt-module {
+    height: 92px;
+    font-size: 13.5px;
+  }
+  .va .vt-module > span {
+    min-height: 0;
+    padding: 14px 7px 6px;
+  }
+  .va .vt-module .ve {
+    width: 19px;
+    height: 19px;
+  }
+  .va .vt-module > small {
+    display: none;
+  }
+  .va .vt-say {
+    min-height: 0;
+    margin: 10px 0;
+    font-size: 16px;
+  }
+  .va :is(.vt-altar, .vb-page) > header {
+    padding-bottom: 8px;
+  }
+  .va .vt-altar > footer,
+  .va .vt-end > footer {
+    padding-top: 8px;
+  }
+  .va .vt-altar > footer .va-big,
+  .va .vt-end > footer .va-big {
+    min-height: 44px;
+  }
+  .va .vt-end > header {
+    padding: 0 0 10px;
+  }
+  .va .vt-end > header > .ve {
+    width: 52px;
+    height: 52px;
+  }
+  .va .va-load {
+    gap: 14px;
+  }
+}
+@media (min-width: 1700px) and (min-height: 900px) {
+  .va .vt-altar,
+  .va .vb-page,
+  .va .vt-end {
+    padding-inline: max(var(--l), calc(50vw - 720px));
+    font-size: 20px;
+  }
+  .va :is(.vt-altar, .vb-page, .vt-end) > * {
+    zoom: 1.16;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .va :is(.vt-altar, .vb-page, .vt-end) {
+    animation: none;
+  }
+  .va :is(.vt-module, .vt-module > svg, .vt-seal .ve) {
+    transition: none;
+  }
+}

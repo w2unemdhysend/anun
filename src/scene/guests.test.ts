@@ -1,7 +1,9 @@
 import type { Texture, WebGLRenderer } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ATLAS_COLS, ATLAS_ROWS, backCell, isLateBack } from './cardArt';
 import { CardLayer, Card3D, cardMaterial, cardUniforms, guestCode } from './cardMesh';
 import { GuestSheet, Shelf } from './guests';
+import { BACKS } from './palette';
 
 describe('the places on the sheet for other players’ cards', () => {
   it('gives the same print the same place, and says when it still has to be painted', () => {
@@ -27,6 +29,13 @@ describe('the places on the sheet for other players’ cards', () => {
     for (const n of ['a', 'b', 'c']) expect(shelf.take(n).cell).not.toBe(back);
     expect(shelf.take('back', true)).toEqual({ cell: back, fresh: false });
   });
+});
+
+it('takes in every back the big sheet has no room for, and only those', () => {
+  for (const back of BACKS) expect(isLateBack(back)).toBe(backCell(back) >= ATLAS_COLS * ATLAS_ROWS);
+  expect(BACKS.filter(isLateBack)).toEqual(['vatra']);
+  // The shader adds a code for the colour of a wild card above 100.
+  expect(Math.max(...BACKS.map(backCell))).toBeLessThan(100);
 });
 
 describe('the sheet itself', () => {

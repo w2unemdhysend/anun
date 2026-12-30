@@ -1,8 +1,8 @@
 import { CanvasTexture, Vector2, type WebGLRenderer } from 'three';
-import { drawCover, drawFace } from './cardArt';
+import { drawBack, drawCover, drawFace } from './cardArt';
 import { DH, DW, type Ctx } from './cardInk';
 import { atlasTexture, cardUniforms, GUEST_COLS, GUEST_ROWS } from './cardMesh';
-import type { SkinId } from './palette';
+import type { BackId, SkinId } from './palette';
 
 /** Who lies where on a sheet with a fixed number of places. The one that was not used for the longest time makes room. */
 export class Shelf {
@@ -98,6 +98,10 @@ export class GuestSheet {
 
   face(face: number, skin: SkinId): number {
     return this.place(`${skin} ${face}`, (c) => drawFace(c, face, skin, this.symbols));
+  }
+
+  back(back: BackId): number {
+    return this.place(`back ${back}`, (c) => drawBack(c, back), true);
   }
 
   hasCover(id: string): boolean {

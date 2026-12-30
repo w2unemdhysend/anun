@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { codeIn, inviteUrl } from './adapter';
+import { codeIn, inviteUrl, vatraCodeIn, vatraUrl } from './adapter';
 
 const SITE = 'https://w2unemdhysend.github.io/anun/';
 
@@ -32,6 +32,36 @@ describe('the code in what a player types or pastes', () => {
     [`${SITE}join/?room=AB2CD3`, 'AB2CD3'],
   ])('%s', (raw, code) => {
     expect(codeIn(raw)).toBe(code);
+  });
+});
+
+describe('an invitation to VATRA', () => {
+  it('says in the link which game it is for', () => {
+    expect(vatraUrl('AB2CD3', SITE, './')).toBe(`${SITE}join#VATRA-AB2CD3`);
+    expect(vatraUrl('AB2CD3', `${SITE}?net=local&room=ZZ9ZZ9`, './')).toBe(`${SITE}join?net=local#VATRA-AB2CD3`);
+  });
+
+  it.each([
+    ['ab2-cd3', 'AB2CD3'],
+    ['AB2', 'AB2'],
+    // A code may begin with the very same letters.
+    ['VATRAB', 'VATRAB'],
+    ['vatra-ab2cd3', 'AB2CD3'],
+    ['VATRA-', ''],
+    [`${SITE}join#VATRA-AB2CD3`, 'AB2CD3'],
+    [`${SITE}join/#vatra-ab2cd3`, 'AB2CD3'],
+    [`Come and play: ${SITE}join?net=local#VATRA-AB2CD3 :)`, 'AB2CD3'],
+    [`${SITE}?vatra=AB2CD3`, 'AB2CD3'],
+    [`${SITE}?net=local&vatra=AB2CD3#x`, 'AB2CD3'],
+    [`${SITE}?game=vatra&room=AB2CD3`, 'AB2CD3'],
+    // Not a room of this game, but still better than the first letters of the address.
+    [`${SITE}join#AB2CD3`, 'AB2CD3'],
+  ])('finds the code in %s', (raw, code) => {
+    expect(vatraCodeIn(raw)).toBe(code);
+  });
+
+  it('is never taken for a card room', () => {
+    expect(codeIn(`${SITE}join#VATRA-AB2CD3`)).not.toHaveLength(6);
   });
 });
 
@@ -79,6 +109,20 @@ describe('the invite page', () => {
   it('goes to the main page without a code', () => {
     expect(open(`${SITE}join/`)).toBe(SITE);
     expect(open(`${SITE}join/#--`)).toBe(SITE);
+  });
+
+  it('sends a friend of VATRA on to VATRA', () => {
+    expect(open(`${SITE}join/#VATRA-AB2CD3`)).toBe(`${SITE}?vatra=AB2CD3`);
+    expect(open(`${SITE}join#vatra-ab2cd3`)).toBe(`${SITE}?vatra=AB2CD3`);
+    expect(open(`${SITE}join/?net=local#VATRA-AB2CD3`)).toBe(`${SITE}?vatra=AB2CD3&net=local`);
+    expect(open(`${SITE}join/?vatra=AB2CD3`)).toBe(`${SITE}?vatra=AB2CD3`);
+    expect(open(`${SITE}join/?game=vatra&room=AB2CD3`)).toBe(`${SITE}?room=AB2CD3&game=vatra`);
+  });
+
+  it('still opens every card room, whatever its letters', () => {
+    expect(open(`${SITE}join/#VATRAB`)).toBe(`${SITE}?room=VATRAB`);
+    expect(open(`${SITE}join/#VATRA-B`)).toBe(`${SITE}?room=VATRAB`);
+    expect(open(`${SITE}join/#VAT-RAB`)).toBe(`${SITE}?room=VATRAB`);
   });
 
   it('takes along what the game knows and nothing else', () => {

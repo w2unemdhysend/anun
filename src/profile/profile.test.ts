@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BundleError, packProfile, unpackProfile, type Bundle } from './bundle';
-import { FRAMES, isOpen, TITLES } from './cosmetics';
+import { cleanOwned, FRAMES, gateOf, isOpen, TITLES } from './cosmetics';
 import { PACKS, STARTERS } from './design';
 import { MAX_LEVEL, rankOf, xpAt } from './level';
 import { completion, MEDALS, medalOf, TRACKS } from './medals';
@@ -107,6 +107,17 @@ describe('unlocks', () => {
     expect(isOpen(title, me)).toBe(false);
     expect(isOpen(title, { ...me, medals: { jump: title.medal!.tier } })).toBe(true);
   });
+
+  it('opens what VATRA gives with its medal, and with nothing else', () => {
+    const rich = { level: 99, owned: ['frame:ashen', 'back:vatra'], medals: {}, sandbox: false };
+    const gates = [...FRAMES, ...TITLES, gateOf('back', 'vatra')!].filter((g) => g.medal?.id === 'vatra');
+    const open = (tier: 0 | 1 | 2 | 3): string[] => gates.filter((g) => isOpen(g, { ...rich, medals: tier ? { vatra: tier } : {} })).map((g) => g.key);
+    expect(open(0)).toEqual([]);
+    expect(open(1)).toEqual(['frame:forged', 'title:vatraWalker']);
+    expect(open(2)).toEqual(['frame:forged', 'frame:horizon', 'title:vatraWalker', 'title:horizonBreaker', 'back:vatra']);
+    expect(open(3)).toHaveLength(gates.length);
+    expect(cleanOwned(rich.owned)).toEqual([]);
+  });
 });
 
 /* ------------------------------------------------------------ backup file */
@@ -116,7 +127,7 @@ const sticker = { id: stickerId(PIC), name: 'cat', data: PIC };
 const bundle = (): Bundle => ({
   identity: { name: 'Mavka', avatar: 'img', frame: 'neon', title: 'stackSurvivor', medal: 'stack', designs: [{ ...PACKS.solar, world: 'pixel', piles: 'farLeft', shout: 'neon', theme: 'neon', skin: 'noir', back: 'tide' }, { ...PACKS.sakura, world: 'plain', piles: 'pair', shout: 'mix' }, { ...PACKS.tavern, world: 'plain', piles: 'pair', shout: 'mix' }, { ...PACKS.rain, world: 'pixel', piles: 'farLeft', shout: 'mix', call: 'drop' }], slot: 2, covers: [false, false, true, false], symbols: true, sandbox: false, pins: [sticker.id, 'laugh', null, null, null, null, null, null, null] },
   progress: earn(freshProgress(), { add: { points: 320 }, peak: { stack: 12 }, match: { won: true, rules: ['jumpIn'] } }, friends).next,
-  owned: [FRAMES.at(-1)!.key, 'theme:sakura', 'call:horn'],
+  owned: [FRAMES.filter((f) => f.price > 0).at(-1)!.key, 'theme:sakura', 'call:horn'],
   picture: PIC,
   cover: PIC,
   stickers: [sticker],

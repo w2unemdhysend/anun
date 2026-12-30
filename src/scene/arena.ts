@@ -33,7 +33,7 @@ import { DRAW2, faceIndex, FACE_WILD } from '../games/anun/engine';
 import { FrameGate } from '../perf/pace';
 import { pixelRatio, type Plan } from '../perf/tiers';
 import { BOARD, picturesOf, setsOf, SHARED, type Finish } from './boards';
-import { backCell, drawAtlas } from './cardArt';
+import { backCell, drawAtlas, isLateBack } from './cardArt';
 import { GuestSheet, loadCover, type Cover } from './guests';
 import { fontsReady } from './cardInk';
 import { atlasTexture, Card3D, CardLayer, cardMaterial, cardUniforms, guestCode, THICK, type CardMaterial, type Flight } from './cardMesh';
@@ -310,6 +310,7 @@ export class Arena {
   private lost = false;
   private painting = 0;
   private raf = 0;
+  private resting = false;
   private glowTo = 1;
   calm = false;
   private lightSet = false;
@@ -972,7 +973,16 @@ export class Arena {
     this.gate.limit = limit === Infinity ? 'max' : limit;
   }
 
+  /** Another world has the whole window: until it is over not even the clock runs here. */
+  rest(on: boolean): void {
+    if (on === this.resting) return;
+    this.resting = on;
+    if (on) cancelAnimationFrame(this.raf);
+    else this.start();
+  }
+
   start(): void {
+    if (this.resting) return;
     cancelAnimationFrame(this.raf);
     this.last = 0;
     this.gate.reset();
@@ -1162,9 +1172,10 @@ export class Arena {
     this.backs.length = wears.length;
     this.guests.loosen();
     wears.forEach(({ back, cover }, seat) => {
-      const plain = backCell(back);
+      const late = isLateBack(back);
+      const plain = late ? guestCode(this.guests.back(back)) + backCell(back) : backCell(back);
       if (!cover) return this.putOn(seat, plain);
-      const own = (image?: HTMLImageElement): void => this.putOn(seat, guestCode(this.guests.cover(cover.id, image)) + plain);
+      const own = (image?: HTMLImageElement): void => this.putOn(seat, guestCode(this.guests.cover(cover.id, image)) + backCell(late ? 'ember' : back));
       if (this.guests.hasCover(cover.id)) return own();
       this.putOn(seat, plain);
       void loadCover(cover).then((image) => image && this.wears === wears && own(image));

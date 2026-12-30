@@ -352,6 +352,13 @@ export async function boot(): Promise<void> {
   if (to.kind !== 'host') forgetHost();
   if (to.kind === 'hub') return;
   const { code } = to;
+  if (to.kind === 'vatra') {
+    // VATRA has rooms of its own. It finds the code here and joins by itself.
+    S.invitedTo.value = code;
+    S.screen.value = 'vatra';
+    if (!S.loading.peek()) tube.on(calm.peek());
+    return;
+  }
   // Whoever comes for a room does not have to find it on the shelf first.
   S.screen.value = 'menu';
   if (to.kind === 'back') {

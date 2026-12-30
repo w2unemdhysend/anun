@@ -17,7 +17,7 @@ import './games/memes/ui/show.css';
 import './games/memes/ui/setup.css';
 import './games/memes/ui/workshop.css';
 import './games/memes/ui/save.css';
-import { effect, signal } from '@preact/signals';
+import { computed, effect, signal } from '@preact/signals';
 import { render, type FunctionComponent } from 'preact';
 import { Awake, Nudge, tabTitle } from './app/attention';
 import { Backstop } from './app/backstop';
@@ -37,6 +37,7 @@ import { sfx } from './audio/sfx';
 import { gameOf, GAMES } from './games';
 import { Demo } from './games/anun/demo';
 import * as memes from './games/memes/state';
+import { VatraDoor } from './games/vatra/door';
 import { Arena } from './scene/arena';
 import { BOARD } from './scene/boards';
 import { loadCustomStickers } from './stickers/pack';
@@ -70,6 +71,7 @@ const App = () => (
     {screen.value === 'online' && <Online />}
     {screen.value === 'lobby' && <Lobby />}
     {screen.value === 'game' && <Table />}
+    {screen.value === 'vatra' && <VatraDoor />}
     {['hub', 'menu', 'online'].includes(screen.value) && !studio.value && <Snow />}
     {studio.value && <Studio />}
     {OVERLAYS.map((Overlay, i) => (
@@ -146,10 +148,11 @@ function start(): void {
   // A game without cards keeps the table clear, except while the studio shows what the cards look like.
   effect(() => live.demo!.hide(state.pictured.value > 0 || (gameOf(settings.value.game).ownScreen === true && !studio.value && !state.styling.value)));
   effect(() => void (state.firstTab.value = gameOf(state.lobby.value?.game ?? settings.value.game).studioTab ?? 'packs'));
-  // The shelf of cartridges is quiet: a tune belongs to the game that has been put in.
-  effect(() => music.play(screen.value === 'hub' ? null : (trial.value?.music ?? profile.outfit.value.music)));
+  // The shelf of cartridges is quiet: a tune belongs to the game that has been put in. VATRA brings its own.
+  const elsewhere = computed(() => screen.value === 'hub' || screen.value === 'vatra');
+  effect(() => music.play(elsewhere.value ? null : (trial.value?.music ?? profile.outfit.value.music)));
   // Where it rains it is heard, too.
-  effect(() => rainfall.play(screen.value !== 'hub' && BOARD[profile.shown.value.theme].floor?.art === 'wet', () => arena.downpour));
+  effect(() => rainfall.play(!elsewhere.value && BOARD[profile.shown.value.theme].floor?.art === 'wet', () => arena.downpour));
   effect(() => {
     arena.setLight(glow.value, calm.value, settings.value.cardGlow);
     const root = document.documentElement;
@@ -164,6 +167,8 @@ function start(): void {
     dataset.glass = p.glass ? 'on' : 'off';
   });
   effect(() => arena.setShare(perf.share.value));
+  // VATRA has the window and the graphics card to itself. The loading screen still needs the table to get ready.
+  effect(() => arena.rest(screen.value === 'vatra' && !state.loading.value));
   effect(() => {
     arena.setCover(perf.cover.value);
     document.documentElement.dataset.cover = perf.cover.value;
@@ -197,7 +202,7 @@ function start(): void {
   };
   for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, touched, { capture: true, passive: true });
   const awake = new Awake(navigator.wakeLock);
-  effect(() => awake.set(screen.value === 'game' && !away.value && !asleep.value));
+  effect(() => awake.set((screen.value === 'game' || screen.value === 'vatra') && !away.value && !asleep.value));
 
   mountInput(arena);
   mountTube();

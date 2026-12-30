@@ -4,9 +4,10 @@ import { settings } from '../app/settings';
 import { screen, staging } from '../app/state';
 import { sfx } from '../audio/sfx';
 import { CARTRIDGES } from '../games';
+import { loadVatra } from '../games/vatra/door';
 import { css, type Pose } from './camera';
 import { held } from './Room';
-import { between, flight, glide, lies, poseOf, pushed, seat, SEATED, type Hold, type Plan, type Shot } from './roomPlan';
+import { between, flight, glide, holding, lies, poseOf, pushed, seat, SEATED, type Hold, type Plan, type Shot } from './roomPlan';
 import { drawn } from './tube';
 
 /**
@@ -23,6 +24,10 @@ const FLY = 1650;
 /** So long before it ends nothing of the room can be seen any more. */
 const LAST = 70;
 const RISE = 520;
+/** For VATRA the set wakes up slowly, and its static is warm. */
+const EMBER = { static: 1100, rise: 1150, fly: 2700 };
+/** So long the static covers a game that is still on its way. After that it tells by itself how far it is. */
+const COMING = 7000;
 /** The way back is a little shorter: nobody waits for anything there. */
 const AWAY = 1150;
 const HOME = 1200;
@@ -83,13 +88,14 @@ export function mountJourney(): void {
     for (const a of running) a.cancel();
     running = [];
     delete root.dataset.journey;
-    for (const name of ['data-power', 'data-tube', 'data-there']) root.toggleAttribute(name, false);
+    for (const name of ['data-power', 'data-tube', 'data-there', 'data-ember']) root.toggleAttribute(name, false);
   };
 
   const find = (selector: string): HTMLElement | null => document.querySelector(`#room ${selector}`);
-  const chosen = (): number => Math.max(0, CARTRIDGES.findIndex((c) => c.id === settings.peek().game));
+  /** The legendary cartridge lies behind all the others in the list. */
+  const chosen = (vatra: boolean): number => (vatra ? CARTRIDGES.length : Math.max(0, CARTRIDGES.findIndex((c) => c.id === settings.peek().game)));
   const cartOf = (i: number): Element | null | undefined => document.querySelectorAll('#room .gc')[i]?.firstElementChild;
-  const shadeOf = (i: number): Element | null | undefined => document.querySelectorAll('#room .gc')[i]?.lastElementChild;
+  const shadeOf = (i: number): Element | null | undefined => document.querySelectorAll('#room .gc')[i]?.querySelector('.gc-shade');
 
   const move = (plan: Plan, a: Shot, b: Shot, ms: number, more?: KeyframeAnimationOptions): void => play(find('.den-cam'), film((k) => ({ transform: css(poseOf(plan, between(a, b, glide(k)))) })), ms, more);
   const carry = (i: number, path: (k: number) => Hold, ms: number, more?: KeyframeAnimationOptions): void => play(cartOf(i), film((k) => ({ transform: held(path(k)) })), ms, more);
@@ -118,10 +124,14 @@ export function mountJourney(): void {
   };
   const hold = (els: readonly HTMLElement[], opacity: number): void => els.forEach((el) => play(el, [{ opacity }, { opacity }], 1));
 
-  const enter = async (plan: Plan, swap: () => void): Promise<void> => {
-    const i = chosen();
+  const enter = async (room: Plan, swap: () => void, vatra: boolean): Promise<void> => {
+    const i = chosen(vatra);
+    const plan = holding(room, i);
     const { rest, look, screen: close } = plan.shots;
+    const [still, rise, fly] = vatra ? [EMBER.static, EMBER.rise, EMBER.fly] : [STATIC, RISE, FLY];
+    if (vatra) void loadVatra();
     begin();
+    root.toggleAttribute('data-ember', vatra);
     root.dataset.journey = 'hand';
 
     // The hand takes it, wherever the mouse has already raised it to.
@@ -149,46 +159,50 @@ export function mountJourney(): void {
     hold(layers, 0);
     hold([upper, lower, fuzz, lines, beam, shine], 0);
     sfx.tubeOff();
-    move(plan, look, close, FLY);
-    project(plan, look, close, FLY);
+    move(plan, look, close, fly);
+    project(plan, look, close, fly);
     play(find('.tv-picture'), [{ transform: 'none' }, { transform: 'scaleY(.5)', offset: 0.5 }, { transform: 'scaleY(.004)', offset: 0.98 }, { transform: 'scaleY(0)' }], FALL, { easing: 'cubic-bezier(.5,0,.9,.6)' });
     play(find('.tv-beam'), [{ opacity: 0 }, { opacity: 1, offset: 0.7 }, { opacity: 1 }], FALL);
     await wait(FALL);
     hold([upper, lower], 1);
-    play(fuzz, [{ opacity: 0 }, { opacity: 1 }], 90);
+    play(fuzz, [{ opacity: 0 }, { opacity: 1 }], vatra ? 700 : 90);
     play(shine, [{ opacity: 1 }, { opacity: 1 }], 1);
-    sfx.tubeOn();
+    sfx.tubeOn(vatra);
     await wait(60);
+    if (vatra) await Promise.race([loadVatra(), new Promise((done) => setTimeout(done, COMING))]);
     swap();
-    await Promise.all([drawn(), wait(STATIC)]);
+    await Promise.all([drawn(), wait(still)]);
     hold(layers, 1);
 
     // And out of the static comes the game.
-    play(beam, [{ opacity: 1 }, { opacity: 0 }], RISE * 0.7);
-    play(upper, [{ transform: 'none' }, { transform: 'translateY(-101%)' }], RISE, { easing: RISING });
-    play(lower, [{ transform: 'none' }, { transform: 'translateY(101%)' }], RISE, { easing: RISING });
-    play(fuzz, [{ opacity: 1 }, { opacity: 0.4, offset: 0.35 }, { opacity: 0 }], RISE * 1.6);
-    play(lines, [{ opacity: 0.55 }, { opacity: 0.4, offset: 0.6 }, { opacity: 0 }], FLY - FALL - STATIC - 60);
-    play(shine, [{ opacity: 1 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }], FLY - FALL - STATIC - 60);
-    await wait(FLY - FALL - STATIC - 60 - LAST);
+    play(beam, [{ opacity: 1 }, { opacity: 0 }], rise * 0.7);
+    play(upper, [{ transform: 'none' }, { transform: 'translateY(-101%)' }], rise, { easing: RISING });
+    play(lower, [{ transform: 'none' }, { transform: 'translateY(101%)' }], rise, { easing: RISING });
+    play(fuzz, [{ opacity: 1 }, { opacity: 0.4, offset: 0.35 }, { opacity: 0 }], rise * 1.6);
+    const left = Math.max(fly - FALL - still - 60, rise);
+    play(lines, [{ opacity: 0.55 }, { opacity: 0.4, offset: 0.6 }, { opacity: 0 }], left);
+    play(shine, [{ opacity: 1 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }], left);
+    await wait(left - LAST);
     // The game covers the window by now. Standing still so near, the room would be painted once more, many times its size: a third of a second.
     root.toggleAttribute('data-there', true);
     await wait(LAST);
     end();
   };
 
-  const leave = async (swap: () => void): Promise<void> => {
+  const leave = async (swap: () => void, vatra: boolean): Promise<void> => {
     begin();
+    root.toggleAttribute('data-ember', vatra);
     root.dataset.journey = 'glass';
     staging.value = true;
     // The room stands behind the game now, and nobody sees it yet.
     for (let i = 0; i < 4 && !(furnished.plan && find('.den-cam')); i++) await drawn();
-    const { plan } = furnished;
-    if (!plan || !find('.den-cam')) {
+    const { plan: room } = furnished;
+    if (!room || !find('.den-cam')) {
       end();
       return plain(swap, false);
     }
-    const i = chosen();
+    const i = chosen(vatra);
+    const plan = holding(room, i);
     const { rest, look, screen: close } = plan.shots;
     root.toggleAttribute('data-power', true);
     carry(i, () => pushed(plan, 1), 1);
@@ -230,8 +244,8 @@ export function mountJourney(): void {
   tube.play = (swap: () => void, calm: boolean, to?: Screen) => {
     const { plan } = furnished;
     const here = screen.peek() === 'hub';
-    if (!calm && here && to === 'menu' && plan && find('.den-cam')) void enter(plan, swap);
-    else if (!calm && !here && to === 'hub') void leave(swap);
+    if (!calm && here && (to === 'menu' || to === 'vatra') && plan && find('.den-cam')) void enter(plan, swap, to === 'vatra');
+    else if (!calm && !here && to === 'hub') void leave(swap, screen.peek() === 'vatra');
     else plain(swap, calm);
   };
 }

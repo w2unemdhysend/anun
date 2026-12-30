@@ -1,0 +1,950 @@
+/* The drawn pictures of items, cards and seals, and what stands on the screen during a run. */
+
+/* ------------------------------------------------------------ emblems */
+
+.va .ve-metals {
+  position: absolute;
+}
+.va .ve {
+  display: block;
+  flex: none;
+  width: 1.3em;
+  height: 1.3em;
+  background-repeat: no-repeat;
+}
+.va [data-grade='iron'] {
+  --grade: #aaa495;
+}
+.va [data-grade='silver'] {
+  --grade: #a9cde8;
+}
+.va [data-grade='gold'] {
+  --grade: #f0b84e;
+}
+.va [data-grade='ember'] {
+  --grade: #ff8048;
+}
+.va .ve-token {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--s, 40px);
+  height: var(--s, 40px);
+}
+.va .ve-token > svg:first-child {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.va .ve-token .edge {
+  fill: rgb(12 13 16 / 0.9);
+  stroke: var(--grade);
+  stroke-width: 1.8;
+  vector-effect: non-scaling-stroke;
+}
+.va .ve-token .line {
+  fill: none;
+  stroke: var(--grade);
+  stroke-width: 1;
+  opacity: 0.5;
+  vector-effect: non-scaling-stroke;
+}
+.va .ve-token .notch {
+  fill: var(--grade);
+}
+.va .ve-token > .ve {
+  position: relative;
+  width: 72%;
+  height: 72%;
+}
+.va .ve-token > b {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  min-width: 15px;
+  padding: 1px 3px;
+  background: #0b0c0f;
+  color: var(--bone);
+  font: 400 12px/1.1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.va small[data-grade] {
+  color: var(--grade);
+}
+
+/* ------------------------------------------------------------ the left side: the run, the satchel, the party */
+
+.va .vr-left {
+  position: absolute;
+  inset: var(--t) auto var(--b) var(--l);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.va .vr-left .vh-party {
+  position: static;
+  order: 3;
+  margin-top: auto;
+}
+.va .vr-board {
+  width: 264px;
+  padding: 10px 26px 9px 14px;
+  border-left: 1px solid rgb(176 138 74 / 0.55);
+  background: linear-gradient(90deg, rgb(6 7 9 / 0.72), rgb(6 7 9 / 0.5) 62%, transparent);
+  font-size: 15px;
+  line-height: 1.3;
+}
+.va .vr-board header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 9px;
+}
+.va .vr-board header b {
+  font: 400 17px/1.15 var(--serif);
+}
+.va .vr-board header > .ve {
+  width: 26px;
+  height: 26px;
+}
+.va .vr-board header span {
+  color: var(--amber);
+}
+.va .vr-board .loop {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.va .vr-board > p {
+  margin-top: 5px;
+  color: #d8cfbb;
+}
+.va .vr-board .vr-count {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  margin-top: 3px;
+  color: #b8af9b;
+  font-variant-numeric: tabular-nums;
+}
+.va .vr-count .ve {
+  width: 18px;
+  height: 18px;
+}
+.va .vr-board footer {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin-top: 8px;
+}
+.va .vr-board footer .ve {
+  width: 22px;
+  height: 22px;
+}
+.va .vr-board footer > .ve:first-of-type {
+  margin-left: 4px;
+}
+.va .vr-time {
+  min-width: 3.4em;
+  font: 400 19px/1 var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.va .vr-lit {
+  color: var(--dim);
+}
+.va [data-lit] .vr-lit {
+  color: var(--amber);
+}
+.va .vr-board .gain {
+  color: var(--amber);
+  font-weight: 400;
+}
+.va .vr-board p b {
+  color: var(--amber);
+  font-weight: 400;
+}
+/* Five embers. As many burn as the dead have grown stronger. */
+.va .vr-heat {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+.va .vr-heat i {
+  width: 9px;
+  height: 14px;
+  clip-path: polygon(52% 0, 74% 30%, 88% 22%, 100% 62%, 80% 100%, 20% 100%, 0 62%, 22% 26%, 36% 44%);
+  background: #45413a;
+}
+.va .vr-heat:is([data-is='1'], [data-is='2'], [data-is='3'], [data-is='4'], [data-is='5']) i:nth-of-type(1),
+.va .vr-heat:is([data-is='2'], [data-is='3'], [data-is='4'], [data-is='5']) i:nth-of-type(2),
+.va .vr-heat:is([data-is='3'], [data-is='4'], [data-is='5']) i:nth-of-type(3),
+.va .vr-heat:is([data-is='4'], [data-is='5']) i:nth-of-type(4),
+.va .vr-heat[data-is='5'] i:nth-of-type(5) {
+  background: linear-gradient(#ffc060, var(--ember));
+}
+.va .vr-heat b {
+  margin-left: 5px;
+  color: #cfc6b2;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.va .vr-charge {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  align-items: center;
+  margin-top: 7px;
+}
+.va .vr-charge i {
+  height: 6px;
+  outline: 1px solid rgb(176 138 74 / 0.45);
+  background: linear-gradient(90deg, var(--ember), var(--amber)) 0 0 / calc(var(--v, 0) * 100%) 100% no-repeat rgb(0 0 0 / 0.66);
+}
+.va .vr-charge[data-out] i {
+  background-image: linear-gradient(90deg, #6d675b, #a79f8c);
+}
+.va .vr-charge b {
+  color: var(--bone);
+  font: 400 17px/1 var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.va .vr-charge span {
+  grid-column: 1 / -1;
+  color: #b8af9b;
+}
+
+.va .vr-strip {
+  --s: 38px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  max-width: 356px;
+}
+.va .vr-strip li {
+  position: relative;
+  pointer-events: auto;
+}
+.va .vr-more {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--s);
+  height: var(--s);
+  padding: 0;
+  border: 0;
+  background: rgb(8 9 11 / 0.55);
+  color: #d6ccb6;
+  font: 400 14px/1 var(--sans);
+  cursor: pointer;
+}
+.va .vr-more .ve {
+  width: 70%;
+  height: 70%;
+}
+.va .vr-more:hover {
+  background: rgb(60 46 26 / 0.8);
+}
+.va .vr-more kbd {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+}
+.va .vr-wallet {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.va .vr-wallet .ve,
+.va .vh-loot > .ve {
+  width: 19px;
+  height: 19px;
+  margin-left: 8px;
+}
+.va .vh-loot .vr-wallet b {
+  color: #b9d8f4;
+  font: 400 17px/1 var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.va .vr-souls {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: #b9d8f4;
+  font-variant-numeric: tabular-nums;
+}
+.va .vr-souls .ve {
+  width: 1.15em;
+  height: 1.15em;
+}
+/* What one cannot pay is struck through as well, not only red. */
+.va .vr-souls[data-poor] {
+  color: #ff9c80;
+  text-decoration: line-through;
+}
+
+/* ------------------------------------------------------------ in front of something */
+
+.va .vr-before {
+  position: absolute;
+  bottom: calc(var(--b) + 92px);
+  left: 50%;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  width: min(430px, 90vw);
+  transform: translateX(-50%);
+  animation: va-in 0.16s ease-out;
+}
+.va .vr-ware {
+  --s: 62px;
+  display: grid;
+  grid-template-columns: 62px 1fr;
+  gap: 16px;
+  align-items: center;
+  width: 100%;
+  padding: 13px 34px;
+  background: linear-gradient(90deg, transparent, rgb(7 8 10 / 0.84) 9% 91%, transparent);
+  color: #cfc6b2;
+  font-size: 15.5px;
+  line-height: 1.3;
+}
+.va .vr-ware > .ve {
+  width: 62px;
+  height: 62px;
+}
+.va .vr-ware h3 {
+  display: inline;
+  margin-right: 9px;
+  color: var(--bone);
+  font-size: 18px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.va .vr-ware p {
+  text-wrap: pretty;
+}
+.va .dim {
+  color: var(--dim);
+}
+.va .poor {
+  color: #ff9c80;
+}
+.va .vh-hud .vh-near .ve {
+  width: 24px;
+  height: 24px;
+}
+.va .vh-near[data-poor] {
+  border-color: #6a4a3c;
+  color: #cfb9ad;
+}
+
+/* ------------------------------------------------------------ choosing */
+
+.va .vr-choose {
+  position: absolute;
+  bottom: calc(var(--b) + 88px);
+  left: 50%;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  width: max-content;
+  max-width: calc(100vw - var(--l) - var(--r));
+  transform: translateX(-50%);
+  animation: va-in 0.2s ease-out;
+}
+.va .vr-choose[data-over] {
+  inset: 0;
+  z-index: 3;
+  width: auto;
+  max-width: none;
+  align-content: center;
+  gap: 26px;
+  padding: var(--t) var(--r) var(--b) var(--l);
+  background: radial-gradient(ellipse 80% 70% at 50% 50%, rgb(5 6 8 / 0.8), rgb(5 6 8 / 0.62));
+  transform: none;
+}
+.va .vr-choose h2 {
+  font-size: 19px;
+  text-shadow: 0 0 3px #000, 0 0 12px #000, 0 0 12px #000;
+}
+.va .vr-choose[data-over] h2 {
+  font-size: clamp(24px, 2.6vw, 34px);
+}
+.va .vr-choose > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+}
+.va .vr-choose[data-over] > div {
+  gap: 20px;
+}
+.va .vr-choose > p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  align-items: center;
+  justify-content: center;
+  min-height: 22px;
+  color: #b8af9b;
+  font-size: 15px;
+  text-shadow: 0 0 4px #000;
+}
+.va .vr-clock {
+  position: static;
+  display: block;
+  width: min(340px, 70vw);
+  height: 3px;
+  background: linear-gradient(90deg, var(--ember), var(--amber)) 50% 0 / calc(var(--v, 1) * 100%) 100% no-repeat rgb(0 0 0 / 0.6);
+}
+.va .vr-card {
+  --s: 46px;
+  position: relative;
+  display: grid;
+  grid-template: 'token grade' auto 'token name' auto 'text text' 1fr 'have have' auto / auto 1fr;
+  gap: 0 12px;
+  align-content: start;
+  width: 236px;
+  padding: 13px 14px 11px;
+  border: 0;
+  background: rgb(10 11 14 / 0.9);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--grade) 45%, #17181b);
+  color: #cbc2ad;
+  font: 400 15px/1.3 var(--sans);
+  text-align: left;
+  cursor: pointer;
+  transition: translate 0.14s ease-out;
+}
+.va .vr-card .ve-token {
+  grid-area: token;
+}
+.va .vr-card small {
+  grid-area: grade;
+  font-size: 13px;
+}
+.va .vr-card b {
+  grid-area: name;
+  color: var(--bone);
+  font: 400 17px/1.12 var(--serif);
+}
+.va .vr-card > span:not(.ve-token) {
+  grid-area: text;
+  margin-top: 8px;
+  text-wrap: pretty;
+}
+.va .vr-card em {
+  grid-area: have;
+  align-self: end;
+  margin-top: 8px;
+  color: var(--dim);
+  font-style: normal;
+}
+.va .vr-card em:empty {
+  display: none;
+}
+.va .vr-card kbd {
+  position: absolute;
+  top: 9px;
+  right: 11px;
+  color: var(--amber);
+  font: 400 15px/1 var(--sans);
+}
+.va .vr-card[data-on],
+.va .vr-choose[data-over] .vr-card:is(:hover, :focus) {
+  background: linear-gradient(180deg, rgb(46 37 25 / 0.96), rgb(15 14 14 / 0.94));
+  box-shadow: inset 0 0 0 2px var(--amber);
+  translate: 0 -4px;
+}
+.va .vr-pips {
+  display: flex;
+  gap: 4px;
+}
+.va .vr-pips i {
+  width: 15px;
+  height: 5px;
+  box-shadow: inset 0 0 0 1px #6d6452;
+}
+.va .vr-pips [data-is='on'] {
+  background: var(--brass);
+}
+.va .vr-pips [data-is='next'] {
+  background: var(--amber);
+}
+/* Alone the cards are large, and everything about them stands in the middle. */
+.va .vr-choose[data-over]:not([data-many]) .vr-card {
+  --s: 104px;
+  grid-template: 'token' auto 'grade' auto 'name' auto 'text' 1fr 'have' auto / 1fr;
+  justify-items: center;
+  width: min(268px, 27vw);
+  min-height: 356px;
+  padding: 30px 22px 20px;
+  font-size: 17px;
+  text-align: center;
+}
+.va .vr-choose[data-over]:not([data-many]) .vr-card small {
+  margin-top: 15px;
+  font-size: 14px;
+}
+.va .vr-choose[data-over]:not([data-many]) .vr-card b {
+  margin-top: 5px;
+  font-size: 22px;
+}
+.va .vr-choose[data-over]:not([data-many]) .vr-card > span:not(.ve-token) {
+  margin-top: 13px;
+}
+.va .vr-choose[data-over]:not([data-many]) .vr-card kbd {
+  top: 13px;
+  right: 15px;
+  font-size: 17px;
+}
+.va .vr-choose[data-many] > div {
+  max-width: min(1040px, 94vw);
+  max-height: 64vh;
+  padding: 6px;
+  overflow: auto;
+}
+
+/* ------------------------------------------------------------ what has just come */
+
+.va .vr-notes {
+  position: absolute;
+  right: var(--r);
+  bottom: calc(var(--b) + 82px);
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+  width: min(340px, 44vw);
+}
+.va .vr-notes li {
+  --s: 42px;
+  display: grid;
+  grid-template-columns: 1fr 42px;
+  gap: 12px;
+  align-items: center;
+  padding: 7px 7px 7px 34px;
+  background: linear-gradient(270deg, rgb(7 8 10 / 0.8), rgb(7 8 10 / 0.62) 70%, transparent);
+  color: #c4bba7;
+  font-size: 14.5px;
+  line-height: 1.28;
+  text-align: right;
+  text-wrap: pretty;
+  animation: vr-note 0.3s ease-out;
+}
+.va .vr-notes .ve-token {
+  order: 2;
+}
+.va .vr-notes b:not(.ve-token b) {
+  display: block;
+  color: var(--bone);
+  font: 400 16px/1.2 var(--serif);
+}
+.va .vr-notes small {
+  display: block;
+  color: #b8af9b;
+  font-size: 13px;
+}
+.va .vr-notes [data-of='foes'] small {
+  color: #ff9c80;
+}
+@keyframes vr-note {
+  from {
+    opacity: 0;
+    translate: 18px 0;
+  }
+}
+
+/* ------------------------------------------------------------ who has fallen */
+
+.va .vr-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--s, 84px);
+  height: var(--s, 84px);
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, #0c0d10 84%, transparent 86%), conic-gradient(var(--amber) calc(var(--v, 0) * 1turn), rgb(120 108 84 / 0.55) 0);
+}
+.va .vr-ring .ve {
+  width: 62%;
+  height: 62%;
+}
+.va .vr-ring .va-face {
+  width: 82%;
+  border-radius: 50%;
+}
+.va .vr-down {
+  position: absolute;
+  bottom: 22%;
+  left: 50%;
+  display: grid;
+  gap: 7px;
+  justify-items: center;
+  width: min(420px, 88vw);
+  padding: 14px 20px 18px;
+  background: radial-gradient(closest-side, rgb(8 5 5 / 0.72), rgb(8 5 5 / 0.5) 60%, transparent);
+  font-size: 17px;
+  text-align: center;
+  text-shadow: 0 0 5px #000;
+  transform: translateX(-50%);
+  animation: va-in 0.4s 0.3s ease-out backwards;
+}
+.va .vr-down h2 {
+  margin-top: 6px;
+  color: #ffd2c2;
+  font-size: 25px;
+}
+.va .vr-down .vh-near {
+  margin-top: 8px;
+}
+
+/* ------------------------------------------------------------ signs in the world */
+
+.va .vr-mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+.va .vr-mark > div {
+  position: absolute;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  width: max-content;
+  padding: 3px 9px;
+  background: rgb(7 8 10 / 0.66);
+  font-size: 15px;
+  line-height: 1.15;
+  translate: -50% -100%;
+}
+.va .vr-mark[data-is='out'] > div {
+  translate: -50% -50%;
+}
+.va .vr-mark small {
+  display: block;
+  color: #b8af9b;
+  font-size: 13px;
+}
+.va .vr-mark b {
+  font: 400 16px/1.15 var(--serif);
+}
+.va .vr-mark.price > div {
+  --s: 32px;
+}
+.va .vr-mark.price > div:has(.ve-token) {
+  padding: 3px;
+}
+.va .vr-mark.price > div:has(.vr-souls) {
+  padding-right: 9px;
+}
+.va .vr-mark.price > div > .ve {
+  width: 22px;
+  height: 22px;
+}
+.va .vr-mark.price .vr-souls .ve {
+  width: 17px;
+  height: 17px;
+}
+.va .vr-mark.way > div {
+  padding: 6px 13px 6px 9px;
+}
+.va .vr-mark.way .ve {
+  width: 32px;
+  height: 32px;
+}
+.va .vr-mark.way[data-is='out'] span,
+.va .vr-mark.way[data-is='out'] em {
+  display: none;
+}
+.va .vr-mark em {
+  color: var(--dim);
+  font: 400 17px/1 var(--serif);
+  font-style: normal;
+}
+.va .vr-mark em[data-full] {
+  color: var(--amber);
+}
+.va .vr-mark.goal > div {
+  padding: 7px;
+}
+.va .vr-mark.goal .ve {
+  width: 30px;
+  height: 30px;
+}
+.va .vr-mark.fallen > div {
+  --s: 50px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 28px;
+  background: rgb(24 8 5 / 0.78);
+}
+.va .vr-mark.fallen small {
+  color: #ffc3ae;
+}
+.va .vr-mark.fallen em {
+  color: var(--amber);
+}
+.va .vr-arrow {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.va .vr-arrow::after {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 34px;
+  width: 11px;
+  height: 16px;
+  clip-path: polygon(0 0, 100% 50%, 0 100%, 34% 50%);
+  background: var(--amber);
+}
+.va .vr-mark.fallen .vr-arrow::after {
+  left: 40px;
+  background: #ff8d70;
+}
+/* At the rim there is room for the face and the seconds only. */
+.va .vr-mark.fallen[data-is='out'] > div {
+  padding: 4px;
+}
+.va .vr-mark.fallen[data-is='out'] span:not(.vr-ring, .va-face) {
+  display: none;
+}
+.va .vr-mark.fallen[data-is='out'] em {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  translate: -50% 2px;
+  text-shadow: 0 0 4px #000;
+}
+
+/* ------------------------------------------------------------ the mark in the middle */
+
+.va .vh-hud .vh-reticle {
+  opacity: var(--v, 0);
+}
+
+/* ------------------------------------------------------------ with thumbs */
+
+.va .vh-hud[data-touch] .vr-left {
+  bottom: auto;
+  gap: 8px;
+}
+.va .vh-hud[data-touch] .vr-left .vh-party {
+  order: 0;
+  margin: 0;
+}
+.va .vh-hud[data-touch] .vr-board {
+  width: 214px;
+  padding: 6px 18px 6px 10px;
+  font-size: 14px;
+}
+.va .vh-hud[data-touch] .vr-board header b {
+  font-size: 15px;
+}
+.va .vh-hud[data-touch] .vr-board header > .ve {
+  width: 22px;
+  height: 22px;
+}
+.va .vh-hud[data-touch] .vr-board > p {
+  margin-top: 3px;
+}
+.va .vh-hud[data-touch] .vr-board footer {
+  gap: 5px;
+  margin-top: 5px;
+}
+.va .vh-hud[data-touch] .vr-board footer .ve {
+  width: 19px;
+  height: 19px;
+}
+.va .vh-hud[data-touch] .vr-board footer > .ve:first-of-type {
+  margin-left: 0;
+}
+.va .vh-hud[data-touch] .vr-board .vr-time {
+  min-width: 2.6em;
+  font-size: 17px;
+}
+.va .vh-hud[data-touch] .vr-strip {
+  --s: 30px;
+  gap: 5px;
+}
+.va .vh-hud[data-touch] .vr-notes {
+  top: calc(var(--t) + 176px);
+  bottom: auto;
+  width: min(270px, 60vw);
+}
+.va .vh-hud[data-touch] .vr-notes li {
+  --s: 34px;
+  grid-template-columns: 1fr 34px;
+  font-size: 13.5px;
+}
+.va .vh-hud[data-touch] .vr-notes li:not(:last-child) {
+  display: none;
+}
+
+@media (max-width: 720px) and (orientation: portrait) {
+  /* What it is stands over the hero, and the button lies near the thumb. */
+  .va .vr-before {
+    top: calc(var(--t) + 206px);
+    bottom: calc(var(--b) + 252px);
+    align-content: space-between;
+  }
+  .va .vr-before:has(> :only-child) {
+    align-content: end;
+  }
+  .va .vh-line {
+    top: calc(var(--t) + 262px);
+  }
+  .va .vh-hud:has(.vr-before) .vh-line,
+  .va .vh-hud:has(.vr-choose) :is(.vh-line, .vh-loot, .vr-board, .vr-strip, .vr-notes) {
+    opacity: 0;
+  }
+  .va .vr-choose:not([data-over]) {
+    padding: 14px 0 10px;
+    background: radial-gradient(closest-side, rgb(5 6 8 / 0.78) 55%, transparent);
+  }
+  .va .vr-ware {
+    padding: 10px 22px;
+  }
+  .va .vr-down {
+    bottom: calc(var(--b) + 320px);
+  }
+  .va .vr-choose {
+    bottom: calc(var(--b) + 312px);
+    width: calc(100vw - var(--l) - var(--r));
+  }
+  .va .vr-choose[data-over] {
+    width: auto;
+    gap: 16px;
+  }
+  .va .vr-choose:not([data-many]) > div {
+    display: grid;
+    gap: 8px;
+    width: 100%;
+  }
+  .va .vr-choose .vr-card,
+  .va .vr-choose[data-over]:not([data-many]) .vr-card {
+    --s: 44px;
+    grid-template: 'token grade' auto 'token name' auto 'token text' auto 'token have' auto / auto 1fr;
+    justify-items: start;
+    width: 100%;
+    min-height: 0;
+    padding: 10px 13px;
+    font-size: 15px;
+    text-align: left;
+  }
+  .va .vr-choose .vr-card > span:not(.ve-token) {
+    margin-top: 3px;
+    font-size: 14px;
+  }
+  .va .vr-choose[data-over]:not([data-many]) .vr-card {
+    --s: 70px;
+    gap: 0 16px;
+    padding: 18px 16px;
+    font-size: 16px;
+  }
+  .va .vr-choose[data-over]:not([data-many]) .vr-card > span:not(.ve-token) {
+    margin-top: 5px;
+    font-size: 16px;
+  }
+  .va .vr-choose[data-over]:not([data-many]) .vr-card small {
+    margin-top: 0;
+  }
+  .va .vr-choose[data-over]:not([data-many]) .vr-card b {
+    margin-top: 2px;
+    font-size: 19px;
+  }
+}
+@media (max-height: 500px) {
+  /* Between the board and the souls. */
+  .va .vh-line {
+    top: calc(var(--t) + 40px);
+    max-width: 300px;
+    font-size: 17px;
+  }
+  .va .vr-before {
+    bottom: calc(var(--b) + 34px);
+  }
+  .va .vr-ware {
+    --s: 46px;
+    grid-template-columns: 46px 1fr;
+    padding: 8px 26px;
+    font-size: 14px;
+  }
+  .va .vr-ware > .ve {
+    width: 46px;
+    height: 46px;
+  }
+  .va .vr-down {
+    bottom: 12%;
+    gap: 3px;
+  }
+  .va .vr-down .vr-ring {
+    --s: 58px;
+  }
+  /* Left of the thumb: the flasks have to stay in reach. */
+  .va .vr-choose:not([data-over]) {
+    left: calc(50% - 46px);
+  }
+  .va .vh-hud:has(.vr-choose) :is(.vh-line, .vr-board, .vr-notes, .vr-strip) {
+    opacity: 0;
+  }
+  .va .vr-choose {
+    bottom: calc(var(--b) + 34px);
+    gap: 6px;
+  }
+  .va .vr-choose > div {
+    gap: 8px;
+  }
+  .va .vr-choose .vr-card {
+    width: 164px;
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+  .va .vr-choose .vr-card b {
+    font-size: 15px;
+  }
+  .va .vr-choose[data-over] {
+    gap: 10px;
+  }
+  .va .vr-choose[data-over]:not([data-many]) .vr-card {
+    --s: 54px;
+    min-height: 206px;
+    padding: 14px 14px 10px;
+    font-size: 14.5px;
+  }
+  .va .vr-choose[data-over]:not([data-many]) .vr-card small {
+    margin-top: 7px;
+  }
+  .va .vr-choose[data-over]:not([data-many]) .vr-card b {
+    margin-top: 2px;
+    font-size: 17px;
+  }
+  .va .vr-choose[data-over]:not([data-many]) .vr-card > span:not(.ve-token) {
+    margin-top: 6px;
+  }
+  .va .vh-hud[data-touch] .vr-notes {
+    top: calc(var(--t) + 118px);
+  }
+}
+@media (min-width: 1700px) and (min-height: 900px) {
+  .va .vh-hud > :is(.vr-left, .vr-notes, .vr-before, .vr-down, .vr-choose) {
+    zoom: 1.2;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .va .vr-card {
+    transition: none;
+  }
+  .va .vr-notes li,
+  .va .vr-down,
+  .va .vr-choose,
+  .va .vr-before {
+    animation: none;
+  }
+}

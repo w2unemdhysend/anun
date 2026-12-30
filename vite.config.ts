@@ -53,6 +53,31 @@ function bluemojiPack(): Plugin {
   };
 }
 
+/**
+ * The files of picture packs for the lands of VATRA: public/textures/vatra/<land>/<slot>-<kind>.webp, see
+ * src/games/vatra/stage/pictures.ts. The game asks only for what is in this list.
+ */
+function vatraTextures(): Plugin {
+  const id = 'virtual:vatra-textures';
+  const dir = resolve(import.meta.dirname, 'public/textures/vatra');
+  const file = /^[a-z0-9]+-(albedo|normal|roughness|ao|height)\.(webp|png|jpg)$/;
+  const list = (): string[] =>
+    !existsSync(dir) ? [] : readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).flatMap((e) => readdirSync(resolve(dir, e.name)).filter((f) => file.test(f)).map((f) => `${e.name}/${f}`)).sort();
+  return {
+    name: 'anun-vatra-textures',
+    resolveId: (source) => (source === id ? `\0${id}` : undefined),
+    load: (source) => (source === `\0${id}` ? `export default ${JSON.stringify(list())}` : undefined),
+    configureServer(server) {
+      const refresh = (path: string) => {
+        if (!resolve(path).startsWith(dir)) return;
+        const mod = server.moduleGraph.getModuleById(`\0${id}`);
+        if (mod) server.moduleGraph.invalidateModule(mod);
+      };
+      server.watcher.on('add', refresh).on('unlink', refresh);
+    },
+  };
+}
+
 /** GitHub Pages answers /join with /join/ and finds index.html there. Local servers do the same, so copied invites work. */
 function invitePage(): Plugin {
   const answer: Connect.NextHandleFunction = (req, res, next) => {
@@ -134,7 +159,7 @@ export default defineConfig({
   define: { __BUILD__: JSON.stringify(build()) },
   // Relative base: the same build works on user pages, project pages and any static host.
   base: './',
-  plugins: [bluemojiPack(), invitePage(), firstPicture(), offline()],
+  plugins: [bluemojiPack(), vatraTextures(), invitePage(), firstPicture(), offline()],
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 900,

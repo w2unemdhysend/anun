@@ -2,7 +2,7 @@
 
 A party room for 2 to 12 friends that runs entirely in the browser. No server, no accounts: one player opens a room, sends the link, and everyone plays peer to peer. The room stays together while the host changes the game in it.
 
-Three games are playable today: **ANUN**, a 3D card game, **SpyGrid**, a word game for teams of spies, and **MemeForge**, where everybody writes on pictures and rates what the others wrote. One more cartridge, VoxRush, stands on the shelf marked "Coming soon". Guests can vote for it, but it has no rules yet and cannot be started.
+Four games are playable today: **ANUN**, a 3D card game, **SpyGrid**, a word game for teams of spies, **MemeForge**, where everybody writes on pictures and rates what the others wrote, and **VATRA**, 3D fights in fourteen lands for 1 to 4 heroes. One more cartridge, VoxRush, stands on the shelf marked "Coming soon". Guests can vote for it, but it has no rules yet and cannot be started.
 
 The interface starts in English, with an instant `EN / UA` switch.
 
@@ -95,7 +95,7 @@ The studio saves four designs. Each one is a mix of ten layers, and the lobby sw
 | **Arenas** | Sixteen places, each with something moving around it. Four are not tables at all: a blanket in a forest glade, a stump by a campfire, a raft on a lake and a flying carpet |
 | **Surroundings** | The plain dark, or an optional pixel world with people in it |
 | **Piles** | Seven places for the deck and the played cards, or no deck at all. Only your own screen changes |
-| **Cards** | Twelve decks and eighteen backs, with optional symbols for colour-blind players |
+| **Cards** | Twelve decks and nineteen backs, with optional symbols for colour-blind players |
 | **Effects** | Thirteen styles for special cards. Everybody sees their own choice |
 | **Music** | Seven tunes, played by the browser from notes. There are no audio files |
 | **Calls** | Six sounds and eight voices for `ANUN!`, with three takes of every voice. The whole table hears the caller's choice, and sees it: the word has six animations, or a new one each time. [Where the voices come from](public/voices/CREDITS.md) |
@@ -164,7 +164,7 @@ The card in the corner of the home screen and the lobby opens the profile. There
 
 - **Overview.** Name, title, level, coins, showcase medal, medal completion and career statistics.
 - **Look and stickers.** Your own photo or a built-in avatar, a frame, up to 16 stickers of your own, and what the keys `1` to `9` throw.
-- **Medals.** 22 medals with three tiers each. Rounds, matches and medals pay XP and coins. Frames and most of the newer designs open at a level, or earlier for coins. Titles come with medals. **Unlock All Cosmetics (Sandbox)** opens everything at once.
+- **Medals.** 23 medals with three tiers each. Rounds, matches and medals pay XP and coins. Frames and most of the newer designs open at a level, or earlier for coins. Titles come with medals. **Unlock All Cosmetics (Sandbox)** opens everything at once.
 - **Backup.** **Export profile** saves one `.anun` file, and **Import profile** restores it in another browser. Clearing the site's data in the browser deletes the profile, so keep a copy.
 
 Friends in the room see your avatar, frame, title, level and medal. An uploaded sticker is reduced to 128 pixels and sent to each player once. After that every throw sends only its short ID. A sticker flies to a free place on the table, rocks there for a few seconds and peels off. The next one has to wait: 5 seconds, then 10, then 15, and from the beginning after half a minute of quiet. The host keeps to the same pause, so nobody can flood the table. **Settings → Hide peer-uploaded custom stickers** shows a neutral emoji instead.
@@ -244,6 +244,44 @@ Everybody gets a picture and writes on it. Then all memes are shown one after an
 
 Keys: `1` to `5` rate, `Ctrl` + `Enter` sends, arrows move the chosen piece of text, `Delete` removes it.
 
+## VATRA
+
+Fights in fourteen lands, alone or with up to three friends. It has rooms, codes and settings of its own.
+
+- **The sanctuary.** A run starts here. At the altar the host chooses a module, a waystone and seals. The stone names the land, how hard it is and what is different there. Beside it stand dummies that count damage, pedestals of the eight classes, and an anvil.
+- **Five modules.**
+  - *Expedition*: find the master of a land. When it falls, one portal goes home and the other to a harder land.
+  - *Endless road*: land follows land without a loading screen, through all fourteen and round again. Every third one has a master, and a beacon home behind it.
+  - *Portal arena*: switch on the device and stay in its ring until it is charged.
+  - *Siege*: waves in one place, and the ground under it changes every five of them.
+  - *Masters*: one master after another, with a quiet room before each.
+- **Five seals** change a run and bring more loot: friends hurt each other, blows are five times as strong but only 15% of the health is left, a chest lets you choose, twice as many dead with half the health, or the dead find items, too.
+- **Places.** The rooms are put together from a seed, so the same stone always gives the same place, for everybody in the party.
+- **Items and cards.** 37 items stack for the whole party and set each other off. On every level each hero takes one card out of three, from a set of 73. Souls of the dead pay for chests, stalls, printers and scrappers.
+- **Two cameras.** `V` changes between a view from above and one from behind the shoulder, at any time. Every danger zone is drawn on the ground and also as a low wall of light, so it can be seen in both.
+- **Eight classes.** Warrior, warlock, ranger, cleric, spellweaver, artificer, gravimancer and blood reaper. Each has a blow, two skills and a gift. At level 10, or after the keeper falls, a stone rises where everybody chooses one of two paths for their class.
+- **Thirty foes.** 24 kinds live in the lands and six are masters. Each has a body and blows of its own: a serpent dives and comes up under one's feet, a stag that runs into a wall is stunned, a drowned one pulls heroes in with an anchor, a row of lancers has to be passed or its shields broken. Every land has seven or eight kinds.
+- **Primers and detonators.** Some skills leave a foe oiled, chilled, marked, bleeding or wet. Others set that off, also when it was a friend who left it.
+- **Ground.** Water freezes, carries lightning and turns to steam. Oil, spores and dry brush burn. Two beams that stay crossed for half a second make a vortex.
+- **Bodies.** Everybody has a weight. Foes can be thrown into walls, into pits and at each other. Heavy ones have a second bar: when it is full, they fall to one knee for three seconds and take half as much damage again.
+- **Flasks.** They fill up only from what one kills and breaks.
+- **Friends.** Whoever falls lies there for a while. A friend who stands beside them for three seconds gets them up again.
+- **What stays.** Ash brought home pays for ten lasting improvements at the anvil. The same book has a page for every land one has seen, mastery of the classes, and a button that saves it all as an `.anun` file. It is kept in the browser (IndexedDB).
+- **Settings of its own.** On the pause page: how smoothly bodies and the camera follow, how much they sway, the volume of steps, and how clearly foes stand out from dark ground and behind walls.
+- **The long night.** The altar also opens an older mode seen from above: 20 minutes around a fire, with weapons that strike by themselves.
+
+Keys: `WASD` walk, `Shift` runs, `Space` rolls, `F` jumps. The left and right mouse buttons and `Q` strike, `C` is the gift, `G` strikes by itself. `1` and `2` drink; the spellweaver chooses elements with `1` to `5` and drinks with `R` and `T`. `E` uses what one stands at, `B` opens the items and cards, `1` to `3` take a card, `X` changes the shoulder, `Esc` pauses. Phones get buttons for the thumbs, and a gamepad works too.
+
+The host's browser runs the fight and the others connect to it directly, or through a relay where a direct way is closed. There friends are drawn with a delay.
+
+**Where the pictures come from.** Ground, walls and rock are scans from [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com) (CC0). Trees and plants were grown with [ProcThreeTree](https://github.com/SamG-Coder/ProcThreeTree) (MIT). Grass is made of single blades by the game itself. Some stone, ice, plaster, stained glass, cloths, doors, carved panels and the clay of the jars were painted for this game; `scripts/vatra/pictures.py` (OpenCV) evens out their light, mends their seams and makes them small. The whole list, with licences, is in [`public/textures/vatra/CREDITS.txt`](public/textures/vatra/CREDITS.txt).
+
+**Where the sounds come from.** Steps, blows, voices, fire, water and wind are recordings that their makers have given away (CC0): the [Designer's Choice collection](https://archive.org/details/designers-choice-complete) by Nicholas A. Judy, the Red Library and the Sunset Editorial Library of the USC School of Cinematic Arts, and packs by [Kenney](https://www.kenney.nl) and Ben Burnes. `scripts/vatra/sound/build.py` cuts and mixes them. The whole list is in [`public/vatra/sound/CREDITS.txt`](public/vatra/sound/CREDITS.txt). Music, magic and everything that has no recording is drawn by the game itself.
+
+**Where the movement comes from.** How people walk and run was generated with the motion model NVIDIA Kimodo and then cut down to a small table for this game; no actor was recorded. Blows, rolls and everything else are made by the game itself. Built with Meta Llama 3.
+
+**Pictures of your own.** Put `albedo.png` beside any `albedo.webp` in `public/textures/vatra/` and it is used instead after the next start of the server or the next build. The same goes for `normal`, `roughness`, `ao` and `height`. A folder named after a land changes only that land; the head of `src/games/vatra/stage/pictures.ts` lists the names. What is missing is drawn by the game.
+
 ## How the code is laid out
 
 | Folder | What is in it |
@@ -252,6 +290,8 @@ Keys: `1` to `5` rate, `Ctrl` + `Enter` sends, arrows move the chosen piece of t
 | `src/games/anun` | Everything that is only ANUN: `engine/` (pure, deterministic rules and bots), host driver, animation director, HUD, rule cards |
 | `src/games/spygrid` | Everything that is only SpyGrid: `engine.ts` with the deal, clue check, seats and bots beside it (pure and tested), `words/`, the screen in `ui/` |
 | `src/games/memes` | Everything that is only MemeForge: `engine.ts` and `score.ts` (pure and tested), `library.ts` with the list of memes and `art/` that loads them, `letters.ts` for the text, `motion.ts` for text that moves, `forge/` with the animations, `own.ts` for packs and the album (IndexedDB), the screens in `ui/` |
+| `src/games/vatra` | Everything that is only VATRA. The rules are pure and tested: `realm/` (one step of the world), `world/` with `world/biomes/` (the lands as data), `classes/`, `combat/`, `alchemy/`, `enemies/`, `physics/`. `camera/` and `player/` turn keys into aims, `link/` has the rooms, `stage/` the picture, `hud/` the screens, `audio/` the sound, `words/` the texts. The long night lives in `sim/`, `net/`, `view/` and `ui/` |
+| `scripts/vatra` | Blender scripts that make the figures and things in `public/vatra` |
 | `src/net` | `HostGame` (the authority, knows no game's rules), `Room` (a room seen from one browser, as a guest or as the host, and the change between the two), message format, and transports |
 | `src/network/resilience` | Heartbeat, player identity, the sealed copy of the table and the election of the next host. Pure and tested, without timers or network; `Room` does what it says |
 | `src/app` | Session, settings, what is on the screen now, and the report about a problem |

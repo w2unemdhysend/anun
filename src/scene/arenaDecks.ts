@@ -627,5 +627,110 @@ function cosmos(c: Ctx): void {
   emblem(c, ...MID, 40, '#f2ecff', '#a58bff', '#4a2aa8');
 }
 
-export const arenaBacks = { velvet, hearth, cosmos };
+/** Jagged runs from the middle to the edge of the card: the cracks in an iron plate. */
+const CRACKS: readonly (readonly (readonly [number, number])[])[] = [
+  [[136, 92], [146, 72], [141, 58], [160, 38], [158, 24], [172, 6]],
+  [[141, 58], [124, 46], [122, 30]],
+  [[160, 38], [180, 44], [194, 36]],
+  [[62, 94], [50, 78], [56, 62], [36, 46], [38, 30], [22, 6]],
+  [[56, 62], [76, 50], [78, 34], [90, 24], [88, 6]],
+  [[36, 46], [18, 56], [6, 52]],
+  [[150, 122], [166, 112], [172, 96], [194, 88]],
+  [[50, 124], [36, 116], [30, 100], [6, 94]],
+];
+
+/** A black iron plate, cracked by the heat behind it, with the mark caught in a drop of amber. */
+function vatra(c: Ctx): void {
+  plate(c, BACK_RIM, linear(c, 0, 0, DW, DH, '#383341', '#1c1922', '#383341'));
+  c.lineCap = c.lineJoin = 'round';
+  twice(c, () => {
+    // Every blow of the hammer left a flat spot.
+    for (let i = 0; i < 46; i++) {
+      const [x, y, r] = [noise(i * 3 + 1) * DW, noise(i * 7 + 2) * 150, 9 + noise(i * 5) * 13];
+      poly(c, Array.from({ length: 6 }, (_, k): [number, number] => [x + Math.cos((k / 6) * TAU + i) * r, y + Math.sin((k / 6) * TAU + i) * r * 0.72]));
+      c.fillStyle = i % 2 ? 'rgba(120,112,136,.13)' : 'rgba(8,6,12,.2)';
+      c.fill();
+    }
+  });
+  const heat = c.createRadialGradient(...MID, 40, ...MID, 150);
+  heat.addColorStop(0, 'rgba(255,110,20,.75)');
+  heat.addColorStop(0.55, 'rgba(190,50,16,.28)');
+  heat.addColorStop(1, 'rgba(120,20,10,0)');
+  c.fillStyle = heat;
+  c.fillRect(0, 0, DW, DH);
+  twice(c, () => {
+    for (const [w, tone] of [[11, 'rgba(255,96,20,.22)'], [7.5, '#120a0c'], [4.6, '#d8481a'], [2.6, '#ffa52e'], [1.1, '#fff0b4']] as const)
+      CRACKS.forEach((path, i) => {
+        line(c, path);
+        c.lineWidth = w * (i % 3 === 1 ? 0.72 : 1);
+        c.strokeStyle = tone;
+        c.stroke();
+      });
+  });
+  // A forged edge that holds the plate together, with a bracket over every corner.
+  for (const [r, w, tone] of [[11.5, 11, '#0c0a10'], [11.5, 7.5, '#575163'], [10, 2, '#aba5b8']] as const) {
+    c.beginPath();
+    c.roundRect(r, r, DW - r * 2, DH - r * 2, 9);
+    c.lineWidth = w;
+    c.strokeStyle = tone;
+    c.stroke();
+  }
+  twice(c, () => {
+    for (const side of [0, 1]) {
+      c.save();
+      if (side) {
+        c.translate(DW, 0);
+        c.scale(-1, 1);
+      }
+      poly(c, [[7, 7], [62, 7], [54, 25], [36, 28], [28, 36], [25, 54], [7, 62]]);
+      c.fillStyle = linear(c, 8, 8, 50, 50, '#a8a2b4', '#5c5668', '#38333f');
+      c.fill();
+      c.lineWidth = 3.4;
+      c.strokeStyle = '#0c0a10';
+      c.stroke();
+      for (const [x, y] of [[47, 16.5], [16.5, 47]] as const) rivet(c, x, y, 3.2, '#d8d3e0', '#17131b');
+      rivet(c, 21, 21, 7, '#ff9a24', '#17131b');
+      disc(c, 19.4, 19, 2.6, '#ffe9a6');
+      c.restore();
+    }
+  });
+  // The setting, and the drop in it. Light goes through amber and comes out on the far side.
+  const oval = (k: number, fill: string | CanvasGradient): void => {
+    c.beginPath();
+    c.ellipse(...MID, 62 + k, 74 + k, 0, 0, TAU);
+    c.fillStyle = fill;
+    c.fill();
+  };
+  oval(13, '#0c0a10');
+  oval(10, linear(c, 50, 70, 150, 230, '#bdb7c9', '#5c5668', '#3a3542', '#77718a'));
+  oval(2.5, '#120a0c');
+  const amber = c.createRadialGradient(118, 184, 6, ...MID, 78);
+  amber.addColorStop(0, '#ffe27a');
+  amber.addColorStop(0.4, '#ffab2c');
+  amber.addColorStop(0.75, '#e8681a');
+  amber.addColorStop(1, '#8c2a0c');
+  oval(-1, amber);
+  c.save();
+  c.beginPath();
+  c.ellipse(...MID, 61, 73, 0, 0, TAU);
+  c.clip();
+  for (let i = 0; i < 22; i++) disc(c, 45 + noise(i * 13) * 110, 85 + noise(i * 17) * 130, 1 + noise(i * 19) * 2.2, i % 3 ? 'rgba(120,36,8,.5)' : 'rgba(255,240,180,.8)');
+  c.beginPath();
+  c.ellipse(82, 104, 30, 13, -0.62, 0, TAU);
+  c.fillStyle = 'rgba(255,246,214,.34)';
+  c.fill();
+  c.restore();
+  for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+    const [ax, ay] = [MID[0] + x * 52, MID[1] + y * 60];
+    poly(c, [[ax + x * 8, ay - y * 5], [ax - x * 14, ay - y * 13], [ax - x * 5, ay + y * 8]]);
+    c.fillStyle = y < 0 ? '#a8a2b4' : '#66607a';
+    c.fill();
+    c.lineWidth = 3;
+    c.strokeStyle = '#0c0a10';
+    c.stroke();
+  }
+  emblem(c, ...MID, 40, '#4a3a40', '#2c2026', '#170e13');
+}
+
+export const arenaBacks = { velvet, hearth, cosmos, vatra };
 export const isArenaBack = (id: string): id is keyof typeof arenaBacks => Object.hasOwn(arenaBacks, id);

@@ -1,0 +1,1521 @@
+/* VATRA has nothing of the card table: black iron, hairlines of brass, amber only for what is alive or chosen. */
+.va {
+  --ink: #07080a;
+  --iron: #121418;
+  --brass: #b08a4a;
+  --seam: #5d4c2e;
+  --bone: #e9dfc8;
+  --dim: #a59d8a;
+  --amber: #ffb24a;
+  --ember: #ff6a1f;
+  --blood: #b3331f;
+  --soul: #6d9ed6;
+  --serif: 'Cinzel', 'Trajan Pro', 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif;
+  --sans: 'Bahnschrift', 'Avenir Next Condensed', 'Roboto Condensed', 'Arial Narrow', system-ui, sans-serif;
+  --cut: 7px;
+  --chamfer: polygon(
+    var(--cut) 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    var(--cut) 100%,
+    0 calc(100% - var(--cut)),
+    0 var(--cut)
+  );
+  --edge: clamp(14px, 2.2vw, 34px);
+  --t: calc(var(--edge) + env(safe-area-inset-top, 0px));
+  --b: calc(var(--edge) + env(safe-area-inset-bottom, 0px));
+  --l: calc(var(--edge) + env(safe-area-inset-left, 0px));
+  --r: calc(var(--edge) + env(safe-area-inset-right, 0px));
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--bone);
+  font: 400 17px/1.45 var(--sans);
+  font-stretch: 85%;
+  text-align: left;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.va *,
+.va *::before,
+.va *::after {
+  box-sizing: border-box;
+}
+.va :is(h1, h2, h3, p, ul, ol, dl, dd, dt) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.va [hidden] {
+  display: none;
+}
+.va > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.va-ground {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+.va-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.va-icon {
+  display: block;
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+
+/* ------------------------------------------------------------ words and buttons */
+
+.va :is(h2, h3) {
+  font: 400 clamp(26px, 3vw, 40px) / 1.1 var(--serif);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.va h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  font-size: 19px;
+}
+.va h3 .va-icon {
+  color: var(--amber);
+  font-size: 24px;
+}
+
+/* A line of text with an ember that wakes up beside it. */
+.va-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  min-height: 44px;
+  padding: 0 0.2em;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  font: 400 20px/1.15 var(--serif);
+  letter-spacing: 0.05em;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.16s;
+}
+.va-btn::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 5px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--amber), rgb(255 106 31 / 0.5) 60%, transparent);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.va-btn:is(:hover, :focus, [aria-pressed='true']) {
+  color: var(--bone);
+}
+.va-btn:focus,
+.va button:focus,
+.va input:focus {
+  outline: none;
+}
+.va-btn:is(:hover, :focus)::after {
+  transform: none;
+}
+.va-btn:active {
+  color: var(--amber);
+}
+.va-btn:disabled {
+  color: #726c5f;
+  cursor: default;
+}
+.va-btn:disabled::after {
+  display: none;
+}
+
+/* A plate of iron with an edge of brass. clip-path cuts outlines off, so the edge itself lights up. */
+.va :is(.va-plate, .va-big, .va-card, .va-back, .va-class, .va-pause, .va-skill) {
+  clip-path: var(--chamfer);
+  background: linear-gradient(168deg, var(--brass), var(--seam) 30% 70%, #83683a);
+  isolation: isolate;
+}
+.va :is(.va-plate, .va-big, .va-card, .va-back, .va-class, .va-pause, .va-skill)::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  clip-path: var(--chamfer);
+  background: linear-gradient(180deg, #191b20, #0c0d10);
+}
+.va :is(.va-big, .va-card, .va-back, .va-class, .va-pause):is(:hover, :focus),
+.va-btn.va-plate:is(:hover, :focus) {
+  background: linear-gradient(168deg, #ffd08a, var(--amber) 40%, var(--ember));
+}
+.va :is(.va-big, .va-back, .va-class, .va-pause, .va-btn.va-plate)::after {
+  display: none;
+}
+.va :is(.va-big, .va-card, .va-back, .va-class, .va-pause, .va-btn.va-plate):focus::before {
+  inset: 2px;
+}
+.va-big {
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 1.4em;
+  color: var(--bone);
+  text-align: center;
+}
+.va-big:disabled {
+  background: #2b2a27;
+}
+.va-btn.va-plate {
+  padding: 0 1em;
+  color: var(--bone);
+  font: 400 17px/1.2 var(--sans);
+  letter-spacing: 0;
+}
+.va-back,
+.va-pause {
+  position: absolute;
+  top: var(--t);
+  left: var(--l);
+  z-index: 2;
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+  font-size: 17px;
+}
+
+/* ------------------------------------------------------------ pages */
+
+.va-page {
+  position: absolute;
+  inset: 0;
+  padding: var(--t) var(--r) var(--b) var(--l);
+  overflow: auto;
+  animation: va-in 0.32s ease-out;
+}
+@keyframes va-in {
+  from {
+    opacity: 0;
+  }
+}
+.va-menu,
+.va-heroes {
+  pointer-events: none;
+}
+.va-menu > *,
+.va-heroes > * {
+  pointer-events: auto;
+}
+
+.va-load {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 26px;
+}
+.va-load .va-word {
+  display: block;
+  width: min(300px, 60vw);
+}
+.va progress {
+  appearance: none;
+  display: block;
+  width: min(300px, 60vw);
+  height: 2px;
+  border: 0;
+  background: linear-gradient(90deg, var(--ember), var(--amber)) 0 0 / calc(var(--v) * 100%) 100% no-repeat #23252a;
+  transition: background-size 0.2s;
+}
+.va progress::-webkit-progress-bar,
+.va progress::-webkit-progress-value {
+  background: none;
+}
+.va progress::-moz-progress-bar {
+  background: none;
+}
+
+/* The word stands on the left, the fire burns beside it. */
+.va-menu {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: clamp(14px, 3.4vh, 38px);
+  padding-left: calc(var(--l) + 4.5vw);
+  background: linear-gradient(90deg, rgb(7 8 10 / 0.9), rgb(7 8 10 / 0.55) 30%, transparent 52%);
+}
+.va-menu h1 {
+  line-height: 0;
+}
+.va-mark {
+  height: min(44vh, 440px);
+  margin-left: -10px;
+}
+.va-menu .va-word {
+  display: none;
+}
+.va-menu nav {
+  display: grid;
+  justify-items: start;
+}
+.va-menu .va-btn {
+  min-height: clamp(40px, 5.6vh, 58px);
+  color: #c4bba6;
+  font-size: clamp(20px, 3.1vh, 31px);
+}
+.va-menu .va-btn:is(:hover, :focus) {
+  color: #fff6e2;
+}
+.va-menu small {
+  color: var(--amber);
+  font: 400 0.72em/1 var(--sans);
+  letter-spacing: 0.01em;
+}
+
+/* ------------------------------------------------------------ heroes */
+
+.va-face {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 1;
+  background: radial-gradient(circle at 50% 80%, #3a2413, #0d0e11 75%);
+  color: var(--dim);
+}
+.va-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.va-face .va-icon {
+  width: 56%;
+  height: 56%;
+}
+.va-classes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.va-class {
+  width: clamp(62px, 7.4vw, 104px);
+  aspect-ratio: 1;
+  padding: 2px;
+}
+.va-class .va-face {
+  width: 100%;
+  clip-path: var(--chamfer);
+  filter: brightness(0.55) saturate(0.6);
+  transition: filter 0.2s;
+}
+.va-class:is(:hover, :focus, [aria-pressed='true']) .va-face {
+  filter: none;
+}
+.va-class[aria-pressed='true'] {
+  background: linear-gradient(168deg, #ffd08a, var(--amber) 40%, var(--ember));
+}
+.va-class[aria-pressed='true'] .va-face {
+  color: var(--amber);
+}
+.va-heroes {
+  background: linear-gradient(270deg, rgb(7 8 10 / 0.92), rgb(7 8 10 / 0.6) 28%, transparent 48%);
+}
+.va-heroes .va-classes {
+  position: absolute;
+  bottom: var(--b);
+  left: 50%;
+  transform: translateX(-50%);
+}
+.va-about {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--r) + 3vw);
+  display: grid;
+  gap: 12px;
+  width: min(330px, 30vw);
+  transform: translateY(-56%);
+}
+.va-about h3 {
+  margin-top: 10px;
+}
+.va-about p,
+.va-text > p {
+  color: #cfc6b2;
+  text-wrap: pretty;
+}
+.va-bars {
+  display: grid;
+  gap: 9px;
+  margin-top: 12px !important;
+}
+.va-bars div {
+  display: grid;
+  grid-template-columns: 6.2em 1fr;
+  align-items: center;
+  color: var(--dim);
+  font-size: 15px;
+}
+.va-bars dd {
+  height: 3px;
+  background: linear-gradient(90deg, var(--ember), var(--amber)) 0 0 / calc(var(--v) * 100%) 100% no-repeat #2a2c31;
+  transition: background-size 0.3s;
+}
+
+/* ------------------------------------------------------------ reading and setting */
+
+.va-text {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: calc(520px + var(--l) + 4.5vw);
+  padding-left: calc(var(--l) + 4.5vw);
+  background: linear-gradient(90deg, rgb(7 8 10 / 0.94) 70%, transparent);
+}
+.va-text::before,
+.va-text::after {
+  content: '';
+  margin: auto;
+}
+.va-text h2 {
+  margin-bottom: 8px;
+}
+.va-text > p {
+  max-width: 44ch;
+  font-size: 19px;
+}
+.va-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 26px;
+  margin-top: 8px !important;
+}
+.va-keys div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+}
+.va-keys dt {
+  color: var(--amber);
+}
+.va-keys dd {
+  color: var(--dim);
+}
+.va-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr minmax(120px, 190px);
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  font: inherit;
+  text-align: left;
+}
+button.va-row,
+label.va-row {
+  cursor: pointer;
+}
+.va-row:is(:hover, :focus, :focus-within) {
+  color: var(--bone);
+}
+.va-row::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: #26282c;
+}
+.va-row:is(:focus, :has(:focus))::after {
+  background: linear-gradient(90deg, var(--amber), rgb(255 106 31 / 0.4) 70%, transparent);
+}
+.va-switch {
+  justify-self: end;
+  width: 46px;
+  height: 14px;
+  border: 1px solid var(--seam);
+  background: linear-gradient(var(--dim), var(--dim)) 2px 50% / 16px 8px no-repeat;
+}
+[aria-checked='true'] > .va-switch {
+  border-color: var(--brass);
+  background: linear-gradient(90deg, var(--ember), var(--amber)) calc(100% - 2px) 50% / 26px 8px no-repeat;
+}
+.va input[type='range'] {
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: linear-gradient(90deg, var(--ember), var(--amber)) 0 50% / calc(var(--v) * 100%) 3px no-repeat, linear-gradient(#2f3136, #2f3136) 0 50% / 100% 3px no-repeat;
+  cursor: pointer;
+}
+.va input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  background: var(--bone);
+  transform: rotate(45deg);
+}
+.va input[type='range']::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border: 0;
+  border-radius: 0;
+  background: var(--bone);
+  transform: rotate(45deg);
+}
+.va input[type='range']:focus::-webkit-slider-thumb {
+  background: var(--amber);
+}
+.va-langs {
+  display: flex;
+  justify-content: flex-end;
+  gap: 20px;
+}
+.va-langs .va-btn {
+  font: inherit;
+  letter-spacing: 0;
+}
+.va-langs [aria-pressed='true']::after {
+  transform: none;
+}
+
+/* ------------------------------------------------------------ friends */
+
+.va-friends form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 12px;
+}
+.va-field {
+  display: grid;
+  gap: 2px;
+  color: var(--dim);
+  font-size: 15px;
+}
+.va-field input {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 1px solid var(--seam);
+  border-radius: 0;
+  background: none;
+  color: var(--bone);
+  font: 400 21px/1 var(--serif);
+  caret-color: var(--amber);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.va-field input:focus {
+  border-color: var(--amber);
+  box-shadow: 0 1px 0 var(--amber);
+}
+.va .va-code {
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.va-text > .va-trouble {
+  display: flex;
+  gap: 12px;
+  color: #ffc9b8;
+  font-size: 17px;
+}
+.va-trouble .va-icon {
+  margin-top: 3px;
+  color: var(--ember);
+  font-size: 20px;
+}
+.va-text > .va-now {
+  font: 400 25px/1.2 var(--serif);
+}
+.va-wait {
+  width: min(300px, 60vw);
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--amber), transparent) 0 0 / 40% 100% no-repeat #23252a;
+  animation: va-seek 1.5s ease-in-out infinite alternate;
+}
+@keyframes va-seek {
+  to {
+    background-position: 100% 0;
+  }
+}
+
+.va-room {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: clamp(16px, 3.6vh, 34px);
+  background: rgb(7 8 10 / 0.72);
+}
+.va-room header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 26px;
+}
+.va-room .va-word {
+  flex: 0 0 100%;
+  height: clamp(40px, 8vh, 76px);
+  margin-bottom: 8px;
+}
+.va-halt .va-word {
+  width: 190px;
+}
+.va-room .va-code {
+  margin-right: -0.22em;
+  font: 400 clamp(30px, 4vw, 52px) / 1 var(--serif);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.va-seats {
+  display: grid;
+  grid-template-columns: repeat(4, clamp(130px, 14vw, 190px));
+  gap: 12px;
+}
+.va-seat {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  min-height: 226px;
+  padding: 18px 10px 14px;
+  border: 1px solid #33302a;
+  background: rgb(12 13 16 / 0.86);
+  text-align: center;
+}
+.va-seat.empty {
+  align-content: center;
+  border-style: dashed;
+  background: none;
+  color: #8b8474;
+}
+.va-seat.mine {
+  border-color: var(--brass);
+}
+.va-seat.ready {
+  box-shadow: inset 0 -2px 0 var(--amber);
+}
+.va-seat .va-face {
+  width: 84px;
+  margin-bottom: 8px;
+}
+.va-seat b {
+  max-width: 100%;
+  overflow: hidden;
+  font: 400 19px/1.25 var(--serif);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.va-seat > span:not(.va-face) {
+  color: var(--dim);
+  font-size: 15px;
+}
+.va-seat em {
+  display: grid;
+  place-items: center;
+  min-height: 24px;
+  color: var(--dim);
+  font-size: 15px;
+  font-style: normal;
+}
+.va-seat em .va-icon {
+  color: var(--amber);
+  font-size: 19px;
+}
+.va-way {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  color: var(--dim);
+  font-size: 18px;
+}
+.va :is(.va-way, .va-net .va-icon).lost {
+  color: var(--ember);
+}
+.va-room .va-class {
+  width: clamp(54px, 5vw, 70px);
+}
+.va-room footer .va-big {
+  min-width: 260px;
+}
+
+/* ------------------------------------------------------------ the fight */
+
+.va-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  text-shadow: 0 1px 3px #000;
+}
+.va-hud .va-pause {
+  pointer-events: auto;
+  opacity: 0.55;
+}
+.va-hud .va-pause:is(:hover, :focus) {
+  opacity: 1;
+}
+.va-net {
+  position: absolute;
+  top: var(--t);
+  right: var(--r);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #a8a08d;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+.va-net .va-icon {
+  font-size: 15px;
+}
+.va-foe {
+  position: absolute;
+  top: calc(var(--t) + 2px);
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: min(440px, 46vw);
+  transform: translateX(-50%);
+}
+.va-foe b {
+  font: 400 17px/1 var(--serif);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.va-foe i {
+  width: 100%;
+  height: 4px;
+  background: linear-gradient(90deg, #7c1f16, var(--blood)) 0 0 / calc(var(--v, 1) * 100%) 100% no-repeat rgb(0 0 0 / 0.7);
+  outline: 1px solid rgb(176 138 74 / 0.45);
+}
+.va-foe.morok {
+  width: min(680px, 64vw);
+}
+.va-foe.morok b {
+  font-size: 22px;
+  letter-spacing: 0.3em;
+  margin-right: -0.3em;
+}
+.va-foe.morok i {
+  background-image: linear-gradient(90deg, #43206b, #9a5fd0);
+}
+
+.va-party {
+  position: absolute;
+  bottom: var(--b);
+  left: var(--l);
+  display: flex;
+  gap: 14px;
+}
+.va-party li {
+  display: grid;
+  gap: 4px;
+  width: 52px;
+}
+.va-party .va-face {
+  width: 46px;
+  margin: 0 auto 2px;
+  border-radius: 50%;
+  outline: 1px solid var(--brass);
+  outline-offset: 1px;
+}
+.va-party i {
+  display: block;
+  height: 5px;
+  background: linear-gradient(90deg, #8c2216, #d2452c) 0 0 / calc(var(--v, 1) * 100%) 100% no-repeat rgb(0 0 0 / 0.75);
+}
+.va-party .shield {
+  height: 2px;
+  background: linear-gradient(var(--bone), var(--bone)) 0 0 / calc(var(--v, 0) * 100%) 100% no-repeat;
+}
+.va-party .xp {
+  height: 2px;
+  background: linear-gradient(var(--soul), var(--soul)) 0 0 / calc(var(--v, 0) * 100%) 100% no-repeat rgb(0 0 0 / 0.75);
+}
+.va-party [data-is='weak'] .va-face {
+  outline-color: #e0533a;
+}
+.va-party [data-is='down'] .va-face {
+  outline-color: var(--ember);
+  filter: grayscale(1) brightness(0.55);
+}
+.va-party [data-is='down'] .hp {
+  background-image: linear-gradient(var(--amber), var(--amber));
+}
+.va-party [data-is='gone'] {
+  opacity: 0.4;
+}
+
+.va-clock {
+  position: absolute;
+  bottom: var(--b);
+  left: 50%;
+  display: grid;
+  gap: 5px;
+  min-width: 186px;
+  padding: 9px 18px 8px;
+  color: var(--dim);
+  font-size: 18px;
+  line-height: 1.1;
+  text-align: center;
+  transform: translateX(-50%);
+}
+.va-clock b {
+  color: var(--bone);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.va-clock i {
+  display: block;
+  height: 2px;
+  background: linear-gradient(90deg, var(--ember), var(--amber)) 50% 0 / calc(var(--v, 0) * 100%) 100% no-repeat #2a2c31;
+}
+.va-clock [data-is='low'] {
+  background-image: linear-gradient(var(--blood), var(--blood));
+  animation: va-low 1s ease-in-out infinite alternate;
+}
+@keyframes va-low {
+  to {
+    opacity: 0.35;
+  }
+}
+
+.va-arm {
+  position: absolute;
+  right: var(--r);
+  bottom: var(--b);
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.va-skill {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  padding: 0;
+  border: 0;
+  color: var(--amber);
+  font-size: 32px;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+}
+.va-skill::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  background: conic-gradient(transparent calc((1 - var(--v, 0)) * 360deg), rgb(7 8 10 / 0.66) 0);
+}
+.va-skill[data-is='wait'] {
+  color: #8a6a3c;
+  background: var(--seam);
+}
+.va-skill b {
+  position: absolute;
+  z-index: 1;
+  color: var(--bone);
+  font: 400 21px/1 var(--sans);
+}
+.va-gifts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+  max-width: 210px;
+}
+.va-gifts li {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid #3a352a;
+  background: rgb(10 11 13 / 0.82);
+  color: #cdbf9e;
+  font-size: 18px;
+}
+.va-gifts b {
+  position: absolute;
+  right: 1px;
+  bottom: -1px;
+  color: var(--amber);
+  font: 400 11px/1.1 var(--sans);
+  text-shadow: 0 0 2px #000, 0 0 2px #000;
+}
+
+.va-to {
+  position: absolute;
+  top: -12px;
+  left: -12px;
+  font-size: 24px;
+  filter: drop-shadow(0 0 3px #000);
+}
+.va-to.friend {
+  color: var(--ember);
+}
+.va-to.brazier {
+  color: #9a8a6b;
+}
+.va-stick {
+  position: absolute;
+  top: -54px;
+  left: -54px;
+  display: grid;
+  place-items: center;
+  width: 108px;
+  height: 108px;
+  border: 1px solid rgb(233 223 200 / 0.28);
+  border-radius: 50%;
+}
+.va-stick i {
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgb(255 178 74 / 0.75);
+  border-radius: 50%;
+  background: rgb(20 16 10 / 0.55);
+}
+.va-note {
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  padding: 14px 24px !important;
+  max-width: 88vw;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+/* ------------------------------------------------------------ over the fight */
+
+.va-over {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(14px, 3vh, 26px);
+  padding: var(--t) var(--r) var(--b) var(--l);
+  overflow: auto;
+  background: rgb(5 6 8 / 0.74);
+  animation: va-in 0.2s ease-out;
+}
+.va-over::before,
+.va-over::after {
+  content: '';
+  margin: auto;
+}
+.va-cards {
+  background: radial-gradient(ellipse 60% 60% at 50% 50%, rgb(5 6 8 / 0.8), rgb(5 6 8 / 0.5));
+}
+.va-cards h2 {
+  font-size: clamp(22px, 2.4vw, 32px);
+}
+.va-offers {
+  display: flex;
+  justify-content: center;
+  gap: clamp(8px, 1.4vw, 18px);
+}
+.va-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: clamp(150px, 16vw, 216px);
+  min-height: clamp(236px, 40vh, 320px);
+  padding: 30px 16px 18px;
+  border: 0;
+  color: #cfc6b2;
+  font: 400 16px/1.35 var(--sans);
+  text-align: center;
+  cursor: pointer;
+  animation: va-rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i) * 60ms);
+}
+@keyframes va-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+.va-card .va-icon {
+  color: #cdbf9e;
+  font-size: 54px;
+  transition: color 0.16s;
+}
+.va-card:is(:hover, :focus, .mine) .va-icon {
+  color: var(--amber);
+}
+.va-card > b {
+  color: var(--bone);
+  font: 400 20px/1.15 var(--serif);
+  text-wrap: balance;
+}
+/* A pair of numbers stays together, so nobody has to look for its second half. */
+.va-card strong {
+  color: #fff3da;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.va-card kbd {
+  position: absolute;
+  top: 9px;
+  left: 12px;
+  color: #8f8878;
+  font: 400 14px/1 var(--sans);
+}
+.va-card em {
+  position: absolute;
+  top: 9px;
+  right: 12px;
+  color: var(--amber);
+  font: 400 14px/1 var(--sans);
+}
+.va-hud[data-touch] ~ .va-cards kbd {
+  display: none;
+}
+.va-pips {
+  display: flex;
+  gap: 5px;
+  margin-top: auto;
+}
+.va-pips i {
+  width: 7px;
+  height: 7px;
+  background: #35363a;
+  transform: rotate(45deg);
+}
+.va-pips .on {
+  background: #a8834a;
+}
+.va-pips .now {
+  background: var(--amber);
+}
+.va-offers.va-set .va-card:not(.mine) {
+  opacity: 0.28;
+  transition: opacity 0.2s;
+}
+.va-offers.va-set .va-card {
+  pointer-events: none;
+}
+.va-others {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.va-left {
+  min-width: 2.6em;
+  font-weight: 400;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+.va-others > span {
+  display: block;
+}
+.va-others .va-face {
+  width: 36px;
+  border-radius: 50%;
+  outline: 1px solid #4a4436;
+  filter: brightness(0.5);
+}
+.va-others .va-in .va-face {
+  outline-color: var(--amber);
+  filter: none;
+}
+
+.va-halt > * {
+  width: min(360px, 100%);
+}
+.va-halt h2 {
+  text-align: center;
+}
+.va-halt > p {
+  color: var(--dim);
+  text-align: center;
+}
+.va-halt .va-row {
+  margin: -12px 0;
+}
+.va-halt .va-gifts {
+  justify-content: center;
+  max-width: none;
+}
+.va-halt > .va-btn:last-child {
+  justify-content: center;
+  color: var(--dim);
+}
+.va-halt > .va-sure:last-child {
+  color: #ff8d70;
+}
+
+.va-end {
+  background: rgb(5 6 8 / 0.8);
+}
+.va-end h2 {
+  font-size: clamp(30px, 6.4vw, 84px);
+  letter-spacing: 0.08em;
+}
+.va-end.won h2 {
+  color: var(--amber);
+}
+.va-sum {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px 44px;
+}
+.va-sum div {
+  display: grid;
+  justify-items: center;
+}
+.va-sum dt {
+  color: var(--dim);
+  font-size: 15px;
+}
+.va-sum dd {
+  font: 400 27px/1.2 var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.va-sum .record dd {
+  color: var(--amber);
+}
+.va-tally {
+  display: grid;
+  gap: 1px;
+  width: min(640px, 100%);
+}
+.va-tally li {
+  display: grid;
+  grid-template: 'face name gifts' auto 'face sum gifts' auto / 46px auto 1fr;
+  align-items: center;
+  column-gap: 14px;
+  padding: 9px 0;
+}
+.va-tally .va-gifts li {
+  grid-template: none;
+  padding: 0;
+  border: 1px solid #3a352a;
+}
+.va-tally > li + li {
+  border-top: 1px solid #26272b;
+}
+.va-tally .va-face {
+  grid-area: face;
+  width: 46px;
+}
+.va-tally > li > b {
+  grid-area: name;
+  font: 400 18px/1.2 var(--serif);
+}
+.va-tally > li > span:not(.va-face) {
+  grid-area: sum;
+  color: var(--dim);
+  font-size: 15px;
+  white-space: nowrap;
+}
+.va-tally .va-gifts {
+  grid-area: gifts;
+  max-width: none;
+}
+.va-end footer {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.va-end footer .va-big {
+  min-width: 220px;
+}
+.va-end footer p {
+  color: var(--dim);
+}
+
+/* ------------------------------------------------------------ fingers and small windows */
+
+.va-hud[data-touch] .va-skill {
+  width: 84px;
+  height: 84px;
+  margin: 0 8px 10px 0;
+  font-size: 44px;
+}
+.va-hud[data-touch] .va-skill b {
+  font-size: 28px;
+}
+/* Thumbs lie at the bottom, so what one looks at goes to the top. */
+.va-hud[data-touch] .va-party {
+  top: calc(var(--t) + 54px);
+  bottom: auto;
+}
+.va-hud[data-touch] .va-gifts {
+  display: none;
+}
+.va-hud[data-touch] .va-clock {
+  top: var(--t);
+  bottom: auto;
+}
+.va-hud[data-touch] .va-foe {
+  top: calc(var(--t) + 134px);
+}
+.va-hud:not([data-touch]) .va-pause {
+  opacity: 0.4;
+}
+
+@media (max-width: 720px) and (orientation: portrait) {
+  .va-menu {
+    align-items: center;
+    justify-content: space-between;
+    padding-left: var(--l);
+    background: linear-gradient(180deg, rgb(7 8 10 / 0.75), transparent 34% 52%, rgb(7 8 10 / 0.9) 72%);
+  }
+  .va-mark {
+    height: min(29vh, 250px);
+    margin: 0;
+  }
+  .va-menu nav {
+    justify-items: center;
+  }
+  .va-menu .va-btn {
+    min-height: 44px;
+    font-size: 21px;
+  }
+  .va-heroes {
+    background: linear-gradient(0deg, rgb(7 8 10 / 0.96) 42%, transparent 66%);
+  }
+  .va-about {
+    inset: auto var(--r) calc(var(--b) + 96px) var(--l);
+    width: auto;
+    gap: 8px;
+    transform: none;
+  }
+  .va-about h3 {
+    margin-top: 6px;
+  }
+  .va-heroes .va-classes {
+    right: var(--r);
+    left: var(--l);
+    justify-content: space-between;
+    transform: none;
+  }
+  .va-heroes .va-class {
+    width: min(76px, 22%);
+  }
+  .va-text {
+    max-width: none;
+    padding: calc(var(--t) + 56px) var(--r) var(--b) var(--l);
+    background: rgb(7 8 10 / 0.86);
+  }
+  .va-seats {
+    grid-template-columns: 1fr;
+    width: 100%;
+    max-width: 420px;
+    gap: 8px;
+  }
+  .va-room {
+    padding-top: calc(var(--t) + 48px);
+  }
+  .va-seat {
+    grid-template: 'face name state' auto 'face cls state' auto / 52px 1fr auto;
+    justify-items: start;
+    align-items: center;
+    align-content: center;
+    column-gap: 14px;
+    row-gap: 0;
+    min-height: 70px;
+    padding: 8px 12px;
+    text-align: left;
+  }
+  .va-seat.empty {
+    display: grid;
+    grid-template: none;
+    justify-items: center;
+  }
+  .va-seat .va-face {
+    grid-area: face;
+    width: 52px;
+    margin: 0;
+  }
+  .va-seat em {
+    grid-area: state;
+    margin-right: 28px;
+  }
+  .va-way {
+    top: 50%;
+    right: 12px;
+    transform: translateY(-50%);
+  }
+  .va-hud .va-party {
+    top: calc(var(--t) + 54px);
+    bottom: auto;
+  }
+  .va-hud .va-clock {
+    top: var(--t);
+    bottom: auto;
+  }
+  .va-hud .va-foe {
+    top: calc(var(--t) + 134px);
+  }
+  .va-net {
+    font-size: 11px;
+    letter-spacing: 0.03em;
+    max-width: 92px;
+    text-align: right;
+  }
+  .va-foe {
+    width: 74vw;
+  }
+  .va-foe.morok {
+    width: 82vw;
+  }
+  .va:has([data-over]) .va-hud {
+    visibility: hidden;
+  }
+  .va-offers {
+    flex-direction: column;
+    width: 100%;
+    max-width: 420px;
+  }
+  .va-card {
+    display: grid;
+    grid-template: 'icon name pips' auto 'icon text text' auto / 46px 1fr auto;
+    align-content: center;
+    align-items: center;
+    gap: 4px 16px;
+    width: 100%;
+    min-height: 100px;
+    padding: 14px 16px;
+    text-align: left;
+  }
+  .va-card .va-icon {
+    grid-area: icon;
+    font-size: 44px;
+  }
+  .va-card > b {
+    grid-area: name;
+  }
+  .va-card > span:not(.va-pips) {
+    grid-area: text;
+  }
+  .va-card .va-pips {
+    grid-area: pips;
+    margin: 0;
+  }
+  .va-card kbd {
+    display: none;
+  }
+  .va-card em {
+    display: none;
+  }
+  .va-tally > li {
+    grid-template: 'face name' auto 'face sum' auto 'gifts gifts' auto / 46px 1fr;
+  }
+  .va-tally .va-gifts {
+    justify-content: flex-start;
+    margin-top: 8px;
+  }
+  .va-sum {
+    gap: 12px 30px;
+  }
+}
+
+@media (max-height: 500px) {
+  .va-menu {
+    gap: 6px;
+  }
+  .va-mark {
+    display: none;
+  }
+  .va-menu .va-word {
+    display: block;
+    width: 190px;
+  }
+  .va-menu .va-btn {
+    min-height: 40px;
+    font-size: 19px;
+  }
+  .va-about {
+    width: 40vw;
+    gap: 5px;
+    font-size: 15px;
+    transform: translateY(-50%);
+  }
+  .va-about h2 {
+    font-size: 24px;
+  }
+  .va-about h3 {
+    margin-top: 3px;
+    font-size: 17px;
+  }
+  .va-bars {
+    gap: 3px;
+    margin-top: 4px !important;
+  }
+  .va-heroes .va-classes {
+    left: var(--l);
+    transform: none;
+  }
+  .va-text {
+    gap: 10px;
+    padding-left: calc(var(--l) + 62px);
+  }
+  .va-text > p {
+    font-size: 17px;
+  }
+  .va-friends form {
+    gap: 10px;
+  }
+  .va-room {
+    grid-template: 'head seats' auto 'classes seats' auto 'go seats' auto / auto auto;
+    column-gap: 34px;
+    row-gap: 12px;
+    padding-left: calc(var(--l) + 52px);
+  }
+  .va-room header {
+    grid-area: head;
+    flex-direction: column;
+  }
+  .va-room .va-word {
+    display: none;
+  }
+  .va-room .va-classes {
+    grid-area: classes;
+  }
+  .va-room footer {
+    grid-area: go;
+  }
+  .va-room footer .va-big {
+    min-width: 230px;
+  }
+  .va-seats {
+    grid-area: seats;
+    grid-template-columns: repeat(2, 150px);
+    gap: 8px;
+  }
+  .va-seat {
+    min-height: 146px;
+    padding: 10px 8px 6px;
+  }
+  .va-seat .va-face {
+    width: 52px;
+    margin-bottom: 2px;
+  }
+  .va-over {
+    gap: 10px;
+  }
+  .va-card {
+    width: min(210px, 27vw);
+    min-height: 208px;
+    padding: 18px 12px 12px;
+    gap: 7px;
+    font-size: 15px;
+  }
+  .va-card .va-icon {
+    font-size: 40px;
+  }
+  .va-card > b {
+    font-size: 18px;
+  }
+  .va-halt {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 330px));
+    align-content: center;
+    justify-content: center;
+    gap: 6px 34px;
+  }
+  .va-over.va-halt::before,
+  .va-over.va-halt::after {
+    display: none;
+  }
+  .va-halt h2,
+  .va-halt > p,
+  .va-halt .va-gifts {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: auto;
+  }
+  .va-halt .va-row {
+    grid-template-columns: 1fr minmax(46px, 150px);
+    margin: 0;
+  }
+  .va-halt .va-row:has(.va-switch) {
+    grid-template-columns: 1fr auto;
+  }
+  .va-end h2 {
+    font-size: 34px;
+  }
+  .va-end footer {
+    display: flex;
+    gap: 22px;
+  }
+  /* Between the portraits and the other edge. */
+  .va-hud[data-touch] .va-foe {
+    top: calc(var(--t) + 54px);
+    width: 32vw;
+  }
+  .va:has([data-over]) .va-hud {
+    visibility: hidden;
+  }
+}
+
+/* Behind a page that says it all, the numbers of the fight only disturb. */
+.va:has(.va-halt, .va-end) .va-hud {
+  visibility: hidden;
+}
+
+/* A large window is looked at from farther away. The menu grows with the height by itself, and the pointers are counted in pixels. */
+@media (min-width: 1700px) and (min-height: 900px) {
+  .va-page:not(.va-menu),
+  .va-over,
+  .va-hud > :is(.va-pause, .va-net, .va-foe, .va-party, .va-clock, .va-arm),
+  .va-note {
+    zoom: 1.2;
+  }
+}
+
+/* ------------------------------------------------------------ calm eyes */
+
+[data-calm] .va *,
+[data-calm] .va *::after {
+  animation-duration: 0.01s !important;
+  animation-delay: 0s !important;
+  transition-duration: 0.01s !important;
+}
+[data-calm] .va .va-wait {
+  animation: none !important;
+  background-position: 50% 0;
+}
+[data-calm] .va-clock [data-is='low'] {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .va *,
+  .va *::after {
+    animation-duration: 0.01s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01s !important;
+  }
+}

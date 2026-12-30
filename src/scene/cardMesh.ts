@@ -32,6 +32,7 @@ const DYE = 100;
 const GUEST = 1000;
 export const GUEST_COLS = 8;
 export const GUEST_ROWS = 8;
+const LAST_IN_ATLAS = ATLAS_COLS * ATLAS_ROWS - 1;
 export const guestCode = (cell: number): number => GUEST * (cell + 1);
 const inkOf = (suit: number): string => new Color(SUITS[suit]!.base).toArray().map((v) => v.toFixed(4)).join(', ');
 
@@ -181,7 +182,7 @@ export function cardMaterial(lacquer: boolean, coat = false, held = false): Card
         '#include <map_fragment>',
         `
         vec3 art;
-        float rim = 0.0, bevel = 0.0, inset = 1.0;
+        float rim = 0.0, bevel = 0.0, inset = 1.0, ember = 0.0;
         if (vCard.z < 0.5) {
           // The dark line between two cards. Where a card is thinner than a pixel the lines melt into the shade of a cut stack.
           float line = mix(smoothstep(0.24, 0.5, abs(vEdge)), 0.36, smoothstep(0.3, 0.9, fwidth(vEdge)));
@@ -194,6 +195,8 @@ export function cardMaterial(lacquer: boolean, coat = false, held = false): Card
           vec2 there = (vec2(mod(guest - 1.0, ${GUEST_COLS}.0), floor((guest - 1.0) / ${GUEST_COLS}.0)) + vec2(vCard.x, 1.0 - vCard.y)) / vec2(${GUEST_COLS}.0, ${GUEST_ROWS}.0);
           vec3 theirs = texture2D(uGuests, vec2(there.x, 1.0 - there.y), uSharp).rgb;
           if (guest > 0.5) art = theirs;
+          // The amber on one of the backs is lit from within, now a little more, now a little less.
+          if (vCard.z > 1.5 && cell > ${LAST_IN_ATLAS}.5) ember = smoothstep(0.3, 0.7, art.r - art.b) * (0.6 + 0.4 * sin(uTime * 1.3 + vCard.y * 5.0 + vCard.x * 2.0) * (1.0 - uCalm));
           if (dye > 0.5) {
             // Everything colourful on it takes the colour that was named. Black, white and grey stay as they are printed.
             float hi = max(art.r, max(art.g, art.b)), lo = min(art.r, min(art.g, art.b));
@@ -348,6 +351,7 @@ export function cardMaterial(lacquer: boolean, coat = false, held = false): Card
         '#include <opaque_fragment>',
         `#ifndef HELD
         if (vCard.z > 1.5) outgoingLight = mix(min(outgoingLight, diffuseColor.rgb * 0.92 + 0.03), outgoingLight, clamp(vFx.w + vFx.x, 0.0, 1.0));
+        outgoingLight *= 1.0 + 0.4 * ember * uGlowK * (1.0 - shade);
         #endif
         #include <opaque_fragment>`,
       )

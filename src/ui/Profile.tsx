@@ -81,7 +81,7 @@ export const LockTag = ({ gate, onOpen }: { gate: Gate; onOpen: () => void }) =>
     <span class="locktag">
       <span>
         <Icon name="lock" size={15} />
-        {medal ? tr.titleFrom(tr.medals.names[medal.id], tr.medals.tier[medal.tier - 1]!) : tr.lock.level(gate.level)}
+        {!medal ? tr.lock.level(gate.level) : medal.id === 'vatra' ? tr.medals.goals.vatra(medal.tier) : tr.titleFrom(tr.medals.names[medal.id], tr.medals.tier[medal.tier - 1]!)}
       </span>
       {gate.price > 0 && (
         <button

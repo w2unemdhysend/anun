@@ -40,6 +40,28 @@ describe('where a visit begins', () => {
   });
 });
 
+describe('an invitation to VATRA', () => {
+  const fresh = { hosted: null, room: null, named: true };
+
+  it('leads to its own game and not to the card table', () => {
+    expect(landing('?vatra=AB2CD3', fresh)).toEqual({ kind: 'vatra', code: 'AB2CD3' });
+    expect(landing('?net=local&vatra=ab2-cd3', fresh)).toEqual({ kind: 'vatra', code: 'AB2CD3' });
+    // The same said in two words.
+    expect(landing('?game=vatra&room=AB2CD3', fresh)).toEqual({ kind: 'vatra', code: 'AB2CD3' });
+    expect(landing('?game=VATRA&room=ab2-cd3', { hosted: { code: 'AB2CD3', state: {} }, room: null, named: true })).toEqual({ kind: 'vatra', code: 'AB2CD3' });
+    expect(landing('?game=spygrid&room=AB2CD3', fresh)).toEqual({ kind: 'join', code: 'AB2CD3' });
+  });
+
+  it('comes before any card room, also before one this tab was in', () => {
+    expect(landing('?room=ZZ9ZZ9&vatra=AB2CD3', { hosted: { code: 'ZZ9ZZ9', state: {} }, room: 'ZZ9ZZ9', named: false })).toEqual({ kind: 'vatra', code: 'AB2CD3' });
+  });
+
+  it('is nothing without a whole code', () => {
+    expect(landing('?vatra=', fresh)).toEqual({ kind: 'hub' });
+    expect(landing('?vatra=AB2&room=ZZ9ZZ9', fresh)).toEqual({ kind: 'join', code: 'ZZ9ZZ9' });
+  });
+});
+
 describe('moving between screens', () => {
   /** A television whose picture is swapped when the test says so. */
   const tv = (from: Screen) => {
@@ -54,6 +76,8 @@ describe('moving between screens', () => {
     expect(throughTube('hub', 'menu')).toBe(true);
     expect(throughTube('menu', 'hub')).toBe(true);
     expect(throughTube('hub', 'lobby')).toBe(true);
+    expect(throughTube('hub', 'vatra')).toBe(true);
+    expect(throughTube('vatra', 'hub')).toBe(true);
     expect(throughTube('menu', 'online')).toBe(false);
     expect(throughTube('lobby', 'game')).toBe(false);
   });
@@ -86,6 +110,7 @@ describe('moving between screens', () => {
   it('leads one step back from every screen, and never out of a match by accident', () => {
     expect(behind.online).toBe('menu');
     expect(behind.menu).toBe('hub');
+    expect(behind.vatra).toBe('hub');
     expect(behind.hub).toBeNull();
     expect(behind.game).toBeNull();
   });
