@@ -387,7 +387,7 @@ describe('what is drawn of it', () => {
           }
         }
         expect(thin / all, `${biome} ${fine}`).toBeLessThan(0.0005);
-        // The closed backs, sides and soles (phase6-whole.test.ts) take their part of it: 904 000 in the dunes.
+        // The closed backs, sides and soles (phase6-whole*.test.ts) take their part of it: 904 000 in the dunes.
         expect(all, `${biome} ${fine}`).toBeLessThan(fine > 2 ? 1_500_000 : fine ? 910_000 : 220_000);
       }
     }
