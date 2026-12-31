@@ -467,17 +467,16 @@ em {
   margin: 0;
 }
 .logo-tile {
-  animation: logo-in 0.7s var(--pop) backwards;
-  animation-delay: calc(var(--i) * 0.08s);
+  animation: logo-drop 0.5s calc(var(--i) * 0.05s) var(--pop) backwards;
   transform-box: fill-box;
   transform-origin: 50% 100%;
 }
 .logo.small .logo-tile {
   animation: none;
 }
-@keyframes logo-in {
+@keyframes logo-drop {
   from {
-    transform: translateY(-70px) rotate(-24deg) scale(0.6);
+    transform: translateY(-60px);
     opacity: 0;
   }
 }
@@ -1033,8 +1032,37 @@ em {
   position: relative;
   margin: 0 5px;
 }
+.rule .pips[role='group'] {
+  flex-wrap: wrap;
+}
+.rule .pips[role='group'] button {
+  flex: 1 1 22%;
+  min-width: max-content;
+}
 .rule.locked .pips button:not(.on) {
   opacity: 0.45;
+}
+/* Words that players bring themselves. */
+.own-words {
+  position: relative;
+  flex: none;
+  display: block;
+  width: calc(100% - 10px);
+  min-height: 74px;
+  margin: 0 5px;
+  padding: 8px 10px;
+  resize: none;
+  font: 500 16px/1.3 var(--body);
+  color: var(--text-primary);
+  background: var(--bg-raised);
+  border: 2px solid var(--border-strong);
+  border-radius: 9px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.own-words:focus {
+  outline: 3px solid var(--focus);
+  border-color: transparent;
 }
 
 .lobby-foot {
@@ -2198,6 +2226,19 @@ em {
   font-size: clamp(12.5px, 2.6cqw, 15px);
   text-shadow: 0 1px 0 var(--ink), 0 0 8px var(--ink), 0 0 14px var(--ink);
 }
+/* A game's own half is still loading. Whoever waits half a second only never sees it. */
+.coming {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  padding: 9px 20px 11px;
+  font: 700 clamp(14px, 2.4vmin, 18px) / 1.2 var(--display);
+  color: var(--paper);
+  background: var(--bg-hud);
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  animation: veil 0.3s 0.6s backwards;
+}
 /* What the card under the pointer does. On a plate, because it is there to be read. */
 .card-note {
   padding: 6px 18px 7px;
@@ -2285,6 +2326,13 @@ em {
   box-shadow: 0 4px 0 var(--edge-panel), 0 10px 20px rgb(10 0 2 / 0.5);
   animation: ask-in 0.2s var(--pop);
   color: var(--text-primary);
+}
+/* Over a game that has the whole screen to itself. */
+.tray.free {
+  right: calc(10px + var(--safe-r));
+  top: calc(66px + var(--safe-t));
+  width: min(340px, 100vw - 20px);
+  max-height: min(420px, 100dvh - 80px);
 }
 .tray-grid {
   flex: 0 1 auto;

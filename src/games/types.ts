@@ -207,7 +207,10 @@ export interface GameFace<View = unknown, Event = unknown, Rules = unknown> {
   Result(): ComponentChildren;
   /** The match waits for this player. Reads signals: somebody in another tab is called back by its title. */
   waiting?(): boolean;
-  mount(arena: Arena): Stage<View, Event>;
+  /** The half of the game that comes after the start. A game without it is whole from the beginning. A failed try may be repeated. */
+  load?(): Promise<void>;
+  /** Puts a match on the table. null as long as load() has not brought what it takes. */
+  mount(arena: Arena): Stage<View, Event> | null;
 }
 
 export type GameModule<State = unknown, Action = unknown, Event = unknown, View = unknown, Rules = unknown> = GameCore<State, Action, Event, View, Rules> & GameFace<View, Event, Rules>;

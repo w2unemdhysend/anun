@@ -3,12 +3,10 @@ import { lobby } from '../../../app/state';
 import { sfx } from '../../../audio/sfx';
 import { Face } from '../../../ui/Face';
 import { Icon } from '../../../ui/icons';
-import { isAgent, teamOf, type Color, type PlayerView } from '../engine';
-import { keyShown, results, tx } from '../state';
+import type { Color, PlayerView } from '../engine';
+import { canGuess, keyShown, results, tx } from '../state';
 import { Emblem } from './emblems';
 import { fit } from './fit';
-
-export const canGuess = (v: PlayerView): boolean => v.phase === 'guess' && isAgent(v.role) && teamOf(v.role) === v.team;
 
 /** A click is a vote; a second one takes it back. */
 export function voteFor(v: PlayerView, tile: number): void {

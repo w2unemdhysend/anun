@@ -5,6 +5,7 @@ import { FORGE, paintForge } from '../games/memes/forge';
 import { TEMPLATES, type Template } from '../games/memes/catalog';
 import { startBoxes, type Meme } from '../games/memes/meme';
 import { ForgeTable } from '../games/memes/ui/ForgeTable';
+import '../games/memes/ui/look';
 import { printMeme } from '../games/memes/ui/MemeCanvas';
 import type { ForgeId } from '../profile/design';
 import { strikes } from './strikes';

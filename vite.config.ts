@@ -110,6 +110,23 @@ function ownDraco(): Plugin {
   };
 }
 
+/**
+ * The page has its own styles at the end of the body: the loading screen stands there before they do. Vite puts the styles of
+ * whatever is loaded later into the head, where they would lose every draw against the shared ones. They come last, as in development.
+ */
+function lateStyles(): Plugin {
+  return {
+    name: 'anun-late-styles',
+    apply: 'build',
+    transform(code, id) {
+      if (id !== '\0vite/preload-helper.js') return;
+      const last = code.replace('document.head.appendChild(link)', 'document.body.appendChild(link)');
+      if (last === code) this.error('Vite adds the styles of a chunk in another way now');
+      return { code: last, map: null };
+    },
+  };
+}
+
 /** GitHub Pages answers /join with /join/ and finds index.html there. Local servers do the same, so copied invites work. */
 function invitePage(): Plugin {
   const answer: Connect.NextHandleFunction = (req, res, next) => {
@@ -195,7 +212,7 @@ export default defineConfig({
   define: { __BUILD__: JSON.stringify(build()) },
   // Relative base: the same build works on user pages, project pages and any static host.
   base: './',
-  plugins: [bluemojiPack(), vatraAssets(), ownDraco(), invitePage(), firstPicture(), offline()],
+  plugins: [bluemojiPack(), vatraAssets(), ownDraco(), lateStyles(), invitePage(), firstPicture(), offline()],
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 900,

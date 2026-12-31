@@ -7,6 +7,7 @@ import type { GameId } from '../games/cores';
 import { hud } from '../games/anun/state';
 import { fontsReady } from '../scene/cardInk';
 import type { Arena } from '../scene/arena';
+import { loadLater } from '../ui/later';
 import { Sheet, snapshot } from './snapshot';
 
 /** The screens of the kit, in the order they are laid out. */
@@ -122,6 +123,7 @@ export function open(arena: Arena): void {
     async show(id) {
       clear();
       profile.news.value = [];
+      await loadLater();
       await scenes[id]();
       await fontsReady();
       await wait(700);

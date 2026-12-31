@@ -1449,6 +1449,17 @@ main:has(~ .studio),
   margin-right: 6px;
   font-size: 17px;
 }
+.rivals-teams {
+  grid-column: span 2;
+}
+.rivals-teams b {
+  display: block;
+  font: 750 16px/1.2 var(--display);
+}
+.rivals-teams small {
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
 .rivals output {
   min-width: 1.5em;
   text-align: center;

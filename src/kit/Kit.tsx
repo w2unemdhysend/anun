@@ -4,6 +4,7 @@ import { settings } from '../app/settings';
 import type { Theme } from '../app/theme';
 import { anun } from '../games/anun/core';
 import { RuleCards } from '../games/anun/ui/RuleCards';
+import '../games/spygrid/spygrid.css';
 import { FRAMES } from '../profile/cosmetics';
 import { fontsReady } from '../scene/cardInk';
 import css from '../theme.css?raw';

@@ -10,10 +10,9 @@ import { stickers } from '../../stickers/pack';
 import { banner } from '../../ui/fx';
 import type { GameMessage, Stage } from '../types';
 import { deedsOf } from './deeds';
-import { ENDLESS, isAgent, isCaptain, teamOf, type Color, type GameEvent, type PlayerView, type Team } from './engine';
+import { ENDLESS, isAgent, teamOf, type Color, type GameEvent, type PlayerView, type Team } from './engine';
 import { shatter, shock } from './fx';
-import { clock, keyShown, results, tx, view } from './state';
-import { canGuess } from './ui/Board';
+import { canGuess, clock, keyShown, mayAct, results, tx, view } from './state';
 
 type Message = GameMessage<PlayerView, GameEvent>;
 
@@ -26,8 +25,6 @@ const FACES = {
 };
 /** When the tile lies face up, in ms after the event. The sounds count the same way. */
 const LANDED = 240;
-
-export const mayAct = (v: PlayerView): boolean => canGuess(v) || (v.phase === 'clue' && isCaptain(v.role) && teamOf(v.role) === v.team);
 
 /** Turns what the host reports into flips, rings, sounds and words. */
 export function mountSpy(arena: Arena): Stage<PlayerView, GameEvent> {

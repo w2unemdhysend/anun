@@ -11,7 +11,7 @@ import { gateOf, isOpen } from '../profile/cosmetics';
 import { CALLS, changes, FORGES, LAYERS, missing, PACK_IDS, PACKS, packOf, SHOUTS, TUNES, VFX_STYLES, wearable, type Design, type ForgeId, type Layer, type PackId } from '../profile/design';
 import { CardThumb } from './art';
 import { Btn, Panel, Volume } from './bits';
-import { later } from './later';
+import { half } from './later';
 import { strikes } from './strikes';
 import { Icon } from './icons';
 import { CALL_ART, SHOUT_ART, TUNE_ART, VFX_ART } from './layerArt';
@@ -162,8 +162,10 @@ const PackPanel = ({ id }: { id: PackId }) => {
 
 /* ------------------------------------------------------------ effects, music and calls */
 
-const ForgeWindow = later(async () => (await import('./ForgeWindow')).ForgeWindow);
-const ForgeThumb = later<{ id: ForgeId }>(async () => (await import('./ForgeWindow')).ForgeThumb);
+/** The forge is large, and only this tab shows it: it is not asked for before somebody opens the tab. */
+const forge = half(() => import('./ForgeWindow'), { quiet: false });
+const ForgeWindow = forge.part((f) => f.ForgeWindow, TableWindow);
+const ForgeThumb = forge.part<{ id: ForgeId }>((f) => f.ForgeThumb, () => <canvas class="tile-art forge-thumb" aria-hidden="true" />);
 const FORGE_ART = Object.fromEntries(FORGES.map((id) => [id, () => <ForgeThumb id={id} />])) as unknown as Record<Design['forge'], () => preact.JSX.Element>;
 const ART = { vfx: VFX_ART, music: TUNE_ART, call: CALL_ART, shout: SHOUT_ART, forge: FORGE_ART } as const;
 

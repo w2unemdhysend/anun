@@ -3,7 +3,7 @@ import type { Screen } from '../app/route';
 import { settings } from '../app/settings';
 import { screen, staging } from '../app/state';
 import { sfx } from '../audio/sfx';
-import { CARTRIDGES } from '../games';
+import { CARTRIDGES, gameOf } from '../games';
 import { loadVatra } from '../games/vatra/door';
 import { css, type Pose } from './camera';
 import { held } from './Room';
@@ -129,7 +129,9 @@ export function mountJourney(): void {
     const plan = holding(room, i);
     const { rest, look, screen: close } = plan.shots;
     const [still, rise, fly] = vatra ? [EMBER.static, EMBER.rise, EMBER.fly] : [STATIC, RISE, FLY];
-    if (vatra) void loadVatra();
+    // On the way there the hand has time enough to fetch what the game still lacks.
+    const load = vatra ? loadVatra : gameOf(settings.peek().game).load;
+    void load?.();
     begin();
     root.toggleAttribute('data-ember', vatra);
     root.dataset.journey = 'hand';
@@ -169,7 +171,7 @@ export function mountJourney(): void {
     play(shine, [{ opacity: 1 }, { opacity: 1 }], 1);
     sfx.tubeOn(vatra);
     await wait(60);
-    if (vatra) await Promise.race([loadVatra(), new Promise((done) => setTimeout(done, COMING))]);
+    if (load) await Promise.race([load(), new Promise((done) => setTimeout(done, COMING))]);
     swap();
     await Promise.all([drawn(), wait(still)]);
     hold(layers, 1);

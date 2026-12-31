@@ -1,24 +1,22 @@
+import { Coming } from '../../ui/Coming';
+import { half } from '../../ui/later';
 import type { GameModule } from '../types';
 import { spygrid as core } from './core';
 import type { Action, GameEvent, GameState, PlayerView, Rules } from './engine';
 import { seating } from './seats';
-import { mayAct, mountSpy } from './stage';
-import { view } from './state';
+import { mayAct, view } from './state';
 import { FriendsArt, SoloArt, SpyArt, SpyLogo } from './ui/Cartridge';
-import { Crew } from './ui/Crew';
-import { Over } from './ui/Over';
-import { RuleCards } from './ui/RuleCards';
-import { Screen } from './ui/Screen';
-import { ShowBoard } from './ui/ShowBoard';
+
+const parts = half(() => import('./ui/parts'));
 
 export const spygrid: GameModule<GameState, Action, GameEvent, PlayerView, Rules> = {
   ...core,
   tone: 'green',
   text: (d) => d.games.spygrid,
   Art: SpyArt,
-  menu: { Logo: SpyLogo, Solo: SoloArt, Friends: FriendsArt, Show: ShowBoard },
-  RuleCards,
-  Crew,
+  menu: { Logo: SpyLogo, Solo: SoloArt, Friends: FriendsArt, Show: parts.part((p) => p.ShowBoard) },
+  RuleCards: parts.part((p) => p.RuleCards),
+  Crew: parts.part((p) => p.Crew),
   note: (d, _players, rules) => {
     const tr = d.games.spygrid.note;
     return { title: tr.title(rules.size ** 2), text: tr.text };
@@ -33,8 +31,9 @@ export const spygrid: GameModule<GameState, Action, GameEvent, PlayerView, Rules
   },
   ruleName: (d, rule) => (d.games.spygrid.rules as Record<string, { name: string }>)[rule]?.name ?? rule,
   ownScreen: true,
-  Arena: Screen,
-  Result: Over,
+  Arena: parts.part((p) => p.Screen, Coming),
+  Result: parts.part((p) => p.Over),
   waiting: () => !!view.value && mayAct(view.value),
-  mount: mountSpy,
+  load: parts.load,
+  mount: (arena) => parts.here()?.mountSpy(arena) ?? null,
 };

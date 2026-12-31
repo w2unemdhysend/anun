@@ -10,13 +10,6 @@ import './performance.css';
 import './console.css';
 import './room.css';
 import './evening.css';
-import './games/spygrid/spygrid.css';
-import './games/memes/ui/memes.css';
-import './games/memes/ui/editor.css';
-import './games/memes/ui/show.css';
-import './games/memes/ui/setup.css';
-import './games/memes/ui/workshop.css';
-import './games/memes/ui/save.css';
 import { computed, effect, signal } from '@preact/signals';
 import { render, type FunctionComponent } from 'preact';
 import { Awake, Nudge, tabTitle } from './app/attention';
@@ -24,6 +17,7 @@ import { Backstop } from './app/backstop';
 import { watchInstall } from './app/install';
 import { keepGame } from './app/keep';
 import { live, showSticker } from './app/live';
+import { Match } from './app/match';
 import * as perf from './app/perf';
 import * as profile from './app/profile';
 import * as session from './app/session';
@@ -44,6 +38,7 @@ import { loadCustomStickers } from './stickers/pack';
 import { mountFx } from './ui/fx';
 import { Hub } from './ui/Hub';
 import { mountInput, pressEsc } from './ui/input';
+import { AGAIN } from './ui/later';
 import { insertGame } from './ui/loading';
 import { Lobby } from './ui/Lobby';
 import { Menu, Online } from './ui/Menu';
@@ -108,20 +103,27 @@ function start(): void {
   arena.onContextLost = perf.onContextLost;
   arena.onNext = (waiting) => void (state.furnishing.value = waiting);
 
-  let running = '';
+  const match = new Match(
+    (id) => {
+      const game = gameOf(id);
+      return { load: async () => game.load?.(), mount: () => (live.stage = game.mount(arena)) };
+    },
+    (stage, game, m) => {
+      const deeds = stage.deeds?.(m);
+      if (deeds) profile.credit(deeds, gameOf(game).seconds(m.events, m.view) * 1000);
+      stage.push(m);
+    },
+    AGAIN,
+  );
   table.onGame = (game, m) => {
-    if (live.stage && running !== game) table.onLeave();
-    running = game;
+    if (match.other(game)) table.onLeave();
     // The studio may still have been open over the lobby. During a match it can be open, too.
-    if (!live.stage) arena.frameIn(null);
-    live.stage ??= gameOf(game).mount(arena);
-    const deeds = live.stage.deeds?.(m);
-    if (deeds) profile.credit(deeds, gameOf(game).seconds(m.events, m.view) * 1000);
-    live.stage.push(m);
+    if (!match.stage) arena.frameIn(null);
+    match.push(game, m);
   };
   table.onSticker = showSticker;
   table.onLeave = () => {
-    live.stage?.dispose();
+    match.leave();
     live.stage = null;
     profile.reward.value = null;
     trayOpen.value = false;

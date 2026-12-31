@@ -1,6 +1,6 @@
 import { computed, signal } from '@preact/signals';
 import { t } from '../../app/settings';
-import { teamOf, type PlayerView } from './engine';
+import { isAgent, isCaptain, teamOf, type PlayerView } from './engine';
 
 /** What SpyGrid's screen shows right now. */
 export const view = signal<PlayerView | null>(null);
@@ -11,6 +11,9 @@ export const keyShown = signal(true);
 /** The match is over and its results lie on top, or are folded away for a look at the board. */
 export const results = signal<'none' | 'open' | 'folded'>('none');
 export const tx = computed(() => t.value.games.spygrid);
+export const canGuess = (v: PlayerView): boolean => v.phase === 'guess' && isAgent(v.role) && teamOf(v.role) === v.team;
+/** Whether the game waits for this player. */
+export const mayAct = (v: PlayerView): boolean => canGuess(v) || (v.phase === 'clue' && isCaptain(v.role) && teamOf(v.role) === v.team);
 /** Who won, in words. */
 export const verdict = computed(() => {
   const v = view.value;

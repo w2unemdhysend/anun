@@ -12,8 +12,8 @@ import { botsKnow } from '../bots';
 import { checkClue, MAX_CLUE } from '../clue';
 import { ENDLESS, guessLimit, isAgent, isCaptain, teamOf, type PlayerView, type Team } from '../engine';
 import { spyLessons } from '../lessons';
-import { clock, results, tx, verdict, view } from '../state';
-import { Board, canGuess, Keycard } from './Board';
+import { canGuess, clock, results, tx, verdict, view } from '../state';
+import { Board, Keycard } from './Board';
 import { Emblem } from './emblems';
 
 const Count = ({ n }: { n: number }) => (n === ENDLESS ? <Icon name="endless" size={26} /> : <>{n}</>);

@@ -10,17 +10,11 @@ import { deedsOf } from './deeds';
 import { templateIn, type GameEvent, type PlayerView } from './engine';
 import { drawingOf } from './art';
 import { freshId, tonight } from './own';
-import { clock, draft, results, tx, view } from './state';
+import { clock, draft, mayAct, results, tx, view } from './state';
 import { bench, layBench, mesa } from './table/ground';
 import { SWEEP } from './ui/show/Dealt';
 
 type Message = GameMessage<PlayerView, GameEvent>;
-
-/** Whether the game waits for this player. */
-export const mayAct = (v: PlayerView): boolean => {
-  if (v.phase === 'write') return !v.desk?.sent;
-  return v.phase === 'show' && !!v.entry && !v.entry.mine && !v.ready[v.me];
-};
 
 /** Turns what the host reports into sounds and words. The screens themselves follow the signals. */
 export function mountMemes(arena: Arena): Stage<PlayerView, GameEvent> {

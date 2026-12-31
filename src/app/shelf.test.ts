@@ -124,6 +124,19 @@ it('fetches ahead what a player will need, and only what is missing', async () =
   expect(net).toHaveBeenCalledTimes(1);
 });
 
+it('keeps the half of a game that is loaded later, script and styles, from its first opening on', async () => {
+  const half = ['assets/parts-a1.js', 'assets/parts-b2.css'];
+  const { ask, shelf, net } = setUp(Object.fromEntries(half.map((path) => [path, ''])));
+  for (const path of half) await ask(path);
+  net.mockRejectedValue(new TypeError('offline'));
+  for (const path of half) expect(await ask(path)).toBe(`net ${path}`);
+  const other = setUp(Object.fromEntries(half.map((path) => [path, ''])));
+  await other.shelf.fill();
+  expect(other.net).toHaveBeenCalledTimes(2);
+  await shelf.fill();
+  expect(net).toHaveBeenCalledTimes(2);
+});
+
 describe('VATRA and its lands', () => {
   const lands = { 'assets/vatra-a1.js': '', 'assets/vatra-b2.css': '', 'textures/vatra/cobbles/albedo.webp': '1', 'assets/vatra/models/barrel.glb': '2', 'assets/vatra/draco/draco_decoder.js': '3' };
   it('come when somebody goes there, and stay', async () => {
