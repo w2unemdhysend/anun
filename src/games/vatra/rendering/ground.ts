@@ -42,11 +42,13 @@ export function* groundOf(p: Place): Slices<Ground> {
       high[at] = h + (p.kind[c] === PIT ? 0 : lift[at]!);
       data[at * 4 + 3] = r.wall[at]! > -0.3 ? wholeAt(p, i * FINE, k * FINE, c) : 0;
     }
-    if (k % 8 === 7) yield;
+    if (k % 3 === 2) yield;
   }
   yield* spread(high, w, d);
   const [wall, rim] = [yield* further(r.wall, w, d), yield* further(r.pit, w, d)];
+  yield;
   for (let c = 0; c < n; c++) {
+    if (c % 50000 === 49999) yield;
     data[c * 4] = high[c]! === high[c]! ? high[c]! : 0;
     data[c * 4 + 1] = wall[c]!;
     data[c * 4 + 2] = rim[c]!;
@@ -89,8 +91,9 @@ function* further(exact: Float32Array, w: number, d: number): Slices<Float32Arra
 }
 /** Points that know nothing take over from those beside them. */
 function* spread(v: Float32Array, w: number, d: number): Slices<void> {
-  const pass = (from: number, to: number, by: number, beside: number, below: number): void => {
+  const pass = function* (from: number, to: number, by: number, beside: number, below: number): Slices {
     for (let c = from; c !== to; c += by) {
+      if (c % 16384 === 0) yield;
       if (v[c] === v[c]) continue;
       const [i, k] = [c % w, Math.floor(c / w)];
       const a = i + beside >= 0 && i + beside < w ? v[c + beside]! : NaN;
@@ -98,7 +101,6 @@ function* spread(v: Float32Array, w: number, d: number): Slices<void> {
       v[c] = a === a ? (b === b ? (a + b) / 2 : a) : b;
     }
   };
-  pass(0, w * d, 1, -1, -w);
-  yield;
-  pass(w * d - 1, -1, -1, 1, w);
+  yield* pass(0, w * d, 1, -1, -w);
+  yield* pass(w * d - 1, -1, -1, 1, w);
 }

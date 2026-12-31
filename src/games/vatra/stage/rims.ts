@@ -3,6 +3,7 @@ import type { BiomePlan } from '../world/biomes/types';
 import { beyondAt } from '../world/beyond';
 import { heightIn } from '../world/ground';
 import { CELL, DX, DZ, PIT, RISE, VOID, type Place } from '../world/plan';
+import { drain, type Slices } from '../rendering/slices';
 import { LOOKS } from './looks';
 
 /** What stands where nobody can walk: banks with trees on them, cliffs, houses, the open sea. A few cells deep, and it goes on a little beyond the edge of the map. */
@@ -52,7 +53,11 @@ export class Rims {
   readonly tall: Float32Array;
   readonly rough: Float32Array;
 
-  constructor(readonly p: Place) {
+  /** `later`: whoever builds beside the game calls `fill` and does it in slices. */
+  constructor(
+    readonly p: Place,
+    later = false,
+  ) {
     const [w, d] = [(this.w = p.w + 2 * PAD), (this.d = p.d + 2 * PAD)];
     const n = w * d;
     this.style = new Uint8Array(n);
@@ -63,8 +68,12 @@ export class Rims {
     const corners = (w + 1) * (d + 1);
     this.tall = new Float32Array(corners);
     this.rough = new Float32Array(corners);
+    if (!later) drain(this.fill());
+  }
+  *fill(): Slices {
     this.spread();
-    this.raise();
+    yield;
+    yield* this.raise();
   }
 
   /** From outside: cells of the map. */
@@ -148,10 +157,11 @@ export class Rims {
   }
 
   /** How high everything is. */
-  private raise(): void {
+  private *raise(): Slices {
     const { p, w, style, ring, base, tall, rough } = this;
     for (let k = -PAD; k <= p.d + PAD; k++)
       for (let i = -PAD; i <= p.w + PAD; i++) {
+        if (i === -PAD && (k & 3) === 3) yield;
         const c = this.corner(i, k);
         let [open, hill, far, sum, n, cliff, ceiling] = [-Infinity, false, 9, 0, 0, false, -Infinity];
         for (let b = -1; b <= 0; b++)

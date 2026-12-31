@@ -19,7 +19,8 @@ const CLASS: Record<ClassId, Art> = {
   warrior: ALL['class warrior']!,
   warlock: ALL['class warlock']!,
   ranger: ALL['class ranger']!,
-  cleric: ALL['class cleric']!,
+  // A censer on its chain.
+  cleric: 'M11 .8H13V3.500L18.500 8.500H5.500L11 3.500zM4.500 10.300H19.500L17 18L12 22.800 7 18zM12 11.800L9.500 15 12 18.700 14.500 15z',
   weaver: 'M12 1L16.500 8.500H7.500zM5.300 12.500L10.500 21.500H.8zM18.700 12.500L23.200 21.500H13.500zM12 10.500L14.500 14 12 17.500 9.500 14z',
   artificer: (
     <>
@@ -43,7 +44,7 @@ const SIGNS = {
   stone: 'M6 1.500H18L21.500 7V17L18 22.500H6L2.500 17V7zM12 5.500L7.500 12 12 18.500 16.500 12zM12 9L14 12 12 15 10 12z',
   lock: 'M7 10V6.500L9.500 2.500H14.500L17 6.500V10H20V22H4V10zM10 10H14V7.500L13 5.500H11L10 7.500zM11 14V18.500H13V14z',
   forge: 'M2 4H15L20.500 7.500V10H15V12H10.500V22.500H6.500V12H2z',
-  health: flask('M10.700 12V14.700H8V17.300H10.700V20H13.300V17.300H16V14.700H13.300V12z'),
+  health: flask('M12 20.700L7.600 16.200V13.800L9.500 12.200H10.700L12 13.600 13.300 12.200H14.500L16.400 13.800V16.200z'),
   speed: flask('M12.800 10.500L8.500 16.500H11.300L10.500 21 15.500 14.800H12.500z'),
   portal: 'M12 1L20.500 5V19L12 23 3.500 19V5zM12 5L7.500 7.500V16.500L12 19 16.500 16.500V7.500zM12 8.500L14.500 12 12 15.500 9.500 12z',
   friends: 'M8 2.500L11.500 6V9L8 12.500 4.500 9V6zM16 2.500L19.500 6V9L16 12.500 12.500 9V6zM1.500 21.500V17L5 13.800H11V21.500zM13 21.500V13.800H19L22.500 17V21.500z',
@@ -101,7 +102,7 @@ const SKILLS: Record<ClassId, Record<Button, Art>> = {
   warrior: { primary: ALL.might!, heavy: ALL.bulwark!, special: ALL.quake!, gift: ALL.guard! },
   warlock: { primary: ALL.skull!, heavy: oil, special: ALL.pyre!, gift: ALL.wisps! },
   ranger: { primary: ALL.hawk!, heavy: ALL.volley!, special: ALL.pierce!, gift: ALL.barbs! },
-  cleric: { primary: ALL.halo!, heavy: ALL.vow!, special: ALL.smite!, gift: ALL.mend! },
+  cleric: { primary: ALL.halo!, heavy: ALL.vow!, special: ALL.smite!, gift: 'M12 .8L19.500 11V17L15.500 22.500H8.500L4.500 17V11zM12 9.500L8.500 14.500 12 19.500 15.500 14.500zM12 12.700L13.300 14.500 12 16.300 10.700 14.500z' },
   weaver: { primary: wand, heavy: ALL.blast!, special: trap, gift: ALL.sparks! },
   artificer: { primary: horn, heavy: trap, special: rail, gift: gun },
   gravimancer: { primary: orb, heavy: ALL.haste!, special: well, gift: ALL.breath! },

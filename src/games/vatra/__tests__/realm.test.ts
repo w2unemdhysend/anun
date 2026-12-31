@@ -8,7 +8,7 @@ import { brew } from '../player/weave';
 import { Realm, type Setup } from '../realm/realm';
 import { IDLE, type Foe, type Hero, type Input, type News } from '../realm/types';
 import { floorAt } from '../world/ground';
-import { CELL, PIT } from '../world/plan';
+import { CELL, PIT, RISE } from '../world/plan';
 import { hall } from './hall';
 
 const DT = 1 / 60;
@@ -89,11 +89,11 @@ describe('a hero in the realm', () => {
   it('flies up from a vent', () => {
     const p = hall();
     for (let k = 1; k <= 10; k++) for (let i = 8; i <= 10; i++) p.level[k * p.w + i] = 2;
-    p.pads.push({ x: 24, y: 0, z: 20, to: { x: 36, y: 3, z: 20 }, over: 2, look: 'vent' });
+    p.pads.push({ x: 24, y: 0, z: 20, to: { x: 36, y: 2 * RISE, z: 20 }, over: 2, look: 'vent' });
     const r = make('warrior', p);
     const all = run(r, 2.6, (_, t) => ({ x: t < 1 ? 1 : 0 }));
     expect(all.some((n) => n.e === 'pad')).toBe(true);
-    expect(r.heroes[0]!.y).toBeCloseTo(3, 3);
+    expect(r.heroes[0]!.y).toBeCloseTo(2 * RISE, 3);
   });
 });
 
@@ -132,7 +132,7 @@ describe('blows', () => {
     for (let i = 1; i <= 10; i++) for (let k = 1; k <= 3; k++) p.level[k * p.w + i] = 2;
     p.start = { x: 20, y: 0, z: 26 };
     const r = make('ranger', p);
-    const d = dummy(r, 20, 12, 3);
+    const d = dummy(r, 20, 12, 2 * RISE);
     const eye = { x: 20, y: 18, z: 38 };
     const way = { x: 0, y: d.y + 1.1 - eye.y, z: d.z - eye.z };
     const n = Math.hypot(way.x, way.y, way.z);

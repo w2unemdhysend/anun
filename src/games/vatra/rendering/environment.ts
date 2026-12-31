@@ -126,7 +126,7 @@ export class Environment {
     t.generateMipmaps = false;
     const pass = (fragmentShader: string, uniforms: Uniforms) => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: `precision highp float;\nin vec3 position;\n${SCREEN}`, fragmentShader, uniforms, depthTest: false, depthWrite: false, blending: NoBlending });
     const v3 = () => ({ value: new Vector3() });
-    this.around = pass(AROUND, { uTime: { value: 40 }, uGrain: shared.uGrain!, uZenith: v3(), uHorizon: v3(), uNadir: v3(), uClouds: { value: new Vector4() }, uHeaven: { value: new Vector4() }, uSunAt: v3(), uSunC: v3(), uUp: v3(), uSideC: v3(), uDown: v3(), uGround: v3(), uWhat: v3() });
+    this.around = pass(AROUND, { uTime: { value: 40 }, uGrain: shared.uGrain!, uZenith: v3(), uHorizon: v3(), uNadir: v3(), uClouds: { value: new Vector4() }, uHeaven: { value: new Vector4() }, uSunAt: v3(), uSunC: v3(), uCast: v3(), uUp: v3(), uSideC: v3(), uDown: v3(), uGround: v3(), uWhat: v3() });
     this.soft = pass(SOFT, { uAround: { value: null }, uRough: { value: 0 } });
     this.sheet = new Mesh(quad, this.around);
     this.sheet.frustumCulled = false;

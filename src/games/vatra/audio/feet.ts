@@ -2,7 +2,9 @@ import type { Step } from '../animation/steps';
 import type { ClassId } from '../player/classes';
 import { FEEL } from '../maps/feel';
 import type { FoeKind } from '../realm/types';
-import { GEAR, type Layer } from './real';
+import { NATIVE } from '../equipment/types';
+import type { Weight } from '../player/weight';
+import { wearing, type Layer } from './real';
 import type { Surface } from './surface';
 
 export { GEAR } from './real';
@@ -23,14 +25,20 @@ export const OTHERS = { foe: 1.1, friend: 0.75, half: 64 };
 /** What the slider of steps does: silent at 0, as they were made at the default, twice as loud at the end. */
 export const loudOf = (slider: number): number => (Math.max(0, slider) / FEEL.steps) ** 2;
 
-/** What one hears of a step: the foot on what lies there, and after it what hangs on whoever walks. The heavier, the lower and the louder. */
-export function tread(s: Step, ground: Surface): Layer[] {
+/** What the weight of the armour does to the sole itself, against what a class wears when nothing was found: lower and louder with every step up. */
+const SOLE: Record<Weight, readonly [rate: number, gain: number]> = { light: [1.07, 0.93], medium: [1, 1], heavy: [0.92, 1.08] };
+
+/** What one hears of a step: the foot on what lies there, and after it what hangs on whoever walks. The heavier, the lower and the louder. `weight`: how heavy a hero is dressed. */
+export function tread(s: Step, ground: Surface, weight?: Weight): Layer[] {
   const rate = 1.1 - 0.22 * s.heavy;
   if (s.hero) {
     const how = s.scuff ? 'scuff' : s.fast > 0.5 ? 'run' : 'walk';
     // Whoever wears nothing that clinks must be heard as well, so weight counts for little.
-    const gain = (0.99 + 0.02 * s.fast) * (0.93 + 0.14 * s.heavy);
-    return [{ name: `${ground}-${how}`, gain, rate }, { name: `${GEAR[s.who as ClassId]}-step`, gain: gain * (0.72 + 0.06 * s.fast), at: 0.012 }];
+    const own = NATIVE[s.who as ClassId];
+    const [now, was] = [SOLE[weight ?? own], SOLE[own]];
+    const gain = (0.99 + 0.02 * s.fast) * (0.93 + 0.14 * s.heavy) * (now[1] / was[1]);
+    const gear = wearing(s.who as ClassId, weight);
+    return [{ name: `${ground}-${how}`, gain, rate: rate * (now[0] / was[0]) }, { name: `${gear}-step`, gain: gain * (0.72 + 0.06 * s.fast), at: 0.012 }];
   }
   const foot = FEET[s.who as FoeKind];
   if (!foot || foot === 'none') return [];

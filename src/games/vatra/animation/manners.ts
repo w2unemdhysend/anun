@@ -42,3 +42,22 @@ export const styleOf = (kind: Figure): Style => STYLE[kind] ?? DEADLY;
 export const SWINGS: Partial<Record<Figure, readonly [number, number]>> = {
   warrior: [0, 0.25], warlock: [0.45, 0.35], ranger: [0.9, 0.55], cleric: [0.55, 0.3], gravimancer: [0.7, 0.4], reaper: [0, 0.3], weaver: [0.75, 0.45], artificer: [0, 0.2],
 };
+
+/** How the left arm carries what lies in it (equipment/types.ts, `off`): the hand and the elbow of somebody who stands, the hand on the run, and how much it still swings with the steps. */
+export interface Carries {
+  stand: readonly [number, number, number];
+  elbow: readonly [number, number, number];
+  run: readonly [number, number, number];
+  swings: number;
+}
+export const CARRIES: Partial<Record<string, Carries>> = {
+  // Low and ready, the point ahead.
+  dagger: { stand: [0.31, -0.33, 1.0], elbow: [0.9, 0.5, -0.2], run: [0.33, -0.14, 0.98], swings: 0.8 },
+  // Open before the chest, where it can be read; under the arm on the way.
+  grimoire: { stand: [0.17, -0.36, 1.2], elbow: [0.9, 0.2, -0.6], run: [0.24, -0.24, 1.08], swings: 0.2 },
+  // Away from the robe, so that the vessel swings freely.
+  censer: { stand: [0.36, -0.38, 1.24], elbow: [0.8, 0.3, -0.6], run: [0.4, -0.26, 1.2], swings: 0.3 },
+  // Before the body, and close to it on the run.
+  buckler: { stand: [0.16, -0.4, 1.22], elbow: [0.9, -0.1, -0.5], run: [0.25, -0.27, 1.12], swings: 0.35 },
+  tower: { stand: [0.2, -0.36, 1.1], elbow: [0.9, -0.1, -0.4], run: [0.27, -0.24, 1.06], swings: 0.15 },
+};

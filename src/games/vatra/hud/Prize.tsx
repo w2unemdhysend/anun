@@ -22,7 +22,7 @@ export const Prize = ({ id, won }: { id: RewardId; won: boolean }) => {
   const { title, frame, back } = GIVES[id];
   const { titles, frames } = t.value.profile;
   return (
-    <article class="vb-prize" data-won={won || undefined}>
+    <article class="vb-prize ir-plate" data-won={won || undefined}>
       <span class="vb-framed">
         <Framed avatar={settings.value.avatar} picture={picture.value ?? undefined} frame={frame} lazy />
       </span>

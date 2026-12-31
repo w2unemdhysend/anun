@@ -189,6 +189,14 @@ void main() {
     float n = 0.55 + 0.7 * noise(vec3(cos(th) * 4.0, sin(th) * 4.0, b * 3.0 + a)), ray = noise(vec3(cos(th) * 17.0, sin(th) * 17.0, a));
     c = vHue.rgb * vHue.a * (ring * n * (0.35 + 0.9 * ray) + thin * 0.9) * (1.0 - b) * (0.45 + 0.75 * smoothstep(0.0, 0.35, b));
     cover = ring * (1.0 - b) * 0.34 * vHue.a;
+  } else if (k == ${MARK.strike}) {
+    // How far a blow from above has reached: out in a third of the time, and there the broken line stands until it dies.
+    float at = 1.0 - pow(1.0 - min(1.0, b * 3.0), 3.0), dies = 1.0 - smoothstep(0.35, 1.0, b);
+    float n = noise(vec3(cos(th) * 5.0, sin(th) * 5.0, a)), jag = noise(vec3(cos(th) * 21.0, sin(th) * 21.0, a)), ray = noise(vec3(cos(th) * 30.0, sin(th) * 30.0, a));
+    float line = band(r, at * 0.975 - jag * 0.02, min(0.03, 0.09 / size) + fw) * smoothstep(0.22, 0.5, n + 0.25);
+    float tail = smoothstep(at - 0.5, at, r) * step(r, at) * ray * ray;
+    c = vHue.rgb * vHue.a * dies * (line * 1.25 + tail * 0.42 * (1.0 - 0.7 * smoothstep(0.2, 0.7, b)));
+    cover = vHue.a * dies * (line * 0.5 + tail * 0.4);
   } else if (k == ${MARK.vent}) {
     float beat = fract(uTime * 0.55), w = fw;
     float rings = band(r, 0.93 - w, w + 0.02) + band(r, 0.62, w + 0.012) * step(0.18, abs(fract(th * 6.0 / 6.2832 + uTime * 0.08) - 0.5));

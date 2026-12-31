@@ -2,7 +2,7 @@ import { lit } from '../maps/passage';
 import { openAt, pitAt } from './ground';
 import { carefully, court, hole, rift, terraces } from './levelCraft';
 import { CELL, FLOOR, RISE, VOID, type Pillar, type RoomPlan } from './plan';
-import { balcony, dais, house, temple } from './shapes';
+import { balcony, dais, early, house, isle, temple } from './shapes';
 import { about, byDoor, crowded, evenAt, facing, flat, flatAt, inFlight, int, pick, set, spotIn, wallOf, type Site } from './site';
 
 /** How thick and how high what stands in the way is, for size 1. High ones reach over every head. */
@@ -37,13 +37,16 @@ export function storeys(s: Site, r: RoomPlan): void {
   if (r.kind === 'ritual') {
     const bare = [0, 1, 2, 3].filter((side) => !s.doors.get(r.id)!.some((g) => wallOf(g) === side) && !(land.nature.shore && side === s.p.sea));
     const side = pick(rnd, bare);
+    // With doors on every side there is no wall for a gallery, but still a place that lies as high.
     if (side !== undefined) balcony(s, r, side);
+    else if (!carefully(s, r, () => temple(s, r))) carefully(s, r, () => house(s, r));
   } else if (r.kind === 'hall') {
+    early(s, r);
     const ways: Record<typeof land.kin, readonly [number, (s: Site, r: RoomPlan) => boolean][]> = {
-      halls: [[0.34, rift], [0.24, terraces], [0.16, court], [0.12, dais], [0.14, hole]],
-      woods: [[0.3, terraces], [0.24, temple], [0.24, rift], [0.12, hole]],
-      city: land.rim === 'houses' ? [[0.42, house], [0.3, terraces], [0.14, court], [0.14, dais]] : [[0.4, terraces], [0.3, dais], [0.2, court]],
-      wilds: [[0.4, terraces], [0.32, rift], [0.16, hole]],
+      halls: [[0.3, rift], [0.22, terraces], [0.14, court], [0.1, dais], [0.1, hole], [0.14, isle]],
+      woods: [[0.28, terraces], [0.24, temple], [0.22, rift], [0.08, hole], [0.12, isle]],
+      city: land.rim === 'houses' ? [[0.44, house], [0.26, terraces], [0.1, court], [0.1, dais], [0.1, isle]] : [[0.3, terraces], [0.24, house], [0.2, dais], [0.16, court], [0.1, isle]],
+      wilds: [[0.36, terraces], [0.3, rift], [0.12, hole], [0.14, isle]],
     };
     // Twice: a second try where the first did not fit.
     for (let go = 0; go < 3; go++) {
@@ -79,7 +82,7 @@ function rim(s: Site, r: RoomPlan): boolean {
   return true;
 }
 
-function stand(s: Site, r: RoomPlan, kind: Pillar, x: number, z: number, size: number, turn: number): void {
+export function stand(s: Site, r: RoomPlan, kind: Pillar, x: number, z: number, size: number, turn: number): void {
   const { p } = s;
   const y = r.level * RISE;
   const t = STANDS[kind];

@@ -17,6 +17,7 @@ export type EffectId =
   | 'stone' | 'well' | 'hurl' | 'scythe' | 'rage' | 'guardSet' | 'guardShot' | 'snare' | 'kick'
   | 'crate' | 'amphora' | 'anvil' | 'chest' | 'shrine' | 'path'
   | 'spore' | 'bounce' | 'gust' | 'thunderFar'
+  | 'pulse' | 'flow' | 'findMagic' | 'findRare' | 'findBest' | 'cardPlus' | 'cardReverse' | 'cardSkip' | 'cardWild'
   | 'uiMove' | 'uiPick' | 'uiGift' | 'uiStart' | 'uiBack' | 'uiReady';
 
 /** What a beam can be made of. */
@@ -74,7 +75,107 @@ export const throat = (k: Kit, o: { at?: number; dur: number; attack: number; f:
 const bubbles = (k: Kit, at: number, seconds: number, many: number, f: readonly [number, number], gain: number, into?: AudioNode): void =>
   k.play(k.specks(seconds, (t) => k.chance(many * (1.15 - t / seconds)), (t) => ({ f: k.from(...f), bend: k.from(1.2, 1.7), fall: k.from(0.007, 0.022), gain: gain * k.from(0.2, 1) * (1 - t / seconds), rough: 0.06 })), at, into);
 
+/** Glass that is touched once: a clear tone with one thin one above it. */
+const glass = (k: Kit, at: number, f: number, dur: number, gain: number, into?: AudioNode): void => {
+  k.tone({ at, f, dur, gain, attack: 0.002, into });
+  k.tone({ at, f: f * 2.76, dur: dur * 0.35, gain: gain * 0.22, attack: 0.001, into });
+};
+/** The notes of the night, D minor without its sad sixth. */
+const [D5, F5, G5, A5, C6, D6, F6, A6] = [587.3, 698.5, 784, 880, 1046.5, 1174.7, 1396.9, 1760];
+/** A stiff card goes over and is laid down. */
+const card = (k: Kit): void => {
+  k.hiss({ f: 1500, to: 3400, q: 0.9, dur: 0.12, gain: 0.5, attack: 0.05 });
+  k.hiss({ at: 0.17, f: 900, q: 0.8, dur: 0.05, gain: 0.8, attack: 0.001 });
+  k.tone({ at: 0.17, f: 190, to: 120, dur: 0.09, gain: 0.4 });
+};
+
 export const RECIPES: Record<EffectId, Recipe> = {
+  /* ------------------------------------------------------------ about oneself */
+
+  // The own heart. The deep half is felt; the one at 130 is there for speakers that have no deep half.
+  pulse: {
+    seconds: 0.5,
+    loud: -27,
+    draw(k) {
+      for (const [at, by] of [[0, 1], [0.21, 0.62]] as const) {
+        k.tone({ at, f: 76, to: 44, dur: 0.17, gain: 0.8 * by, attack: 0.012 });
+        k.tone({ at, f: 142, to: 96, dur: 0.1, gain: 0.45 * by, attack: 0.008 });
+        k.hiss({ at, f: 320, type: 'lowpass', dur: 0.05, gain: 0.12 * by, attack: 0.006 });
+      }
+    },
+  },
+  // The next blow is a sure one: two notes up, over before the blow is there.
+  flow: {
+    seconds: 0.45,
+    loud: -25,
+    draw(k) {
+      k.hiss({ f: 1200, to: 4200, q: 1.4, dur: 0.12, gain: 0.16, attack: 0.05 });
+      glass(k, 0.02, A5, 0.2, 0.36);
+      glass(k, 0.085, D6, 0.34, 0.42);
+      // The octave above: up there a fight has little to say, so the sign gets through it without being loud.
+      k.tone({ at: 0.02, f: A5 * 2, dur: 0.16, gain: 0.3, attack: 0.002 });
+      k.tone({ at: 0.085, f: D6 * 2, dur: 0.32, gain: 0.42, attack: 0.002 });
+    },
+  },
+  findMagic: { seconds: 0.9, loud: -32, draw: (k) => glass(k, 0.02, A5, 0.8, 0.5) },
+  findRare: {
+    seconds: 1.4,
+    loud: -29,
+    draw(k) {
+      glass(k, 0.02, D5, 1, 0.4);
+      glass(k, 0.11, A5, 1.1, 0.42);
+      glass(k, 0.2, D6, 1.1, 0.3);
+    },
+  },
+  findBest: {
+    seconds: 2.8,
+    loud: -25,
+    draw(k) {
+      k.tone({ f: 73.4, dur: 2.2, gain: 0.5, attack: 0.02 });
+      k.tone({ f: 146.8, dur: 2, gain: 0.4, attack: 0.03 });
+      for (const [i, f] of [D5, F5, A5, D6, F6].entries()) glass(k, 0.08 + i * 0.12, f, 2.2 - i * 0.12, 0.4 - i * 0.03);
+    },
+  },
+
+  /* ------------------------------------------------------------ cards of chaos: each of them is known by what comes after the paper */
+
+  cardPlus: {
+    seconds: 1,
+    loud: -27,
+    draw(k) {
+      card(k);
+      glass(k, 0.22, D5, 0.5, 0.36);
+      glass(k, 0.34, A5, 0.6, 0.38);
+    },
+  },
+  cardReverse: {
+    seconds: 1.1,
+    loud: -27,
+    draw(k) {
+      card(k);
+      k.tone({ at: 0.2, f: A5, to: D5, dur: 0.34, gain: 0.32, attack: 0.03 });
+      k.tone({ at: 0.5, f: D5, to: A5, dur: 0.42, gain: 0.32, attack: 0.05 });
+    },
+  },
+  cardSkip: {
+    seconds: 0.8,
+    loud: -27,
+    draw(k) {
+      card(k);
+      k.struck([D5 / 2, D5 / 2 * 1.5], { at: 0.24, dur: 0.12, gain: 0.5 });
+      k.struck([D5 / 2, D5 / 2 * 1.5], { at: 0.42, dur: 0.12, gain: 0.5 });
+    },
+  },
+  cardWild: {
+    seconds: 1.4,
+    loud: -26,
+    draw(k) {
+      card(k);
+      for (const [i, f] of [D5, G5, C6, A6].entries()) glass(k, 0.2 + i * 0.075, f, 0.8 - i * 0.06, 0.36);
+      k.hiss({ at: 0.2, f: 900, to: 5200, q: 1.2, dur: 0.6, gain: 0.14, attack: 0.3 });
+    },
+  },
+
   /* ------------------------------------------------------------ blows on the dead */
 
   hit: {

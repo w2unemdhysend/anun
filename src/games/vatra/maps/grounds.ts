@@ -1,20 +1,20 @@
 import { lifted, settle } from '../art/plan';
 import { dice } from '../audio/dice';
-import { stock } from '../items/fixtures';
 import { BiomeRegistry } from '../world/biomes/registry';
-import { edges, sink, SKY, type Order } from '../world/dig';
+import { edges, shaped, sink, SKY, stocked, type Order } from '../world/dig';
+import { anchors, hangings } from '../world/finds';
 import { furnish, storeys, torches } from '../world/furnish';
-import { floorAt } from '../world/ground';
-import { bays, openings, rest, styles } from '../world/levelCraft';
+import { floorAt, openAt } from '../world/ground';
+import { openings, rest } from '../world/levelCraft';
 import { people } from '../world/people';
 import { BIOMES, blank, CELL, FLOOR, middle, PIT, RAMP, RISE, VOID, type Place, type RoomPlan, type Spot } from '../world/plan';
-import { done, heaveOf, shapeOf } from '../world/reliefCraft';
-import { cellsOf, crowded, flatAt, int, pick, set, type Rnd, type Site } from '../world/site';
+import { done, heaveOf } from '../world/reliefCraft';
+import { heights } from '../world/shapes';
+import { cellsOf, crowded, flat, flatAt, int, pick, set, type Rnd, type Site } from '../world/site';
 import { reach } from '../world/ways';
 
 /** Places that are one great ground and no row of rooms: where waves come, where something is called, where masters wait. */
 
-const LOW = 6;
 /** Cells of rock around everything, and where the land ends in the sea or in nothing. */
 const RIM = 2;
 const SHORE = 7;
@@ -37,27 +37,27 @@ function until(o: Order, g: Ground): Place {
   for (let go = 0; go < 300; go++) {
     const p = blank(o.biome, 4, 4);
     p.from = front.id;
-    const s: Site = { p, rnd: dice((o.seed ^ Math.imul(go + 1, 0x9e3779b1) ^ Math.imul(o.tier + 16 * BIOMES.indexOf(o.biome), 0x85ebca6b)) >>> 0), o, doors: new Map(), land: (r) => (r.kind === 'entry' ? front : land) };
+    const s: Site = { p, rnd: dice((o.seed ^ Math.imul(go + 1, 0x9e3779b1) ^ Math.imul(o.tier + 16 * BIOMES.indexOf(o.biome), 0x85ebca6b)) >>> 0), o, doors: new Map(), highs: [], land: (r) => (r.kind === 'entry' ? front : land) };
     p.tier = o.tier;
     p.deep = land.pit === 'abyss' ? 14 : land.pit === 'chasm' ? 7 : 3;
     if (!g.lay(s) || !walks(p)) continue;
     p.seed = Math.floor(s.rnd() * 0x7fffffff);
-    styles(s);
-    done(shapeOf(p));
-    bays(s);
-    if (!g.fill(s)) continue;
+    if (!done(shaped(s)) || !g.fill(s)) continue;
+    anchors(s, g.heart * 1.35);
     torches(s);
     openings(s);
     if (p.device) p.bays = p.bays.filter((b) => b.kind !== 'landmark');
     settle(p);
     if (p.device) heart(p, p.device, g.heart);
-    if (!walks(p)) continue;
+    // What was put along the edges may stand right where one begins.
+    if (!walks(p) || !openAt(p, p.start.x, p.start.y + 1.2, p.start.z, 0.4)) continue;
+    hangings(s);
     done(heaveOf(p));
     sink(p);
     if (p.device) p.device.y = floorAt(p, p.device.x + 2.5, p.device.z);
     lifted(p);
     rest(p);
-    p.fixtures = stock({ ...p, rooms: g.shops(p) }, p.seed);
+    stocked(s, g.shops(p));
     if (g.few) thin(p, g.few);
     return p;
   }
@@ -105,7 +105,8 @@ function carve({ p, rnd, land }: Site, r: RoomPlan, corner: number): void {
       if (Math.abs(u) ** 3 + Math.abs(v) ** 3 < 1.5 - ragged * 0.4 + wave * ragged * 0.4) at(i, k);
     }
 }
-const highOf = (s: Site, r: Pick<RoomPlan, 'kind'>): number => (s.land(r as RoomPlan).open ? SKY : 11);
+/** So wide a ground under a low vault would be a cellar. */
+const highOf = (s: Site, r: Pick<RoomPlan, 'kind'>): number => (s.land(r as RoomPlan).open ? SKY : Math.max(r.kind === 'entry' ? 8 : 11, s.land(r as RoomPlan).lay.high.hall));
 
 /** A piece of ground that lies higher or lower than the rest, with ways up from two sides. False when it does not fit there. */
 function terrace(s: Site, r: RoomPlan, i0: number, k0: number, w: number, d: number, rise: number): boolean {
@@ -173,7 +174,7 @@ function outside(s: Site, r: RoomPlan, far: number): Spot | null {
   for (let n = 0; n < 40; n++) {
     const d = far * (1 - 0.02 * n);
     const [x, z] = [m.x + Math.cos(a + n * 0.7) * d, m.z + Math.sin(a + n * 0.7) * d];
-    if (flatAt(s.p, r, x, z) && flatAt(s.p, r, x + 2, z) && flatAt(s.p, r, x - 2, z + 2) && !crowded(s.p, x, z, 2.4)) return { x, y: r.level * RISE, z };
+    if (even(s.p, r, x, z) && even(s.p, r, x + 2, z) && even(s.p, r, x - 2, z + 2) && !crowded(s.p, x, z, 2.4)) return { x, y: r.level * RISE, z };
   }
   return null;
 }
@@ -197,6 +198,8 @@ function floor(s: Site, size: number, corner: number, more: (r: RoomPlan) => voi
   return r;
 }
 const whole = (p: Place): RoomPlan[] => p.rooms;
+/** By the grid alone: its walls and its shore are not drawn yet. */
+const even = (p: Place, r: RoomPlan, x: number, z: number): boolean => flat(p, r, Math.floor(x / CELL), Math.floor(z / CELL));
 const START = 42;
 
 /** One big ground on several heights. In its middle stands what calls the way out. */
@@ -214,10 +217,11 @@ export const arena = (o: Order): Place =>
           if (!terrace(s, r, i - (w >> 1), k - (d >> 1), w, d, rise)) return false;
           // Whoever does not want to take the stairs is thrown up from beside it.
           const [x, z] = [(i - (w >> 1) + w / 2) * CELL, (k - (d >> 1) + d + 0.5) * CELL];
-          if (rise === 2 && flatAt(p, r, x, z)) p.pads.push({ x, y: 0, z, to: { x, y: 2 * RISE, z: z - 2 * CELL }, over: 2.2, look: s.land(r).nature.caps ? 'cap' : 'vent' });
+          if (rise === 2 && even(p, r, x, z)) p.pads.push({ x, y: 0, z, to: { x, y: 2 * RISE, z: z - 2 * CELL }, over: 2.2, look: s.land(r).nature.caps ? 'cap' : 'vent' });
           return true;
         });
         around(rnd, r, 3, 5.6, 11, (i, k) => !clash(r, i + 1, k + 1, 2, 2, HEART.arena / CELL) && pit(s, r, i, k, 2, 2));
+        heights(s, 3);
       });
       const start = outside(s, r, START);
       if (!start || !p.pads.length) return false;
@@ -324,7 +328,7 @@ export const mastery = (o: Order): Place =>
         for (let v = at; v < at + lane; v++) {
           const { x: i, z: k } = box(u, v, 1, 1);
           const inside = u < rim + q ? 0 : u === rim + q + way ? 1 : -1;
-          if (inside < 0) set(p, i, k, FLOOR, 0, 0, LOW, -1);
+          if (inside < 0) set(p, i, k, FLOOR, 0, 0, land.lay.high.way, -1);
           else if (p.kind[k * p.w + i] === VOID) set(p, i, k, FLOOR, 0, 0, rooms[inside]!.high, inside);
           if (u < rim + q + way / 2) p.zone[k * p.w + i] = 1;
           if (u === rim + q + way / 2 - 1) p.pass.push({ i, k, dir });

@@ -6,6 +6,7 @@ import { cellAt, floorAt, liftAt, pitAt, wallAt } from '../world/ground';
 import { grainAt } from '../world/outline';
 import { inFlight } from '../world/site';
 import { CELL, FLOOR, RAMP, RISE, type Bay, type BiomeId, type Place, type Post } from '../world/plan';
+import { dressRims, dressWalls } from './orders';
 
 /**
  * Which carved things stand where. Decided once for each place, at the end of `dig()`, because what is in the way has to be in the rules too.
@@ -21,7 +22,11 @@ export type Kit =
   | 'lotus' | 'lotus-broken' | 'lintel' | 'lintel-broken' | 'signs' | 'pylon' | 'colossus' | 'sandheap'
   | 'mask' | 'grille' | 'temple' | 'drumcolumn' | 'ruin' | 'ruin-corner' | 'portal'
   | 'ironpost' | 'ironup' | 'ironarch' | 'pipes' | 'boiler' | 'cogs'
-  | 'recess' | 'glass' | 'lancet' | 'gleam' | 'banner' | 'rod' | 'gothic' | 'chest-iron' | 'chest-silver' | 'chest-gold' | 'printer' | 'scrapper' | 'stall';
+  | 'cornice' | 'triforium' | 'blind' | 'roundel' | 'bench' | 'stonedoor' | 'ossuary' | 'bones' | 'pierfoot' | 'pierhead' | 'balcony' | 'lantern'
+  | 'altar' | 'throne' | 'well' | 'bell' | 'fallen' | 'ladle' | 'hammer' | 'orrery'
+  | 'furnace' | 'hooks' | 'spout' | 'rockdoor' | 'irons' | 'roots' | 'crystals'
+  | 'bowl' | 'bowl-torn' | 'coil' | 'weight' | 'crane' | 'chain' | 'shutpanel' | 'shutdoor' | 'remains' | 'chips' | 'tympan' | 'slab' | 'crag' | 'brow' | 'nook'
+  | 'recess' | 'glass' | 'lancet' | 'gleam' | 'banner' | 'rod' | 'gothic' | 'chest-iron' | 'chest-silver' | 'chest-gold' | 'printer' | 'scrapper' | 'stall' | 'rack';
 
 export interface Piece {
   kit: Kit;
@@ -31,6 +36,8 @@ export interface Piece {
   /** Its front looks where (sin turn, cos turn) points. */
   turn: number;
   zone: 0 | 1;
+  /** It belongs to the upper part of a wall and does not follow the ground below it. 2: from above it goes together with the vault. */
+  up?: 1 | 2;
   sx?: number;
   sy?: number;
   sz?: number;
@@ -168,8 +175,17 @@ export class Mason {
     this.upwards({ ...at, x: b.x + nx * up, z: b.z + nz * up, turn: gothic ? b.turn : at.turn }, b.high);
   }
 
+  /** Whether no column stands so near to a spot. */
+  free(x: number, z: number, d: number): boolean {
+    return !this.columns.some((q) => Math.hypot(q.x - x, q.z - z) < d);
+  }
+  /** Thin shafts from somewhere on a wall up to the vault. `y`: where they begin. */
+  shafts(b: Pick<Piece, 'x' | 'y' | 'z' | 'turn' | 'zone'> & { foot: number }, high: number, kit: Kit, each: number, crown?: Kit): void {
+    for (const q of rising({ ...b, y: b.y - ORDER + 0.02 }, high, kit, each, crown)) this.add({ ...q, foot: b.foot, up: 2 });
+  }
+
   /** Something flat on a wall, and what keeps people from walking through what stands out of it. */
-  private hangOn(b: Bay, kit: Kit, up = 0, foot?: number): void {
+  hangOn(b: Bay, kit: Kit, up = 0, foot?: number): void {
     const [nx, nz] = [Math.sin(b.turn), Math.cos(b.turn)];
     this.add({ kit, x: b.x - nx * 0.02, y: b.y + up - 0.02, z: b.z - nz * 0.02, turn: b.turn, zone: b.zone, ...(foot === undefined ? {} : { foot }) });
     const [out, wide] = STICKS[kit] ?? [0, 0];
@@ -196,7 +212,7 @@ export class Mason {
   }
 
   /** Whether there is room on a wall for something this wide: columns and torches come first. */
-  private bare(b: Bay, wide: number): boolean {
+  bare(b: Bay, wide: number): boolean {
     return b.wide > wide && !this.columns.some((q) => Math.hypot(q.x - b.x, q.z - b.z) < wide / 2 + 0.45);
   }
   /** What a wall is made worth looking at with: little arches along its foot, windows long closed, tracery under the vault. */
@@ -234,19 +250,23 @@ export class Mason {
       if (n && this.bare(b, n * RAIL) && chance(this.p, b.x, b.z, 52) < (landOf(this.p, b.zone) === 'nave' ? 0.8 : 0.3)) for (let i = 0; i < n; i++) at('dado', (i + 0.5 - n / 2) * RAIL, -0.02);
     }
   }
-  /** What has a picture of its own: windows of coloured glass, cloths, and walls lined with carved slabs. Says whether nothing else has room there. */
-  private painted(b: Bay): boolean {
+  /**
+   * What has a picture of its own: windows of coloured glass, cloths, and walls lined with carved slabs. Says whether nothing else has room there.
+   * `want`: which of them it has to be, otherwise that is left to chance. `most`: metres above the floor where something else begins.
+   */
+  painted(b: Bay, want?: 'glass' | 'cloth' | 'panels', most = Infinity): boolean {
     const { p } = this;
     const [nx, nz] = [Math.sin(b.turn), Math.cos(b.turn)];
     const [tx, tz] = [nz, -nx];
-    const room = b.high - b.y;
-    const g = chance(p, b.x, b.z, 81);
+    const room = Math.min(b.high - b.y, most);
+    // Where a wall has its order, everything on it comes from the room and not from the spot.
+    const g = want ? luck(b.room * 7 + 3, p.seed % 9973, 82) * 0.9 : chance(p, b.x, b.z, 81);
     const land = landOf(p, b.zone);
     const at = (kit: Kit, t: number, up: number, cell: number, s = 1): void => this.add({ kit, x: b.x + tx * t, y: b.y + up, z: b.z + tz * t, turn: b.turn, zone: b.zone, foot: b.y, cell, ...(s === 1 ? {} : { sx: s, sy: s, sz: s }) });
     // Everything in one room belongs together.
     const own = luck(b.room * 13 + 5, p.seed % 9973, 83);
     // Where a wall is only a wall there is one now and then, too.
-    if ((b.kind === 'window' ? g < (land === 'nave' ? 0.85 : 0.75) : b.kind === 'wall' && g > (land === 'nave' ? 0.72 : 0.8)) && this.bare(b, WINDOW.wide + 2 * WINDOW.frame + 0.1)) {
+    if ((want ? want === 'glass' : b.kind === 'window' ? g < (land === 'nave' ? 0.85 : 0.75) : b.kind === 'wall' && g > (land === 'nave' ? 0.72 : 0.8)) && this.bare(b, WINDOW.wide + 2 * WINDOW.frame + 0.1)) {
       const s = Math.min(1, (room - 0.45) / (WINDOW.sill + WINDOW.high + 0.3));
       if (s < 0.7) return false;
       const cell = Math.floor((own * 2 + g) * 97) % 8;
@@ -258,8 +278,8 @@ export class Mason {
       if (flat) this.add({ kit: 'gleam', x: b.x + nx * (0.4 + long / 2), y: b.y + 0.02, z: b.z + nz * (0.4 + long / 2), turn: b.turn, zone: b.zone, foot: b.y, cell, sx: WINDOW.wide * s * 1.2, sz: long });
       return true;
     }
-    if (b.kind === 'tapestry' && room > 4.3) {
-      const top = Math.min(4.7, room - 0.55);
+    if (want ? want === 'cloth' : b.kind === 'tapestry' && room > 4.3) {
+      const top = most < 9 ? most - 0.12 : Math.min(4.7, room - 0.55);
       const s = Math.min(1.12, (top - 0.55) / CLOTH.high);
       const pair = this.bare(b, 3.5 * s);
       if (!pair && !this.bare(b, (CLOTH.wide + 0.6) * s)) return false;
@@ -269,7 +289,7 @@ export class Mason {
       return true;
     }
     const n = Math.min(4, Math.floor((b.wide - 0.4) / PANEL.wide));
-    if (b.kind === 'wall' && n && room > PANEL.high + (n > 1 ? 0.4 : 1.1) && g < (land === 'nave' ? 0.5 : 0.36) && this.bare(b, n * PANEL.wide)) {
+    if ((want ? want === 'panels' : b.kind === 'wall' && g < (land === 'nave' ? 0.5 : 0.36)) && n && room > PANEL.high + (n > 1 ? 0.4 : most < 9 ? 0.6 : 1.1) && this.bare(b, n * PANEL.wide)) {
       // One alone on the floor would look like a door.
       const up = n > 1 ? -0.03 : 0.62;
       for (let i = 0; i < n; i++) {
@@ -289,6 +309,8 @@ export class Mason {
   }
 
   /** A row of arches across an opening. Each of them is wide enough for whoever wants to pass, and between two of them is a pier. */
+  /** Doors whose arches are all still there: the wall goes on over them. */
+  readonly whole = new Set<Bay>();
   arcade(b: Bay): void {
     const n = Math.max(1, Math.floor(b.wide / ((ARCH * WAY) / CLEAR + 0.02)));
     const each = b.wide / n;
@@ -300,6 +322,7 @@ export class Mason {
     const order = orderOf(this.p, b.zone);
     if (order === GOTHIC && b.wide > 6 && b.wide < 9 && this.gate(b)) return;
     const fallen = n > 1 && order.torn !== order.arch && chance(this.p, b.x, b.z, 21) < 0.42 ? Math.floor(chance(this.p, b.x, b.z, 22) * n) : -1;
+    if (fallen < 0) this.whole.add(b);
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5 - n / 2) * each;
       // What is left of a broken one leans on its neighbour.
@@ -344,10 +367,14 @@ export class Mason {
         const [u, v] = [e.x + Math.sin(n * 0.785) * (e.r + 1.6), e.z + Math.cos(n * 0.785) * (e.r + 1.6)];
         if (!free(u, v) || (e.r > 0.7 && wallAt(p, u, v) < 0.65)) return false;
       }
+    }
+    for (const e of posts) {
       // Whoever is thrown by a pad must not hit it on the way.
       if (e.y > y + 1 && inFlight(p, e.x, e.z, e.r)) return false;
       const off = (list: readonly { x: number; z: number; r?: number }[], more: number): boolean => list.every((w) => Math.hypot(w.x - e.x, w.z - e.z) > e.r + (w.r ?? 0) + more);
       if (!off(p.posts, WAY) || !off(this.posts, WAY) || !off(p.pads, 2.2) || !off(p.gears, 0.8) || !off(p.urns, 0.5) || !off(p.barrels, 1) || !off(p.steams, 1.6) || !off(p.pods, 1.4) || !off(p.spikes, 1.5) || !off([p.start], 6)) return false;
+      // Nor whoever comes down a chain, and the stones that lie under a hole in the vault were there first.
+      if (p.lifts.some((w) => Math.hypot(w.x - e.x, w.z - e.z) < e.r + 2.4) || p.bays.some((b) => b.kind === 'mount' && Math.hypot(b.x - e.x, b.z - e.z) < e.r + 1.7)) return false;
       if (p.pads.some((w) => Math.hypot(w.to.x - e.x, w.to.z - e.z) < e.r + 2.2) || p.bays.some((b) => (b.kind === 'opening' || b.kind === 'stair') && Math.hypot(b.x - e.x, b.z - e.z) < e.r + b.wide / 2 + 1.6)) return false;
     }
     for (const [kit, a, o, t, wide] of q.parts) this.add({ kit, x: x + ux * a + vx * o, y: y - 0.04, z: z + uz * a + vz * o, turn: turn + t, zone, ...(wide ? { wide } : {}) });
@@ -442,42 +469,91 @@ const RELIC = {
   idol: { parts: [['mask', 0, 0.16, 0, 0.9], ['grille', 0, -0.16, HALF, 0.9]], posts: [[-0.74, 0, 0.48, 2.6], [0, 0.2, 0.6, 2.6], [0.74, 0, 0.48, 2.6]] },
   bow: { parts: [['roundarch', 0, 0, 0, 1.6]], posts: both([[1.68, 0.16, 0.44, 3.5], [1.68, -0.16, 0.44, 3.5]]) },
   bows: { parts: [['roundarch', -2, 0, 0, 1.6], ['roundarch-broken', 2, 0, 0, 1.6]], posts: [...both([[3.68, 0.16, 0.44, 3.5], [3.68, -0.16, 0.44, 3.5]]), [0, 0.1, 0.66, 3.5]] },
+  /* what a hall is remembered by */
+  altar: { parts: [['altar', 0, 0, 0]], posts: both([[0.95, 0.12, 0.72, 2.9], [0.32, 0.12, 0.74, 3.1]]) },
+  throne: { parts: [['throne', 0, 0, 0]], posts: [[0, -0.4, 0.62, 3.8], [0, 0.35, 1, 1.2], [0, 1.02, 0.36, 0.4], ...both([[0.62, -0.32, 0.6, 3.7], [0.58, 0.55, 0.66, 0.5]])] },
+  well: { parts: [['well', 0, 0, 0]], posts: [[0, 0, 1.24, 1], ...both([[1.05, 0, 0.2, 2.8]])] },
+  bell: { parts: [['bell', 0, 0, 0]], posts: [[0, 0, 1.36, 2.2], [-1.35, -1.1, 0.4, 0.4]] },
+  fallen: { parts: [['fallen', 0, 0, 0]], posts: [[-2.3, 0, 0.98, 2], [-1.35, 0, 0.98, 1.8], [-0.4, 0, 0.92, 1.5], [0.55, 0, 0.86, 1.4], [1.45, 0, 0.72, 1.2], [2.35, 0, 0.6, 0.9]] },
+  ladle: { parts: [['ladle', 0, 0, 0]], posts: [[0, 0, 1.08, 2.1], ...both([[1.24, 0.42, 0.34, 1.6], [1.24, -0.42, 0.34, 1.6], [1.24, 0, 0.3, 2.4]])] },
+  hammer: { parts: [['hammer', 0, 0, 0]], posts: [[-1.32, 0, 0.56, 2], [-0.4, 0, 0.42, 1.8], [0.42, 0, 0.64, 2.8], [1.2, 0, 0.42, 1.8]] },
+  orrery: { parts: [['orrery', 0, 0, 0]], posts: [[0, 0, 1.26, 3.5]] },
+  crystals: { parts: [['crystals', 0, 0, 0.4], ['crystals', 0.5, -1.3, 2.9]], posts: [[0, 0, 1.1, 2], [0.5, -1.3, 1.1, 2]] },
 } as const satisfies Record<string, Relic>;
-/** What may stand in the middle of a room, and what stands around it. Halls have walls of their own. */
-const RELICS: Partial<Record<BiomeId, readonly [middle: readonly (keyof typeof RELIC)[], around: readonly (keyof typeof RELIC)[]]>> = {
-  citadel: [['fountain'], ['aqueduct', 'flutes', 'drums', 'bows']],
-  canals: [['fountain'], ['bows', 'drums', 'stub']],
-  astral: [['obelisk'], ['bow', 'flutes', 'drums']],
-  dunes: [['colossus', 'pylon'], ['pylon', 'stele', 'door', 'lotuses', 'stele', 'torn', 'colossus']],
-  jungle: [['temple', 'idol'], ['temple', 'idol', 'stones', 'idol', 'drums']],
-  fungal: [['idol'], ['stones', 'idol', 'drums']],
-  pinewood: [['portal'], ['corner', 'ruin', 'drums']],
-  ashwood: [['portal'], ['ruin', 'corner', 'portal', 'stones']],
-  coast: [['portal'], ['stub', 'portal', 'ruin', 'corner']],
-  glacier: [['portal'], ['corner', 'ruin', 'stones']],
+type RelicId = keyof typeof RELIC;
+/** What may stand in the middle of a room, and what stands around it. Halls have walls of their own, and only one great thing each. */
+export const RELICS: Partial<Record<BiomeId, readonly [middle: readonly RelicId[], around: readonly RelicId[]]>> = {
+  crypts: [['altar', 'well', 'fallen', 'throne', 'bell'], []],
+  catacombs: [['well', 'fallen', 'altar', 'bell', 'throne'], []],
+  nave: [['altar', 'bell', 'fallen', 'throne', 'well'], []],
+  foundry: [['ladle', 'hammer', 'bell'], []],
+  citadel: [['fountain', 'well', 'bell'], ['aqueduct', 'flutes', 'drums', 'bows']],
+  canals: [['fountain', 'well', 'bell'], ['bows', 'drums', 'stub']],
+  astral: [['orrery', 'obelisk', 'fallen'], ['bow', 'flutes', 'drums']],
+  dunes: [['colossus', 'pylon', 'obelisk'], ['pylon', 'stele', 'door', 'lotuses', 'stele', 'torn', 'colossus']],
+  jungle: [['temple', 'well', 'idol'], ['temple', 'idol', 'stones', 'idol', 'drums']],
+  fungal: [['crystals', 'idol', 'well'], ['stones', 'idol', 'drums']],
+  pinewood: [['portal', 'well', 'bell'], ['corner', 'ruin', 'drums']],
+  ashwood: [['portal', 'bell', 'fallen'], ['ruin', 'corner', 'portal', 'stones']],
+  coast: [['portal', 'bell', 'well'], ['stub', 'portal', 'ruin', 'corner']],
+  glacier: [['portal', 'fallen', 'crystals'], ['corner', 'ruin', 'stones']],
 };
+/** These have a front and a back: they stand at the far end of a room and look at whoever comes in. */
+const FACING: ReadonlySet<RelicId> = new Set<RelicId>(['altar', 'throne', 'fallen']);
+/** What a room is remembered by. No two rooms after each other have the same, for they take turns. */
+function* landmarks(p: Place, m: Mason): Generator<void, Map<number, RelicId>> {
+  const out = new Map<number, RelicId>();
+  const turns = new Map<BiomeId, number>();
+  for (const r of p.rooms) {
+    if (r.kind === 'entry') continue;
+    const mark = p.bays.find((b) => b.kind === 'landmark' && b.room === r.id);
+    const [cx, cz] = mark ? [mark.x, mark.z] : [(r.x + r.w / 2) * CELL, (r.z + r.d / 2) * CELL];
+    const zone = zoneOf(p, cx, cz);
+    const land = landOf(p, zone);
+    const sets = RELICS[land];
+    if (!sets?.[0].length) continue;
+    const [middle, around] = sets;
+    const g = (n: number): number => luck(r.id * 37 + n, r.x * 7 + r.z, p.seed + 811);
+    // In the middle of the master's ground there is room to run. Under the sky enough stands around it.
+    if (around.length && (r.kind === 'boss' || r.kind === 'side')) continue;
+    const door = p.bays.find((b) => b.kind === 'opening' && b.room === r.id);
+    const back = door ? Math.atan2(cx - door.x, cz - door.z) : g(2) * 2 * HALF;
+    yield;
+    const next = turns.get(land) ?? Math.floor(luck(p.seed % 9973, 5, 811) * middle.length);
+    const half = (Math.min(r.w, r.d) * CELL) / 2;
+    /** Somewhere on the line from the door through the middle, or on the nearest free spot around the middle. */
+    const set = (great: RelicId): boolean => {
+      const end = FACING.has(great) || r.kind === 'boss';
+      for (let go = 0; go < 64; go++) {
+        const [far, a] = end && go < 24 ? [half * (0.72 - Math.floor(go / 4) * 0.09), back + [0, 0.3, -0.3, 0.6][go % 4]!] : [Math.sqrt(go) * 1.8, go * 2.4 + g(2) * 6.28];
+        if (r.kind === 'boss' && far < half * 0.34) continue;
+        const [x, z] = [cx + Math.sin(a) * far, cz + Math.cos(a) * far];
+        const looks = end && door ? Math.atan2(door.x - x, door.z - z) : g(4) * 2 * HALF;
+        if (m.relic(RELIC[great], x, z, Math.round(looks / (HALF / 4)) * (HALF / 4) + (great === 'fallen' ? 0.35 : 0), r, zone)) return true;
+      }
+      return false;
+    };
+    for (let n = 0; n < middle.length; n++) {
+      const great = middle[(next + n) % middle.length]!;
+      if (!set(great)) continue;
+      out.set(r.id, great);
+      turns.set(land, next + n + 1);
+      break;
+    }
+  }
+  return out;
+}
 /** What is left in the open of what people once built. */
-function relics(p: Place, m: Mason): void {
-  let last = '';
+function* relics(p: Place, m: Mason): Generator<void, void> {
+  const great = yield* landmarks(p, m);
   for (const r of p.rooms) {
     if (r.kind === 'entry') continue;
     const [cx, cz] = [(r.x + r.w / 2) * CELL, (r.z + r.d / 2) * CELL];
     const zone = zoneOf(p, cx, cz);
-    const sets = RELICS[landOf(p, zone)];
-    if (!sets) continue;
+    const around = RELICS[landOf(p, zone)]?.[1] ?? [];
+    if (!around.length) continue;
     const g = (n: number): number => luck(r.id * 37 + n, r.x * 7 + r.z, p.seed + 811);
-    const [middle, around] = sets;
-    // In the middle of the master's ground there is room to run.
-    if (middle.length && r.kind !== 'boss' && r.kind !== 'side' && g(0) < 0.7) {
-      const great = middle[Math.floor(g(1) * middle.length)]!;
-      // Often something stands there already: then on the nearest free spot around it.
-      for (let go = 0; go < 60; go++) {
-        const [far, a] = [Math.sqrt(go) * 1.9, go * 2.4 + g(2) * 6.28];
-        if (!m.relic(RELIC[great], cx + Math.sin(a) * far, cz + Math.cos(a) * far, Math.round(g(4) * 8) * (HALF / 4), r, zone)) continue;
-        last = great;
-        break;
-      }
-    }
+    let last: string = great.get(r.id) ?? '';
     const many = r.kind === 'side' ? 1 : r.kind === 'boss' ? 3 : 2;
     for (let n = 0, go = 0; n < many && go < 26; go++) {
       const kind = around[Math.floor(g(5 + go * 5) * around.length)]!;
@@ -536,6 +612,10 @@ function straight(run: readonly Bay[]): Bay[] {
 
 /** Decides it and puts what is in the way into the rules. It is called once, when the ground and everything else stands. */
 export function settle(p: Place): void {
+  for (const _ of settling(p));
+}
+/** The same in parts, for whoever digs a place while somebody is playing in another one. */
+export function* settling(p: Place): Generator<void, void> {
   if (p.pieces) return;
   const m = new Mason(p);
   const near = (x: number, z: number, d: number): boolean => p.pads.some((q) => Math.hypot(q.x - x, q.z - z) < d) || p.posts.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + d - 0.6);
@@ -545,10 +625,16 @@ export function settle(p: Place): void {
   // In the desert pictures are cut into the living rock too.
   const cut = (b: Bay): boolean => built(p, b) || landOf(p, b.zone) === 'dunes';
   for (const b of p.bays) if (b.kind === 'niche' && cut(b)) m.niche(b);
+  // The sanctuary keeps its bays free: what stands there is earned.
+  const done = 'altar' in p ? new Set<Bay>() : yield* dressWalls(p, m, (zone) => orderOf(p, zone));
+  dressRims(p, m);
+  yield;
   for (const b of p.bays) {
     if (!cut(b)) continue;
+    // A pier has a foot, and a head under the vault. Neither stands out as far as somebody who kicks off it would notice.
+    if (b.kind === 'pier') for (const [kit, y] of [['pierfoot', b.y - 0.02], ['pierhead', b.high]] as const) m.add({ kit, x: b.x, y, z: b.z, turn: b.turn, zone: b.zone, sx: b.wide / 0.9, foot: b.y });
     const halls = BiomeRegistry[landOf(p, b.zone)].kin === 'halls';
-    if (b.kind === 'wall' || b.kind === 'torch' || b.kind === 'window' || b.kind === 'tapestry') m.wall(b, halls && b.room >= 0);
+    if (!done.has(b) && (b.kind === 'wall' || b.kind === 'torch' || b.kind === 'window' || b.kind === 'tapestry')) m.wall(b, halls && b.room >= 0);
     const [nx, nz] = [Math.sin(b.turn), Math.cos(b.turn)];
     // Along the foot of every third wall and in every other corner.
     if ((b.kind === 'wall' || b.kind === 'niche' || b.kind === 'torch') && b.wide < 40 && chance(p, b.x, b.z, 55) < 0.34) {
@@ -557,8 +643,10 @@ export function settle(p: Place): void {
     } else if ((b.kind === 'corner-in' || b.kind === 'corner-out') && chance(p, b.x, b.z, 58) < 0.5) m.strew(b.x + nx * 1.15, b.z + nz * 1.15, b.y, b.zone, 59);
     if (b.kind === 'mount') m.add({ kit: 'heap', x: b.x, y: b.y - 0.02, z: b.z, turn: b.turn, zone: b.zone, sx: 0.8, sy: 0.75, sz: 0.8 });
   }
+  yield;
   hang(p, m);
-  relics(p, m);
+  yield* relics(p, m);
+  yield;
 
   const stairs = p.bays.filter((b) => b.kind === 'stair');
   for (const kind of ['drop', 'step'] as const)
@@ -594,6 +682,7 @@ export function settle(p: Place): void {
 /** The ground has found its shape: everything goes up and down with what it stands on. */
 export function lifted(p: Place): void {
   for (const q of p.pieces ?? []) {
+    if (q.up) continue;
     const [nx, nz] = [Math.sin(q.turn), Math.cos(q.turn)];
     let up: number;
     if (q.wide) {
@@ -620,7 +709,7 @@ export function lifted(p: Place): void {
 function grounded(p: Place): void {
   const gone = new Set<Piece>();
   for (const q of p.pieces ?? []) {
-    if (q.wide || AIRY.has(q.kit)) continue;
+    if (q.wide || q.up || AIRY.has(q.kit)) continue;
     const loose = q.kit === 'debris' || q.kit === 'block' || q.kit === 'heap';
     const at = (d: number): number => floorAt(p, q.x + Math.sin(q.turn) * d, q.z + Math.cos(q.turn) * d);
     const floor = loose ? at(0) : at(0.5);
@@ -628,7 +717,8 @@ function grounded(p: Place): void {
     if (!Number.isFinite(floor)) continue;
     const by = floor - (q.foot ?? q.y + 0.02);
     if (Math.abs(by) < 0.25) continue;
-    if (by < -1 && (loose || COLUMNS.has(q.kit))) gone.add(q);
+    // A flight of stairs goes up past it: nobody has ever cut a niche there.
+    if ((by < -1 && (loose || COLUMNS.has(q.kit))) || (by > 0.6 && NICHES.has(q.kit))) gone.add(q);
     else {
       q.y += by;
       if (q.foot !== undefined) q.foot = floor;
@@ -641,6 +731,7 @@ function grounded(p: Place): void {
   p.posts = p.posts.filter((q) => q.r !== 0.5 || !feet.some((f) => Math.hypot(f.x - q.x, f.z - q.z) < 0.3));
 }
 const COLUMNS: ReadonlySet<Kit> = new Set(Object.values(ORDERS).flatMap((q) => [q.half, q.corner, ...(q.up ? [q.up[0], q.up[1]] : []), ...(q.crown ?? [])]));
+const NICHES: ReadonlySet<Kit> = new Set<Kit>(['niche', 'recess', 'keeper', 'mourner', 'warden']);
 const AIRY: ReadonlySet<Kit> = new Set<Kit>(['balustrade', 'balustrade-broken', 'stairrail', 'post', 'links', 'chandelier', 'swag']);
 
 /** Wheels of candles over the middles of halls, and chains that have carried something. From above nothing of it is seen. */
@@ -681,7 +772,7 @@ function hang(p: Place, m: Mason): void {
  */
 export function furnished(p: Place): Piece[] {
   const out: Piece[] = [];
-  const faces = p.bays.filter((b) => b.wide > 0 && b.kind !== 'opening' && b.kind !== 'stair' && b.kind !== 'landmark' && b.kind !== 'mount' && b.kind !== 'drop' && b.kind !== 'step');
+  const faces = p.bays.filter((b) => b.wide > 0 && b.kind !== 'opening' && b.kind !== 'stair' && b.kind !== 'landmark' && b.kind !== 'mount' && b.kind !== 'drop' && b.kind !== 'step' && b.kind !== 'edge' && b.kind !== 'pier');
   for (const l of p.lamps) {
     if (l.kind !== 'torch') continue;
     const [nx, nz] = [Math.cos(l.turn ?? 0), Math.sin(l.turn ?? 0)];

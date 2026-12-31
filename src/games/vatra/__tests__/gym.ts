@@ -117,11 +117,11 @@ export function hero(o: Shoot): Pic[] {
     cast.hero(h, a, dt, () => undefined);
     cast.end();
     o.look?.(t, memos(cast, 'heroes').get(0)?.body);
-    if (t > 0) out.push(pic(cast, 'heroes', 0, t, dt, root, eye));
+    if (t > 0) out.push(picOf(cast, 'heroes', 0, t, dt, root, eye));
   }
   return out;
 }
-function pic(cast: Cast, which: 'heroes' | 'foes', id: number, t: number, dt: number, root: P3, eye: Eye): Pic {
+export function picOf(cast: Cast, which: 'heroes' | 'foes', id: number, t: number, dt: number, root: P3, eye: Eye): Pic {
   const { body } = memos(cast, which).get(id)!;
   const at: Pic['at'] = {};
   for (const j of JOINTS_SEEN) {
@@ -180,7 +180,7 @@ export function foe(o: Hunt): Pic[] {
     cast.foe(f, a, dt, () => undefined);
     cast.end();
     o.look?.(t, memos(cast, 'foes').get(f.id)?.body);
-    if (t > 0) out.push(pic(cast, 'foes', f.id, t, dt, root, eye));
+    if (t > 0) out.push(picOf(cast, 'foes', f.id, t, dt, root, eye));
   }
   return out;
 }

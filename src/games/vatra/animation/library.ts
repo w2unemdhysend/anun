@@ -1,7 +1,9 @@
 import { PLANS, type ClassId } from '../player/classes';
 import type { Slot } from '../player/moves';
-import { frameOf, isHero, poseOf, runningPose, type Doing, type Figure } from '../stage/poses';
+import { bladed, frameOf, guardOf, isHero, poseOf, runningPose, type Doing, type Figure } from '../stage/poses';
+import type { Pose } from '../stage/posing';
 import { bake, sample, type Clip, type Lead } from './clips';
+import { featOf, type Feat, type Kind } from './feats';
 import { HAND_R, LONG, MIDDLE, pack, row, TILT, UP, type Row } from './pack';
 import { joint } from './skeleton';
 
@@ -18,22 +20,26 @@ export class Library {
   private readonly clips: (Clip | undefined)[] = [];
   readonly hero: ClassId | null;
 
-  constructor(readonly kind: Figure) {
-    this.stand = pack(poseOf(kind, { what: 'stand', t: 0 }));
+  /** `blade`: with a greatsword in both hands instead of what the class has. */
+  constructor(readonly kind: Figure, readonly blade = false) {
+    this.stand = pack(this.pose({ what: 'stand', t: 0 }));
     this.hero = isHero(kind) ? kind : null;
+  }
+  private pose(d: Doing): Pose {
+    return this.blade ? bladed(d) : poseOf(this.kind, d);
   }
   private get(n: number, make: () => Clip): Clip {
     return (this.clips[n] ??= make());
   }
   private one(d: (t: number) => Doing, n: number, loop = false, lead: Lead = NONE, soft = 1): Clip {
-    return bake((t) => poseOf(this.kind, d(t)), n, loop, lead, soft);
+    return bake((t) => this.pose(d(t)), n, loop, lead, soft);
   }
 
   /** How it carries itself while it walks, for each moment of a round of its legs. Fast 1 runs at somebody. */
   walk(p: Row, phase: number, fast: 0 | 1): Row {
     const { hero } = this;
     return sample(
-      this.get(fast, () => (hero ? bake((t) => runningPose(hero, t), 24, true) : this.one((t) => ({ what: 'walk', step: t, fast: fast ? 2 : 1 }), 24, true))),
+      this.get(fast, () => (hero ? bake((t) => runningPose(hero, t, this.blade), 24, true) : this.one((t) => ({ what: 'walk', step: t, fast: fast ? 2 : 1 }), 24, true))),
       phase,
       p,
     );
@@ -82,6 +88,53 @@ export class Library {
     return sample(this.get(24 + (mode & 7), () => this.one((q) => ({ what: 'hit', t: q, mode }), 40, false, mode === 2 && this.kind === 'regent' ? NONE : LIGHT)), t, p);
   }
 
+  /* What somebody does where there are no stairs (feats.ts). Every kind of weapon has its own. */
+  private readonly feats: Partial<Record<Kind, (Clip | undefined)[]>> = {};
+  private feat(p: Row, kind: Kind, n: number, d: (t: number) => Feat, many: number, t: number, lead: Lead = NONE, soft = 1): Row {
+    const own = (this.feats[kind] ??= []);
+    own[n] ??= bake((q) => featOf(kind, this.hero ? guardOf(this.hero, this.blade) : poseOf(this.kind, { what: 'stand', t: 0 }), d(q)), many, false, lead, soft);
+    return sample(own[n]!, t, p);
+  }
+  climb(p: Row, kind: Kind, t: number): Row {
+    return this.feat(p, kind, 0, (q) => ({ what: 'climb', t: q }), 24, t);
+  }
+  scales(p: Row, t: number): Row {
+    return this.feat(p, 'maul', 17, (q) => ({ what: 'scales', t: q }), 16, t - Math.floor(t));
+  }
+  kick(p: Row, kind: Kind, foot: 0 | 1, t: number): Row {
+    return this.feat(p, kind, 1 + foot, (q) => ({ what: 'kick', foot, t: q }), 10, t);
+  }
+  dash(p: Row, kind: Kind, t: number): Row {
+    return this.feat(p, kind, 3, (q) => ({ what: 'dash', t: q }), 6, t);
+  }
+  slide(p: Row, kind: Kind): Row {
+    return this.feat(p, kind, 4, () => ({ what: 'slide' }), 2, 0);
+  }
+  leap(p: Row, kind: Kind, vy: number): Row {
+    return this.feat(p, kind, 5, (q) => ({ what: 'leap', up: DROPS + (RISES - DROPS) * q }), 16, (vy - DROPS) / (RISES - DROPS));
+  }
+  landed(p: Row, kind: Kind, hard: number): Row {
+    return this.feat(p, kind, 6, (q) => ({ what: 'landed', hard: q }), 11, hard);
+  }
+  plunge(p: Row, kind: Kind, t: number): Row {
+    return this.feat(p, kind, 7, (q) => ({ what: 'plunge', t: q }), 18, t);
+  }
+  stuck(p: Row, kind: Kind, t: number): Row {
+    return this.feat(p, kind, 8, (q) => ({ what: 'stuck', t: q }), 18, t);
+  }
+  finish(p: Row, kind: Kind, over: boolean, t: number): Row {
+    return this.feat(p, kind, over ? 10 : 9, (q) => ({ what: 'finish', t: q, over }), 44, t, HEAVY);
+  }
+  flung(p: Row, kind: Kind, how: 0 | 1, t: number): Row {
+    return this.feat(p, kind, 11 + how, (q) => ({ what: 'flung', how, t: q }), 16, t);
+  }
+  pulled(p: Row, kind: Kind): Row {
+    return this.feat(p, kind, 13, () => ({ what: 'pulled' }), 2, 0);
+  }
+  throws(p: Row, kind: Kind, how: 0 | 1 | 2, t: number): Row {
+    return this.feat(p, kind, 14 + how, (q) => ({ what: 'throws', how, t: q }), 18, t);
+  }
+
   /** Whether a blow goes on from where the drawing back ended. If not, there is a change between the two. */
   joins(mode: number): boolean {
     return (this.fits[mode & 7] ??= (() => {
@@ -127,7 +180,10 @@ export class Library {
 const THICK: Record<string, number> = { hips: 0.15, chest: 0.15, head: 0.1, arm_r: 0.1, arm_l: 0.1, fore_r: 0.06, fore_l: 0.06, hand_r: 0.05, hand_l: 0.05, shin_r: 0.07, shin_l: 0.07, foot_r: 0.085, foot_l: 0.085 };
 
 const all = new Map<Figure, Library>();
-export function libraryOf(kind: Figure): Library {
+let greatsword: Library | null = null;
+/** `blade`: how the warrior does it with a greatsword. */
+export function libraryOf(kind: Figure, blade = false): Library {
+  if (blade && kind === 'warrior') return (greatsword ??= new Library(kind, true));
   let l = all.get(kind);
   if (!l) all.set(kind, (l = new Library(kind)));
   return l;

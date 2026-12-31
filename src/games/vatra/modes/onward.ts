@@ -68,5 +68,6 @@ export function farther(run: Run): Run {
   if (new WorldChunkStreamer(run.seed, run.stone.biome).leg(run.step).gate) next.lives = Math.min(4, next.lives + 1);
   next.step++;
   next.segments++;
+  next.fate.since++;
   return next;
 }

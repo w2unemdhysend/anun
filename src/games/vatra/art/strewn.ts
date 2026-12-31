@@ -47,7 +47,7 @@ LOADERS.push(({ lands, store, grade }) => {
 });
 
 BUILDERS.push(function* boulders(ctx) {
-  const kinds = KINDS.map(([up, ids, most], n) => [up, some(ids.filter(scanReady), most, ctx.place.seed + n)] as const);
+  const kinds = KINDS.map(([up, ids, most], n) => [up, some(ids.filter((id) => scanReady(id, ctx.store)), most, ctx.place.seed + n)] as const);
   if (!kinds[1]![1].length) return;
   /** Pebbles throw no shadow. */
   const [small, large]: [Laid[], Laid[]] = [[], []];
@@ -76,7 +76,7 @@ BUILDERS.push(function* leavings(ctx) {
   const [large, small]: [Laid[], Laid[]] = [[], []];
   const [spot, turn, tip, size, way] = [new Vector3(), new Quaternion(), new Quaternion(), new Vector3(), new Euler()];
   for (const q of ctx.place.left ?? []) {
-    if (!scanReady(q.id)) continue;
+    if (!scanReady(q.id, ctx.store)) continue;
     // First it leans, then it is turned.
     turn.setFromEuler(way.set(0, q.turn, 0)).multiply(tip.setFromEuler(way.set(q.tip - Math.atan(q.slope[1]), 0, Math.atan(q.slope[0]))));
     const at = new Matrix4().compose(spot.set(q.x, q.y + q.up - 0.01, q.z), turn, size.setScalar(q.size));

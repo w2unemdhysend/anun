@@ -1,14 +1,13 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
 import { CARDS } from '../items/cards';
 import { CHESTS } from '../items/economy';
-import { GRADES, ITEMS, type Grade } from '../items/items';
+import { GRADES, ITEMS } from '../items/items';
 import { sealGain } from '../modes/seals';
-import { cardText, itemName, itemText } from '../words/items';
-import { hall, modes, screen, things } from '../words/now';
-import { gradeOf, type Choice } from './choice';
+import { keyName } from '../player/keys';
+import { itemName, itemText } from '../words/items';
+import { gear, gearName, hall, modes, screen, things } from '../words/now';
 import { Portrait } from './bits';
-import { Emblem, Token } from './emblems/Emblem';
+import { Emblem, Engraved, Token } from './emblems/Emblem';
 import type { EmblemId } from './emblems/art';
 import type { Mark } from './marks';
 import { biomeName } from './names';
@@ -16,7 +15,13 @@ import type { Play } from './play';
 import { fold, gradeOfThing } from './satchel';
 import type { Note, Stall, Status } from './watch';
 
-export const Key = ({ children }: { children: string }) => <kbd aria-hidden="true">{children}</kbd>;
+/** The name of a key. Without one there is nothing to see. */
+export const Key = ({ children }: { children: string }) =>
+  children ? (
+    <kbd class="ir-key" aria-hidden="true">
+      {children}
+    </kbd>
+  ) : null;
 export const Souls = ({ n, poor }: { n: number; poor?: boolean }) => (
   <span class="vr-souls" data-poor={poor || undefined}>
     <Emblem id="mark:souls" label={things.value.souls} />
@@ -43,12 +48,11 @@ export const Board = ({ g }: { g: Play }) => {
   return (
     <section class="vr-board" aria-label={w.modules[module][0]}>
       <header>
-        <Emblem id={`module:${module}`} />
-        <b>{w.modules[module][0]}</b>
+        <b class="ir-head">{w.modules[module][0]}</b>
         {place && <span>{place}</span>}
         {s.loop > 0 && (
           <span class="loop">
-            <Emblem id="way:loop" />
+            <Engraved id="way:loop" />
             {x.loop(s.loop)}
           </span>
         )}
@@ -63,36 +67,35 @@ export const Board = ({ g }: { g: Play }) => {
       )}
       {goal === 'wave' && s.foes > 0 && (
         <p class="vr-count">
-          <Emblem id="mark:foes" label={w.left} />
+          <Engraved id="mark:foes" label={w.left} />
           {s.foes}
         </p>
       )}
       {s.left > 0 && goal !== 'hold' && (
         <p class="vr-count">
-          <Emblem id="mark:time" />
+          <Engraved id="mark:time" />
           {goal === 'cross' ? `${s.left}` : x.starts(s.left)}
         </p>
       )}
       {module === 'drift' && (
         <p class="vr-count">
-          <Emblem id="module:masters" />
+          <Engraved id="module:masters" />
           {w.gate(s.gate)}
         </p>
       )}
       {module === 'drift' && s.next && (goal === 'reach' || goal === 'cross') && (
         <p class="vr-count">
-          <Emblem id="mark:land" label={w.next} />
+          <Engraved id="mark:land" label={w.next} />
           {biomeName(s.next)}
         </p>
       )}
       {s.hazard && (
         <p class="vr-count">
-          <Emblem id={`mark:${s.hazard}`} label={x.trap} />
+          <Engraved id={`mark:${s.hazard}`} label={x.trap} />
           {w.hazards[s.hazard][0]}
         </p>
       )}
       <footer>
-        <span class="vr-time" ref={ref('w-time')} />
         <span class="vr-heat" ref={ref('w-heats')} title={x.heat}>
           <span class="va-sr">{x.heat}</span>
           {[0, 1, 2, 3, 4].map((i) => (
@@ -101,7 +104,7 @@ export const Board = ({ g }: { g: Play }) => {
           <b ref={ref('w-heat')} />
         </span>
         {s.seals.map((q) => (
-          <Emblem key={q} id={`seal:${q}`} label={w.seals[q][0]} />
+          <Engraved key={q} id={`seal:${q}`} label={w.seals[q][0]} />
         ))}
       </footer>
     </section>
@@ -116,8 +119,7 @@ const Laid = ({ g }: { g: Play }) => {
   return (
     <section class="vr-board laid" data-lit={desk.lit || undefined} aria-label={x.laid}>
       <header>
-        <Emblem id={`module:${desk.module}`} />
-        <b>{w.modules[desk.module][0]}</b>
+        <b class="ir-head">{w.modules[desk.module][0]}</b>
       </header>
       {!night && (
         <p>
@@ -126,7 +128,7 @@ const Laid = ({ g }: { g: Play }) => {
       )}
       <footer>
         <span class="vr-lit">{desk.lit ? x.lit : x.unlit}</span>
-        {!night && desk.seals.map((q) => <Emblem key={q} id={`seal:${q}`} label={w.seals[q][0]} />)}
+        {!night && desk.seals.map((q) => <Engraved key={q} id={`seal:${q}`} label={w.seals[q][0]} />)}
         {!night && sealGain(desk.seals) > 0 && <b class="gain">+{Math.round(sealGain(desk.seals) * 100)}%</b>}
       </footer>
     </section>
@@ -141,7 +143,9 @@ export const Wallet = ({ g }: { g: Play }) => {
   return (
     <span class="vr-wallet">
       <Emblem id="mark:souls" label={w.souls} />
-      <b ref={ref('w-souls')} />
+      <b>
+        <span class="hx-still" ref={ref('w-souls')} />
+      </b>
       {g.watch.keys.value > 0 && (
         <>
           <Emblem id="mark:keys" label={w.keys} />
@@ -151,23 +155,25 @@ export const Wallet = ({ g }: { g: Play }) => {
     </span>
   );
 };
-/** The satchel in a few rows. What does not fit is a number, and the page behind it shows everything. */
+/** The satchel in a few small signs. What does not fit is a number, and the page behind it shows everything. */
 export const Strip = ({ g, room }: { g: Play; room: number }) => {
   const all = g.watch.items.value;
   const w = things.value;
-  if (!all.length) return null;
+  const x = screen.value;
+  const better = g.finer.value;
   const { shown, rest } = fold(all, room);
   return (
-    <ul class="vr-strip" aria-label={screen.value.bag.items}>
+    <ul class="vr-strip" aria-label={x.bag.items}>
       {shown.map(([id, n]) => (
-        <li key={id} title={`${itemName(w, id)}. ${itemText(w, id, n)}`}>
-          <Token id={id} grade={ITEMS[id].grade} label={itemName(w, id)} n={n} />
+        <li key={id} data-grade={ITEMS[id].grade} title={`${itemName(w, id)}. ${itemText(w, id, n)}`}>
+          <Engraved id={id} label={itemName(w, id)} />
+          {n > 1 && <b>{n}</b>}
         </li>
       ))}
-      <li>
-        <button type="button" class="vr-more quiet" tabIndex={-1} aria-label={screen.value.run.whole} onClick={() => g.open('bag')}>
-          {rest > 0 ? screen.value.run.fold(rest) : <Emblem id="mark:satchel" />}
-          <Key>B</Key>
+      <li class="bag">
+        <button type="button" class="vr-more quiet" data-better={better || undefined} tabIndex={-1} aria-label={better ? `${x.run.whole}. ${x.fight.better}` : x.run.whole} title={better ? x.fight.better : undefined} onClick={() => g.open('bag')}>
+          {rest > 0 ? x.run.fold(rest) : <Engraved id="mark:satchel" />}
+          {!g.touch.value && <Key>{keyName('bag')}</Key>}
         </button>
       </li>
     </ul>
@@ -178,7 +184,7 @@ export const Strip = ({ g, room }: { g: Play; room: number }) => {
 
 const Bid = ({ g, children, poor }: { g: Play; children: ComponentChildren; poor?: boolean }) => (
   <button type="button" class="vh-near quiet" data-poor={poor || undefined} tabIndex={-1} onClick={() => g.controls.tap('use')}>
-    <Key>E</Key>
+    <Key>{keyName('use')}</Key>
     {children}
   </button>
 );
@@ -228,74 +234,6 @@ export const Before = ({ g }: { g: Play }) => {
   );
 };
 
-/* ------------------------------------------------------------ choosing */
-
-const One = ({ g, c, i, first }: { g: Play; c: Choice; i: number; first: boolean }) => {
-  const id = c.list[i]!;
-  const w = things.value;
-  const card = c.of === 'card';
-  const grade: Grade = gradeOf(c.of, id);
-  const have = c.have[i]!;
-  const name = card ? w.cards[id as keyof typeof w.cards][0] : w.relics[id as keyof typeof w.relics][0];
-  const text = card ? cardText(w, id as keyof typeof w.cards, have + 1) : itemText(w, id as keyof typeof w.relics, c.of === 'item' ? have + 1 : 1);
-  const most = card ? CARDS[id as keyof typeof w.cards].most : 0;
-  return (
-    <button type="button" class="vr-card quiet" data-grade={grade} data-first={first || undefined} data-on={g.watch.at.value === i || undefined} tabIndex={0} onFocus={() => (g.watch.at.value = i)} onClick={() => g.take(i)}>
-      <Token id={id} grade={grade} />
-      <small data-grade={grade}>{w.grades[grade]}</small>
-      <b>{name}</b>
-      <span>{text}</span>
-      <em>
-        {card && most < 9 ? (
-          <i class="vr-pips" role="img" aria-label={screen.value.run.of(have, most)}>
-            {Array.from({ length: most }, (_, k) => (
-              <i key={k} data-is={k < have ? 'on' : k === have ? 'next' : undefined} />
-            ))}
-          </i>
-        ) : have > 0 ? (
-          w.offer.have(have)
-        ) : (
-          ''
-        )}
-      </em>
-      {i < 9 && <Key>{String(i + 1)}</Key>}
-    </button>
-  );
-};
-/** One of three, or one of many. Alone it is a page over a world that waits; with friends it stands in the middle of the fight and has a clock. */
-export const Choose = ({ g, over }: { g: Play; over?: boolean }) => {
-  const c = g.watch.choice.value;
-  const box = useRef<HTMLDivElement>(null);
-  // A page of its own begins at the best card, for the gamepad and for whoever listens to the page.
-  useEffect(() => {
-    if (over) box.current?.querySelector<HTMLElement>('.vr-card[data-on], .vr-card')?.focus({ preventScroll: true });
-  }, [c?.id, over]);
-  if (!c) return null;
-  const w = things.value.offer;
-  const x = screen.value.choice;
-  return (
-    <div ref={box} class="vr-choose" data-over={over || undefined} data-many={c.list.length > 4 || undefined} role={over ? 'dialog' : 'group'} aria-label={w[c.of]}>
-      <h2>{w[c.of]}</h2>
-      {!over && c.of !== 'scrap' && <i class="vr-clock" ref={g.ref('w-left')} aria-hidden="true" />}
-      <div>
-        {c.list.map((id, i) => (
-          <One key={`${c.id} ${id}`} g={g} c={c} i={i} first={!i} />
-        ))}
-      </div>
-      <p>
-        {c.of === 'scrap' && (
-          <button type="button" class="va-btn quiet" onClick={() => g.take(-1)}>
-            <Key>0</Key>
-            {w.none}
-          </button>
-        )}
-        <span>{g.touch.value ? x.thumbs : x.hint}</span>
-        {c.more > 0 && <span>{x.more(c.more)}</span>}
-      </p>
-    </div>
-  );
-};
-
 /* ------------------------------------------------------------ what has just come */
 
 const NoteLine = ({ g, n }: { g: Play; n: Note }) => {
@@ -335,8 +273,26 @@ const NoteLine = ({ g, n }: { g: Play; n: Note }) => {
     </li>
   );
 };
+/** Gear and embers one has picked up: only the name, in the colour of how rare it is. */
+const Got = ({ g }: { g: Play }) => {
+  const got = g.got.value;
+  if (!got) return null;
+  const { what, better } = got;
+  const w = gear.value;
+  const rare = 'gear' in what ? what.gear.rarity : 'rare';
+  return (
+    <li key={`got${got.n}`} class="got" data-rarity={rare}>
+      <span>
+        <b class="ir-rarity">{'gear' in what ? gearName(what.gear) : w.embers[what.ember].name}</b>
+        <small>{better ? screen.value.fight.better : 'gear' in what ? w.rarities[rare] : w.stone}</small>
+      </span>
+      <i class="hx-gem" />
+    </li>
+  );
+};
 export const Notes = ({ g }: { g: Play }) => (
-  <ul class="vr-notes" role="log" aria-live="polite">
+  <ul class="vr-notes ir-grow" role="log" aria-live="polite">
+    <Got g={g} />
     {g.watch.notes.value.map((n) => (
       <NoteLine key={n.n} g={g} n={n} />
     ))}
@@ -359,7 +315,7 @@ export const Down = ({ g }: { g: Play }) => {
       {f.how === 'waits' && <p class="dim">{x.alone(f.left)}</p>}
       {f.can && (
         <button type="button" class="vh-near quiet" tabIndex={-1} onClick={() => g.controls.tap('use')}>
-          <Key>E</Key>
+          <Key>{keyName('use')}</Key>
           {x.press}
         </button>
       )}
@@ -394,6 +350,15 @@ const Sign = ({ g, m }: { g: Play; m: Mark }) => {
       );
     case 'goal':
       return <Emblem id={m.what === 'device' ? 'mark:device' : 'way:on'} label={m.what === 'device' ? x.device : x.way} />;
+    case 'deed':
+      return (
+        <>
+          {!g.touch.value && <Key>{keyName('use')}</Key>}
+          <b>{screen.value.fight[m.what]}</b>
+        </>
+      );
+    case 'event':
+      return <Engraved id={m.what === 'runner' ? 'mark:satchel' : 'way:beacon'} label={screen.value.fight[m.what]} />;
     default:
       return (
         <>

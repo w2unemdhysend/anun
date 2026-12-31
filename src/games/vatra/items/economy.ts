@@ -1,5 +1,7 @@
 import { curse } from '../enemies/shrine';
+import { leaves } from '../equipment/loot';
 import { FOES, isBoss } from '../realm/kinds';
+import { shutIn } from '../realm/masonry';
 import type { Realm } from '../realm/realm';
 import type { Foe, Hero } from '../realm/types';
 import type { Spot } from '../world/plan';
@@ -95,9 +97,11 @@ export function found(r: Realm, id: ItemId, at: Spot, by: number, how: 'chest' |
   r.tell({ e: 'item', id, n: 1, by, how, x: at.x, y: at.y, z: at.z });
   changed(r);
 }
+const CHEST_OF = ['chest0', 'chest1', 'chest2'] as const;
 /** A chest gives one item. Under the seal of command it shows all of its grade, and one may be taken. */
 export function opens(r: Realm, size: number, at: Spot, by: Hero): void {
   const grade = gradeOf(size, r.rnd);
+  leaves(r, CHEST_OF[Math.max(0, Math.min(2, size))]!, at);
   if (r.sealed('command')) return void offers(r, by, 'item', ofGrade(grade));
   found(r, draw(grade, r.rnd), at, by.id, 'chest');
 }
@@ -132,7 +136,7 @@ export function canUse(r: Realm, h: Hero): Reach | null {
   let [best, far] = [-1, HAND_FAR];
   r.fixtures.forEach((f, i) => {
     const d = Math.hypot(f.x - h.x, f.z - h.z) - (f.kind === 'chest' ? f.size * 0.15 : 0);
-    if (!f.used && d < far && Math.abs(f.y - h.y) < 1.8) [best, far] = [i, d];
+    if (!f.used && d < far && Math.abs(f.y - h.y) < 1.8 && !shutIn(r, f)) [best, far] = [i, d];
   });
   const f = r.fixtures[best];
   if (!f || h.down || h.gone) return null;

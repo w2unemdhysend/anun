@@ -54,7 +54,7 @@ export class Trod {
   /** Nobody reads it unless something grows here: then this is set. */
   wanted = false;
   private target: WebGLRenderTarget | null = null;
-  private readonly root = new Object3D();
+  readonly root = new Object3D();
   private readonly paint: ShaderMaterial;
   private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 

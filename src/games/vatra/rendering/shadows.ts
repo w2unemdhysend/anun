@@ -14,13 +14,15 @@ const [V, X, Y] = [new Vector3(), new Vector3(), new Vector3()];
 /** Lamps that have shadows of their own on ultra, and how far from the hero they may stand. */
 const FIRES: ReadonlySet<Lamp['kind']> = new Set(['brazier', 'hearth', 'torch']);
 const FIRES_IN = 15;
+/** Metres to which the picture of the sun reaches behind the shoulder when it is as wide as the camera mask says. */
+const REACHES = 38;
 /** Sides of a fire: +x, -x, +z, -z. Nobody looks at what is right above or below it. */
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 
 /** The one picture of shadows: under the sky it is the sun's, in halls it belongs to the lamp everybody carries. */
 export class Shadows {
   readonly scene = new Scene();
-  readonly map: WebGLRenderTarget | null = null;
+  map: WebGLRenderTarget | null = null;
   readonly lantern = new PerspectiveCamera(104, 1, 0.6, 17);
   /** Looks the way the sun shines. How wide it sees says the camera mask. */
   private readonly sun = new OrthographicCamera(-22, 22, 22, -22, 1, 91);
@@ -45,12 +47,24 @@ export class Shadows {
     private readonly grade: Grade,
     private readonly shared: Uniforms,
   ) {
-    if (!grade.shadow) return;
-    const depth = new DepthTexture(grade.shadow, grade.shadow, UnsignedIntType);
+    this.fit();
+  }
+  /** The picture gets the size the grade says now. Whether there is one at all is a question for the shaders, and they are not asked here. */
+  fit(): void {
+    const { shadow } = this.grade;
+    if (!shadow || this.map?.width === shadow) return;
+    this.drop();
+    const depth = new DepthTexture(shadow, shadow, UnsignedIntType);
     depth.compareFunction = LessEqualCompare;
     depth.minFilter = depth.magFilter = LinearFilter;
-    this.map = new WebGLRenderTarget(grade.shadow, grade.shadow, { depthTexture: depth, generateMipmaps: false });
-    shared.uShade!.value = depth;
+    this.map = new WebGLRenderTarget(shadow, shadow, { depthTexture: depth, generateMipmaps: false });
+    this.shared.uShade!.value = depth;
+    this.stale = true;
+  }
+  private drop(): void {
+    this.map?.depthTexture?.dispose();
+    this.map?.dispose();
+    this.map = null;
   }
 
   /** Another place, other fires. */
@@ -81,14 +95,19 @@ export class Shadows {
   }
 
   /** `sunny`: whether the sun shines on the hero. The old shadows fade before the new ones come. */
-  aim(sunny: boolean, eye: Eye, hero: { x: number; y: number; z: number }, dt: number, fresh: boolean, { span, ahead }: View): void {
+  aim(sunny: boolean, eye: Eye, hero: { x: number; y: number; z: number }, dt: number, fresh: boolean, view: View): void {
     if (fresh) [this.sunny, this.k] = [sunny, 1];
     else if (sunny !== this.sunny) {
       this.k -= dt * 3.5;
       if (this.k <= 0) [this.sunny, this.k] = [sunny, 0];
     } else this.k = Math.min(1, this.k + dt * 3.5);
-    // The lamp of a hero is large and near, the sun is small and far away. Both leave edges a few centimetres wide.
-    (this.shared.uShadeS!.value as Vector2).set(this.sunny ? 0.0016 : 0.0052, this.sunny ? 0.0007 : 0.0011);
+    // How much farther than usual it shall reach. The same dots then lie on more ground.
+    const wide = this.grade.reach / REACHES, deep = Math.max(1, wide);
+    const [span, ahead] = [view.span * wide, view.ahead * wide];
+    const dotWide = (2 * span) / (this.grade.shadow || 1);
+    // The lamp of a hero is large and near, the sun is small and far away. Both leave edges a few centimetres wide, and an edge is never finer than a dot.
+    if (this.sunny) (this.shared.uShadeS!.value as Vector2).set(Math.max(0.0016 / wide, 1.2 / (this.grade.shadow || 1)), (0.0007 * Math.max(1, dotWide / 0.049)) / deep);
+    else (this.shared.uShadeS!.value as Vector2).set(0.0052, 0.0011);
     (this.shared.uShadeK!.value as Vector2).set(this.sunny ? 0 : this.k, this.sunny ? this.k : 0);
     // Four pictures of a fire need half of the room.
     const half = this.grade.fires && !this.sunny;
@@ -109,18 +128,22 @@ export class Shadows {
     const s = this.sun;
     if (s.right !== span) {
       [s.left, s.right, s.top, s.bottom] = [-span, span, span, -span];
+      s.far = 1 + 90 * deep;
       s.updateProjectionMatrix();
     }
-    s.position.copy(way).multiplyScalar(50).add(V);
+    s.position.copy(way).multiplyScalar(50 * deep).add(V);
     s.lookAt(V);
     s.updateMatrixWorld();
-    const dotWide = (2 * span) / this.grade.shadow;
     const [right, up] = [X.setFromMatrixColumn(s.matrixWorld, 0), Y.setFromMatrixColumn(s.matrixWorld, 1)];
     const [u, w] = [V.dot(right), V.dot(up)];
     s.position.addScaledVector(right, Math.round(u / dotWide) * dotWide - u).addScaledVector(up, Math.round(w / dotWide) * dotWide - w);
     s.updateMatrixWorld();
   }
 
+  /** Somebody else has drawn into the picture: the next one is made anew, all of it. */
+  again(): void {
+    this.stale = true;
+  }
   /** `lamp` is where the light everybody carries hangs. */
   render(r: WebGLRenderer, lamp: { x: number; y: number; z: number }, hero: { x: number; y: number; z: number }): void {
     if (!this.map) return;
@@ -181,6 +204,6 @@ export class Shadows {
   private readonly sift = (o: Object3D): void => void (o.layers.mask = this.sieve.keeps(o) ? 1 : 0);
 
   dispose(): void {
-    this.map?.dispose();
+    this.drop();
   }
 }

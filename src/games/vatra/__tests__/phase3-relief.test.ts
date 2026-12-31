@@ -5,12 +5,13 @@ import { body, step, type Bump } from '../physics/body';
 import { dig } from '../world/dig';
 import { BiomeRegistry } from '../world/biomes/registry';
 import { cellAt, floorAt, kindAt, liftAt, openAt, pitAt, wallAt } from '../world/ground';
-import { gridHeight } from '../world/outline';
+import { gridHeight, tight } from '../world/outline';
 import { BIOMES, CELL, DX, DZ, FLOOR, PIT, RAMP, RISE, VOID, type Place } from '../world/plan';
 import { FINE, reliefOf, RIM } from '../world/reliefCraft';
 import { STEP_UP } from '../world/ways';
 import { mouthsOf } from '../world/beyond';
 import { cut } from '../stage/relief';
+import { crownAt } from '../stage/relief/bays';
 import { outside } from '../stage/relief/beyond';
 import { craftOf, type Fineness } from '../stage/relief/site';
 import { Masses } from '../stage/relief/mass';
@@ -41,7 +42,7 @@ describe('the relief of a place', () => {
     }
   });
 
-  it('leaves the middles of cells and the ways between them free, at least 2.2 m wide', () => {
+  it('leaves the middles of cells and the ways between them free, at least 2.2 m wide, and 1.8 m beside a pier', () => {
     for (const p of places) {
       let worst = 9;
       let where = '';
@@ -51,13 +52,15 @@ describe('the relief of a place', () => {
         const [x, z] = [(i + 0.5) * CELL, (k + 0.5) * CELL];
         if (worst < 1.1 && !where) where = `before ${x} ${z}`;
         expect(cellAt(p, x, z), `${name(p)}: the middle of ${i} ${k}`).toBe(c);
-        worst = Math.min(worst, wallAt(p, x, z), pitAt(p, x, z));
+        // Between piers it is 0.2 m less on either side.
+        const pier = tight(p, c) ? 0.2 : 0;
+        worst = Math.min(worst, wallAt(p, x, z) + pier, pitAt(p, x, z));
         for (let dir = 0; dir < 4; dir++) {
           const n = c + DX[dir]! + DZ[dir]! * p.w;
           if (!open(p, n)) continue;
           const [a, b] = [x + DX[dir]! * 2, z + DZ[dir]! * 2];
           if (Math.abs(gridHeight(p, c, a, b) - gridHeight(p, n, a, b)) > STEP_UP) continue;
-          for (const t of [0.25, 0.5, 0.75, 1]) worst = Math.min(worst, wallAt(p, x + DX[dir]! * 2 * t, z + DZ[dir]! * 2 * t), pitAt(p, x + DX[dir]! * 2 * t, z + DZ[dir]! * 2 * t));
+          for (const t of [0.25, 0.5, 0.75, 1]) worst = Math.min(worst, wallAt(p, x + DX[dir]! * 2 * t, z + DZ[dir]! * 2 * t) + pier, pitAt(p, x + DX[dir]! * 2 * t, z + DZ[dir]! * 2 * t));
         }
       }
       expect(worst, `${name(p)} ${where}`).toBeGreaterThan(1.1);
@@ -281,7 +284,7 @@ describe('the sanctuary', () => {
     const p = haven();
     for (const q of [p.altar, ...p.pedestals, ...p.portals, ...p.dummies]) expect(floorAt(p, q.x, q.z)).toBeCloseTo(q.y, 3);
     expect(p.kind.includes(VOID)).toBe(true);
-    expect(RISE).toBe(1.5);
+    expect(RISE).toBe(1.9);
   });
 });
 
@@ -302,7 +305,8 @@ describe('what is drawn of it', () => {
       for (let i = 0; i < m.m; i += 3) {
         const at = [0, 1, 2].map((n) => m.idx[i + n]! * 3);
         const [x, y, z] = [0, 1, 2].map((a) => at.reduce((t, o) => t + m.pos[o + a]!, 0) / 3) as [number, number, number];
-        if (Math.hypot(x - b.x, z - b.z) > b.r * 1.7 || y < 9) continue;
+        // The shaft above it and the roots that hang down out of it (made of earth) are something else.
+        if (Math.hypot(x - b.x, z - b.z) > b.r * 1.7 || y < 9 || at.some((o) => m.pos[o + 1]! > crownAt(p, b) + 0.75) || at.every((o) => m.mix[(o / 3) * 4 + 1]! + m.mix[(o / 3) * 4 + 2]! < 9)) continue;
         const edge = at.map((o) => breachAt(p, m.pos[o]!, m.pos[o + 2]!));
         // Nothing hangs in the hole, whatever the grid is.
         if (edge.some((e) => e < -0.09)) over++;

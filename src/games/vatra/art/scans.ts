@@ -1,5 +1,6 @@
 import { RELIEF } from '../stage/glsl-sight';
 import { BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, Vector3, Vector4, type Texture } from 'three';
+import type { Code } from '../rendering/pbrMaterials';
 import type { Building } from '../rendering/scenery';
 import type { Slices } from '../rendering/slices';
 import type { Store } from '../rendering/store';
@@ -48,7 +49,8 @@ void main() {
   vPos = w.xyz;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
-const FRAGMENT = /* glsl */ `
+/** One for all of them, or every place would have a shader of its own. */
+export const SCAN: Code = { asks: ['STONY', 'ROCK', 'STAYS', 'HOLLOW'], vertex: VERTEX, fragment: /* glsl */ `
 varying vec3 vPos, vNor;
 varying vec2 vUv;
 varying mat3 vTurn;
@@ -57,27 +59,22 @@ uniform sampler2D uScan;
 #if DETAIL > 1
 uniform sampler2D uScanN, uScanO;
 #endif
-#ifdef ROCK
+/** For IS_ROCK. */
 uniform sampler2D uC;
 #if DETAIL > 1
 uniform sampler2D uN;
 #endif
 uniform vec3 uTint;
 uniform float uScale;
-#endif
 /** Which grey is the middle of a sheet, and what stone looks like where no picture of it has come. */
 uniform vec4 uStone;
 uniform vec4 uCover;
 void main() {
-  #ifndef STAYS
-  if (bitten(vPos, broken(vPos, vFoot, mix(HOUSE_REACH, FREE_REACH, vFree)))) discard;
-  #endif
-  #ifdef HOLLOW
-  if (!gl_FrontFacing && uIso > 0.5) {
+  if (!IS_STAYS && bitten(vPos, broken(vPos, vFoot, mix(HOUSE_REACH, FREE_REACH, vFree)))) discard;
+  if (IS_HOLLOW && !gl_FrontFacing && uIso > 0.5) {
     gl_FragColor = done(night(vPos));
     return;
   }
-  #endif
   vec3 G = normalize(vNor), N = G;
   if (!gl_FrontFacing) { G = -G; N = -N; }
   vec3 alb = texture2D(uScan, vUv).rgb;
@@ -89,9 +86,9 @@ void main() {
   rough = orm.g;
   metal = orm.b;
   #endif
-  #ifdef STONY
-  alb /= uStone.w;
-  #ifdef ROCK
+  if (IS_STONY) alb /= uStone.w;
+  if (IS_STONY && !IS_ROCK) alb *= uStone.rgb;
+  if (IS_STONY && IS_ROCK) {
   // The whole picture seen as one dot is the colour of this land.
   vec3 mean = textureLod(uC, vec2(0.5), 12.0).rgb;
   #if DETAIL > 1
@@ -118,10 +115,7 @@ void main() {
   }
   #endif
   alb *= mean * uTint;
-  #else
-  alb *= uStone.rgb;
-  #endif
-  #endif
+  }
   float broad = noise(vPos * 0.23) * 0.6 + noise(vPos * 0.71) * 0.4;
   alb *= 0.8 + 0.4 * broad;
   // It stands in the ground, not on it: dark and damp at the foot.
@@ -141,13 +135,12 @@ void main() {
     N = normalize(mix(N, G, lay * 0.4));
   }
   gl_FragColor = done(fogged(shade(surface(alb, rough, metal, ao), vPos, N, G), vPos));
-}`;
+}` };
 
 type Level = { position: BufferAttribute; normal: BufferAttribute; uv: BufferAttribute; index: BufferAttribute; tall: number };
 const shapes = new Map<ScanId, Level[]>();
 /** The sheets lie on the card of one stage, so they go with it. */
 const sheets = new WeakMap<Store, Map<Family, Sheet>>();
-let latest: Store | null = null;
 
 async function shape(id: ScanId): Promise<void> {
   if (shapes.has(id)) return;
@@ -177,13 +170,12 @@ async function sheet(family: Family, store: Store, detail: number, small: boolea
 }
 /** Fetches models and their sheets. Whatever does not come is simply not laid. */
 export async function fetchScans(ids: Iterable<ScanId>, store: Store, detail: number, small = false): Promise<void> {
-  latest = store;
   const list = [...new Set(ids)].filter((id) => modelHere(id));
   const families = new Set(list.map((id) => SCANS[id].family));
   await Promise.allSettled([...list.map((id) => shape(id)), ...[...families].map((f) => sheet(f, store, detail, small))]);
 }
-/** Whether it can be laid right now. */
-export const scanReady = (id: ScanId): boolean => shapes.has(id) && !!latest && !!sheets.get(latest)?.has(SCANS[id].family);
+/** Whether it can be laid right now, on the stage with this store. */
+export const scanReady = (id: ScanId, store: Store): boolean => shapes.has(id) && !!sheets.get(store)?.has(SCANS[id].family);
 
 /** Metres from the hero, for something one metre high, at which the second and the third level begin. */
 const REACH = [8, 24] as const;
@@ -191,7 +183,7 @@ const REACH = [8, 24] as const;
 /** Sets scans down. Returns how many of them there were pictures and shapes for. `fine`: the first level that is used, 0 to 2. */
 export function* layScans(ctx: Building, all: readonly Laid[], o: { casts?: boolean; fine?: number } = {}): Slices<number> {
   const groups = new Map<string, Laid[]>();
-  for (const q of all) if (scanReady(q.id)) {
+  for (const q of all) if (scanReady(q.id, ctx.store)) {
     const key = `${q.id} ${q.zone} ${q.stays ? 1 : 0}`;
     (groups.get(key) ?? groups.set(key, []).get(key)!).push(q);
   }
@@ -202,7 +194,7 @@ export function* layScans(ctx: Building, all: readonly Laid[], o: { casts?: bool
     const { id, zone, stays } = list[0]!;
     const { family } = SCANS[id];
     const levels = shapes.get(id)!.slice(Math.max(o.fine ?? 0, ctx.grade.fine === 2 ? 0 : 1));
-    const pictures = sheets.get(latest!)!.get(family)!;
+    const pictures = sheets.get(ctx.store)!.get(family)!;
     const { grey } = FAMILIES[family];
     const key = `${family} ${zone} ${stays ? 1 : 0}`;
     let paint = paints.get(key);
@@ -210,7 +202,7 @@ export function* layScans(ctx: Building, all: readonly Laid[], o: { casts?: bool
       const look = ctx.look(zone);
       const rock = grey ? ctx.maps('rock', zone) : null;
       const here = !!rock?.maps?.uC && (ctx.grade.detail < 2 || !!rock.maps.uN);
-      paint = ctx.lit({ vertex: VERTEX, fragment: FRAGMENT }, {
+      paint = ctx.lit(SCAN, {
         uScan: { value: pictures.albedo }, uScanN: { value: pictures.normal ?? null }, uScanO: { value: pictures.orm ?? null },
         uC: { value: rock?.maps?.uC ?? null }, uN: { value: rock?.maps?.uN ?? null }, uTint: { value: new Vector3(...(rock?.skin.tint ?? [1, 1, 1])) }, uScale: { value: 1 / (rock?.skin.metres ?? 4) },
         uStone: { value: new Vector4(...look.rock, grey ?? 1) }, uCover: { value: new Vector4(...look.cover.hue, look.cover.much) },

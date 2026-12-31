@@ -7,6 +7,7 @@ import type { FoeKind } from '../realm/types';
 import { BIOMES, type BiomeId } from '../world/plan';
 import type { HaulLand } from '../progression/haul';
 import { plainStone, waystone, type Waystone } from '../maps/waystones';
+import { freshFate, readFate, type FateRun } from './fateRun';
 import { isModule, type ModuleId } from './modules';
 import { seals, type SealId } from './seals';
 
@@ -55,17 +56,19 @@ export interface Run {
   segments: number;
   /** Lands in the order of the first visit, each of them once. */
   lands: HaulLand[];
+  /** The weather that was chosen, the last card that was turned, and what has happened on the road. */
+  fate: FateRun;
   seats: Partial<Record<number, SeatRun>>;
 }
 
 export const LIVES = 4;
 export const freshSeat = (): SeatRun => ({ path: null, health: 1, flasks: [3, 2], gauge: 0, kills: 0, dealt: 0, cards: {}, levels: {}, wide: 0, owed: 0 });
 export const freshRun = (module: ModuleId = 'expedition', stone: Waystone = plainStone(1), laid: readonly SealId[] = [], seed = stone.seed): Run => ({
-  module, seals: seals(laid), seed, stone, step: 0, loop: 0, time: 0, level: 1, xp: 0, souls: 0, keys: 0, lives: LIVES, ash: 0, stones: [], items: {}, foeItems: {}, tier: 0, segments: 0, lands: [], seats: {},
+  module, seals: seals(laid), seed, stone, step: 0, loop: 0, time: 0, level: 1, xp: 0, souls: 0, keys: 0, lives: LIVES, ash: 0, stones: [], items: {}, foeItems: {}, tier: 0, segments: 0, lands: [], fate: freshFate(), seats: {},
 });
 /** A copy in which nothing belongs to the old one. */
 export const copyRun = (r: Run): Run => ({
-  ...r, seals: [...r.seals], stones: [...r.stones], items: { ...r.items }, foeItems: { ...r.foeItems }, lands: r.lands.map((l) => ({ ...l, masters: [...l.masters] })),
+  ...r, seals: [...r.seals], stones: [...r.stones], items: { ...r.items }, foeItems: { ...r.foeItems }, lands: r.lands.map((l) => ({ ...l, masters: [...l.masters] })), fate: { ...r.fate },
   seats: Object.fromEntries(Object.entries(r.seats).map(([k, s]) => [k, { ...s!, flasks: [...s!.flasks], cards: { ...s!.cards }, levels: { ...s!.levels } }])),
 });
 
@@ -117,7 +120,7 @@ export function readRun(v: unknown): Run | null {
     level: whole(r.level, MOST.level, 1), xp: real(r.xp, MOST.xp), souls: whole(r.souls, MOST.souls), keys: whole(r.keys, MOST.keys), lives: whole(r.lives, MOST.lives), ash: whole(r.ash, MOST.ash),
     stones: (Array.isArray(r.stones) ? r.stones : []).filter((t): t is number => Number.isInteger(t) && (t as number) > 0 && (t as number) <= 10).slice(0, STONES),
     items: cleanSatchel(r.items), foeItems: cleanSatchel(r.foeItems), tier: whole(r.tier, 10), segments: whole(r.segments, MOST.step),
-    lands: lands.filter((l, i) => lands.findIndex((q) => q.id === l.id) === i), seats,
+    lands: lands.filter((l, i) => lands.findIndex((q) => q.id === l.id) === i), fate: readFate(r.fate), seats,
   };
 }
 /** What was seen and done in one land, put to what was done there before. */

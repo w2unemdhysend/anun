@@ -3,7 +3,8 @@ import type { BiomePlan } from './biomes/types';
 import { hills } from './chance';
 import { gridHeight } from './outline';
 import { CELL, DX, DZ, PIT, RISE, VOID, type Place } from './plan';
-import { FINE, reliefOf } from './reliefCraft';
+import type { Slices } from '../rendering/slices';
+import { FINE, laid, reliefOf } from './reliefCraft';
 
 /** So many metres of the land outside belong to a place on every side of its map. */
 export const AROUND = 24;
@@ -105,6 +106,59 @@ export function breachAt(p: Place, x: number, z: number): number {
 export const bankAt = (x: number, z: number): number => 0.65 + 1.5 * hills(x * 0.11, z * 0.11, 601);
 export const cliffAt = (x: number, z: number): number => 5 + 4.6 * hills(x * 0.085, z * 0.085, 603) + 0.9 * hills(x * 0.31, z * 0.31, 604);
 
+/** Metres from where the ground begins to go down to the sea until it is under water. */
+const SHELF = 7;
+/** Where the land ends at the open sea it goes down into it as a broken slope: without that it would end in the air. */
+function* ashore(p: Place, b: Beyond): Slices {
+  if (p.sea < 0) return;
+  const { w, d, high, far, cell } = b;
+  const near = new Float32Array(w * d).fill(99);
+  const deep = new Float32Array(w * d);
+  let edge: number[] = [];
+  for (let c = 0; c < w * d; c++) {
+    const o = cell[c]!;
+    if (high[c] === high[c] || o < 0 || far[c]! <= 0.01 || p.kind[o] !== PIT || p.room[o]! >= 0 || !landIn(p, o).nature.shore) continue;
+    near[c] = 0;
+    deep[c] = p.level[o]! * RISE - 1.6;
+    edge.push(c);
+  }
+  yield;
+  while (edge.length) {
+    const next: number[] = [];
+    for (const c of edge) {
+      const [i, k] = [c % w, Math.floor(c / w)];
+      for (let a = -1; a <= 1; a++) for (let o = -1; o <= 1; o++) {
+        const [x, z] = [i + a, k + o];
+        const e = z * w + x;
+        const t = near[c]! + (a && o ? 1.414 : 1);
+        if (x < 0 || z < 0 || x >= w || z >= d || high[e] !== high[e] || t >= near[e]! || t > SHELF + 1.5) continue;
+        near[e] = t;
+        deep[e] = deep[c]!;
+        next.push(e);
+      }
+    }
+    edge = next;
+    yield;
+  }
+  for (let c = 0; c < w * d; c++) {
+    if (near[c]! > SHELF + 1.5 || high[c] !== high[c] || high[c]! <= deep[c]!) continue;
+    const crook = hills((c % w) * 0.33, Math.floor(c / w) * 0.33, 613);
+    // Beside a way it stays what it is.
+    const t = Math.max(ease(0.8, SHELF - 2.5 + 4 * crook, near[c]!), 1 - ease(0.4, 2.6, far[c]!));
+    high[c] = deep[c]! + (high[c]! - deep[c]!) * t;
+  }
+  yield;
+}
+
+/** Whether there is nothing but the sea at a point outside: no ground that rises above it, and what is nearest is a coast. `sea`: how high it stands. */
+export function openSea(p: Place, x: number, z: number, sea: number): boolean {
+  const b = beyondOf(p);
+  const [i, k] = [Math.round(x + AROUND), Math.round(z + AROUND)];
+  if (i < 0 || k < 0 || i >= b.w || k >= b.d) return false;
+  const c = b.cell[k * b.w + i]!;
+  return !(b.high[k * b.w + i]! >= sea - 0.2) && c >= 0 && !!landIn(p, c).nature.shore;
+}
+
 /** Height of the ground outside at a point, NaN where there is none: over the sea, over an abyss, behind the walls of a hall and between houses. */
 export function beyondAt(p: Place, x: number, z: number): number {
   const b = beyondOf(p);
@@ -123,9 +177,11 @@ export function beyondAt(p: Place, x: number, z: number): number {
   return much > 0.01 ? sum / much : NaN;
 }
 
-export function* beyondIn(p: Place): Generator<void, Beyond> {
-  const had = made.get(p.level);
+export function* beyondIn(place: Place): Generator<void, Beyond> {
+  const had = made.get(place.level);
   if (had) return had;
+  // Behind walls that hide something there is a room already, and the hill lies over that as well.
+  const p = laid(place);
   const r = reliefOf(p);
   const [w, d] = [p.w * CELL + 2 * AROUND + 1, p.d * CELL + 2 * AROUND + 1];
   const n = w * d;
@@ -260,6 +316,7 @@ export function* beyondIn(p: Place): Generator<void, Beyond> {
     high.set(next);
     yield;
   }
+  yield* ashore(p, b);
   made.set(p.level, b);
   return b;
 }

@@ -116,18 +116,24 @@ export function rod(fine: Fine): BufferGeometry {
   return m.done();
 }
 
+/** So much of the width of a carved slab is plain stone at its edge. */
+const FRAME = 0.05;
 /** A carved slab before a wall. The shader pushes its corners in and out as its picture says. */
 export function carvedPanel(fine: Fine): BufferGeometry {
   const [nx, ny] = ([[1, 1], [10, 20], [22, 44]] as const)[fine];
   const { wide, high, off } = PANEL;
   const s = new Skin().rows(range(ny).map((v) => range(nx).map((u) => ({ at: [(u - 0.5) * wide, v * high, off] as V, uv: [u, v] as const }))));
   // Its sides reach into the wall.
-  for (const [a, u] of [[-1, 0], [1, 1]] as const) {
-    const n: V = [a, 0, 0];
-    const [front, back] = [{ z: off, u: u ? 0.985 : 0.015 }, { z: -0.25, u: u ? 0.95 : 0.05 }];
-    s.rows([0, 1].map((v) => (a < 0 ? [back, front] : [front, back]).map((q) => ({ at: [(a * wide) / 2, v * high, q.z] as V, uv: [q.u, v] as const, n }))));
+  // They have the plain stone of the frame, folded to and fro as large as it is: only a hand's breadth of it is plain, and one hair of it over all of the side would be stripes.
+  const deep = off + 0.25;
+  const folds = Math.round(deep / (FRAME * wide));
+  const fold = (k: number): number => 0.01 + (k % 2) * FRAME;
+  for (const a of [-1, 1] as const) {
+    const ks = Array.from({ length: folds + 1 }, (_, k) => (a < 0 ? folds - k : k));
+    s.rows([0, 1].map((v) => ks.map((k) => ({ at: [(a * wide) / 2, v * high, off - (deep * k) / folds] as V, uv: [a < 0 ? fold(k) : 1 - fold(k), v] as const, n: [a, 0, 0] as V }))));
   }
-  s.rows([off, -0.25].map((z) => [0, 1].map((u) => ({ at: [(u - 0.5) * wide, high, z] as V, uv: [u, z > 0 ? 0.985 : 0.95] as const, n: [0, 1, 0] as V }))));
+  const over = Math.max(1, Math.round(deep / (FRAME * 0.5 * high)));
+  s.rows(Array.from({ length: over + 1 }, (_, k) => [0, 1].map((u) => ({ at: [(u - 0.5) * wide, high, off - (deep * k) / over] as V, uv: [u, 1 - 0.008 - (k % 2) * FRAME * 0.5] as const, n: [0, 1, 0] as V }))));
   return s.done();
 }
 
@@ -136,7 +142,7 @@ export function leaf(): BufferGeometry {
   const t = THICK / 2;
   const s = new Skin().rows([0, 1].map((v) => [0, 1].map((u) => ({ at: [u - 0.5, v, t] as V, uv: [u, v] as const }))));
   s.rows([0, 1].map((v) => [1, 0].map((u) => ({ at: [u - 0.5, v, -t] as V, uv: [u, v] as const, n: [0, 0, -1] as V }))));
-  for (const a of [-1, 1] as const) s.rows([0, 1].map((v) => (a > 0 ? [t, -t] : [-t, t]).map((z) => ({ at: [a / 2, v, z] as V, uv: [a < 0 ? 0.02 : 0.98, v] as const, n: [a, 0, 0] as V }))));
-  s.rows([t, -t].map((z) => [0, 1].map((u) => ({ at: [u - 0.5, 1, z] as V, uv: [u, 0.985] as const, n: [0, 1, 0] as V }))));
+  for (const a of [-1, 1] as const) s.rows([0, 1].map((v) => (a > 0 ? [t, -t] : [-t, t]).map((z) => ({ at: [a / 2, v, z] as V, uv: [0.5 + a * (0.485 - t + z), v] as const, n: [a, 0, 0] as V }))));
+  s.rows([t, -t].map((z) => [0, 1].map((u) => ({ at: [u - 0.5, 1, z] as V, uv: [u, 0.985 - t + z] as const, n: [0, 1, 0] as V }))));
   return s.done();
 }

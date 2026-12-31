@@ -1,4 +1,5 @@
 import type { Code } from '../rendering/pbrMaterials';
+import { WELLS } from '../rendering/shared';
 import { TURF } from './grove/turf';
 
 /**
@@ -6,21 +7,34 @@ import { TURF } from './grove/turf';
  * how much bare rock (what is left is earth), how much moss; aHue = how bright its stone is, a number of its own, how worn its edge is, how wet.
  */
 export const SOLID_ROCK: Code = {
+  asks: ['UPPER', 'HOLLOW', 'FADES', 'OUTER', 'GRASSY', 'COVER', 'DRIFTS'],
   vertex: /* glsl */ `
 attribute vec4 aMix, aHue;
 varying vec3 vPos, vNor;
 varying vec4 vMix, vHue;
 flat varying float vOwn;
+/** For IS_DRIFTS. A loose stone: half axes of its way around the arch, where on it, how fast. How far before the arch, and how much it goes up and down. */
+attribute vec4 aOrbit;
+attribute vec2 aSway;
+uniform vec3 uRing, uAlong, uOut;
+uniform float uTide;
+/** Where its picture lies on it: with loose stones it goes along. */
+varying vec3 vLie;
 void main() {
-  vPos = position;
+  vPos = vLie = position;
+  if (IS_DRIFTS) {
+  float th = aOrbit.z + uTide * aOrbit.w;
+  vPos += uRing + uAlong * cos(th) * aOrbit.x + uOut * aSway.x + vec3(0.0, sin(th) * aOrbit.y + sin(uTide * 0.6 + aOrbit.z * 5.0) * aSway.y, 0.0);
+  vLie = position + aOrbit.xyz * 7.0;
+  }
   vNor = normal;
   vMix = aMix;
   vHue = aHue;
   vOwn = aHue.y;
-  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
 }`,
   fragment: /* glsl */ `
-varying vec3 vPos, vNor;
+varying vec3 vPos, vNor, vLie;
 varying vec4 vMix, vHue;
 flat varying float vOwn;
 uniform sampler2D uBuiltC, uRockC, uEarthC;
@@ -34,8 +48,42 @@ uniform vec3 uPavedK;
 uniform float uPavedS;
 #endif
 uniform vec4 uCover;
-#ifdef GRASSY
+#ifndef MAGMA
 ${TURF}
+#endif
+#if DETAIL > 0
+/** The nearest holes in vaults: x, z, how wide, how high the vault is there. How high the shafts over them end. The light of the sky and of the sun up there, and where that stands. */
+uniform vec4 uWells[${WELLS}], uWellTops;
+uniform vec3 uWellDay, uWellSun, uWellWay, uBeams;
+uniform vec4 uFalls;
+/** What comes down through them, before the stone takes its share. In a shaft it gets less with every metre, on the ground it is a wide soft light around the spot. */
+vec3 welled(vec3 p, vec3 N) {
+  vec3 c = vec3(0.0);
+  for (int i = 0; i < ${WELLS}; i++) {
+    vec4 w = uWells[i];
+    if (w.z <= 0.0) break;
+    vec2 d = p.xz - w.xy;
+    float l = length(d);
+    if (!IS_UPPER) {
+      vec3 L = vec3(-d.x, max(w.w - p.y, 0.5), -d.y);
+      float e = dot(L, L), n = inversesqrt(e);
+      c += (uWellDay * 1.6 + uWellSun * 0.25) * w.z * w.z / e * L.y * n * (0.25 + 0.75 * max(dot(N, L) * n, 0.0)) * 3.0;
+      continue;
+    }
+    if (p.y > w.w - 0.5 && l < w.z * 1.7 + 1.2) {
+      float deep = max(uWellTops[i] - p.y, 0.0);
+      c += uWellDay * exp(-deep * 0.10) * (0.35 + 0.65 * max(dot(N, normalize(vec3(-d.x, 3.0, -d.y))), 0.0)) * 1.9;
+      // The sun reaches as far down one side as its slant lets it.
+      vec2 q = d + uWellWay.xz / uWellWay.y * deep;
+      float wide = w.z * 1.34 + 0.35;
+      c += uWellSun * (max(dot(N, uWellWay), 0.0) * 1.2 + 0.25) * smoothstep(wide + 0.3, wide - 0.5, length(q));
+      continue;
+    }
+    // What the spot on the ground sends back up, and the edge that catches the sky.
+    c += (uWellDay * 0.5 + uWellSun * 0.16) * w.z * w.z / (w.z * w.z * 2.0 + l * l) * (0.5 + 0.5 * max(-N.y, 0.0)) + uWellDay * 0.6 * smoothstep(w.z * 1.1 + 1.1, w.z, l);
+  }
+  return c;
+}
 #endif
 
 #if DETAIL > 1
@@ -64,18 +112,29 @@ Face moved(Face f, float own) {
   return f;
 }
 
+/** From where on the full shape goes over into the plain one, and whether that one is there already. */
+uniform float uNear, uCome;
+
 void main() {
-  #ifdef UPPER
-  if (hatched(1.0 - uCutawayAlpha)) discard;
+  #ifdef PLAIN
+  const bool plain_ = true;
   #else
-  if (!gl_FrontFacing) {
-    if (uIso < 0.5 || bitten(vPos, broken(vPos, relief(vPos.xz).r, ROCK_REACH))) discard;
-    gl_FragColor = done(night(vPos));
-    return;
-  }
-  if (uCutawayAlpha < 0.99) {
+  const bool plain_ = false;
+  #endif
+  // Dot by dot, and what one of them leaves out the other one draws. From above everything is near.
+  if (IS_FADES && hatched(clamp((length(vPos - uEye) - uNear) / 3.0, 0.0, 1.0) * uCome * step(uIso, 0.5)) != plain_) discard;
+  #ifdef PLAIN
+  if (!gl_FrontFacing) discard;
+  #else
+  if (IS_UPPER) {
+    if (hatched(1.0 - uCutawayAlpha)) discard;
+  } else if (!gl_FrontFacing || uCutawayAlpha < 0.99) {
     float foot = relief(vPos.xz).r;
-    if (bitten(vPos, broken(vPos, foot, ROCK_REACH))) discard;
+    if ((!gl_FrontFacing && uIso < 0.5) || bitten(vPos, broken(vPos, foot, ROCK_REACH))) discard;
+    if (!gl_FrontFacing) {
+      gl_FragColor = done(night(vPos));
+      return;
+    }
     // A wall leans back a little as it rises. What lies on top of it is no wall.
     LOFT = clamp(vPos.y - foot - 1.0, 0.0, 8.0) * 0.22 * smoothstep(0.75, 0.45, normalize(vNor).y);
   }
@@ -87,7 +146,7 @@ void main() {
   float rough = 0.85, ao = 1.0, high = 0.5;
   Face a, b;
   #if DETAIL > 1
-  faces(vPos, G, a, b);
+  faces(vLie, facing(vLie, G), a, b);
   Laid s[3];
   float own = vOwn;
   if (w.x > 0.02) { s[0] = laid(uBuiltC, uBuiltN, moved(a, own), moved(b, own), uBuiltS); s[0].c.rgb *= uBuiltK; }
@@ -108,7 +167,7 @@ void main() {
   #else
   // One picture, the one there is most of, laid from the side this very face looks to. They meet in a broken edge.
   vec3 flat_ = cross(dFdx(vPos), dFdy(vPos));
-  faces(vPos, normalize(dot(flat_, G) < 0.0 ? -flat_ : flat_), a, b);
+  faces(vLie, normalize(dot(flat_, G) < 0.0 ? -flat_ : flat_), a, b);
   w += (vec3(noise(vPos * 5.3), noise(vPos * 5.3 + 7.0), noise(vPos * 5.3 + 13.0)) - 0.5) * 0.7 * step(0.02, w);
   if (w.x > max(w.y, w.z)) alb = vOwn > 0.99 ? texture(uPavedC, a.uv * uPavedS).rgb * uPavedK : texture(uBuiltC, a.uv * uBuiltS).rgb * uBuiltK;
   else if (w.y > w.z) alb = texture(uRockC, a.uv * uRockS).rgb * uRockK;
@@ -131,16 +190,16 @@ void main() {
     N = normalize(mix(N, G + (vec3(noise(vPos * 19.0), 0.5, noise(vPos.zyx * 19.0 + 4.0)) - 0.5) * 0.7, moss * 0.75));
   }
   float soft = moss * 0.25;
-  #ifdef COVER
+  if (IS_COVER) {
   float lay = uCover.w * smoothstep(0.42, 0.86, G.y + (N.y - 1.0) * 0.4 + (fine - 0.5) * 0.3) * smoothstep(0.25, 0.75, broad * 0.6 + fine * 0.4 + 0.12);
   float deepDown = mix(0.8, 0.22, smoothstep(0.08, 0.24, uCover.g));
   alb = mix(alb, uCover.rgb * (1.0 - 0.5 * deepDown + deepDown * tuft), lay);
   rough = mix(rough, 0.92, lay);
   N = normalize(mix(N, G, lay * 0.55));
   soft = max(soft, lay * 0.12);
-  #endif
-  #ifdef GRASSY
-  if (G.y > 0.6) {
+  }
+  #ifndef MAGMA
+  if (IS_GRASSY && G.y > 0.6) {
     vec4 t = turf(vPos.xz);
     t.a *= smoothstep(0.6, 0.85, G.y) * (1.0 - 0.75 * w.x);
     alb = mix(alb, t.rgb, t.a);
@@ -151,6 +210,15 @@ void main() {
   q.scatter = soft;
   q.scatterHue = alb;
   q.wet = vHue.w * smoothstep(0.35, 0.75, broad + vHue.w * 0.3);
-  gl_FragColor = done(fogged(shade(q, vPos, N, G), vPos));
+  // Once for all: whoever translates this writes light and air out wherever they are asked for.
+  vec3 fallen = vec3(0.0);
+  #if DETAIL > 0
+  if (uWells[0].z > 0.0) {
+    // It rains in through them.
+    if (!IS_UPPER && (uAir.w > 0.0 || uFalls.x > 0.0)) for (int i = 0; i < ${WELLS}; i++) q.wet = max(q.wet, step(0.01, uWells[i].z) * uFalls.x * smoothstep(uWells[i].z * 1.5, uWells[i].z * 0.7, length(vPos.xz - uWells[i].xy)) * smoothstep(0.3, 0.8, G.y));
+    fallen = alb * welled(vPos, N) * ao * mix(0.4, 1.0, vMix.x);
+  }
+  #endif
+  gl_FragColor = done(fogged(shade(q, vPos, N, G) + fallen, vPos));
 }`,
 };

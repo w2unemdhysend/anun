@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { lang, t } from '../app/settings';
+import { cutOf } from './spatial';
 
 /** Marks cut into the iron, six for each side. They are no letters of any alphabet. */
 const RUNES = ['M0 0V44M0 8L18 22 0 36', 'M0 0V44M18 0V44M0 14L18 30', 'M9 0V44M9 4L22 17M9 4L-4 17', 'M0 0L18 22 0 44M18 0V44', 'M0 0V44M0 0L18 12 0 24', 'M0 44L9 0 18 44M3 28H15'];
@@ -39,7 +40,7 @@ export const LegendFaces = () => {
     <>
       <i class="f-down" />
       {LEAVES.map((z) => (
-        <i key={z} class="f-front lg-leaf" style={{ '--at': z, '--cut': lost ? 'none' : `url("${picture}")` }} />
+        <i key={z} class="f-front lg-leaf" style={{ '--at': z, '--cut': lost ? 'none' : cutOf(picture, document.baseURI) }} />
       ))}
       <span class="f-front lg-front">
         {lost ? <Drawn word={t.value.hub.vatra} /> : <img src={picture} alt="" draggable={false} onError={() => setLost(true)} />}

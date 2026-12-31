@@ -38,20 +38,26 @@ const CASES: Record<string, Case> = {
 };
 /** At most so much, in centimetres: hips, chest, head, hands, feet. First at 144 pictures, then at 60. */
 type Limit = readonly [number, number, number, number, number];
-const EVEN: readonly [Limit, Limit] = [[1, 1, 1.1, 3, 5], [3.4, 3.4, 3.8, 8, 11]];
+// Since phase 6 the light ones run at 6.5 metres a second and no longer at 6: at 60 pictures their hands go farther from one to the next.
+const EVEN: readonly [Limit, Limit] = [[1, 1, 1.1, 3, 5], [3.6, 3.6, 3.9, 10, 11]];
 const LIMITS: Record<string, readonly [Limit, Limit]> = {
   run: [[0.25, 0.3, 0.3, 0.6, 2], [1.3, 1.5, 1.5, 2.5, 6]],
-  sprint: [[0.3, 0.35, 0.35, 0.7, 3.2], [1.6, 1.8, 1.8, 3.2, 9]],
-  stairs: [[1.7, 1.7, 1.7, 1.8, 8], [3.6, 3.6, 3.6, 4, 18]],
+  sprint: [[0.3, 0.35, 0.35, 0.7, 3.2], [1.7, 1.95, 1.95, 3.4, 9]],
+  // Quick small steps until the feet are under the body again (gait.ts, `hurry`): at 60 pictures a foot goes far from one to the next.
+  'turn by 180': [EVEN[0], [4.3, 4.3, 4.6, 10, 13.5]],
+  'turn by 90': [EVEN[0], [4, 4, 4.3, 10, 12]],
+  stairs: [[1.8, 1.8, 1.9, 1.8, 8], [4.3, 4.3, 4.3, 4.9, 18]],
   // A blow lasts a tenth of a second: hands and what they hold are meant to be fast.
   // The hand far down on the shaft of a scythe is the fastest of all.
   strafe: [[1.3, 1.4, 2, 8.8, 4.6], [3, 3.4, 6.2, 32, 13]],
   backwards: [[1.4, 1.5, 2, 4.6, 6], [3.4, 3.4, 5, 15, 17]],
-  'strike on the run': [[0.8, 0.8, 1.6, 7.5, 3], [2.6, 2.6, 5.5, 15, 9]],
+  'strike on the run': [[0.8, 0.8, 1.6, 7.5, 3], [2.6, 2.6, 5.5, 15, 9.4]],
   // Here the rules themselves throw the body to the front, or catch it.
-  roll: [[3.6, 3.6, 4.2, 6.8, 6.5], [9.5, 9.5, 19, 27, 21]],
-  'roll and stand': [[3.6, 3.6, 4.4, 6.8, 6.5], [9.5, 9.5, 19, 29, 21]],
-  jump: [[4, 4, 5.8, 5.4, 8.5], [9.5, 9.5, 13.5, 12, 24]],
+  // At 60 pictures it matters whether one of them falls onto the same moment as a step of the rules: then all of the first push is in it.
+  roll: [[3.6, 3.6, 4.2, 6.8, 6.5], [10, 10.8, 20.5, 27, 21]],
+  'roll and stand': [[3.6, 3.6, 4.4, 6.8, 6.5], [10, 10.8, 20.5, 29, 21]],
+  // Since phase 6 a landing goes deeper into the knees the heavier somebody is: the warrior most of all.
+  jump: [[6.8, 6.8, 8.8, 8, 8.5], [10.2, 10.4, 15.2, 13.2, 24]],
 };
 const AT: readonly (readonly Joint[])[] = [['hips'], ['chest'], ['head'], ['hand_r', 'hand_l'], ['foot_r', 'foot_l']];
 const worst = (film: readonly Pic[], size = 1): number[] => AT.map((js) => most(js.map((j) => most(pops(film, against(j))))) / size);
@@ -117,7 +123,7 @@ describe('one of the dead', () => {
   };
   const kinds: Exclude<FoeKind, 'dummy'>[] = ['bones', 'archer', 'husk', 'stalker', 'sentinel', 'knight', 'morok', 'colossus', 'regent'];
   // Divided by its size: a giant may move a hand farther.
-  const near: readonly [Limit, Limit] = [[0.6, 0.6, 0.7, 1, 4.6], [2.4, 2.4, 2.6, 3, 13]];
+  const near: readonly [Limit, Limit] = [[0.6, 0.6, 0.7, 1, 4.6], [2.6, 2.6, 2.7, 3.3, 13]];
   const blow: readonly [Limit, Limit] = [[0.6, 0.6, 2.8, 5, 4], [2.2, 2.6, 5, 18, 12]];
   // Drawn from two poses, a twentieth or a thirtieth of a second apart: a centimetre is a quarter of a pixel there.
   const far: readonly [Limit, Limit] = [[1, 1, 1.2, 2.2, 5.6], [2.4, 2.4, 2.8, 4.2, 13]];

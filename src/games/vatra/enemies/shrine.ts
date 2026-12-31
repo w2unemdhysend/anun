@@ -1,3 +1,4 @@
+import { leaves } from '../equipment/loot';
 import { BiomeRegistry } from '../world/biomes/registry';
 import { floorAt, openAt } from '../world/ground';
 import type { Spot } from '../world/plan';
@@ -61,6 +62,7 @@ export function cursed(r: Realm, dt: number): void {
   r.drop('chest', 1, s);
   r.drop('stone', Math.min(10, r.terms.order.tier + 1), s);
   if (r.rnd() < 0.5) r.drop('stone', r.terms.order.tier, s);
+  leaves(r, 'shrine', s);
   end(r, 'won');
 }
 function end(r: Realm, state: 'won' | 'lost'): void {

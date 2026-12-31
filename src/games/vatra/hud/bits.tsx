@@ -1,5 +1,4 @@
 import { signal } from '@preact/signals';
-import { patch, settings } from '../../../app/settings';
 import type { ClassId } from '../player/classes';
 import { Own } from './icons';
 
@@ -19,17 +18,4 @@ export const Slider = ({ name, value, low, high, step, text, off, onInput }: { n
     </span>
     <input type="range" min={low} max={high} step={step} value={value} disabled={off} aria-valuetext={text} style={{ '--v': (value - low) / (high - low) }} onInput={(e) => onInput(Number(e.currentTarget.value))} />
   </label>
-);
-
-export const Volume = ({ of, name }: { of: 'music' | 'sfx'; name: string }) => {
-  const s = settings.value;
-  const v = (of === 'music' ? s.musicOff : s.sfxOff) ? 0 : s[of];
-  return <Slider name={name} value={v} low={0} high={1} step={0.05} onInput={(now) => patch(of === 'music' ? { music: now, musicOff: now === 0 } : { sfx: now, sfxOff: now === 0 })} />;
-};
-
-export const Switch = ({ name, on, set }: { name: string; on: boolean; set(on: boolean): void }) => (
-  <button type="button" class="va-row quiet" role="switch" aria-checked={on} onClick={() => set(!on)}>
-    <span>{name}</span>
-    <i class="va-switch" />
-  </button>
 );

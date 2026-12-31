@@ -1,7 +1,7 @@
 import { landAt } from './biomes/registry';
 import { hills } from './chance';
 import { grainAt, gridHeight, outline, rockAt, type Outline } from './outline';
-import { CELL, PIT, RAMP, RISE, VOID, type Disc, type Place } from './plan';
+import { CELL, FLOOR, PIT, RAMP, RISE, VOID, type Disc, type Place } from './plan';
 
 /**
  * The shape of the ground, half a metre from point to point, worked out from the grid and the seed alone. The rules read it (world/ground.ts),
@@ -39,16 +39,24 @@ export interface Relief {
 }
 
 const made = new WeakMap<Int8Array, Relief>();
+/** How many there have been. Whoever keeps one at hand sees by it that there may be a newer one of the same place. */
+export let drawn = 0;
+const keep = (p: Place, r: Relief): void => {
+  made.set(p.level, r);
+  drawn++;
+};
 /** Worked out once for each place. Copies of a place share it as long as they share its levels. */
 export function reliefOf(p: Place): Relief {
   let r = made.get(p.level);
   if (!r) {
     r = done(shape(p));
     done(heave(p, r));
-    made.set(p.level, r);
+    keep(p, r);
   }
   return r;
 }
+/** A place as it was built: behind walls that hide something there is a room already. The picture is made from this one, so nothing has to be built again when they fall. */
+export const laid = (p: Place): Place => ({ ...p, kind: reliefOf(p).kind });
 /** Goes through all the slices of a piece of work at once. */
 export function done<T>(work: Generator<void, T>): T {
   for (;;) {
@@ -59,7 +67,7 @@ export function done<T>(work: Generator<void, T>): T {
 /** While a place is being built: its walls and rims stand, its ground is still even. */
 export function* shapeOf(p: Place): Generator<void, Relief> {
   const r = yield* shape(p);
-  made.set(p.level, r);
+  keep(p, r);
   return r;
 }
 /** Uneven ground, once everything stands where it belongs. */
@@ -67,7 +75,16 @@ export function* heaveOf(p: Place): Generator<void, void> {
   yield* heave(p, reliefOf(p));
 }
 
-function* shape(p: Place): Generator<void, Relief> {
+/** Lines and ground are those of the place with its hidden rooms open, no matter whether somebody asks before or after a wall has gone up. */
+function bare(p: Place): Place {
+  const shut = p.secrets.flatMap((q) => q.shut).filter((c) => p.kind[c] === VOID);
+  if (!shut.length) return p;
+  const kind = p.kind.slice();
+  for (const c of shut) kind[c] = FLOOR;
+  return { ...p, kind };
+}
+function* shape(real: Place): Generator<void, Relief> {
+  const p = bare(real);
   const [w, d] = [p.w * PER + 1, p.d * PER + 1];
   const n = w * d;
   const sw = w - 1;
@@ -272,7 +289,8 @@ const SETTLED = 0.12;
 const ROLLING = 0.5;
 
 /** Settled floors, hills and hollows. Even where something has to lie even. */
-function* heave(p: Place, r: Relief): Generator<void, void> {
+function* heave(real: Place, r: Relief): Generator<void, void> {
+  const p = bare(real);
   const { w, d, lift } = r;
   lift.fill(0);
   if (!p.rooms.length) return;
@@ -313,6 +331,19 @@ function* heave(p: Place, r: Relief): Generator<void, void> {
         calm[k * w + i] = Math.min(calm[k * w + i]!, ease(0.25, 2, e));
       }
   }
+  // Ways roll less than rooms do, and where one ends and the other begins there is no step.
+  const rolls = (c: number, x: number, z: number): number => {
+    const own = p.room[c]! < 0 ? 0.6 : 1;
+    const [a, b] = [x / CELL - 0.5, z / CELL - 0.5];
+    const [i, k] = [Math.floor(a), Math.floor(b)];
+    let sum = 0;
+    for (const [e, f] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
+      const n = (k + f) * p.w + i + e;
+      const other = i + e < 0 || k + f < 0 || i + e >= p.w || k + f >= p.d || p.kind[n] === VOID ? own : p.room[n]! < 0 ? 0.6 : 1;
+      sum += other * (e ? a - i : 1 - a + i) * (f ? b - k : 1 - b + k);
+    }
+    return sum;
+  };
   // One entry for every cell: what it is made of.
   const kinds = new Float32Array(p.kind.length * 4);
   for (let c = 0; c < p.kind.length; c++) {
@@ -348,7 +379,7 @@ function* heave(p: Place, r: Relief): Generator<void, void> {
         y = (hills(u / 9.5, v / 9.5, s + 41) - 0.5) * 1.5 + (hills(u / 3.4, v / 3.4, s + 42) - 0.5) * 0.34;
         // It rises towards the rocks and trees at its rim.
         y += (1 - ease(0, 3, r.wall[at]!)) * 0.16;
-        y = Math.max(-ROLLING, Math.min(ROLLING, y * soft)) * (p.room[c]! < 0 ? 0.6 : 1);
+        y = Math.max(-ROLLING, Math.min(ROLLING, y * soft)) * rolls(c, x, z);
       } else {
         const g = hills(u / 5.3, v / 5.3, s + 41) - 0.5;
         const sunk = ease(0.66, 0.86, hills(u / 4.1, v / 4.1, s + 43));

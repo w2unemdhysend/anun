@@ -1,11 +1,13 @@
+import { ORDERS } from './architecturalPlans';
 import { landAt } from './biomes/registry';
+import type { BiomePlan } from './biomes/types';
 import { luck } from './chance';
-import { floorAt } from './ground';
-import { grainAt, rockAt, RING } from './outline';
+import { floorAt, liftAt } from './ground';
+import { grainAt, rockAt, RING, tight } from './outline';
 import { CELL, DX, DZ, FLOOR, PIT, RAMP, RISE, VOID, type Bay, type BayKind, type Place, type RoomPlan } from './plan';
 import { CAP, reliefOf } from './reliefCraft';
-import { cellsOf, facing, int, pick, set, wallOf, type Site } from './site';
-import { reach } from './ways';
+import { cellsOf, facing, inFlight, int, pick, set, wallOf, type Site } from './site';
+import { reach, trapped } from './ways';
 
 /** The grammar of a place: how rooms are shaped, how many heights they have, where something breaks, and where things belong. */
 
@@ -140,7 +142,7 @@ function grown({ rnd, land }: Site, r: RoomPlan, at: (i: number, k: number) => v
 
 const cellOf = (p: Place, i: number, k: number): number => k * p.w + i;
 /** Ground of the room itself, with no door near. */
-function free(s: Site, r: RoomPlan, i: number, k: number, far = 2): boolean {
+export function free(s: Site, r: RoomPlan, i: number, k: number, far = 2): boolean {
   const { p } = s;
   const c = cellOf(p, i, k);
   if (i < r.x || k < r.z || i >= r.x + r.w || k >= r.z + r.d || p.kind[c] !== FLOOR || p.level[c] !== r.level || p.room[c] !== r.id) return false;
@@ -150,11 +152,13 @@ function free(s: Site, r: RoomPlan, i: number, k: number, far = 2): boolean {
 /** Tries something in a room. Where it would cut off a door or much of the floor, all is as before. */
 export function carefully(s: Site, r: RoomPlan, act: () => boolean): boolean {
   const { p } = s;
-  const keep = { kind: p.kind.slice(), level: p.level.slice(), dir: p.dir.slice(), high: p.high.slice(), room: p.room.slice(), pads: p.pads.length, lamps: p.lamps.length, urns: p.urns.length };
+  const keep = { kind: p.kind.slice(), level: p.level.slice(), dir: p.dir.slice(), loft: p.loft.slice(), high: p.high.slice(), room: p.room.slice(), highs: s.highs.length, pads: p.pads.length, lamps: p.lamps.length, urns: p.urns.length };
   const back = (): false => {
     p.kind.set(keep.kind);
     p.level.set(keep.level);
     p.dir.set(keep.dir);
+    p.loft.set(keep.loft);
+    s.highs.length = keep.highs;
     p.high.set(keep.high);
     p.room.set(keep.room);
     p.pads.length = keep.pads;
@@ -163,6 +167,14 @@ export function carefully(s: Site, r: RoomPlan, act: () => boolean): boolean {
     return false;
   };
   if (!act()) return back();
+  // Whoever climbs in this room already still needs the ground they start from.
+  for (const h of s.highs.slice(0, keep.highs)) {
+    if (h.room !== r.id) continue;
+    for (const n of [0, 1]) for (const q of [...h.shaft, ...h.top, { i: h.foot.i - DX[h.foot.dir]! * n, k: h.foot.k - DZ[h.foot.dir]! * n }]) {
+      const c = cellOf(p, q.i, q.k);
+      if (p.kind[c] !== keep.kind[c] || p.level[c] !== keep.level[c]) return back();
+    }
+  }
   const doors = s.doors.get(r.id)!;
   const g = doors[0];
   if (!g) return true;
@@ -172,11 +184,11 @@ export function carefully(s: Site, r: RoomPlan, act: () => boolean): boolean {
   for (let k = r.z; k < r.z + r.d; k++)
     for (let i = r.x; i < r.x + r.w; i++) {
       const c = cellOf(p, i, k);
-      if (p.room[c] !== r.id || (p.kind[c] !== FLOOR && p.kind[c] !== RAMP)) continue;
+      if (p.room[c] !== r.id || p.loft[c] || (p.kind[c] !== FLOOR && p.kind[c] !== RAMP)) continue;
       all++;
       if (from.cell(i, k)) on++;
     }
-  return on >= all * 0.86 ? true : back();
+  return on >= all * 0.86 && !trapped(p, r, from).length ? true : back();
 }
 
 const bare = (s: Site, r: RoomPlan): number[] => [0, 1, 2, 3].filter((side) => !s.doors.get(r.id)!.some((g) => wallOf(g) === side) && !(s.land(r).nature.shore && side === s.p.sea));
@@ -210,8 +222,25 @@ export function rift(s: Site, r: RoomPlan): boolean {
     }
   }
   if (dug < 5) return false;
+  leap(s, r, f, at);
   if (land(r).pit === 'lava') glow(s, r);
   return true;
+}
+/** Where a bridge has fallen: at one place, away from those that still stand, the rift is exactly as wide as a running jump. */
+function leap({ p }: Site, r: RoomPlan, f: ReturnType<typeof facing>, bridges: readonly number[]): void {
+  let [best, far] = [null as { u: number; rows: number[] } | null, 0];
+  for (let u = 1; u < f.long - 1; u++) {
+    const rows: number[] = [];
+    for (let v = 0; v < f.deep; v++) if (p.kind[cellOf(p, ...f.cell(u, v))] === PIT) rows.push(v);
+    if (rows.length < 2 || rows.at(-1)! - rows[0]! !== rows.length - 1) continue;
+    // Firm ground on both sides, with a few steps to run.
+    const firm = (v: number): boolean => v >= 0 && v < f.deep && p.kind[cellOf(p, ...f.cell(u, v))] === FLOOR && p.level[cellOf(p, ...f.cell(u, v))] === r.level;
+    if (![1, 2].every((n) => firm(rows[0]! - n)) || !firm(rows.at(-1)! + 1)) continue;
+    const d = Math.min(...bridges.map((q) => Math.abs(q + 1 - u)));
+    if (d > far) [best, far] = [{ u, rows }, d];
+  }
+  if (!best) return;
+  for (const v of best.rows.slice(2)) set(p, ...f.cell(best.u, v), FLOOR, r.level, 0, r.level * RISE + r.high, r.id);
 }
 
 /** Light from below, wherever there is lava in a room. */
@@ -372,6 +401,28 @@ export function styles({ p, rnd, land }: Site): void {
 /** Metres over the caps of walls on which nothing of a place is seen from above. */
 export const DOOR_DEEP = 1.3;
 
+/** One piece of a wall between two of its corners. */
+interface Piece {
+  x: number;
+  z: number;
+  nx: number;
+  nz: number;
+  c: number;
+  len: number;
+}
+/** What the lower half of a wall has, from its middle or from a door on. Bare pieces are for torches, tombs and urns. */
+const GROUND: Record<'halls' | 'nave' | 'foundry', readonly (readonly BayKind[])[]> = {
+  halls: [['wall', 'niche'], ['niche', 'wall'], ['wall', 'niche', 'wall', 'tapestry'], ['wall', 'wall', 'niche'], ['tapestry', 'wall', 'niche', 'wall']],
+  nave: [['wall', 'window'], ['niche', 'wall', 'window', 'wall'], ['wall', 'tapestry', 'wall', 'niche'], ['window', 'wall']],
+  foundry: [['wall', 'niche'], ['wall', 'wall', 'niche'], ['wall', 'window']],
+};
+/** And the upper half: windows and banners in turns. */
+const ABOVE: Record<'halls' | 'foundry', readonly (readonly BayKind[])[]> = {
+  halls: [['window', 'tapestry'], ['tapestry', 'window'], ['window', 'wall'], ['window', 'wall', 'tapestry', 'wall']],
+  foundry: [['window', 'wall'], ['window', 'window', 'wall']],
+};
+const ABOVE_HOUSES: { high: readonly BayKind[] } = { high: ['window', 'wall'] };
+
 /** Every face of a wall, every corner, opening and edge. Heights are worked out later, when the ground has settled. */
 export function bays(s: Site): void {
   const { p, rnd } = s;
@@ -386,49 +437,103 @@ export function bays(s: Site): void {
     const w = (g.wide - 1) / 2;
     return Math.hypot((g.i + 0.5 + (g.dir & 1 ? w : 0) + DX[g.dir]! * 0.5) * CELL - x, (g.k + 0.5 + (g.dir & 1 ? 0 : w) + DZ[g.dir]! * 0.5) * CELL - z) < far + g.wide * 2;
   }));
+  const upper: Bay[] = [];
+  /** What stands along the walls of a room, in turns, below and above. One choice for each room, so that all of its walls belong together. */
+  const orders = new Map<number, { low: readonly BayKind[]; high: readonly BayKind[] }>();
+  const orderOf = (id: number, land: BiomePlan): { low: readonly BayKind[]; high: readonly BayKind[] } => {
+    let o = orders.get(id);
+    if (!o) orders.set(id, (o = { low: pick(rnd, land.id === 'nave' ? GROUND.nave : land.id === 'foundry' ? GROUND.foundry : GROUND.halls), high: pick(rnd, land.id === 'foundry' ? ABOVE.foundry : ABOVE.halls) }));
+    return o;
+  };
+  /** One straight wall, from corner to corner or from a corner to a door. Everything on it is counted from the door, or from both ends: so both halves are alike. */
+  const face = (wall: Piece[], from: boolean, to: boolean): void => {
+    const m = wall.length;
+    wall.forEach(({ x, z, nx, nz, c, len }, j) => {
+      const land = landAt(p, c % p.w, Math.floor(c / p.w));
+      const houses = land.rim === 'houses';
+      const q = from && !to ? j : to && !from ? m - 1 - j : Math.min(j, m - 1 - j);
+      const id = p.room[c]!;
+      let kind: BayKind = 'wall';
+      if (houses) kind = 'wall';
+      else if (id === -1) {
+        // In the tunnel between two places it is the same in both: counted from its own corner.
+        const t = grainAt(p, c % p.w, Math.floor(c / p.w));
+        if (tight(p, c)) kind = (Math.floor((x - t.x) / CELL) + Math.floor((z - t.z) / CELL)) & 1 ? 'niche' : 'wall';
+        else {
+          const g = luck(Math.round((x - t.x) * 4), Math.round((z - t.z) * 4), t.seed + 8);
+          if (len >= 2.6 && g < 0.3) kind = 'niche';
+          else if (len >= 2.2 && g < 0.42 && land.id !== 'foundry') kind = 'tapestry';
+        }
+      } else if (!doorNear(x, z, 1.5)) {
+        const { low } = orderOf(id, land);
+        kind = low[q % low.length]!;
+      }
+      if (len < (kind === 'tapestry' ? 2.2 : 2.6) && kind !== 'wall') kind = 'wall';
+      const b = put(kind, x, z, nx, nz, c, len, kind === 'niche' ? { deep: 0.5 } : {});
+      // The upper half: only where the wall goes on, and nothing of a gallery is in between.
+      const y = b.y + ORDERS.upper[0];
+      if (id < 0 || b.high - y < 2.6) return;
+      const { high } = houses ? ABOVE_HOUSES : orderOf(id, land);
+      upper.push({ ...b, kind: len < 2.4 ? 'wall' : high[q % high.length]!, y, top: Math.min(b.y + ORDERS.upper[1], b.high - 0.3), deep: 0 });
+    });
+  };
   for (const l of lines) {
     const n = l.pts.length;
+    let wall: Piece[] = [];
+    let from = false;
+    const flush = (door: boolean): void => {
+      if (wall.length) face(wall, from, door);
+      wall = [];
+      from = door;
+    };
     for (let j = 0; j < (l.closed ? n : n - 1); j++) {
       const [a, b] = [l.pts[j]!, l.pts[(j + 1) % n]!];
-      if (p.kind[a.cell] === VOID) continue;
+      if (p.kind[a.cell] === VOID) {
+        flush(false);
+        continue;
+      }
       const len = Math.hypot(b.x - a.x, b.z - a.z);
       const [nx, nz] = [-(b.z - a.z) / len, (b.x - a.x) / len];
       const [x, z] = [(a.x + b.x) / 2, (a.z + b.z) / 2];
       if (l.kind === 'wall') {
-        if (a.rock || p.kind[a.cell] === PIT) continue;
         const land = landAt(p, a.cell % p.w, Math.floor(a.cell / p.w));
-        if (land.rim === 'houses' || land.rim === 'grove') {
-          if (len > 2.4 && land.rim === 'houses') put('wall', x, z, nx, nz, a.cell, len);
+        if (a.rock || p.kind[a.cell] === PIT || land.rim === 'grove') {
+          flush(false);
           continue;
         }
-        if (a.out === 'pilaster') {
-          put('corner-out', x, z, nx, nz, a.cell, len);
+        const houses = land.rim === 'houses';
+        if (!houses && (a.out === 'pilaster' || a.out === 'pier')) {
+          if (a.out === 'pier' || !s.keep?.has(a.cell)) put(a.out === 'pier' ? 'pier' : 'corner-out', x, z, nx, nz, a.cell, len);
           continue;
         }
+        if (a.out === 'jamb') flush(true);
         // The corner at its beginning.
         const prev = l.closed || j ? l.pts[(j - 1 + n) % n]! : null;
-        if (prev && !prev.rock && a.hard && !a.out && !prev.out) {
+        if (!houses && prev && !prev.rock && !s.keep?.has(a.cell) && a.hard && !a.out && !prev.out) {
           const lp = Math.hypot(a.x - prev.x, a.z - prev.z) || 1;
           const bend = ((a.x - prev.x) * (b.z - a.z) - (a.z - prev.z) * (b.x - a.x)) / (lp * len);
           if (Math.abs(bend) > 0.2 && lp > 0.9 && len > 0.9) put(bend > 0 ? 'corner-in' : 'corner-out', a.x, a.z, a.nx, a.nz, a.cell, 0);
         }
-        if (len < 1.7) continue;
-        let kind: BayKind = 'wall';
-        // In the tunnel between two places it is the same in both.
-        const t = grainAt(p, a.cell % p.w, Math.floor(a.cell / p.w));
-        const g = t.x ? luck(Math.round((x - t.x) * 4), Math.round((z - t.z) * 4), t.seed + 8) : rnd();
-        if (p.kind[a.cell] === FLOOR && p.level[a.cell]! >= 0 - 99 && !doorNear(x, z, 1.5)) {
-          if (len >= 2.6 && g < 0.3) kind = 'niche';
-          else if (len >= 2.6 && g < (land.id === 'nave' ? 0.6 : 0.36) && p.room[a.cell]! >= 0) kind = 'window';
-          else if (len >= 2.2 && g < (land.id === 'nave' ? 0.7 : 0.46) && land.id !== 'foundry') kind = 'tapestry';
+        if (len < (houses ? 2.4 : 1.7)) continue;
+        // Nothing hangs where somebody kicks off the wall.
+        if (s.keep?.has(a.cell)) {
+          flush(false);
+          continue;
         }
-        put(kind, x, z, nx, nz, a.cell, len, kind === 'niche' ? { deep: 0.5 } : {});
+        const last = wall.at(-1);
+        if (last && (last.nx * nx + last.nz * nz < 0.96 || p.room[last.c] !== p.room[a.cell])) flush(p.room[last.c] !== p.room[a.cell]);
+        wall.push({ x, z, nx, nz, c: a.cell, len });
       } else if (len > 1.6 && !a.rock && a.low >= 0) {
         if (l.kind === 'step' && (p.kind[a.cell] === RAMP || p.kind[a.low] === RAMP)) continue;
-        put(l.kind === 'pit' ? 'drop' : 'step', a.x, a.z, nx, nz, a.cell, len, { x2: b.x, z2: b.z, y2: p.level[a.cell]! * RISE });
+        // No parapet where somebody climbs, or where a pad throws them over the rim.
+        const thrown = (): boolean => Array.from({ length: Math.ceil(len) + 1 }, (_, n) => n / Math.ceil(len)).some((t) => inFlight(p, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, 0.3));
+        const bare = p.loft[a.cell] || p.loft[a.low] || s.keep?.has(a.cell) || s.keep?.has(a.low) || thrown();
+        put(bare ? 'edge' : l.kind === 'pit' ? 'drop' : 'step', a.x, a.z, nx, nz, a.cell, len, { x2: b.x, z2: b.z, y2: p.level[a.cell]! * RISE });
       }
     }
+    flush(false);
   }
+  p.upper.push(...upper);
   for (const [id, doors] of s.doors)
     for (const g of doors) {
       const r = p.rooms[id]!;
@@ -456,7 +561,12 @@ export function bays(s: Site): void {
     const m = (wide - 1) / 2;
     put('stair', (i + 0.5 + (dir & 1 ? m : 0) - DX[dir]! * 0.5) * CELL, (k + 0.5 + (dir & 1 ? 0 : m) - DZ[dir]! * 0.5) * CELL, DX[dir]!, DZ[dir]!, c, wide * CELL, { y2: (p.level[c]! + 1) * RISE, deep: CELL });
   }
-  p.bays.push(...list);
+  // Where two columns are in each other's way the first one stays. Counted by the place and not by where a line begins, that is the same one on both ends of a tunnel.
+  const order = (b: Bay): number => Math.round(b.z * 10 + 0.3) * 1e5 + Math.round(b.x * 10 + 0.3);
+  // The feet of a pier are no corners of a room: a column there would stand on one side of it only.
+  const piers = list.filter((b) => b.kind === 'pier');
+  const foot = (b: Bay): boolean => !b.wide && b.kind.startsWith('corner') && piers.some((q) => Math.hypot(q.x - b.x, q.z - b.z) < 1.4);
+  p.bays.push(...list.filter((b) => !foot(b)).sort((a, b) => order(a) - order(b)));
 }
 
 /** Holes in the vaults of halls, and one thing in each room that is seen from the door. */
@@ -485,6 +595,11 @@ export function openings(s: Site): void {
 
 /** Once the ground has settled everything goes up and down with it. */
 export function rest(p: Place): void {
+  for (const b of p.upper) {
+    const lift = liftAt(p, b.x + Math.sin(b.turn) * 0.35, b.z + Math.cos(b.turn) * 0.35);
+    b.y += lift;
+    b.top += lift;
+  }
   for (const b of p.bays) {
     const [nx, nz] = [Math.sin(b.turn), Math.cos(b.turn)];
     const y = floorAt(p, b.x + nx * 0.35, b.z + nz * 0.35);

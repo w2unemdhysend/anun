@@ -6,6 +6,7 @@ import { gridHeight } from '../../world/outline';
 import { CELL, DX, DZ, PIT, RAMP, VOID, type Place, type RoomPlan } from '../../world/plan';
 import { FINE } from '../../world/reliefCraft';
 import { mossAt, wholeAt } from '../../world/soil';
+import { endsAtBed } from './beds';
 import { BED, footing, LAID } from './ground';
 import type { Craft } from './lands';
 import { clamp, ease, lerp, Steps, zoneOf, type Yard } from './site';
@@ -90,6 +91,9 @@ export function* paving(y: Yard): Slices {
       const l = Math.hypot(gx, gz);
       if (l > 0.3) n = edge > 0 ? clip(n, -gx / l, -gz / l, edge - COPING, flat) : clip(n, gx / l, gz / l, -edge + 0.03, flat);
     }
+    // A tree has its own bed.
+    const bed = endsAtBed(p, x, z);
+    if (bed) n = clip(n, bed.nx, bed.nz, bed.far, flat);
     // Another pattern, or a flight of stairs.
     const [i, k] = [c % p.w, Math.floor(c / p.w)];
     for (let q = 0; q < 4 && n; q++) {
@@ -265,7 +269,8 @@ function clip(n: number, nx: number, nz: number, far: number, f: Plane): number 
 /** Corners have chipped off, and edges are no longer straight. */
 function worn(n: number, fine: number, a: number, b: number, hurt: number): number {
   if (fine < 2) return n;
-  if (b * 7 % 1 < 0.22 + hurt * 0.6 && n < 9) {
+  // On middling machines fewer corners are off: half of all triangles there are paving.
+  if (b * 7 % 1 < (fine < 3 ? 0.06 : 0.22) + hurt * 0.6 && n < 9) {
     const j = Math.floor((a * 13) % 1 * n);
     const [q, o] = [(j - 1 + n) % n, (j + 1) % n];
     const size = 0.07 + 0.16 * ((a * 31) % 1);

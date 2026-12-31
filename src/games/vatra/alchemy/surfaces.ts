@@ -102,7 +102,7 @@ export function cascade(r: Realm, at: Spot, by: Hero | null, dmg: number): void 
   if (!all.length) return;
   r.tell({ e: 'react', what: 'cascade', x: at.x, y: at.y, z: at.z, r: min(CASCADE_FAR, hypot(all.at(-1)!.x - at.x, all.at(-1)!.z - at.z) + 1), by: by?.id ?? -1 });
   r.tell({ e: 'chain', pts: [{ x: at.x, y: at.y + 0.2, z: at.z }, ...all.slice(0, 11).map((f) => ({ x: f.x, y: f.y + f.h * 0.55, z: f.z }))], by: by?.id ?? -1 });
-  for (const f of all) r.harm(f, dmg, by, { stun: 0.45 });
+  for (const f of all) r.harm(f, dmg, by, { stun: 0.45, el: 'storm' });
 }
 
 /** Hot fog: it scalds, it wets, and nobody can aim out of it. */

@@ -1,4 +1,7 @@
-import { landAt } from './biomes/registry';
+import { drawnAt } from '../art/vegetation';
+import { bedAt } from './beds';
+import { aloftAt, AROUND, beyondOf, covered } from './beyond';
+import { BiomeRegistry, landAt } from './biomes/registry';
 import type { BiomePlan } from './biomes/types';
 import { hills } from './chance';
 import { cellAt, floorAt } from './ground';
@@ -202,8 +205,21 @@ export function waysOf(p: Place): { ax: number; az: number; bx: number; bz: numb
   return out;
 }
 
-/** The meadow of a place as its rules paint it, in slices of a few milliseconds. */
-export function* growing(p: Place): Generator<void, Meadow> {
+/**
+ * How far a point is out in the woods beyond the banks, where nobody goes but everybody looks: NaN where no grass can stand. Not on the hill over a tunnel nor on
+ * the top of a cliff: from above those are not there.
+ */
+function outAt(p: Place, x: number, z: number): number {
+  const b = beyondOf(p);
+  const e = round(z + AROUND) * b.w + round(x + AROUND);
+  const [far, cell] = [b.far[e]!, b.cell[e]!];
+  return far < OUT[0] || far > OUT[1] || cell < 0 || covered(p, cell) || aloftAt(p, x, z) ? NaN : far;
+}
+/** From so many metres behind the edge of the way up to so many. */
+const OUT = [1, 17] as const;
+
+/** The meadow of a place as its rules paint it, in slices of about a millisecond. `stems`: what stands out in the woods and wants something green at its foot. */
+export function* growing(p: Place, stems: readonly { x: number; z: number; r: number }[] = []): Generator<void, Meadow> {
   const r = reliefOf(p);
   const [w, d] = [r.w, r.d];
   const n = w * d;
@@ -221,10 +237,15 @@ export function* growing(p: Place): Generator<void, Meadow> {
   yield;
   const foot = new Float32Array(n).fill(9);
   const stands = (x0: number, z0: number, r0: number): void => stamp(w, d, x0 - r0 - 2.5, z0 - r0 - 2.5, x0 + r0 + 2.5, z0 + r0 + 2.5, (x, z, at) => (foot[at] = min(foot[at]!, hypot(x - x0, z - z0) - r0)));
-  for (const q of p.posts) stands(q.x, q.z, q.r);
+  for (const [i, q] of p.posts.entries()) {
+    if (i % 30 === 29) yield;
+    stands(q.x, q.z, q.r);
+  }
+  yield;
   for (const q of p.decor) if (q.kind === 'rubble' || q.kind === 'boulder') stands(q.x, q.z, 0.7 * q.size);
   const water = new Float32Array(n).fill(9);
   for (const q of p.water) {
+    yield;
     const [hx, hz] = q.r ? [q.r, q.r] : [q.w / 2, q.d / 2];
     const own = floor(q.x / CELL) + floor(q.z / CELL) * p.w;
     stamp(w, d, q.x - hx - 2.5, q.z - hz - 2.5, q.x + hx + 2.5, q.z + hz + 2.5, (x, z, at) => {
@@ -233,6 +254,7 @@ export function* growing(p: Place): Generator<void, Meadow> {
       water[at] = min(water[at]!, far);
     });
   }
+  yield;
   /** Where nothing may grow: wheels, vents, points, bowls of fire. */
   const bare = new Float32Array(n).fill(1);
   const clear = (x0: number, z0: number, r0: number, soft = 0.7): void => stamp(w, d, x0 - r0 - soft, z0 - r0 - soft, x0 + r0 + soft, z0 + r0 + soft, (x, z, at) => (bare[at] = min(bare[at]!, ease(r0, r0 + soft, hypot(x - x0, z - z0)))));
@@ -249,10 +271,43 @@ export function* growing(p: Place): Generator<void, Meadow> {
   const o: Blade = { thick: 0, high: 0, dry: 0, kind: 0, among: 0 };
   let grain: Grain = { seed: 0, x: 0, z: 0 };
   let [ci, ck] = [-1, -1];
+  const wild = [p.biome, p.from].some((id) => id && BiomeRegistry[id].rim === 'grove');
+  const green = new Float32Array(n);
+  if (wild) for (const s of stems) stamp(w, d, s.x - s.r - 1.6, s.z - s.r - 1.6, s.x + s.r + 1.6, s.z + s.r + 1.6, (x, z, at) => (green[at] = max(green[at]!, 1 - ease(s.r, s.r + 1.6, hypot(x - s.x, z - s.z)))));
+  const b = wild ? beyondOf(p) : null;
+  /** The floor of the wood outside: grown as beside a way that nobody has walked for years. */
+  const beyond = (at: number, x: number, z: number): void => {
+    const far = outAt(p, x, z);
+    if (far !== far || !b) return;
+    const e = round(z + AROUND) * b.w + round(x + AROUND);
+    const c = b.cell[e]!;
+    const land = landAt(p, c % p.w, floor(c / p.w));
+    if (land.rim !== 'grove') return;
+    q.land = land;
+    [q.broad, q.mid, q.small] = [hills(x / 6.7, z / 6.7, 61), hills(x / 2.3, z / 2.3, 62) * 0.66 + hills(x / 1.1, z / 1.1, 63) * 0.34, hills(x / 0.74, z / 0.74, 64)];
+    [q.wall, q.pit, q.step, q.whole, q.way, q.light, q.water, q.slope] = [FAR, FAR, FAR, 0, 0, 0, 9, false];
+    q.moss = ease(0.4, 0.75, hills(x / 4.1, z / 4.1, 81));
+    q.foot = 1.4 * (1 - green[at]!) + 0.1;
+    ruleOf(land)(q, o);
+    // Steep ground is bare rock, and further in, where the crowns close, it is dark.
+    const [gx, gz] = [b.high[e + 1]! - b.high[e - 1]!, b.high[e + b.w]! - b.high[e - b.w]!];
+    const steep = hypot(gx, gz) / 2;
+    const thick = max(o.thick, green[at]! * 0.7) * (steep === steep ? 1 - ease(0.7, 1.4, steep) : 0.4) * (1 - 0.6 * ease(OUT[1] * 0.4, OUT[1], far));
+    if (thick < 0.03 || !o.kind) return;
+    const v = at * 4;
+    m.data[v] = round(clamp(thick) * 255);
+    m.data[v + 1] = round(clamp((o.high * 1.25) / TALL) * 255);
+    m.data[v + 2] = round(clamp(o.dry) * 255);
+    m.data[v + 3] = o.kind + 16 * o.among;
+  };
   for (let k = 0; k < d; k++) {
     for (let i = 0; i < w; i++) {
       const at = k * w + i;
       const [x, z] = [i * FINE, k * FINE];
+      if (r.wall[at]! < -0.9) {
+        if (wild) beyond(at, x, z);
+        continue;
+      }
       if (r.wall[at]! < -0.4 || r.pit[at]! < -0.4) continue;
       // A point on the line between two cells asks the one it leans to.
       const c = cellAt(p, x, z);
@@ -284,7 +339,14 @@ export function* growing(p: Place): Generator<void, Meadow> {
       let thick = o.thick * bare[at]!;
       // Stairs are swept by feet; in the middle of standing water nothing stands.
       if (q.slope) thick *= 0.7 * edge(q, 1.1);
-      if (q.water < -0.75) thick = 0;
+      // Around a stem nobody has trodden anything down.
+      const bed = bedAt(p, x, z);
+      if (bed > 0.05 && o.kind) thick = max(thick, bed * (0.4 + 0.5 * q.small) * bare[at]!);
+      if (q.water < -0.75) {
+        thick = 0;
+        // But where a whole court is under water a hand deep, sedge comes up around the stems.
+        if (bed > 0.3) put(o, 'sedge', 'sedge', (thick = bed * (0.32 + 0.4 * q.small)), 0.26 + 0.3 * q.small, 0.2);
+      }
       if (thick < 0.03) continue;
       const e = at * 4;
       m.data[e] = round(clamp(thick) * 255);
@@ -292,7 +354,7 @@ export function* growing(p: Place): Generator<void, Meadow> {
       m.data[e + 2] = round(clamp(o.dry) * 255);
       m.data[e + 3] = o.kind + 16 * o.among;
     }
-    if (k % 24 === 0) yield;
+    if (k % 2) yield;
   }
   for (const s of (p as { strokes?: readonly Stroke[] }).strokes ?? []) paint(m, s);
   return m;
@@ -348,17 +410,31 @@ export function growsAt(m: Meadow, x: number, z: number): { thick: number; high:
  * The ground under it for whoever draws blades: at a step there are two heights, and `side` says which one is meant.
  * Four numbers a point: the upper ground, the lower one, metres to the step or rim (> 0: up there), metres to stone.
  */
-export function bedOf(p: Place): Float32Array {
+export function* bedding(p: Place): Generator<void, Float32Array> {
   const r = reliefOf(p);
   const { w, d } = r;
   const high = new Float32Array(w * d).fill(NaN);
   const out = new Float32Array(w * d * 4);
   for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) {
+    if (!i && k % 3 === 2) yield;
     const h = r.wall[k * w + i]! > -0.6 ? floorAt(p, i * FINE, k * FINE) : NaN;
     if (Number.isFinite(h)) high[k * w + i] = h;
   }
+  const wild = [p.biome, p.from].some((id) => id && BiomeRegistry[id].rim === 'grove');
   for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) {
+    if (!i && k % 3 === 2) yield;
     const at = k * w + i;
+    if (wild && r.wall[at]! < -0.6) {
+      // The wood behind the bank: between it and the way there is rock, on which nothing stands.
+      const far = outAt(p, i * FINE, k * FINE);
+      const h = drawnAt(p, i * FINE, k * FINE);
+      if (h === h && (far === far || r.wall[at]! < -0.9)) {
+        out[at * 4] = out[at * 4 + 1] = h;
+        out[at * 4 + 2] = FAR;
+        out[at * 4 + 3] = far === far ? min(FAR, far) : -1;
+        continue;
+      }
+    }
     let h = high[at]!;
     let [up, down, sum, n] = [-Infinity, Infinity, 0, 0];
     for (let b = max(0, k - 1); b <= min(d - 1, k + 1); b++) for (let a = max(0, i - 1); a <= min(w - 1, i + 1); a++) {
@@ -385,4 +461,11 @@ export function bedOf(p: Place): Float32Array {
     out[at * 4 + 3] = r.wall[at]!;
   }
   return out;
+}
+export function bedOf(p: Place): Float32Array {
+  const work = bedding(p);
+  for (;;) {
+    const n = work.next();
+    if (n.done) return n.value;
+  }
 }

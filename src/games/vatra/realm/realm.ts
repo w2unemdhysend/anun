@@ -22,28 +22,39 @@ import { Chaos } from '../modes/chaos';
 import { stands, type Course, type Way } from '../modes/course';
 import { courseOf } from '../modes/courses';
 import { evolve, formOf } from '../modes/evolution';
+import { Fate } from '../modes/fate';
 import { intensity, type Heat } from '../modes/intensity';
 import type { WayKind } from '../modes/modules';
 import { groundOf } from '../modes/onward';
 import { copyRun, freshRun, visited, type Run } from '../modes/run';
 import { GLASS, type SealId } from '../modes/seals';
 import { crowdOf } from '../modes/waves';
+import { launches } from '../network/coopParkour';
 import { HALE, helpers, waits } from '../network/revive';
-import { body, bowl, shove, step, type Bump } from '../physics/body';
+import { body, bowl, shove, step, WALL_SPLAT, type Bump } from '../physics/body';
 import { throwAt, timeOf } from '../physics/flight';
 import { act, land, SEEKS } from '../player/arms';
+import { dressed, readLook } from '../equipment/look';
+import { spoils } from '../equipment/loot';
+import { baneOf, baneOfGround, baneOfShot, type Bane } from '../equipment/stats';
+import { plainLook, type Loot, type Worn } from '../equipment/types';
 import { PLANS, type ClassId, type Skill } from '../player/classes';
 import { boonsOf, cleanLevels } from '../progression/forge';
-import { JUMP, jumpSpeed, LATE, MAX_CHARGES, moves, roll, ROLL, rollSpeed, SPRINT, tick, type Slot } from '../player/moves';
+import { MAX_CHARGES, moves, SPRINT, tick, type Act, type Slot } from '../player/moves';
+import { awayFromWall, burdenOf, carried, climbing, elapse, footed, letGo, pace, parkour, pressed } from '../player/parkour';
+import { ends, finishing, FLOW_PUSH, lands as comesDown, plunges, staggers } from '../player/parkourCombat';
 import { brew, SLOTS, SPARK, type Brew } from '../player/weave';
 import { BiomeRegistry, keeperAt } from '../world/biomes/registry';
 import { floorAt, kindAt, openAt, pitAt, restack, sees } from '../world/ground';
 import { gust, steaming, waterAt } from '../world/nature';
+import type { Kind as DamageKind, WeatherId } from '../world/weather';
 import { CELL, FLOOR, PIT, VOID, type Place, type Post, type Spot } from '../world/plan';
 import { Trail } from '../world/ways';
 import { HABITS } from './habits';
 import { opened } from './habits/dead';
+import { feetOf } from './chase';
 import { FOES, flies, HEAVY, isBoss, LETTER } from './kinds';
+import { battered, haul, jolted, pierced, quarry } from './masonry';
 import { think } from './minds';
 import type { Barrel, Beam, Drop, Foe, FoeKind, Hero, Input, News, Omen, Phase, Shot, Shrine, Work, Zone } from './types';
 
@@ -61,10 +72,12 @@ const runs = (f: Foe): boolean => f.act === 'dash' && HABITS[f.kind] !== undefin
 /** What is left of a walk in a web, and how much faster somebody is who was roused. */
 const WEBBED = 0.45;
 const HASTE = 1.3;
+/** A push below this, in kilograms times metres a second, does not move anybody in plate. */
+const FIRM = 330;
 /** So many places are remembered where somebody has fallen. */
 const GRAVES = 12;
 /** What a guest knows before the host does, because it is about the own hero. Everything else is told by the host. */
-export const FORESEEN: ReadonlySet<News['e']> = new Set<News['e']>(['act', 'swing', 'shot', 'gone', 'roll', 'jump', 'land', 'pad', 'spark', 'flask', 'pit', 'splat', 'bounce', 'rail']);
+export const FORESEEN: ReadonlySet<News['e']> = new Set<News['e']>(['act', 'swing', 'shot', 'gone', 'roll', 'jump', 'land', 'pad', 'spark', 'flask', 'pit', 'splat', 'bounce', 'rail', 'climb', 'kick', 'dash', 'slide', 'plunge', 'flow', 'finish', 'launch']);
 /** Numbers of a guest's own shots begin here, so they never meet those of the host. */
 export const OWN = 1_000_000;
 const XP = (level: number): number => Math.round(46 * 1.32 ** (level - 1));
@@ -76,6 +89,9 @@ export interface Seat {
   local: boolean;
   /** Chosen in an earlier dungeon of the same run. */
   path?: PathId | null;
+  /** What it wears, and the short word for how that looks (equipment/look.ts). */
+  dress?: string;
+  worn?: Worn;
 }
 export interface Setup {
   place?: Place;
@@ -92,6 +108,9 @@ export interface Setup {
   auth?: boolean;
   /** How many of the dead may be on their feet at once. */
   most?: number;
+  /** The weather in which it begins, and whether the Deck of Chaos is in the game. */
+  weather?: WeatherId;
+  sparks?: boolean;
 }
 export interface Harm {
   dx?: number;
@@ -119,6 +138,16 @@ export interface Harm {
   /** What set it off, and how much it counts for what lies in the satchel. Without a number: by what kind of blow it is. */
   chain?: Chain;
   k?: number;
+  /** What kind of damage it is, where burn and chill do not say it: the weather has a word in that. */
+  el?: DamageKind;
+  /** A sure critical blow with more push: out of a climb, a kick, a slide or a dash. */
+  flow?: boolean;
+  /** Exactly so much, whatever anybody wears or carries. */
+  exact?: boolean;
+  /** Adds so much to the stagger of somebody big. */
+  jar?: number;
+  /** Something else has told of it already. */
+  quiet?: boolean;
 }
 
 /** One place with everybody in it. The same steps with the same wishes always end the same way. */
@@ -136,6 +165,8 @@ export class Realm {
   readonly barrels: Barrel[] = [];
   readonly drops: Drop[] = [];
   readonly works: Work[] = [];
+  /** Gear on the ground. Everybody sees and takes only their own. */
+  readonly loot: Loot[] = [];
   readonly omens: Omen[] = [];
   /** Made anew in every step. */
   readonly beams: Beam[] = [];
@@ -168,9 +199,15 @@ export class Realm {
   /** Which two beams have crossed for how long. */
   readonly met = new Map<string, number>();
   readonly rnd: () => number;
+  /** Dice of their own for the gear that lies around: a fight goes the same way, whether something falls or not. */
+  readonly finds: () => number;
   /** The run as it was at the beginning of this place. `carry()` is how it is now. */
   run: Run;
   readonly course: Course;
+  /** Weather, cards and what happens on the road. */
+  readonly fate: Fate;
+  /** The Deck of Chaos is in the game. */
+  readonly sparks: boolean;
   /** Portals that stand open. */
   ways: Way[] = [];
   /** What was done in this place. */
@@ -193,6 +230,8 @@ export class Realm {
   private readonly melting: { disc: { x: number; z: number; r: number }; t: number }[] = [];
   private news: News[] = [];
   private ids = 1;
+  /** Gear counts for itself, so that nothing else gets another number because of it. */
+  private laid = 0;
   private scent = 0;
   private shutIn = 0;
   private gates: number[] = [];
@@ -200,6 +239,8 @@ export class Realm {
   constructor(o: Setup) {
     this.stone = o.stone ?? null;
     this.run = o.run ?? freshRun('expedition', o.stone ?? plainStone(1));
+    this.sparks = o.sparks ?? false;
+    this.fate = new Fate(this, o.weather);
     this.crew = o.crew ?? o.heroes.length;
     this.terms = o.stone ? terms(o.stone) : { hp: 1, dmg: 1, speed: 1, light: 1, heal: 1, gain: 1, order: { biome: 'crypts', tier: 1, seed: 1 } };
     const src = o.place ?? groundOf(this.run, this.terms.order);
@@ -209,6 +250,7 @@ export class Realm {
     this.mode = o.mode;
     this.phase = o.mode === 'haven' ? 'haven' : 'seek';
     this.rnd = dice(o.seed);
+    this.finds = dice(o.seed ^ 0x5f1e);
     this.trail = new Trail(this.place);
     this.urns = src.urns.map(() => true);
     this.pods = src.pods.map(() => true);
@@ -268,7 +310,10 @@ export class Realm {
 
   /** Steps of gravity a second, with the slider. */
   get g(): number {
-    return G * this.config.gravity;
+    return G * this.config.gravity * this.fate.lift;
+  }
+  get weather(): WeatherId {
+    return this.fate.now.weather;
   }
   get power(): number {
     return (1 + 0.08 * (this.level - 1)) * this.config.glass * (this.sealed('glass') ? GLASS.dmg : 1);
@@ -326,7 +371,7 @@ export class Realm {
       id: s.id, cls: s.cls, name: s.name, local: s.local, gone: false,
       yaw: -Math.PI / 2, aim: { x: at.x, y: at.y + 1.1, z: at.z - 4 }, m: moves(),
       hp: max, max, shield: 0, cool: { heavy: 0, special: 0 }, path: [s.path, old?.path].find((p) => p && PATHS[p] === s.cls) ?? null, gauge: old?.gauge ?? (s.cls === 'artificer' ? 0.5 : 0), gift: 0, rest: 0, ray: 0, fed: 0, grown: 0, weave: [], sparks: SLOTS, flasks: old ? [...old.flasks] : [...FLASKS], bought, heal: 0, swift: 0,
-      hold: 0, down: 0, raise: 0, begs: false, help: bought.raise, sprinting: false, safe: { ...at }, camp: { ...at }, kills: old?.kills ?? 0, dealt: old?.dealt ?? 0, swing: 0, cards: cleanCards(old?.cards), boon: gains(this.items), ward: 0,
+      hold: 0, down: 0, raise: 0, begs: false, help: bought.raise, sprinting: false, safe: { ...at }, camp: { ...at }, kills: old?.kills ?? 0, dealt: old?.dealt ?? 0, swing: 0, cards: cleanCards(old?.cards), boon: gains(this.items), ward: 0, ...dressed(s.dress ?? '', s.worn ?? {}, s.cls),
     };
     if (old?.wide) this.wide.set(s.id, old.wide);
     this.heroes.push(h);
@@ -341,11 +386,41 @@ export class Realm {
     const h = this.hero(id);
     if (!h || h.cls === cls) return;
     const max = Math.round(PLANS[cls].hp / this.config.glass);
-    Object.assign(h, { cls, max, hp: max, weave: [], cool: { heavy: 0, special: 0 }, path: null, gauge: 0, gift: 0, rest: 0, ray: 0, grown: 0, cards: NO_CARDS });
+    Object.assign(h, { cls, max, hp: max, weave: [], cool: { heavy: 0, special: 0 }, path: null, gauge: 0, gift: 0, rest: 0, ray: 0, grown: 0, cards: NO_CARDS, worn: {}, dress: plainLook(cls) });
     h.boon = this.chains.gain(h);
     h.max = h.hp = this.full(h);
     h.m.act = null;
     for (const w of [...this.works]) if (w.by === id) this.unwork(w, false);
+  }
+  /** Puts something on, or takes it off. On both ends of a line. */
+  wears(h: Hero, look: string, worn: Worn): void {
+    const share = h.hp / h.max;
+    Object.assign(h, dressed(look, worn, h.cls));
+    h.boon = this.chains.gain(h);
+    h.max = this.full(h);
+    // The same share of the health as before: nobody gets well by changing coats.
+    if (!h.down) h.hp = Math.max(1, Math.round(h.max * share));
+    this.tell({ e: 'dress', by: h.id, look });
+  }
+  /** How a friend is dressed now, as the host tells it. */
+  looks(h: Hero, look: string): void {
+    h.dress = readLook(look, h.cls) ?? plainLook(h.cls);
+  }
+  /** A piece of gear on the ground, for one seat. */
+  lay(what: Loot['what'], at: Spot, seat: number): void {
+    if (!this.auth) return;
+    const l: Loot = { id: ++this.laid, x: at.x, y: at.y, z: at.z, seat, what };
+    this.loot.push(l);
+    this.tell({ e: 'loot', l: { ...l } });
+  }
+  /** Takes it up. What goes into which bag is known in the browser of whoever took it: it hears `taken`. */
+  takes(h: Hero, id: number): boolean {
+    const i = this.loot.findIndex((l) => l.id === id && l.seat === h.id);
+    const l = this.loot[i];
+    if (!this.auth || !l || h.down || Math.hypot(l.x - h.x, l.z - h.z) > 4 || Math.abs(l.y - h.y) > 3) return false;
+    this.tell({ e: 'taken', id, by: h.id });
+    this.loot.splice(i, 1);
+    return true;
   }
   leave(id: number): void {
     const i = this.heroes.findIndex((h) => h.id === id);
@@ -394,7 +469,7 @@ export class Realm {
       this.counts();
       if ((this.scent -= dt) <= 0) {
         this.scent = 0.25;
-        this.trail.spread(this.heroes.filter((h) => !h.down && !h.gone));
+        this.trail.spread(this.heroes.filter((h) => !h.down && !h.gone).map((h) => feetOf(this, h)));
       }
       for (const h of this.heroes) goesOn(this, h, dt);
       this.turning = this.foes.filter((f) => f.affix === 'repulsor' && f.act !== 'sleep' && f.hp > 0 && f.pulse > 3.9);
@@ -414,7 +489,9 @@ export class Realm {
       if (this.auth) evolve(this);
       this.course.step(dt);
     }
+    this.fate.step(dt);
     for (const s of [...this.shots]) this.fly(s, dt);
+    quarry(this, dt);
     this.lands(dt);
     this.gather(dt);
     this.chaos?.step(this, this.news.slice(before), dt);
@@ -498,19 +575,29 @@ export class Realm {
       return this.lie(h, dt);
     }
     tick(m, dt, (h.swift > 0 ? 1.6 : 1) * h.boon.spring, MAX_CHARGES + h.boon.rolls);
+    elapse(h, dt);
+    if (h.local) pressed(m, inp);
     if (m.act) this.swing(h, dt);
+    finishing(this, h, dt);
     // Somebody from another browser: where they are is told by it.
     if (!h.local) return;
     if (h.hold > 0) return void (h.hold -= dt);
-    if (inp) this.wish(h, inp, dt);
-    else [h.wx, h.wz] = [0, 0];
+    if (!m.finish) {
+      if (inp) this.wish(h, inp, dt);
+      else [h.wx, h.wz] = [0, 0];
+    }
+    if (climbing(h)) return;
+    launches(this, h);
 
     this.blown(h, dt);
     const hits: Bump[] = [];
     step(this.place, h, dt, this.g, (e) => hits.push(e));
     if (!Number.isFinite(h.x + h.y + h.z)) this.back(h, h.safe);
     m.air = h.grounded ? 0 : m.air + dt;
-    if (h.grounded) m.hops = 0;
+    if (h.grounded) {
+      footed(m);
+      if (m.plunge !== null) comesDown(this, h, m.plunge);
+    }
     for (const e of hits) {
       if (e.what === 'pit') this.drown(h);
       else if (e.what === 'land') {
@@ -561,62 +648,32 @@ export class Realm {
     if (inp.flask !== null && h.flasks[inp.flask] >= 1) this.drink(h, inp.flask);
     // Both are decided by the host. A guest sends the wish along.
     if (inp.gift) give(this, h);
+    // Somebody broken goes before whatever else one could lay a hand on.
+    if (ends(this, h, inp)) return;
     if (inp.use) this.touch(h);
 
-    if (free && inp.roll) {
-      if (m.roll > 0 && !m.leapt && ROLL - m.roll > 0.07) {
-        // Out of the roll into the air, with all its speed.
-        m.leapt = true;
-        m.roll = 0;
-        h.grounded = false;
-        h.vy = jumpSpeed(G, JUMP * 0.85) * this.lift;
-        this.tell({ e: 'jump', by: h.id, x: h.x, y: h.y, z: h.z });
-      } else {
-        const [dx, dz] = len > 0.15 ? [x, z] : [Math.cos(h.yaw), Math.sin(h.yaw)];
-        if (roll(m, dx, dz)) {
-          h.thrown = 0;
-          this.tell({ e: 'roll', by: h.id, x: h.x, y: h.y, z: h.z, dx: m.dx, dz: m.dz });
-        }
-      }
-    }
-    if (free && inp.jump && (h.grounded || m.air < LATE) && m.roll <= 0) {
-      h.grounded = false;
-      h.vy = jumpSpeed(G) * this.lift;
-      m.air = 1;
-      this.tell({ e: 'jump', by: h.id, x: h.x, y: h.y, z: h.z });
-    } else if (free && inp.jump && !h.grounded && m.hops < h.boon.hops + (h.path === 'windrunner' ? 1 : 0) && m.roll <= 0) {
-      // Once more, out of the empty air, and towards wherever one wants to go.
-      m.hops++;
-      h.sure = 0;
-      h.thrown = 0;
-      h.vy = Math.max(h.vy, jumpSpeed(G, JUMP * 0.9));
-      if (len > 0.15) [h.vx, h.vz] = [x * PLANS[h.cls].speed * 1.25, z * PLANS[h.cls].speed * 1.25];
-      this.tell({ e: 'jump', by: h.id, x: h.x, y: h.y, z: h.z });
-    }
-
-    if (free && !m.act && m.roll <= 0) {
+    parkour(this, h, inp, x, z, len);
+    if (!plunges(this, h, inp) && free && !m.act && m.roll <= 0 && !m.climb && m.dash <= 0 && m.plunge === null) {
       const slot: Slot | null = inp.special && h.cool.special <= 0 ? 'special' : inp.heavy && h.cool.heavy <= 0 ? 'heavy' : inp.primary ? 'primary' : null;
       if (slot) this.begin(h, slot);
     }
 
-    const fast = PLANS[h.cls].speed * (h.swift > 0 ? 1.3 : 1) * h.boon.speed * (h.path === 'windrunner' ? 1.08 : h.path === 'infernalist' && h.gift > 0 ? 1.12 : 1);
+    const fast = PLANS[h.cls].speed * pace(h) * (h.swift > 0 ? 1.3 : 1) * h.boon.speed * (h.path === 'windrunner' ? 1.08 : h.path === 'infernalist' && h.gift > 0 ? 1.12 : 1);
     h.sprinting = inp.sprint && len > 0.3 && !m.act && m.roll <= 0;
-    if (m.roll > 0) {
-      const v = rollSpeed(m);
-      [h.wx, h.wz] = [m.dx * v, m.dz * v];
-      if (free && h.thrown <= 0) [h.vx, h.vz] = [h.wx, h.wz];
-      this.turn(h, Math.atan2(m.dz, m.dx), dt, 24);
+    if (carried(this, h, x, z, len, dt)) {
+      if (m.roll > 0 || m.dash > 0 || m.slide > 0) this.turn(h, Math.atan2(m.dz, m.dx), dt, 24);
       return;
     }
     const doing = m.act && kit(h, m.act.slot).kind;
     const slow = (doing ? (doing === 'whirl' ? 0.95 : doing === 'beam' ? 0.72 : 0.42) : h.sprinting ? SPRINT : 1) * this.mired(h);
     [h.wx, h.wz] = [x * fast * slow, z * fast * slow];
+    awayFromWall(h);
     if (m.act) this.turn(h, Math.atan2(h.aim.z - h.z, h.aim.x - h.x), dt, 22);
     else if (len > 0.1) this.turn(h, Math.atan2(z, x), dt, 14);
   }
 
   /** A gust carries a jump. */
-  private get lift(): number {
+  get lift(): number {
     return 1 + 0.09 * this.wind.k;
   }
 
@@ -626,9 +683,16 @@ export class Realm {
   }
 
   /** Starts a blow. For a hero from another browser that browser says when. */
-  begin(h: Hero, slot: Slot): void {
+  begin(h: Hero, slot: Slot, flow = h.local): void {
     const s = kit(h, slot);
-    h.m.act = { slot, t: 0, long: s.long, done: false };
+    // For a guest the host has counted along.
+    flow &&= h.m.flow > 0;
+    h.m.act = { slot, t: 0, long: s.long, done: false, flow };
+    h.m.slide = 0;
+    if (flow) {
+      h.m.flow = 0;
+      this.tell({ e: 'flow', by: h.id, x: h.x, y: h.y, z: h.z });
+    }
     h.swing++;
     if (slot !== 'primary') h.cool[slot] = s.cool * h.boon.cool + s.long / this.chains.haste(h);
     h.yaw = Math.atan2(h.aim.z - h.z, h.aim.x - h.x);
@@ -653,9 +717,18 @@ export class Realm {
       const b = a.slot === 'primary' ? null : brew(h.weave);
       if (b) h.weave = [];
       h.fed = 0;
-      if (mine) act(this, h, s, a.slot, b);
-    } else if (mine && a.done && s.kind === 'whirl' && a.t < s.long - 0.1 && Math.floor(a.t / 0.18) !== Math.floor((a.t - dt) / 0.18)) act(this, h, s, a.slot, null);
+      if (mine) this.strikes(h, s, a, b);
+    } else if (mine && a.done && s.kind === 'whirl' && a.t < s.long - 0.1 && Math.floor(a.t / 0.18) !== Math.floor((a.t - dt) / 0.18)) this.strikes(h, s, a, null);
     if (a.t >= a.long) h.m.act = null;
+  }
+
+  /** Whose blow with the speed of a climb, a kick, a slide or a dash falls in this very moment. */
+  private flowing = -1;
+  private strikes(h: Hero, s: Skill, a: Act, b: Brew | null): void {
+    this.flowing = a.flow ? h.id : -1;
+    act(this, h, s, a.slot, b);
+    if (a.slot !== 'primary') battered(this, h, s);
+    this.flowing = -1;
   }
 
   drink(h: Hero, which: 0 | 1): void {
@@ -677,6 +750,7 @@ export class Realm {
   private drown(h: Hero): void {
     this.tell({ e: 'pit', x: h.x, y: h.y, z: h.z });
     this.back(h, h.safe);
+    letGo(h);
     h.m.safe = 0;
     if (this.auth) this.wound(h, h.max * 0.16);
     h.m.safe = 1;
@@ -687,10 +761,10 @@ export class Realm {
     if (this.auth && !h.down) this.wound(h, h.max * 0.16);
   }
 
-  hurt(h: Hero, n: number, dx: number, dz: number, push: number, up = 0, from?: Foe): boolean {
+  hurt(h: Hero, n: number, dx: number, dz: number, push: number, up = 0, from?: Foe, el: Bane | undefined = baneOf(from?.kind)): boolean {
     if (h.m.safe > 0 || h.ward > 0 || h.down || h.gone || !this.auth) return false;
     n *= PLANS[h.cls].skin * (h.cls === 'warrior' && h.gift > 0 ? 0.45 : 1);
-    n = this.chains.guarded(h, n, from);
+    n = this.chains.guarded(h, n, from, el);
     n = shared(this, h, n);
     // However long a run goes on: what it adds to a blow never takes more than so much at once.
     n = Math.min(n, Math.max(h.max * this.heat.cap, n / (this.terms.dmg * this.heat.dmg)));
@@ -699,6 +773,8 @@ export class Realm {
     this.wound(h, n);
     if (push && !h.down) {
       const k = Math.min(2, this.config.knock);
+      // Whoever wears plate does not feel the small ones.
+      if (burdenOf(h).firm && push * k < FIRM && !(from && (from.elite || from.mass > 120))) return true;
       this.shoved(h, dx * push * k, up * k, dz * push * k);
     }
     return true;
@@ -709,8 +785,11 @@ export class Realm {
   }
   /** Pushes a hero, here or in the browser they are played in. */
   shoved(h: Hero, jx: number, jy: number, jz: number): void {
-    if (h.local) shove(h, jx, jy, jz);
-    else this.pushes.push({ id: h.id, jx, jy, jz });
+    if (h.local) {
+      // Off the wall, or out of the air.
+      if (staggers(h.m) && Math.hypot(jx, jz) / h.mass > 2.5) letGo(h);
+      shove(h, jx, jy, jz);
+    } else this.pushes.push({ id: h.id, jx, jy, jz });
   }
   /** Pushes for heroes who are played elsewhere. The line takes them along. */
   pushes: { id: number; jx: number; jy: number; jz: number }[] = [];
@@ -782,11 +861,12 @@ export class Realm {
     const boon = by?.boon ?? this.boon;
     // A guard has what lies in the satchel only in the hands of somebody who has learned it.
     const bare = !by || (o.tool && by.path !== 'swarm');
+    const flow = !!by && !o.tool && (!!o.flow || this.flowing === by.id || (!!o.soft && !o.chain && by.ray > 0 && !!by.m.act?.flow));
     let how = o.how ?? 'hit';
     if (how === 'hit' && by) {
       n *= this.power * (0.92 + this.rnd() * 0.16) * (o.tool ? (bare ? 1 : boon.dmg) : this.might(by));
       const luck = this.rnd() < 0.09 + (bare ? 0 : boon.crit);
-      if (luck || (by.path === 'striker' && !by.grounded && !o.tool)) {
+      if (luck || flow || (by.path === 'striker' && !by.grounded && !o.tool)) {
         n *= 1.75 * (bare ? 1 : boon.keen);
         how = 'crit';
       }
@@ -794,7 +874,9 @@ export class Realm {
     n *= shell;
     // A blow into the back, or into the belly.
     if (shell > 1 && how === 'hit') how = 'crit';
-    n *= frail(f.ail) * (f.broken > 0 ? BROKEN_HARM : 1) * this.chains.against(f, by);
+    n *= frail(f.ail) * (f.broken > 0 ? BROKEN_HARM : 1) * this.chains.against(f, by) * this.fate.against(f, by, o);
+    n = this.fate.spares(f, n);
+    if (o.exact) n = base;
     if (f.act === 'sleep') this.rouse(f);
     f.still = 0;
     if (by) {
@@ -813,15 +895,15 @@ export class Realm {
     this.lays(f, base, o, bare ? undefined : boon);
     if (by && how !== 'burn') {
       if (!o.soft && !o.tool && !o.chain) feed(by, o.heavy ? 'heavy' : 'hit');
-      this.jar(f, (o.soft ? 1.5 : jarOf(!!o.heavy)) * (bare ? 1 : boon.jar) * (o.chain ? 0.4 : 1));
-      if (!bare && how !== 'splat' && how !== 'bowl') this.chains.struck(f, by, base, o, cold);
+      this.jar(f, (o.jar ?? (o.soft ? 1.5 : jarOf(!!o.heavy))) * (bare ? 1 : boon.jar) * (o.chain ? 0.4 : 1));
+      if (!bare && how !== 'splat' && how !== 'bowl') this.chains.struck(f, by, base, o, cold, how === 'crit');
     }
     if (o.stun) {
       f.stun = Math.max(f.stun, o.stun * (isBoss(f.kind) ? 0.25 : 1));
       this.stagger(f);
     }
     if (o.push || o.up) {
-      const k = this.config.knock * (bare ? 1 : boon.push);
+      const k = this.config.knock * (bare ? 1 : boon.push) * (flow ? FLOW_PUSH : 1);
       shove(f, (o.dx ?? 0) * (o.push ?? 0) * k, (o.up ?? 0) * k, (o.dz ?? 0) * (o.push ?? 0) * k);
       // A push that moves somebody breaks off their blow.
       if (((o.push ?? 0) * k) / f.mass > 4) this.stagger(f);
@@ -855,9 +937,11 @@ export class Realm {
   /** What stays on somebody after a blow. */
   lays(f: Foe, n: number, o: Harm, g?: Gain): void {
     const long = g?.last ?? 1;
-    if (o.burn && f.ail.wet <= 0) {
+    // In the rain it takes as well, but not for long.
+    const hiss = o.burn ? this.fate.hisses(f) : 0;
+    if (o.burn && (f.ail.wet <= 0 || hiss)) {
       f.burn = Math.max(f.burn, o.burn * (g?.fire ?? 1));
-      f.burning = 4;
+      f.burning = 4 * (hiss || 1);
     }
     if (o.wet) {
       prime(f.ail, 'wet', o.wet);
@@ -878,7 +962,7 @@ export class Realm {
       if (!next) break;
       met.add(next.id);
       pts.push({ x: next.x, y: next.y + next.h * 0.6, z: next.z });
-      this.harm(next, dmg, by, o);
+      this.harm(next, dmg, by, { ...o, el: 'storm' });
       at = next;
     }
     if (pts.length > 1) this.tell({ e: 'chain', pts, by: by.id });
@@ -953,6 +1037,7 @@ export class Realm {
     if (twice) return;
     this.learn(FOES[f.kind].xp * (f.keeper ? 3 : 1));
     souls(this, f);
+    spoils(this, f);
     const rich = this.config.drops * (f.elite || isBoss(f.kind) ? 6 : 1);
     if (this.rnd() < 0.07 * rich) this.drop('globe', 1, f);
     if (this.rnd() < 0.16 * rich) this.drop('ash', Math.ceil((1 + this.rnd() * 2) * this.rich * (f.elite ? 3 : 1)), f);
@@ -1048,12 +1133,12 @@ export class Realm {
   /** Something goes up: everybody around is hurt and thrown away from it. */
   blast(at: Spot, r: number, dmg: number, push: number, up: number, how: Extract<News, { e: 'boom' }>['how'], by: Hero | null, more: Harm = {}): void {
     if (!this.auth) return;
-    this.tell({ e: 'boom', x: at.x, y: at.y, z: at.z, r, how, by: by?.id ?? -1 });
+    if (!more.quiet) this.tell({ e: 'boom', x: at.x, y: at.y, z: at.z, r, how, by: by?.id ?? -1 });
     for (const f of this.near(at.x, at.z, r)) {
       if (f.y > at.y + r * 0.8 || f.y + f.h < at.y - r * 0.8) continue;
       const d = Math.hypot(f.x - at.x, f.z - at.z) || 0.01;
       const k = 1 - 0.45 * Math.min(1, d / r);
-      this.harm(f, dmg * k, by, { ...more, dx: (f.x - at.x) / d, dz: (f.z - at.z) / d, push: push * k, up: up * k, heavy: true });
+      this.harm(f, dmg * k, by, { ...more, dx: (f.x - at.x) / d, dz: (f.z - at.z) / d, push: push * k, up: up * k, heavy: true, el: more.el ?? (how === 'storm' ? 'storm' : how === 'cold' ? 'frost' : how === 'fire' || how === 'oil' ? 'fire' : undefined) });
     }
     for (const b of this.barrels) {
       const d = Math.hypot(b.x - at.x, b.z - at.z);
@@ -1063,6 +1148,8 @@ export class Realm {
     }
     this.smash(at.x, at.y, at.z, r, by);
     this.chip(at, r, dmg, by);
+    // What only pushes, or tickles, brings no wall down.
+    if (dmg >= 20) jolted(this, at, r * 0.8, by?.id ?? -1);
   }
   chip(at: Spot, r: number, n: number, by: Hero | null): void {
     if (this.auth && this.works.length) chip(this, at, r, n, by);
@@ -1113,7 +1200,7 @@ export class Realm {
     this.blast({ x: b.x, y: b.y + 0.5, z: b.z }, 4.2, 70 * this.terms.dmg, 640, 330, 'oil', by, { burn: 6 });
     for (const h of this.heroes) {
       const d = Math.hypot(h.x - b.x, h.z - b.z);
-      if (d < 4 && Math.abs(h.y - b.y) < 3) this.hurt(h, 26 * (1 - d / 6), (h.x - b.x) / (d || 1), (h.z - b.z) / (d || 1), 420, 240);
+      if (d < 4 && Math.abs(h.y - b.y) < 3) this.hurt(h, 26 * (1 - d / 6), (h.x - b.x) / (d || 1), (h.z - b.z) / (d || 1), 420, 240, undefined, 'fire');
     }
     this.zone({ x: b.x, y: b.y, z: b.z }, 'fire', 2.2, 3.5, 14, 0, b.by);
     ground(this, 'fire', b, 2.4, by);
@@ -1130,6 +1217,7 @@ export class Realm {
 
   shoot(s: Omit<Shot, 'id' | 'ox' | 'oy' | 'oz' | 'met' | 'ghost'>): Shot {
     const shot: Shot = { ...s, id: this.id(), ox: s.x, oy: s.y, oz: s.z, met: [], ghost: !this.auth };
+    if (s.by >= 0 && this.flowing === s.by) shot.sure = true;
     if (this.shots.length >= MOST_SHOTS) this.shots.shift();
     this.shots.push(shot);
     this.tell({ e: 'shot', s: { ...shot, met: [] } });
@@ -1152,6 +1240,7 @@ export class Realm {
       s.y += s.vy * d - 0.5 * this.g * s.fall * d * d;
       s.z += s.vz * d;
       s.vy -= this.g * s.fall * d;
+      pierced(this, x, y, z, s.x, s.y, s.z, s.by);
       if (this.strike(s)) return;
       if (s.life > 0 && openAt(this.place, s.x, s.y, s.z)) continue;
       if (s.life <= 0 || s.bounce <= 0) return this.spend(s, s.life > 0);
@@ -1248,7 +1337,7 @@ export class Realm {
           continue;
         }
         const v = Math.hypot(s.vx, s.vz) || 1;
-        if (!s.ghost) this.hurt(h, s.dmg, s.vx / v, s.vz / v, s.push, s.up);
+        if (!s.ghost) this.hurt(h, s.dmg, s.vx / v, s.vz / v, s.push, s.up, undefined, baneOfShot(s.look));
         this.spend(s, true);
         return true;
       }
@@ -1267,7 +1356,7 @@ export class Realm {
       if (!s.ghost) {
         const v = Math.hypot(s.vx, s.vz) || 1;
         const b = s.brew;
-        this.harm(f, s.dmg * (b?.dmg ?? 1), by, { dx: s.vx / v, dz: s.vz / v, push: s.push * (b?.push ?? 1), up: s.up + (b?.up ?? 0), heavy: s.heavy, burn: b?.burn ?? 0, chill: b?.chill ?? 0, wet: b?.wet ?? 0, oil: b?.oil ?? 0, stun: b?.stun ?? 0, ail: s.ail ?? undefined, lasts: 4, det: s.det, tool: s.tool, chain: this.chains.behind(s) });
+        this.harm(f, s.dmg * (b?.dmg ?? 1), by, { dx: s.vx / v, dz: s.vz / v, push: s.push * (b?.push ?? 1), up: s.up + (b?.up ?? 0), heavy: s.heavy, burn: b?.burn ?? 0, chill: b?.chill ?? 0, wet: b?.wet ?? 0, oil: b?.oil ?? 0, stun: b?.stun ?? 0, ail: s.ail ?? undefined, lasts: 4, det: s.det, tool: s.tool, flow: s.sure, chain: this.chains.behind(s) });
         if (b && s.met.length === 1) this.flare(f, b, by, s.dmg);
       }
       if (s.met.length > s.pierce) {
@@ -1306,7 +1395,7 @@ export class Realm {
     const by = this.hero(s.by) ?? null;
     if (!this.auth) return void (by?.local && this.ride(by, at, s.blast, s.push));
     const b = s.brew;
-    const more: Harm = { burn: b?.burn ?? 0, chill: b?.chill ?? 0, wet: b?.wet ?? 0, oil: b?.oil ?? 0, stun: b?.stun ?? 0, ail: s.ail ?? undefined, det: s.det };
+    const more: Harm = { burn: b?.burn ?? 0, chill: b?.chill ?? 0, wet: b?.wet ?? 0, oil: b?.oil ?? 0, stun: b?.stun ?? 0, ail: s.ail ?? undefined, det: s.det, flow: s.sure };
     this.blast(at, s.blast, s.dmg * (b?.dmg ?? 1), s.push * (b?.push ?? 1), s.up + (b?.up ?? 0), s.look === 'orb' || s.look === 'shard' ? 'cold' : 'fire', by, more);
     if (b) this.flare({ ...at, id: -1 }, b, by, s.dmg);
     // Whoever throws it at their own feet flies. It does not hurt them.
@@ -1427,7 +1516,7 @@ export class Realm {
       }
       if (z.heal) for (const h of this.heroes) if (!h.down && Math.hypot(h.x - z.x, h.z - z.z) < z.r && Math.abs(h.y - z.y) < 2) h.hp = Math.min(h.max, h.hp + z.heal * 0.4);
       // What the dead leave behind hurts only heroes.
-      if (z.by < 0 && z.dps) for (const h of this.heroes) if (Math.hypot(h.x - z.x, h.z - z.z) < z.r && Math.abs(h.y - z.y) < 1.2) this.hurt(h, z.dps * 0.4, 0, 0, 0);
+      if (z.by < 0 && z.dps) for (const h of this.heroes) if (Math.hypot(h.x - z.x, h.z - z.z) < z.r && Math.abs(h.y - z.y) < 1.2) this.hurt(h, z.dps * 0.4, 0, 0, 0, 0, undefined, baneOfGround(z.kind));
       if (z.kind !== 'fire') continue;
       // Fire looks for more.
       for (const i of this.brush.length ? brushNear(this, z, z.r * 0.5) : []) kindle(this, i, z.by);
@@ -1546,7 +1635,7 @@ export class Realm {
         const d = (f.x - h.x) ** 2 + (f.z - h.z) ** 2;
         if (f.act !== 'sleep') {
           if (d < 22 * 22 && f.kind !== 'dummy') quiet = false;
-        } else if (!full && !isBoss(f.kind) && d < 14 * 14) {
+        } else if (!full && !isBoss(f.kind) && d < (14 * this.fate.sight) ** 2) {
           this.rouse(f);
           full = this.awake() >= this.most;
         }
@@ -1573,6 +1662,7 @@ export class Realm {
 
   private live(f: Foe, dt: number): void {
     f.still += dt;
+    if (this.fate.leads(f)) return wear(f.ail, dt);
     this.chains.mends(f, dt);
     if (f.hold > 0) return void (f.hold -= dt);
     const cut = f.ail.cut;
@@ -1642,6 +1732,8 @@ export class Realm {
 
   private bump(f: Foe, e: Bump): void {
     if (e.what === 'pit') {
+      // Wings that have only brushed a wall there carry it out again. Whoever was struck down stays there.
+      if (flies(f.kind) && f.still > 1.2 && f.hp > 0) return void Object.assign(f, { vy: 13, stun: 0, thrown: 0, grounded: false, act: 'walk', t: 0, rest: 0.8 });
       this.tell({ e: 'pit', x: e.x, y: e.y, z: e.z });
       if (f.home && f.kind === 'dummy') Object.assign(f, { ...f.home, vx: 0, vz: 0, vy: 0 });
       else if (!isBoss(f.kind)) this.harm(f, 1e9, this.hero(f.by) ?? null, { how: 'burn' });
@@ -1655,10 +1747,12 @@ export class Realm {
     const by = this.hero(f.by) ?? null;
     const titan = by?.path === 'titan';
     const own = f.act === 'dash';
+    if (e.speed > WALL_SPLAT) jolted(this, e, 1, f.by);
     if (own && HABITS[f.kind]?.bumps?.(this, f, e)) return;
     this.jar(f, own ? 90 : e.speed * 9);
     this.harm(f, own ? 0 : (14 + e.speed * 2.6) * (titan ? 2 : 1), by, { how: 'splat', heavy: true });
     if (titan && !own) this.quake(e, by, f.id);
+    if (by && !own) this.chains.walled(f, by);
     if (f.broken > 0) return;
     f.stun = Math.max(f.stun, f.act === 'dash' ? 2.2 : 0.9);
     if (f.act === 'dash') Object.assign(f, { act: 'walk', t: 0, rest: 0.8 });
@@ -1726,7 +1820,7 @@ export class Realm {
     // Those with a run of their own pass through, and do not push anybody in front of them.
     if (a.act === 'dive' || runs(a)) return;
     for (const h of this.heroes) {
-      if (h.down || h.gone || h.m.roll > 0 || Math.abs(a.y - h.y) > 1.6) continue;
+      if (h.down || h.gone || h.m.roll > 0 || h.m.dash > 0 || h.m.slide > 0 || h.m.climb || h.m.finish || Math.abs(a.y - h.y) > 1.6) continue;
       let [dx, dz] = [a.x - h.x, a.z - h.z];
       if (!dx && !dz) [dx, dz] = [Math.cos(a.id) * 0.01, Math.sin(a.id) * 0.01];
       const [d, want] = [Math.hypot(dx, dz), a.r + h.r];
@@ -1754,7 +1848,11 @@ export class Realm {
       if ((p.x - b.x) ** 2 + (p.z - b.z) ** 2 > 0.8 || Math.abs(p.y - b.y) > 0.5) continue;
       const v = throwAt(b, p.to, this.g, p.over);
       Object.assign(b, v, { grounded: false, thrown: (v.vy / this.g) * 1.7, sure: timeOf(b, p.to, this.g, p.over) });
-      if ('m' in b) Object.assign(b.m, { roll: 0, air: 1 });
+      if ('m' in b) {
+        letGo(b);
+        footed(b.m);
+        Object.assign(b.m, { roll: 0, air: 1, sprung: true });
+      }
       this.tell({ e: 'pad', x: p.x, y: p.y, z: p.z, by });
       return;
     }
@@ -1813,7 +1911,10 @@ export class Realm {
     this.tell({ e: 'boss', phase: 1 });
   }
   /** Sets a hero down somewhere, wherever they are played. */
-  bring(h: Hero, at: Spot): void {
+  bring(h: Hero, to: Spot): void {
+    // Plans know the level of a place, the ground there is a little higher or lower.
+    const y = floorAt(this.place, to.x, to.z);
+    const at = { x: to.x, y: Math.abs(y - to.y) < 1 ? y : to.y, z: to.z };
     Object.assign(h, { ...at, ox: at.x, oy: at.y, oz: at.z, vx: 0, vy: 0, vz: 0, grounded: true, thrown: 0, camp: { ...at }, safe: { ...at } });
     if (!h.local) this.brought.push({ id: h.id, ...at });
   }
@@ -1851,7 +1952,7 @@ export class Realm {
     // Nobody has to pick up the last ash before the portal shuts.
     const lying = (kind: Drop['kind']): number => this.drops.reduce((n, d) => n + (d.kind === kind ? d.n : 0), 0);
     return copyRun({
-      ...run, seats, time: run.time + this.time, level: this.level, xp: this.xp, souls: this.souls + lying('soul'), keys: this.keys, lives: this.portals, ash: this.ash + lying('ash'), stones: [...this.stones, ...this.drops.flatMap((d) => (d.kind === 'stone' ? [d.n] : []))], items: this.items, foeItems: this.foeItems,
+      ...run, seats, fate: this.fate.carry(), time: run.time + this.time, level: this.level, xp: this.xp, souls: this.souls + lying('soul'), keys: this.keys, lives: this.portals, ash: this.ash + lying('ash'), stones: [...this.stones, ...this.drops.flatMap((d) => (d.kind === 'stone' ? [d.n] : []))], items: this.items, foeItems: this.foeItems,
       tier: Math.max(run.tier, toll.tier), lands: visited(run.lands, { id: this.place.biome, foes: toll.foes, masters: toll.masters, time: this.time, done: toll.done }),
     });
   }
@@ -1895,7 +1996,7 @@ export class Realm {
 
   /** A hand on whatever somebody stands in front of. */
   touch(h: Hero): boolean {
-    return this.auth && !h.down && (this.course.use(h) || use(this, h));
+    return this.auth && !h.down && (this.course.use(h) || haul(this, h) || use(this, h));
   }
   /** Portals open beside each other. They stay until somebody goes, or until they are shut. */
   wayOut(kinds: readonly WayKind[], at: Spot): void {

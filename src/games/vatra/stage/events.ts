@@ -10,6 +10,7 @@ import { OWN, SPARKS } from './heroes';
 import { BEAM, CHIP, MARK, SPRITE } from './glsl-fx';
 import { blocked } from './habits';
 import type { Scene } from './scene';
+import { Moved } from './moved';
 import { AIL, GLOW, HUE, PATH, ROCK, type Rgb } from './signs';
 import { STAMP } from './stamps';
 
@@ -35,6 +36,8 @@ const LEAVES: Partial<Record<Glow, { row: number; much: number; hue: Rgb | null 
 
 /** Turns what has just happened into light, dust and marks. Whatever it starts goes on by itself. */
 export class Events {
+  /** What comes of climbing, kicking, dashing and coming down. */
+  readonly moved = new Moved(this);
   /** What stood there in the last picture: whoever tells that it is gone does not say where it was. */
   private readonly known = new Map<number, Pick<Work, 'kind' | 'x' | 'y' | 'z' | 'yaw'> & { hue: Rgb }>();
 
@@ -44,6 +47,7 @@ export class Events {
 
   empty(): void {
     this.known.clear();
+    this.moved.empty();
     this.burns.clear();
     for (const s of this.spots) s.at = -9;
   }
@@ -70,7 +74,7 @@ export class Events {
     [b.sum, b.told] = [0, n.clock];
     return all;
   }
-  private ring(n: Scene, o: Spot & { size: number; hue: Rgb; alpha?: number; life?: number; a?: number; wait?: number }): void {
+  ring(n: Scene, o: Spot & { size: number; hue: Rgb; alpha?: number; life?: number; a?: number; wait?: number }): void {
     if (this.fresh(n, o)) n.fx.flat({ ...o, kind: MARK.wave, alpha: (o.alpha ?? 1) * (n.calm ? 0.6 : 1) });
   }
   knows(w: Work): void {
@@ -79,6 +83,7 @@ export class Events {
 
   tell(n: Scene, news: News, numbers: boolean): void {
     const { fx, r, stage } = n;
+    this.moved.tell(n, news);
     switch (news.e) {
       case 'swing':
         return this.swing(n, news);
@@ -98,7 +103,7 @@ export class Events {
           fx.sparks(news, news.how === 'hit' ? 5 : 10, 7, news.how === 'crit' ? HUE.gold : HUE.bone, { life: 0.35 });
           fx.debris(news, news.how === 'hit' ? 1 : 3, 4, null, [0.3, 0.26, 0.2], 0.08);
         }
-        if ((news.how === 'crit' || news.how === 'splat') && this.fresh(n, news, true)) fx.mote({ ...at(news), kind: SPRITE.star, size: 0.9, life: 0.16, hue: news.how === 'crit' ? HUE.gold : HUE.slam, a: 0.9, drag: 0, turn: random() * 3 });
+        if ((news.how === 'crit' || news.how === 'splat') && this.fresh(n, news, true)) fx.mote({ ...at(news), kind: SPRITE.star, size: 0.9, life: n.calm ? 0.35 : 0.16, hue: news.how === 'crit' ? HUE.gold : HUE.slam, a: n.calm ? 0.3 : 0.9, drag: 0, turn: random() * 3 });
         if (numbers && news.n < 1e6) {
           const sum = steady ? this.burnt(n, news) : news.n;
           if (!sum) return;
@@ -316,12 +321,12 @@ export class Events {
   }
 
   /** A stain on the ground, if there is ground. */
-  private leave(n: Scene, q: Spot, row: number, size: number, much: number, life: number, hue: Rgb | null = null, hot = 0): void {
+  leave(n: Scene, q: Spot, row: number, size: number, much: number, life: number, hue: Rgb | null = null, hot = 0): void {
     const f = n.under(q.x, q.z);
     if (f < 90 && q.y - f < 2.4 && f - q.y < 1) n.fx.stamps.put(row, q.x, f, q.z, size, much, life, hue, hot);
   }
   /** Sparks that rise in a round column. */
-  private column(n: Scene, q: Spot, many: number, wide: number, slow: number, fast: number, hue: Rgb): void {
+  column(n: Scene, q: Spot, many: number, wide: number, slow: number, fast: number, hue: Rgb): void {
     const { fx } = n;
     for (let i = fx.few(many); i > 0; i--) {
       const a = random() * PI * 2;
@@ -422,7 +427,7 @@ export class Events {
     for (let i = fx.few(8); i > 0; i--) fx.mote({ x: q.x + (random() - 0.5) * size, y: q.y + random() * size * 0.7, z: q.z + (random() - 0.5) * size, vx: (random() - 0.5) * 1.2, vy: 0.5 + random() * 1.1, vz: (random() - 0.5) * 1.2, drag: 0.6, size: 0.028, life: 1.4 + random() * 1.4, hue: HUE.fire });
   }
   /** Dust that runs out over the ground in a ring. */
-  private sweep(n: Scene, q: Spot, size: number, hue: Rgb = DUST, much = 1): void {
+  sweep(n: Scene, q: Spot, size: number, hue: Rgb = DUST, much = 1): void {
     const { fx } = n;
     const many = fx.few(10 * much + size * 2);
     for (let i = 0; i < many; i++) {

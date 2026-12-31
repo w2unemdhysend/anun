@@ -4,6 +4,7 @@ import { STANDS } from '../world/furnish';
 import type { BiomeId } from '../world/plan';
 import { CARD } from './leaves';
 import { CUT, DARK, GLOW, GOLD, IRON, Mason, range, ROUGH, TRIM, WOOD, type Fine, type V } from './pieces';
+import { rack } from './rack';
 
 /**
  * Everything a place is dressed with that is not a wall: trees, rocks, ice, mushrooms, boilers, fronts of houses, lamps. Sizes come
@@ -557,7 +558,8 @@ interface Hole {
   x1: number;
   y0: number;
   y1: number;
-  what: 'door' | 'window' | 'niche';
+  /** `mouth`: open, with nothing behind it. */
+  what: 'door' | 'window' | 'niche' | 'mouth';
 }
 /** A wall with holes in it: `z` is its face. Doors are shut, windows look into the dark. */
 function pierced(m: Mason, x0: number, x1: number, y0: number, y1: number, holes: readonly Hole[], fine: Fine): void {
@@ -571,10 +573,11 @@ function pierced(m: Mason, x0: number, x1: number, y0: number, y1: number, holes
   for (const h of holes) {
     const deep = h.what === 'niche' ? -0.2 : -0.3;
     const { x0: a, x1: b, y0: c, y1: d } = h;
-    m.quad([a, c, deep], [b, c, deep], [b, d, deep], [a, d, deep], h.what === 'door' ? WOOD : h.what === 'niche' ? ROUGH : DARK);
-    if (!fine) continue;
+    if (h.what !== 'mouth') m.quad([a, c, deep], [b, c, deep], [b, d, deep], [a, d, deep], h.what === 'door' ? WOOD : h.what === 'niche' ? ROUGH : DARK);
+    // Its sides are there for everybody: without them one looks past what is behind it, out into the sky.
     m.quad([a, c, 0], [a, c, deep], [a, d, deep], [a, d, 0], TRIM).quad([b, c, deep], [b, c, 0], [b, d, 0], [b, d, deep], TRIM).quad([a, d, deep], [b, d, deep], [b, d, 0], [a, d, 0], TRIM);
     if (c > 0.1) m.quad([a, c, 0], [b, c, 0], [b, c, deep], [a, c, deep], TRIM);
+    if (h.what === 'mouth' || !fine) continue;
     // A frame, a sill, a lintel.
     const f = 0.13;
     m.box(a - f, d, 0, b + f, d + 0.2, 0.07, TRIM, 'rludf').box(a - f, c, 0, a, d, 0.05, TRIM, 'rlf').box(b, c, 0, b + f, d, 0.05, TRIM, 'rlf');
@@ -587,13 +590,14 @@ function pierced(m: Mason, x0: number, x1: number, y0: number, y1: number, holes
     if (h.what === 'door' && fine > 1) for (const y of [c + 0.4, d - 0.45]) m.box(a + 0.06, y, deep, b - 0.06, y + 0.09, deep + 0.03, GOLD, 'udf');
   }
 }
-/** Six metres high, four wide. Shapes 0 to 3 are whole fronts, 4 and 5 low ones of three metres, 6 a bare wall that can be as high as it wants. */
-export const FRONTS = { tall: 4, low: 2, bare: 6 } as const;
+/** Six metres high, four wide. Shapes 0 to 3 are whole fronts, 4 and 5 low ones of three metres, 6 a bare wall that can be as high as it wants, 7 one with the mouth of a hidden room. */
+export const FRONTS = { tall: 4, low: 2, bare: 6, mouth: 7 } as const;
 export function front(fine: Fine): BufferGeometry {
   const m = new Mason();
   const top = 6;
   const dress = (y: number, base = true) => {
-    if (!fine) return m.strip([[y - 0.3, 0], [y - 0.24, 0.12], [y, 0.16]], -S, S);
+    // It is closed above for everybody: from a gallery and from above one looks down on it.
+    if (!fine) return m.strip([[y - 0.3, 0], [y - 0.24, 0.12], [y, 0.16]], -S, S).quad([-S, y, 0.16], [S, y, 0.16], [S, y, -0.3], [-S, y, -0.3], TRIM);
     m.strip([[y - 0.46, 0], [y - 0.4, 0.07], [y - 0.28, 0.09], [y - 0.2, 0.2], [y - 0.05, 0.24], [y, 0.22]], -S, S);
     m.quad([-S, y, 0.22], [S, y, 0.22], [S, y, -0.3], [-S, y, -0.3], TRIM);
     if (base) m.strip([[0, 0.1], [0.62, 0.1], [0.72, 0]], -S, S);
@@ -633,6 +637,10 @@ export function front(fine: Fine): BufferGeometry {
   m.as(6);
   m.quad([-S, 0, 0], [S, 0, 0], [S, top, 0], [-S, top, 0]);
   if (fine) dress(top, false);
+  m.as(7);
+  pierced(m, -S, S, 0, top, [{ x0: -1.45, x1: 1.45, y0: 0, y1: 3.77, what: 'mouth' }, { x0: -0.5, x1: 0.5, y0: 4.25, y1: 5.2, what: 'window' }], fine);
+  dress(top, false);
+  if (fine) for (const [a, b] of [[-S, -1.45], [1.45, S]] as const) m.strip([[0, 0.1], [0.62, 0.1], [0.72, 0]], a, b);
   return m.done();
 }
 /** The top of a house, and a parapet on each side (shapes 1 to 4: east, south, west, north) that is there when iEdge says so. */
@@ -853,6 +861,7 @@ export function plain(kit: Kit, fine: Fine): BufferGeometry {
     case 'sconce':
       return m.box(-0.04, -0.52, -0.01, 0.04, -0.2, 0.03, IRON).box(-0.02, -0.4, 0.02, 0.02, -0.36, 0.22, IRON).turned(0, 0.24, [[-0.62, 0.02], [-0.2, 0.035], [0, 0.05], [0.001, 0]], n, 0, PI * 2, WOOD).done();
     case 'rubble':
+    case 'remains':
     case 'heap':
     case 'debris': {
       const [r, d] = [kit === 'debris' ? 0.12 : 0.34, dice(kit.length)];
@@ -879,10 +888,11 @@ export function plain(kit: Kit, fine: Fine): BufferGeometry {
       return m.box(-1, 0, 0, 1, 1.3, 0.12, TRIM, 'uf').done();
     case 'swag':
     case 'links':
+    case 'chain':
     case 'chandelier':
       // Thin iron nobody misses.
       if (kit === 'chandelier') m.turned(0, 0, [[-1.46, 0.69], [-1.38, 0.71]], n, 0, PI * 2, IRON);
-      else if (kit === 'links') m.box(-0.012, -2, -0.012, 0.012, 0, 0.012, IRON, 'rlfb');
+      else if (kit === 'links' || kit === 'chain') m.box(-0.012, -2, -0.012, 0.012, 0, 0.012, IRON, 'rlfb');
       else m.box(-0.01, -0.01, -0.01, 0.01, 0.01, 0.01, IRON);
       return m.done();
     case 'fluted':
@@ -937,6 +947,153 @@ export function plain(kit: Kit, fine: Fine): BufferGeometry {
       return m.box(-1.5, 3.4, -0.7, 1.5, 4.6, 0.7, TRIM, 'udfb').done();
     case 'colossus':
       return m.turned(0, 0, [[-0.1, 1.2], [0.8, 1.25], [1.6, 0.8], [2, 0]], n).done();
+    case 'cornice':
+      return m.box(-1, 0.02, -0.1, 1, 0.3, 0.16, TRIM, 'rludf').box(-1, 0.3, -0.1, 1, 0.46, 0.28, TRIM, 'rludf').done();
+    case 'triforium':
+      m.box(-2, 0.05, -0.1, 2, 0.9, 0.4, TRIM, 'rludf').box(-2, 2.7, -0.1, 2, 3.45, 0.36, TRIM, 'rludf').quad([-2, 0.9, 0.02], [2, 0.9, 0.02], [2, 2.7, 0.02], [-2, 2.7, 0.02], DARK);
+      for (const x of [-2, -0.75, 0.55, 1.8]) m.box(x, 0.9, 0, x + 0.2, 2.7, 0.34, TRIM, 'rlf');
+      return m.done();
+    case 'blind':
+    case 'stonedoor':
+    case 'shutdoor':
+    case 'rockdoor':
+    case 'furnace': {
+      const [w, h, mat, in_] = kit === 'blind' ? [1, 4.1, TRIM, ROUGH] : kit === 'rockdoor' ? [1.66, 4, TRIM, DARK] : kit === 'furnace' ? [1.15, 3.5, IRON, GLOW] : [1.15, 3.44, TRIM, ROUGH];
+      const low = kit === 'blind' ? 0.05 : 0;
+      for (const s of [-1, 1]) m.box(s < 0 ? -w : w - 0.3, low, -0.05, s < 0 ? 0.3 - w : w, h - 0.5, 0.2, mat, 'rldf');
+      return m.box(-w, h - 0.5, -0.05, w, h, 0.2, mat, 'rludf').quad([-w, low, 0.03], [w, low, 0.03], [w, h - 0.4, 0.03], [-w, h - 0.4, 0.03], in_).done();
+    }
+    case 'roundel':
+      return m.box(-0.84, -0.84, -0.05, 0.84, 0.84, 0.12, TRIM, 'rludf').done();
+    case 'bench':
+      return m.box(-1.1, 0.34, 0, 1.1, 0.48, 0.56, TRIM, 'rludf').box(-0.9, 0, 0, -0.6, 0.34, 0.46, TRIM, 'rlf').box(0.6, 0, 0, 0.9, 0.34, 0.46, TRIM, 'rlf').done();
+    case 'ossuary':
+      m.quad([-1.1, 0, 0.03], [1.1, 0, 0.03], [1.1, 2.4, 0.03], [-1.1, 2.4, 0.03], DARK);
+      for (const y of [0.1, 0.9, 1.6, 2.4]) m.box(-1.15, y - 0.1, 0, 1.15, y, 0.44, TRIM, 'rludf');
+      return m.done();
+    case 'bones':
+      return m.box(-0.3, -0.02, -0.02, 0.3, 0.04, 0.02, CUT, 'rluf').box(-0.1, 0, 0.1, 0.06, 0.16, 0.28, CUT, 'rlufb').done();
+    case 'pierfoot':
+      return m.box(-0.58, 0, -1.1, 0.58, 0.48, 0.1, TRIM, 'rluf').done();
+    case 'pierhead':
+      return m.box(-0.62, -0.5, -1.1, 0.62, 0.05, 0.14, TRIM, 'rldf').done();
+    case 'balcony':
+      return m.box(-1.16, -0.2, 0, 1.16, 0, 0.98, TRIM, 'rludf').box(-1.16, 0, 0.84, 1.16, 0.86, 0.96, TRIM, 'rlufb').done();
+    case 'lantern':
+      return m.box(-0.03, 0.4, 0, 0.03, 0.46, 0.66, IRON, 'rludf').box(-0.12, -0.2, 0.5, 0.12, 0.2, 0.74, GLOW).done();
+    case 'spout':
+      return m.box(-0.8, 0, -0.05, 0.8, 2.3, 0.14, TRIM, 'rluf').box(-0.75, 0.08, 0.1, 0.75, 0.66, 0.7, TRIM, 'rludf').done();
+    case 'hooks':
+      m.box(-1.2, 2.26, 0, 1.2, 2.38, 0.14, IRON, 'rludf');
+      for (const x of [-0.8, -0.1, 0.6]) m.box(x - 0.02, 0.9, 0.18, x + 0.02, 2.3, 0.22, IRON, 'rlf');
+      return m.done();
+    case 'irons':
+      for (let i = 0; i < 8; i++) m.box(-0.18, 0.34 + i * 0.44, 0, 0.18, 0.38 + i * 0.44, 0.17, IRON, 'rludf');
+      return m.done();
+    case 'roots':
+      for (const [x, y] of [[-0.9, -1.8], [-0.4, -2.7], [0.1, -1.6], [0.6, -2.4], [1.05, -1.4]] as const) m.box(x - 0.05, y, 0.05, x + 0.05, 0.1, 0.16, WOOD, 'rlfb');
+      return m.done();
+    case 'crystals':
+      return m.turned(0, 0, [[-0.18, 1.1], [0.2, 0.7], [0.3, 0]], n).turned(0, 0, [[0.1, 0.2], [1.6, 0.22], [2.1, 0]], 6, 0, PI * 2, GLOW).done();
+    case 'altar':
+      return m.box(-1.36, 0, -0.55, 1.36, 0.2, 0.86, TRIM, 'rlufb').box(-1.1, 0.2, -0.3, 1.1, 1.12, 0.66, TRIM, 'rlufb').box(-1.3, 0.2, -0.58, 1.3, 2.7, -0.3, TRIM, 'rlufb').done();
+    case 'throne':
+      return m.box(-1.18, 0, -0.88, 1.18, 0.4, 1.36, TRIM, 'rlufb').box(-0.9, 0.4, -0.7, 0.9, 1.1, 0.7, TRIM, 'rlufb').box(-0.9, 1.1, -0.8, 0.9, 3.8, -0.48, TRIM, 'rlufb').done();
+    case 'well':
+      return m.turned(0, 0, [[0, 1.24], [0.2, 1.1], [0.9, 1.14], [0.91, 0.75], [0.45, 0.75], [0.44, 0]], n).box(-1.13, 0.1, -0.1, -0.96, 2.7, 0.1, WOOD, 'rlfb').box(0.96, 0.1, -0.1, 1.13, 2.7, 0.1, WOOD, 'rlfb').box(-1.22, 2.5, -0.1, 1.22, 2.75, 0.1, WOOD).done();
+    case 'bell':
+      return m.turned(0, 0, [[-0.3, 1.2], [0.4, 1], [1.6, 0.66], [2.2, 0.1], [2.21, 0]], n, 0, PI * 2, GOLD).done();
+    case 'fallen':
+      return m.box(-2.7, -0.04, -0.9, 0.6, 1.5, 0.9, TRIM, 'rlufb').box(0.8, -0.04, -0.7, 2.7, 1, 0.7, TRIM, 'rlufb').done();
+    case 'ladle':
+      return m.turned(0, 0, [[0.36, 0.6], [0.4, 0.72], [1.98, 0.98], [1.99, 0.84], [1.75, 0.8]], n, 0, PI * 2, IRON).turned(0, 0, [[1.74, 0.8], [1.75, 0]], n, 0, PI * 2, GLOW).box(-1.3, 0, -0.5, -1.16, 1.4, 0.5, IRON).box(1.16, 0, -0.5, 1.3, 1.4, 0.5, IRON).done();
+    case 'hammer':
+      return m.box(-1.7, 0, -0.4, -0.9, 0.7, 0.4, TRIM, 'rlufb').box(-1.6, 1.3, -0.25, -1.1, 1.98, 0.25, IRON).box(-1.1, 1.45, -0.11, 1.7, 1.72, 0.11, WOOD).box(0.26, 0, -0.5, 0.56, 2.8, 0.5, WOOD, 'rlufb').done();
+    case 'orrery':
+      return m.turned(0, 0, [[0, 0.78], [0.3, 0.6], [0.6, 0.32], [1.1, 0.5], [1.2, 0]], n).turned(0, 0, [[2.08, 0], [2.34, 0.26], [2.6, 0]], n, 0, PI * 2, GLOW).turned(0, 0, [[2.28, 1.2], [2.4, 1.2]], n, 0, PI * 2, GOLD).done();
+    case 'bowl':
+      return m.turned(0, 0, [[-0.6, 0.02], [-0.44, 0.12], [-0.3, 0.52], [0.07, 0.86], [0.08, 0.78], [0, 0.74]], n, 0, PI * 2, IRON).turned(0, 0, [[0, 0.74], [0.01, 0]], n, 0, PI * 2, GLOW).done();
+    case 'bowl-torn':
+      return m.box(-0.9, -0.1, -0.6, 0.3, 0.3, 0.6, IRON, 'rlufb').done();
+    case 'coil':
+      return m.turned(0, 0, [[0, 0.34], [0.18, 0.2], [0.19, 0]], n, 0, PI * 2, IRON).done();
+    case 'weight':
+      return m.box(-0.15, -0.6, -0.15, 0.15, -0.2, 0.15, IRON).box(-0.02, -0.2, -0.02, 0.02, 0, 0.02, IRON, 'rlfb').done();
+    case 'crane':
+      return m.box(-0.6, 0, -0.42, -0.48, 1.7, -0.3, IRON, 'rlufb').box(-0.56, 1.52, -0.36, 0.04, 1.6, -0.28, IRON).box(-0.04, 1.52, -0.36, 0.04, 1.6, 0.78, IRON).done();
+    case 'tympan':
+      // One metre of courses, two metres long: as many of them as a wall is wide and high.
+      m.box(-1, 0, -0.5, 1, 1, -0.03, ROUGH);
+      if (fine)
+        for (const [y0, y1, joints] of [[0, 0.53, [-1, -0.28, 0.44, 1]], [0.53, 1, [-1, -0.62, 0.1, 0.72, 1]]] as const)
+          for (let i = 1; i < joints.length; i++) {
+            const [a, b, out] = [joints[i - 1]! + (i > 1 ? 0.012 : 0), joints[i]! - (i < joints.length - 1 ? 0.012 : 0), [0.012, 0.034, 0.02, 0.041][(i * 3 + (y0 ? 2 : 0)) % 4]!];
+            m.box(a, y0 + 0.012, -0.03, b, y1 - 0.012, out, ROUGH, 'rludf');
+          }
+      return m.done();
+    case 'nook': {
+      // The room behind the front of a house, seen from inside.
+      const [w, h, d] = [1.98, 4.4, -4];
+      m.quad([-w, 0, d], [w, 0, d], [w, h, d], [-w, h, d], ROUGH).quad([-w, 0, -0.3], [-w, 0, d], [-w, h, d], [-w, h, -0.3], ROUGH).quad([w, 0, d], [w, 0, -0.3], [w, h, -0.3], [w, h, d], ROUGH);
+      return m.quad([-w, h, d], [w, h, d], [w, h, -0.3], [-w, h, -0.3], ROUGH).done();
+    }
+    case 'slab': {
+      // A mouth that somebody has walled up with whatever stones lay about, and what has cracked in it since then.
+      const [w, h, far] = [1.66, 3.86, fine === 0];
+      m.box(-w, 0, -0.5, w, h, -0.06, DARK, 'rlufb');
+      let own = 7;
+      const next = (): number => (own = (own * 16807) % 2147483647) / 2147483647;
+      for (let y = 0; y < h - 0.1; ) {
+        const tall = Math.min(h - y, 0.36 + 0.26 * next());
+        for (let x = -w; x < w - 0.1; ) {
+          const long = w - x < 1.1 ? w - x : 0.42 + 0.5 * next();
+          const out = -0.05 + 0.09 * next();
+          m.box(x + 0.014, y + 0.012, -0.12, x + long - 0.014, y + tall - 0.012, out, ROUGH, far ? 'f' : 'rludf');
+          x += long;
+        }
+        y += tall;
+      }
+      if (!far)
+        for (const [x, y, a, long] of [[0.86, 3.1, 0.6, 0.8], [-0.9, 2.5, 2.7, 0.9], [0.95, 1.5, -0.35, 0.75], [-0.88, 0.9, 3.7, 0.95], [0.2, 3.5, 1.3, 0.34]] as const) {
+          let [u, v] = [x as number, y as number];
+          const steps = 6;
+          for (let n = 0; n < steps; n++) {
+            const [p, q] = [u, v];
+            const turn = a + (next() - 0.5) * 1.5;
+            u += (Math.cos(turn) * long) / steps;
+            v += (Math.sin(turn) * long) / steps;
+            const [i, j] = [0.03 * (1 - n / steps) + 0.004, 0.03 * (1 - (n + 1) / steps) + 0.004];
+            const [cx, cy] = [-Math.sin(a), Math.cos(a)];
+            m.quad([p - cx * i, q - cy * i, 0.045], [u - cx * j, v - cy * j, 0.045], [u + cx * j, v + cy * j, 0.045], [p + cx * i, q + cy * i, 0.045], DARK);
+          }
+        }
+      return m.done();
+    }
+    case 'crag':
+    case 'brow': {
+      // Boulders on top of each other, wider than the mouth, so that their ends lie in the living rock. In the middle there is room for what stands before it.
+      const [w, h] = kit === 'crag' ? [2.5, 4] : [2.5, 5.2];
+      m.box(-w, 0, -0.9, w, h, -0.3, DARK, 'rlufb');
+      let own = kit === 'crag' ? 11 : 29;
+      const next = (): number => (own = (own * 16807) % 2147483647) / 2147483647;
+      for (let y = 0, row = 0; y < h - 0.1; row++) {
+        const tall = h - y < 1.2 ? h - y : 0.6 + 0.6 * next();
+        for (let x = -w; x < w - 0.1; ) {
+          const long = w - x < 1.6 ? w - x : 0.7 + 0.9 * next();
+          const middle = kit === 'crag' && x + long > -1.2 && x < 1.2;
+          const at = (u: number, v: number): [number, number, number] => [u + 0.09 * (next() - 0.5), v + 0.09 * (next() - 0.5), middle ? -0.06 - 0.07 * next() : -0.12 + 0.3 * next()];
+          const [a, b, c, d] = [at(x + 0.03, y + 0.02), at(x + long - 0.03, y + 0.02), at(x + long - 0.05, y + tall - 0.04), at(x + 0.05, y + tall - 0.04)];
+          const deep = (q: readonly number[]): [number, number, number] => [q[0]! + (q[0]! < x + long / 2 ? -0.05 : 0.05), q[1]! + (q[1]! < y + tall / 2 ? -0.05 : 0.05), -0.5];
+          const [e, f, g, i] = [deep(a), deep(b), deep(c), deep(d)];
+          m.quad(a, b, c, d, ROUGH).quad(d, c, g, i, ROUGH).quad(b, a, e, f, ROUGH).quad(a, d, i, e, ROUGH).quad(c, b, f, g, ROUGH);
+          x += long;
+        }
+        y += tall;
+      }
+      return m.done();
+    }
+    case 'chips':
+      return m.box(-1.2, -0.12, -0.05, 1.2, 0.03, 0.3, CUT, 'rludf').done();
     case 'recess': {
       const [w, lo, hi, d] = [0.77, 0.53, 3.32, -0.49];
       // Its back is wider than the hollow, so that nothing shines through the joints beside it.
@@ -957,6 +1114,8 @@ export function plain(kit: Kit, fine: Fine): BufferGeometry {
     case 'stall':
       for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) m.box(x * 0.31 - 0.04, 0, z * 0.235 - 0.04, x * 0.31 + 0.04, 0.7, z * 0.235 + 0.04, WOOD, 'rlfb');
       return m.box(-0.42, 0.7, -0.345, 0.42, 0.77, 0.345, WOOD, 'rludfb').done();
+    case 'rack':
+      return rack(m).done();
     case 'sandheap':
       return m.quad([-1.6, 0, 1.4], [1.6, 0, 1.4], [1.2, 0.5, 0], [-1.2, 0.5, 0], ROUGH).done();
     case 'temple':

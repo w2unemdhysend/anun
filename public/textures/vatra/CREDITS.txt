@@ -297,3 +297,12 @@ src/games/vatra/animation/motion.ts (goes into the code of the game, there is no
     Neither the models nor their code nor the raw movements are part of this game.
 
 === End of the movement ===
+
+=== Lightning (the shape is worked out while the game runs) ===
+
+src/games/vatra/world/bolt.ts (goes into the code of the game, there is no file of its own in public/)
+    How a stroke of lightning is broken in the middle again and again, where it forks and how long its forks stay, after
+    AllWeatherJS by maxliebscher, https://github.com/maxliebscher/AllWeatherJS, MIT License, as described by
+    Blueprint Bin, https://blueprintbin.com/goal/sky-weather, CC BY 4.0. Written anew, no code or picture of theirs is in the game.
+
+=== End of the lightning ===

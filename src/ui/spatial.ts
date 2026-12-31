@@ -39,3 +39,9 @@ export function nextFocus(all: readonly Box[], from: number, dir: Dir): number {
   const line = all.map((b, i) => ({ i, off: Math.abs(b.x - me.x), near: span(b).along - far < b.h * 0.5 })).filter((b) => b.near);
   return line.reduce((x, y) => (y.off < x.off ? y : x)).i;
 }
+
+/**
+ * The picture as a mask. A url() in a custom property is looked up from the style sheet that uses it, which lies in
+ * another folder than the page, so the address has to be a full one.
+ */
+export const cutOf = (picture: string, page: string) => `url("${new URL(picture, page).href}")`;

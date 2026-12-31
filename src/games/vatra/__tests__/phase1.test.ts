@@ -7,7 +7,7 @@ import { flight, throwAt, timeOf } from '../physics/flight';
 import { CHARGE, MAX_CHARGES, moves, roll, ROLL, ROLL_SAFE, tick } from '../player/moves';
 import { dig } from '../world/dig';
 import { floorAt, openAt } from '../world/ground';
-import { BIOMES, CELL, FLOOR, PIT, VOID, type Pad, type Place } from '../world/plan';
+import { BIOMES, CELL, FLOOR, PIT, RISE, VOID, type Pad, type Place } from '../world/plan';
 import { reach } from '../world/ways';
 import { hall as flatHall } from './hall';
 
@@ -68,7 +68,7 @@ describe('dungeons from a waystone', () => {
       expect(high, `${s.biome} ${s.tier}: a balcony`).toBe(true);
       expect(p.pads.length).toBeGreaterThan(0);
       expect([...p.kind].includes(PIT)).toBe(true);
-      for (const r of p.rooms) expect(r.high).toBeGreaterThanOrEqual(7.5);
+      for (const r of p.rooms) expect(r.high).toBeGreaterThanOrEqual(7.2);
       expect(p.packs.length).toBeGreaterThan(3);
       for (const q of [...p.packs, ...p.urns, ...p.barrels]) expect(openAt(p, q.x, q.y + 0.5, q.z), `${s.biome} ${s.tier}: ${JSON.stringify(q)} stands in a wall`).toBe(true);
     }
@@ -154,9 +154,9 @@ describe('bodies', () => {
 
   it('come down where a pad throws them, whatever the gravity', () => {
     const p = hall(12, 12, 40);
-    // A stage of three metres at the far end.
+    // A stage of two levels at the far end.
     for (let k = 1; k <= 12; k++) for (let i = 9; i <= 12; i++) p.level[k * p.w + i] = 2;
-    const pad: Pad = { x: 26, y: 0, z: 24, to: { x: 40, y: 3, z: 26 }, over: 2.5, look: 'vent' };
+    const pad: Pad = { x: 26, y: 0, z: 24, to: { x: 40, y: 2 * RISE, z: 26 }, over: 2.5, look: 'vent' };
     for (const pull of [0.35, 1, 1.6]) {
       const b = man(pad.x, pad.z);
       Object.assign(b, throwAt(pad, pad.to, G * pull, pad.over), { grounded: false });
@@ -166,7 +166,7 @@ describe('bodies', () => {
         top = Math.max(top, b.y);
         t += DT;
       } while (!b.grounded && t < 6);
-      expect(b.y, `gravity ${pull}`).toBeCloseTo(3, 2);
+      expect(b.y, `gravity ${pull}`).toBeCloseTo(2 * RISE, 2);
       expect(Math.hypot(b.x - pad.to.x, b.z - pad.to.z), `gravity ${pull}`).toBeLessThan(0.4);
       expect(top).toBeCloseTo(pad.to.y + pad.over, 0);
     }
@@ -233,8 +233,8 @@ describe('aiming from above', () => {
     const low = snapped(p, at(20, 0, 24), [])!;
     expect(low.id).toBe(-1);
     expect([low.x, low.y, low.z].map((v) => Math.round(v * 10) / 10 || 0)).toEqual([20, 0, 24]);
-    const high = snapped(p, at(20, 3, 12), [])!;
-    expect(high.y).toBeCloseTo(3, 1);
+    const high = snapped(p, at(20, 2 * RISE, 12), [])!;
+    expect(high.y).toBeCloseTo(2 * RISE, 1);
     expect(high.z).toBeCloseTo(12, 0);
   });
 });

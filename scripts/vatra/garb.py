@@ -188,26 +188,33 @@ def hood(f, dress, big=1.0, peak=0.0, wide=0.62, seed=0, low=-0.12, thick=0.007,
     f.add(joint, g, dress, free='LRB', thick=thick, share=share, fine=1.2, into=0.03, group=group)
 
 
-def cone_hat(f, dress, brim_dress, band=None, seed=0):
-    """A pointed hat that has seen weather: a wide brim that hangs, a crown with creases, and its tip bent over."""
+def cone_hat(f, dress, brim_dress, band=None, seed=0, lift=0.040, back=0.0):
+    """A pointed hat that has seen weather: a wide brim that hangs, a crown with creases, and its tip bent over. lift: how far the brim is turned up in front, so that one sees who is under it. back: how far all of it is pushed back, metres of height for a metre ahead."""
+    def worn(g):
+        def put(u, v):
+            p = np.array(g(u, v), float)
+            p[..., 2] -= back * p[..., 1]
+            return p
+        return put
     ph = np.random.default_rng(seed + 3).uniform(0, 6.28, 6)
     crown = Loft([(0.150, 0.116, 0.128, 0.132, 2, 0.004, 0), (0.200, 0.106, 0.116, 0.120, 2, 0.006, 0), (0.270, 0.086, 0.092, 0.096, 2, 0.010, 0.004), (0.340, 0.066, 0.068, 0.072, 2, 0.022, 0.004), (0.405, 0.050, 0.050, 0.054, 2, 0.046, -0.004), (0.455, 0.037, 0.036, 0.040, 2, 0.086, -0.012), (0.485, 0.025, 0.024, 0.027, 2, 0.128, -0.018), (0.497, 0.013, 0.012, 0.013, 2, 0.160, -0.020), (0.500, 0.0005, 0.0005, 0.0005, 2, 0.170, -0.021)])
-    f.add('head', on(crown, PI, 3 * PI, 0.4999, 0.150, lambda u, v: 0.0045 * np.sin(v * 30 + 1.6 * np.sin(2 * PI * u + ph[0]) + ph[1]) * step(0.08, 0.3, v) * step(1.0, 0.86, v) + 0.004 * np.sin(4 * PI * u + ph[2] + 5 * v) * step(1, 0.8, v)), dress, closed=True, share=1.1, fine=1.2)
+    f.add('head', worn(on(crown, PI, 3 * PI, 0.4999, 0.150, lambda u, v: 0.0045 * np.sin(v * 30 + 1.6 * np.sin(2 * PI * u + ph[0]) + ph[1]) * step(0.08, 0.3, v) * step(1.0, 0.86, v) + 0.004 * np.sin(4 * PI * u + ph[2] + 5 * v) * step(1, 0.8, v))), dress, closed=True, share=1.1, fine=1.2)
 
     def brim(u, v):
         a = 2 * PI * u
         r = lerp(0.108, 0.292 + 0.012 * np.sin(3 * a + ph[3]), v)
-        z = 0.158 + 0.012 * (1 - v) ** 3 - 0.050 * v ** 1.6 + v ** 1.4 * (0.022 * np.sin(2 * a + ph[4]) + 0.012 * np.sin(5 * a + ph[5])) + 0.040 * v ** 1.6 * np.abs(np.sin(a)) ** 3 + 0.040 * v ** 1.6 * np.maximum(0, np.cos(a)) ** 2
+        z = 0.158 + 0.012 * (1 - v) ** 3 - 0.050 * v ** 1.6 + v ** 1.4 * (0.022 * np.sin(2 * a + ph[4]) + 0.012 * np.sin(5 * a + ph[5])) + 0.040 * v ** 1.6 * np.abs(np.sin(a)) ** 3 + lift * v ** 1.6 * np.maximum(0, np.cos(a)) ** 2
         return np.stack([r * np.sin(a), 0.004 - r * 1.03 * np.cos(a), z], -1)
-    f.add('head', brim, brim_dress, closed=True, free='B', thick=0.006, share=1.0, fine=1.1, face=(0, 0, 1))
+    f.add('head', worn(brim), brim_dress, closed=True, free='B', thick=0.006, share=1.0, fine=1.1, face=(0, 0, 1))
     if band:
-        f.add('head', on(crown, PI, 3 * PI, 0.208, 0.170, 0.006), band, closed=True, free='TB', thick=0.004, share=1.3)
+        f.add('head', worn(on(crown, PI, 3 * PI, 0.208, 0.170, 0.006)), band, closed=True, free='TB', thick=0.004, share=1.3)
 
 
-def straw_hat(f, dress, r=0.355, high=0.150, z=0.165, under=None):
+def straw_hat(f, dress, r=0.355, high=0.150, z=0.165, under=None, back=0.0):
+    """back: how far it is pushed back off the forehead, metres of height for a metre ahead."""
     prof = [(0.0006, z + high), (0.030, z + high - 0.008), (r * 0.45, z + high * 0.50), (r * 0.80, z + high * 0.13), (r, z - 0.010)]
     k = P.turned(prof)
-    wavy = lambda u, v: k(u, v) + np.stack([u * 0, u * 0, 0.010 * v * np.sin(4 * PI * u + 0.7) + 0.005 * v * np.sin(10 * PI * u)], -1)
+    wavy = lambda u, v: k(u, v) + np.stack([u * 0, u * 0, 0.010 * v * np.sin(4 * PI * u + 0.7) + 0.005 * v * np.sin(10 * PI * u) - back * k(u, v)[..., 1]], -1)
     f.add('head', wavy, dress, closed=True, free='B', thick=0.007, share=1.1, fine=1.1)
 
 

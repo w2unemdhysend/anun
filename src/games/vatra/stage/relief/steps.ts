@@ -34,7 +34,7 @@ export function* ledges(y: Yard, first: number): Slices {
         return c < 0 ? hi(s) : gridHeight(p, c, q.x + q.nx * 0.05, q.z + q.nz * 0.05) + liftAt(p, q.x + q.nx * 0.1, q.z + q.nz * 0.1);
       };
       if (run.rock) {
-        yield* crag(y, run, { lo, hi: (s) => hi(s) + 0.03, out: (yy, s) => -0.1 + 0.14 * clamp(hi(s) - yy, 0, 1.5), ao: (yy, s) => lerp(0.55, 1, clamp((yy - lo(s)) / 0.8, 0, 1)), size: 0.72, deep: 0.8 });
+        yield* crag(y, run, { lo, hi: (s) => hi(s) + 0.03, out: (yy, s) => -0.1 + 0.14 * clamp(hi(s) - yy, 0, 1.5), ao: (yy, s) => lerp(0.55, 1, clamp((yy - lo(s)) / 0.8, 0, 1)), size: 0.72, deep: 0.8, flush: true });
       } else {
         let cs = steps.get(zone);
         if (!cs) steps.set(zone, (cs = new Steps(-40, 60, craft.course[0], craft.course[1], p.seed + 3)));
@@ -48,8 +48,8 @@ export function* ledges(y: Yard, first: number): Slices {
 
 const plane: Plane = { ox: 0, oy: 0, oz: 0, ux: 0, uy: 0, uz: 0, vx: 0, vy: 0, vz: 0 };
 const cut: Cut = { out: 0, tu: 0, tv: 0, bevel: 0.03, sink: 0.2, edge: 0.8, foot: 0.3 };
-/** Steps of a flight that climbs one level. */
-const MANY = 11;
+/** Steps of a flight that climbs one level: 19 cm each, 20 of them for a gallery. */
+export const MANY = 10;
 
 /** Flights of single steps, worn in the middle. In open country they are flat stones in a slope. */
 export function* stairs(y: Yard): Slices {

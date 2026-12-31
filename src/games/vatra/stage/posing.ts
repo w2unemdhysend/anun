@@ -30,11 +30,13 @@ export interface Pose {
   front2: V3;
   /** Grip: where along the weapon the left hand is, 9 for not at all. String: how far the bow is drawn, or how far what hangs around a hero has turned, in degrees. */
   more: V3;
+  /** How flat a hand that holds nothing lies on what is under it; how much what is held hangs on the back instead; and how high over the feet the middle is about which `tilt` turns. */
+  aux: V3;
 }
 export const FREE = 9;
 export const BASE: Pose = {
   lift: 0, up: 0, tilt: [0, 0, 0], sway: [0, 0, 0], hips: [0, 0, 0], chest: [0, 0, 0], head: [0, 0, 0], hand_r: [-0.34, -0.12, 0.92], hand_l: [0.34, -0.12, 0.92], foot_r: [-0.13, 0, 0], foot_l: [0.13, 0, 0], toes: [0, 0, 0],
-  elbow_r: [-0.7, 0.6, -0.4], elbow_l: [0.7, 0.6, -0.4], wind: [0, 0, 0], hem: [0, 0, 0], at: [-0.34, -0.12, 0.92], way: [0, -0.5, 0.8], front: [0, -1, 0], way2: [0, 0.4, 0.9], front2: [0, -1, 0], more: [FREE, 0, 0],
+  elbow_r: [-0.7, 0.6, -0.4], elbow_l: [0.7, 0.6, -0.4], wind: [0, 0, 0], hem: [0, 0, 0], at: [-0.34, -0.12, 0.92], way: [0, -0.5, 0.8], front: [0, -1, 0], way2: [0, 0.4, 0.9], front2: [0, -1, 0], more: [FREE, 0, 0], aux: [0, 0, 0],
 };
 export const P = (o: Partial<Pose>): Pose => ({ ...BASE, ...o });
 

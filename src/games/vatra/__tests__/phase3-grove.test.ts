@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error A script in plain JavaScript.
 import { GROVE } from '../../../../scripts/vatra/grove-list.js';
+import { drawnAt } from '../art/vegetation';
 import baked from '../stage/grove/baked.json';
 import { sawn, stumpOf, type Corners } from '../stage/grove/crown';
 import { LAWNS } from '../stage/grove/grass';
@@ -20,7 +21,7 @@ const places = BIOMES.flatMap((biome) => [3, 409].map((seed, n) => dig({ biome, 
 /** Below a hand nobody sees that something does not touch the ground. */
 const HAND = 0.1;
 const HANGS = new Set(['pothos', 'ivyfall', 'beard']);
-const CLIMBS = new Set(['ivy', 'creeper']);
+const CLIMBS = new Set(['ivy', 'creeper', 'vine']);
 const offWays = (p: Place, x: number, z: number): number =>
   Math.min(99, ...waysOf(p).map((s) => {
     const [dx, dz] = [s.bx - s.ax, s.bz - s.az];
@@ -47,7 +48,9 @@ describe('what grows', () => {
       if (q.sort === 'lily' && wet) continue;
       const ground = q.out ? beyondAt(p, q.x, q.z) : floorAt(p, q.x, q.z);
       seen++;
-      if (!(q.y <= ground + HAND)) throw new Error(`${where(p, q)} hovers ${(q.y - ground).toFixed(2)} m over the ground`);
+      // Out there the picture is made of triangles two of which meet over a hollow: what they show counts, not the smooth sum.
+      const shown = q.out ? Math.max(ground, drawnAt(p, q.x, q.z) || ground) : ground;
+      if (!(q.y <= shown + HAND)) throw new Error(`${where(p, q)} hovers ${(q.y - shown).toFixed(2)} m over the ground`);
       if (!(q.y > ground - 1.6)) throw new Error(`${where(p, q)} is ${(ground - q.y).toFixed(2)} m below the ground`);
     }
     expect(seen).toBeGreaterThan(5000);

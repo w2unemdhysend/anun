@@ -1,3 +1,4 @@
+import { gearOf, stoneOf } from '../art/gearMeshes';
 import { vesselOf } from '../animation/breeds/censer';
 import { canFall, Doll } from '../animation/doll';
 import { BREEDS } from '../animation/breeds';
@@ -9,8 +10,10 @@ import { bearingOf } from '../animation/manners';
 import { Mover } from '../animation/mover';
 import { pack, row, TILT } from '../animation/pack';
 import { joint, type Solved } from '../animation/skeleton';
+import { crawls, tips } from '../animation/wall';
 import type { ClassId } from '../player/classes';
 import { kit } from '../classes/kit';
+import { shields } from '../network/coopParkour';
 import type { Affix } from '../enemies/champions';
 import { FOES, isBoss } from '../realm/kinds';
 import type { Realm } from '../realm/realm';
@@ -18,6 +21,7 @@ import type { Foe, FoeKind, Hero, News } from '../realm/types';
 import { floorAt } from '../world/ground';
 import type { Spot } from '../world/plan';
 import { armOf, edgeOf, type Arm } from './arms';
+import { Hung } from './hung';
 import { hueOf, Struck } from './blows';
 import { LED, lookOf, type Look } from './wear';
 import type { Blow, How, Hue, More } from './figures';
@@ -29,7 +33,7 @@ import { FEEL, type Feel } from '../maps/feel';
 type M = readonly number[];
 export type Joints = Partial<Record<Joint, M>>;
 /** Whoever draws gets this for every figure. */
-export type Put = (kind: Figure | 'dummy' | Arm, joints: Joints, x: number, y: number, z: number, turn: number, how: How, hue: Hue, size?: number, more?: More, blow?: Blow) => boolean | void;
+export type Put = (kind: Figure | 'dummy' | Arm | `gear:${number}`, joints: Joints, x: number, y: number, z: number, turn: number, how: How, hue: Hue, size?: number, more?: More, blow?: Blow) => boolean | void;
 export type Lay = (kind: Figure | 'dummy', world: readonly M[], how: How, hue: Hue, more?: More) => void;
 /** The line of the edge of what a hero holds, in the world: from its root to its tip. `live` 0 to 1: how much it cuts right now. */
 export interface Blade {
@@ -63,6 +67,9 @@ interface Memo {
   look: Look | null;
   /** So far away that it is worked out half as often. */
   far: boolean;
+  /** Which groups of the own body are not drawn because something else is worn there, and what of that moves by itself. */
+  hide: number;
+  hung: Hung | null;
 }
 /** What is left of somebody: every joint falls by itself, or all of them together with the bones they hang on. */
 interface Ruin {
@@ -89,6 +96,8 @@ const OILED: Hue = [0.42, 0.38, 0.34, 0.8];
 /** On its knee: pale, so that everybody turns to it. */
 const LOW: Hue = [1.32, 1.16, 0.9, 0.35];
 const SELF: Hue = [1, 1, 1, 1];
+/** The thief of the endless road: hardly there, and its own light is stronger. */
+const GHOST: Hue = [0.62, 0.86, 1.15, 2.2];
 const CHARRED: Hue = [0.2, 0.17, 0.15, 0.5];
 /** Seconds somebody stays on their knee. */
 export const LYING = 3;
@@ -103,6 +112,18 @@ export interface Dress {
   how: How;
 }
 export const PLAINLY: Dress = { tint: SELF, how: [0, 0, 0, 0] };
+/** `More` with nothing in it but its first number, one for each that was ever asked for. */
+const only = new Map<number, More>();
+export function onlyOf(first: number): More {
+  let m = only.get(first);
+  if (!m) only.set(first, (m = [first, 0, 0, 0]));
+  return m;
+}
+/** The stone in a weapon stands above the bits of what is hidden (ETCHED in glsl-figure.ts). */
+export const etched = (h: Pick<Hero, 'dress'>): More | undefined => {
+  const n = stoneOf(h.dress?.ember.main);
+  return n ? onlyOf(n * 16) : undefined;
+};
 
 export class Cast {
   private readonly heroes = new Map<number, Memo>();
@@ -124,6 +145,8 @@ export class Cast {
 
   /** Eye comfort: who is struck hardly lights up. */
   calm = false;
+  /** Whose bones are pale and cold, -1: nobody's. */
+  ghost = -1;
   /** Chosen by whoever plays: how softly bodies go from one movement to the next, and how much they rock. See maps/feel.ts. */
   feel: Pick<Feel, 'smooth' | 'sway'> = FEEL;
   /** From where one looks. Whoever is far from there is worked out half as often. */
@@ -132,6 +155,8 @@ export class Cast {
   wind: (x: number, z: number, out: { x: number; z: number }) => void = (_x, _z, out) => void (out.x = out.z = 0);
   /** The element each weaver called last. */
   private readonly woven = new Map<number, Element>();
+  /** Says how a hero is dressed, and gets back which groups of their own body are not drawn. Whoever has the pictures puts it here. */
+  wear: (h: Hero) => number = () => 0;
   /** Which joints the picture of somebody has. */
   has: (kind: string) => readonly Joint[] = () => [];
   private realm: Realm | null = null;
@@ -144,6 +169,7 @@ export class Cast {
       [out.x, out.y, out.z] = [m.x, m.y + 1.6, m.z];
       return true;
     },
+    lifts: (h) => !!this.realm && shields(this.realm, h),
   };
   private readonly air = { x: 0, z: 0 };
   private readonly worn = new Map<Figure, Wears>();
@@ -166,12 +192,13 @@ export class Cast {
   private memo(all: Map<number, Memo>, id: number, kind: Figure | 'dummy', hp: number, yaw: number): Memo {
     let m = all.get(id);
     if (!m || (m.body && m.body.kind !== kind)) {
-      m = { body: kind === 'dummy' ? null : new Mover(kind, frameOf(kind), id), cloth: null, beast: null, hp, lit: new Struck(), ice: 0, seen: 0, how: 'hit', yaw, sx: 0, sz: 0, wx: 0, wz: 0, look: null, far: false };
+      m = { body: kind === 'dummy' ? null : new Mover(kind, frameOf(kind), id), cloth: null, beast: null, hp, lit: new Struck(), ice: 0, seen: 0, how: 'hit', yaw, sx: 0, sz: 0, wx: 0, wz: 0, look: null, far: false, hide: 0, hung: null };
       all.set(id, m);
     } else if (m.seen < this.frame - 2) {
       // Out of sight for a while, and now somewhere else.
       if (m.body) m.body.known = false;
       m.cloth?.lose();
+      m.hung?.lose();
       m.hp = hp;
     }
     m.seen = this.frame;
@@ -194,7 +221,9 @@ export class Cast {
     for (const all of [this.heroes, this.foes])
       for (const m of all.values()) {
         m.body?.shift(by.x, by.y, by.z);
+        m.beast?.shift?.(by.x, by.y, by.z);
         m.cloth?.shift(by.x, by.y, by.z);
+        m.hung?.shift(by.x, by.y, by.z);
       }
     for (const q of this.ruins) {
       for (const p of q.parts) [p.m[3], p.m[7], p.m[11]] = [p.m[3]! + by.x, p.m[7]! + by.y, p.m[11]! + by.z];
@@ -202,8 +231,17 @@ export class Cast {
     }
   }
 
+  /** Whether the picture stands still for a blink when something heavy hits. A choice of the player. */
+  stops = true;
+  /** Everybody around here stands still for so many seconds, and catches up then. The rules go on. */
+  stand(x: number, z: number, r: number, long: number): void {
+    for (const all of [this.heroes, this.foes]) for (const { body } of all.values()) if (body && hypot(body.x - x, body.z - z) < r) body.stop.hit(long);
+  }
   /** What has just happened and moves somebody. */
   tell(r: Realm, e: News): void {
+    // Edges, walls and friends: the body knows by itself what to do with them (animation/grasp.ts).
+    if (e.e === 'kick' || e.e === 'plunge' || e.e === 'launch') this.heroes.get(e.by)?.body?.told(e);
+    if (e.e === 'launch' && e.from !== e.by) this.heroes.get(e.from)?.body?.told(e);
     switch (e.e) {
       case 'hit': {
         const m = this.foes.get(e.id);
@@ -220,7 +258,7 @@ export class Cast {
         if (!h) return;
         // Heavy steel stands still for a blink in what it has hit. Where the rules hold somebody already, the picture need not.
         const act = h.m.act;
-        if (e.how !== 'crit' || !act || hypot(dx, dz) > 4.6) return;
+        if (!this.stops || e.how !== 'crit' || !act || hypot(dx, dz) > 4.6) return;
         const { kind } = kit(h, act.slot);
         if (kind !== 'sweep' && kind !== 'whirl' && kind !== 'fissure') return;
         if (h.hold <= 0) this.heroes.get(h.id)?.body?.stop.hit();
@@ -262,6 +300,10 @@ export class Cast {
     }
   }
 
+  /** The joints of a hero with those of what they wear on top. */
+  clothed(id: number): Joints | null {
+    return this.heroes.get(id)?.hung?.all ?? null;
+  }
   private wears(kind: Figure): Wears {
     let w = this.worn.get(kind);
     if (!w) {
@@ -276,7 +318,8 @@ export class Cast {
     const { frame } = body;
     // What is worn is known only once the model is here.
     if (!m.cloth && !this.has(body.kind).length) return;
-    m.cloth ??= new Cloth(this.wears(body.kind), frame.grown);
+    // Whatever hides a part of the own body may be a cloak or a skirt that body never had.
+    m.cloth ??= new Cloth(m.hide ? { ...this.wears(body.kind), cloak: true, robe: true, hem: true, tab: true } : this.wears(body.kind), frame.grown);
     const { at, air } = this;
     const turn = PI / 2 - body.yaw.x;
     [at.x, at.y, at.z, at.c, at.s, at.size] = [body.x, body.high.x, body.z, cos(turn), sin(turn), 1];
@@ -296,6 +339,8 @@ export class Cast {
     m.hp = h.hp;
     this.around.alpha = a;
     driveHero(body, h, x, y, z, dt, this.around);
+    const hide = this.wear(h);
+    if (hide !== m.hide) [m.hide, m.cloth] = [hide, null];
     this.dressed(m, body, dt);
     const joints: Joints = body.joints;
     const turn = PI / 2 - body.yaw.x;
@@ -309,14 +354,17 @@ export class Cast {
     const { tint, how } = dress;
     const up = body.high.x;
     const [now, hue]: [How, Hue] = h.down > 0 ? [PALE, FALLEN] : [[max(how[0], m.lit.power * (this.calm ? 0.5 : 1)), how[1], how[2], how[3]], [tint[0], tint[1], tint[2], tint[3] * glow]];
-    put(h.cls, joints, x, up, z, turn, now, hue, undefined, undefined, m.lit.power > 0 ? m.lit.blow : undefined);
-    this.armed(h.cls, arm, joints, x, up, z, turn, h.down > 0 ? PALE : how, hue, put);
+    const blow = m.lit.power > 0 ? m.lit.blow : undefined;
+    put(h.cls, joints, x, up, z, turn, now, hue, undefined, onlyOf(hide), blow);
+    m.hung ??= new Hung();
+    put(gearOf(h.id), m.hung.follow(joints, x, up, z, turn, dt, this.clock * (this.calm ? 0.4 : 1), h.dress?.look.off, !!h.dress?.tuck || !!h.m.climb), x, up, z, turn, now, hue, undefined, undefined, blow);
+    this.armed(h.cls, arm, joints, x, up, z, turn, h.down > 0 ? PALE : how, hue, put, etched(h));
   }
   /** What they hold. The plain one as long as the other is on its way; a figure of before has it in its own mesh. */
-  armed(cls: ClassId, arm: Arm, joints: Joints, x: number, y: number, z: number, turn: number, how: How, hue: Hue, put: Put): void {
+  armed(cls: ClassId, arm: Arm, joints: Joints, x: number, y: number, z: number, turn: number, how: How, hue: Hue, put: Put, more?: More): void {
     const own = this.has(cls);
     if (own.includes('weapon') || own.includes('bow')) return;
-    if (put(arm, joints, x, y, z, turn, how, hue) === false && arm !== `${cls}-arm`) put(`${cls}-arm`, joints, x, y, z, turn, how, hue);
+    if (put(arm, joints, x, y, z, turn, how, hue, undefined, more) === false && arm !== `${cls}-arm`) put(`${cls}-arm`, joints, x, y, z, turn, how, hue, undefined, more);
   }
   /** Where hand and edge are, for everything that hangs on them or is drawn behind them. */
   private hold(h: Hero, arm: Arm, body: Mover, turn: number, dt: number): void {
@@ -345,7 +393,7 @@ export class Cast {
     }
     // It cuts as long as it is fast, seen from the body that swings it.
     const v = dt > 0 ? hypot(b.tx - ox - body.vx.x * dt, b.ty - oy, b.tz - oz - body.vz.x * dt) / dt : 0;
-    const to = h.m.act && h.cls !== 'ranger' && h.cls !== 'artificer' ? max(0, min(1, (v - 5) / 9)) : 0;
+    const to = (h.m.act || (h.m.finish && h.m.finish.t > 0.18) || h.m.plunge !== null) && h.cls !== 'ranger' && h.cls !== 'artificer' ? max(0, min(1, (v - 5) / 9)) : 0;
     b.live += (to - b.live) * (1 - exp(-dt * (to > b.live ? 60 : 16)));
   }
 
@@ -396,15 +444,19 @@ export class Cast {
       if ((m.beast ??= BREEDS[f.kind]?.beast?.() ?? null)) {
         if (far) body.finds();
         else body.nears();
-        m.beast.drive(body, f, x, y, z, dt, far, slow, this.around);
+        crawls(m.beast, body, f, x, y, z, dt, far, slow, this.around);
         if (far) body.evens(dt);
+        tips(body, f, dt);
+      } else if (f.kind === 'crawler') {
+        crawls(null, body, f, x, y, z, dt, far, slow, this.around);
+        tips(body, f, dt);
       } else driveFoe(body, f, x, y, z, dt, far, slow, this.around);
       BREEDS[f.kind]?.after?.(body, f, dt);
       if (!far && body.joints.cloak && (this.wears(f.kind).cloak || CLOAKED.has(f.kind))) this.dressed(m, body, dt);
       else m.cloth?.lose();
     }
     const look = (m.look ??= lookOf(f.kind, f.id, f.elite || !!f.affix));
-    put(f.kind, body.joints, x, body.high.x, z, PI / 2 - body.yaw.x, how, low ? LOW : f.affix ? AFFIXED[f.affix] : f.elite ? ELITE : f.ail.oiled > 0 ? OILED : look.hue, f.h / FOES[f.kind].h, look.more, blow);
+    put(f.kind, body.joints, x, body.high.x + body.wall.rise, z, PI / 2 - body.yaw.x, how, low ? LOW : f.id === this.ghost ? GHOST : f.affix ? AFFIXED[f.affix] : f.elite ? ELITE : f.ail.oiled > 0 ? OILED : look.hue, f.h / FOES[f.kind].h, look.more, blow);
   }
 
   /** Somebody dies. What killed them decides how: burnt, frozen and shattered, thrown away, or simply no longer held together. */

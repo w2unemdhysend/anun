@@ -1,17 +1,20 @@
 import { bed, leave } from '../art/leavings';
-import { lifted, settle } from '../art/plan';
+import { lifted, settling } from '../art/plan';
 import { dice } from '../audio/dice';
 import { stock } from '../items/fixtures';
 import { beyondIn } from './beyond';
 import { sow } from './thicket';
 import { BiomeRegistry } from './biomes/registry';
 import type { BiomePlan } from './biomes/types';
+import { GRAND, TIGHT } from './architecturalPlans';
+import { anchors, fenced, hangings, kept, rewards, secrets, wallUp } from './finds';
 import { furnish, storeys, torches } from './furnish';
-import { liftAt, openAt } from './ground';
+import { cellAt, liftAt, openAt } from './ground';
 import { bays, carve, openings, rest, styles } from './levelCraft';
 import { people, wonders } from './people';
 import { blank, CELL, DX, DZ, FLOOR, middle, PIT, RAMP, RISE, VOID, type BiomeId, type Place, type RoomKind, type RoomPlan } from './plan';
 import { done, heaveOf, shapeOf } from './reliefCraft';
+import { heights } from './shapes';
 import { cellsOf, int, pick, set, type Rnd, type Site } from './site';
 import { reach } from './ways';
 
@@ -40,9 +43,8 @@ export interface Order {
 const MARGIN = 2;
 const COLS = 5;
 const ROWS = 5;
-const VAULT: Record<RoomKind, number> = { entry: 7.5, hall: 8.2, ritual: 9, side: 7.5, boss: 9, haven: 9 };
-/** Corridors are lower: a hall behind one feels twice as high. */
-const LOW = 6;
+/** How much of the height of its land each room has. Corridors are lower: a hall behind one feels twice as high. */
+const VAULT: Record<RoomKind, number> = { entry: 0.8, hall: 0.92, ritual: 1, side: 0.8, boss: 1, haven: 1 };
 /** Under the sky nothing ends the way up. */
 export const SKY = 34;
 
@@ -95,7 +97,7 @@ function* attempt(o: Order, rnd: Rnd): Generator<void, Place | null> {
   const before = halls > 3 ? 2 : 1;
   const landOf = (r: RoomPlan): BiomePlan => (r.id < before ? BiomeRegistry[front] : land);
   if (land.nature.shore || BiomeRegistry[front].nature.shore) p.sea = int(rnd, 0, 3);
-  const s: Site = { p, rnd, o, doors: new Map(), land: landOf };
+  const s: Site = { p, rnd, o, doors: new Map(), highs: [], land: landOf };
 
   for (const [id, t] of tiles.entries()) {
     const from = p.rooms[t.from];
@@ -106,7 +108,7 @@ function* attempt(o: Order, rnd: Rnd): Generator<void, Place | null> {
     const x = ((t.at % COLS) - c0) * tile + int(rnd, MARGIN, tile - MARGIN - rw);
     const z = (Math.floor(t.at / COLS) - r0) * tile + int(rnd, MARGIN, tile - MARGIN - rd);
     const level = (from?.level ?? 0) + (from ? pick(rnd, [-1, -1, 0, 0, 1, 1]) : 0);
-    const r: RoomPlan = { id, kind: t.kind, x, z, w: rw, d: rd, level, high: own.open ? SKY : VAULT[t.kind] + (own.kin === 'woods' ? 3 : 0) };
+    const r: RoomPlan = { id, kind: t.kind, x, z, w: rw, d: rd, level, high: own.open ? SKY : own.lay.high.hall * VAULT[t.kind] };
     p.rooms.push(r);
     s.doors.set(id, []);
     carve(s, r);
@@ -119,6 +121,9 @@ function* attempt(o: Order, rnd: Rnd): Generator<void, Place | null> {
     storeys(s, r);
     yield;
   }
+  // A place without a high spot is one that is only walked through.
+  if (!heights(s)) return null;
+  yield;
   edges(s);
   yield;
   if (!p.pads.length || !p.kind.includes(PIT)) return null;
@@ -131,21 +136,25 @@ function* attempt(o: Order, rnd: Rnd): Generator<void, Place | null> {
   yield;
   if (!whole(s)) return null;
   p.seed = Math.floor(rnd() * 0x7fffffff);
-  yield* shaped(s);
+  if (!(yield* shaped(s))) return null;
   for (const r of p.rooms) {
     yield;
     furnish(s, r);
   }
   yield;
+  anchors(s);
+  yield;
   torches(s);
   yield;
   lanes(s);
   openings(s);
-  settle(p);
+  yield* settling(p);
+  yield;
   leave(p);
   yield;
   wonders(s, p.rooms[mid]!);
   for (const r of p.rooms) people(s, r);
+  hangings(s);
 
   const from = reach(p, p.start.x, p.start.z);
   p.packs = p.packs.filter((q) => from.has(q.x, q.z));
@@ -158,17 +167,32 @@ function* attempt(o: Order, rnd: Rnd): Generator<void, Place | null> {
   yield;
   sow(p);
   yield;
-  p.fixtures = stock(p, p.seed);
+  stocked(s, p.rooms);
   return p;
 }
 
 /** Once the bare cells stand (and `p.seed`): what the rooms are built of, their walls and rims, and the places for things along them. */
-export function* shaped(s: Site): Generator<void, void> {
+export function* shaped(s: Site): Generator<void, boolean> {
   styles(s);
+  s.keep = kept(s);
+  secrets(s);
   yield;
   yield* shapeOf(s.p);
+  // Once in hundreds of places both sides of a thin rock have run into each other, and a cell is no longer where it was.
+  if (s.p.kind.some((kind, c) => kind !== VOID && cellAt(s.p, ((c % s.p.w) + 0.5) * CELL, (Math.floor(c / s.p.w) + 0.5) * CELL) !== c)) return false;
+  wallUp(s.p);
   yield;
   bays(s);
+  return true;
+}
+/** What can be bought and found in these rooms. Nothing of it stands where one climbs. */
+export function stocked(s: Site, rooms: RoomPlan[]): void {
+  const { p } = s;
+  const posts = [...p.posts, ...fenced(s)];
+  const n = posts.length;
+  p.fixtures = stock({ ...p, rooms, posts }, p.seed);
+  p.posts.push(...posts.slice(n));
+  rewards(s);
 }
 /** Once everything has its place: uneven ground, and all that stands on it goes up and down with it. */
 export function* settled({ p }: Site): Generator<void, void> {
@@ -190,7 +214,7 @@ function whole({ p, doors }: Site): boolean {
 
 /** Whatever stands on the ground goes up and down with it. */
 export function sink(p: Place): void {
-  for (const list of [p.urns, p.barrels, p.spikes, p.brush, p.pods, p.low, p.steams, p.lamps, p.decor, p.packs]) for (const q of list as { x: number; y: number; z: number }[]) q.y += liftAt(p, q.x, q.z);
+  for (const list of [p.urns, p.barrels, p.spikes, p.brush, p.pods, p.low, p.steams, p.lamps, p.decor, p.packs, p.hangings]) for (const q of list as { x: number; y: number; z: number }[]) q.y += liftAt(p, q.x, q.z);
   for (const q of p.posts) q.y += liftAt(p, q.x, q.z);
   for (const q of [p.shrine, p.keeper, p.start, p.boss]) if (q) q.y += liftAt(p, q.x, q.z);
 }
@@ -227,6 +251,9 @@ function corridor(s: Site, from: RoomPlan, to: RoomPlan, zone: number, land: Bio
   const long = ub - ua + 1;
   const rise = b.level - a.level;
   const n = Math.abs(rise);
+  // Narrow, so that the hall behind it opens up: in high lands now and then, in low ones always. To a master leads a wide way.
+  const squeeze = to.kind !== 'boss' && rnd() < 0.45;
+  const vault = (own: BiomePlan): number => (own.kin !== 'halls' ? own.lay.high.way : to.kind === 'boss' ? Math.max(GRAND.high[0], own.lay.high.way) : squeeze ? TIGHT.high : own.lay.high.way);
   if (long < lane + 1 + n) return false;
   const [va, wa, vb, wb] = across ? [a.z, a.d, b.z, b.d] : [a.x, a.w, b.x, b.w];
   // The master of the place is reached through the middle of a wall, and nobody enters through a corner.
@@ -268,17 +295,25 @@ function corridor(s: Site, from: RoomPlan, to: RoomPlan, zone: number, land: Bio
     });
     if (!free) continue;
     // Where one land becomes the other there is a tunnel through whatever stands between them.
-    const seam = zone === 0.5 ? Math.floor((ua + ub) / 2) : NaN;
+    // Never along a bend: there the border would run down the middle of the way.
+    let seam = zone === 0.5 ? Math.floor((ua + ub) / 2) : NaN;
+    if (zone === 0.5) {
+      const bent = (u: number): number => (u >= bend && u <= bend + lane - 1 && da !== db ? 1 : 0);
+      const cost = (u: number): number => (bent(u) + bent(u + 1)) * 100 + Math.abs(u - (ua + ub) / 2 + 0.5);
+      for (let u = ua; u < ub; u++) if (cost(u) < cost(seam)) seam = u;
+    }
     for (const q of cells) {
       const base = q.level + (q.kind === RAMP ? 1 : 0);
       const tunnel = Math.abs(q.u - seam) <= 1 || q.u === seam + 1;
       const mine = zone === 1 || (zone === 0.5 && (q.u <= seam) === (a === from));
-      const open = mine ? BiomeRegistry[land.id === p.biome ? p.from! : land.id].open : land.open;
-      set(p, q.i, q.k, q.kind, q.level, q.dir, base * RISE + (open && !tunnel ? SKY : LOW), -1);
+      const before = BiomeRegistry[land.id === p.biome ? p.from! : land.id];
+      const open = mine ? before.open : land.open;
+      set(p, q.i, q.k, q.kind, q.level, q.dir, base * RISE + (open && !tunnel ? SKY : vault(mine ? before : land)), -1);
       if (mine) p.zone[q.k * p.w + q.i] = 1;
     }
     if (zone === 0.5) {
-      const line = cells.filter((q) => q.u === (a === from ? seam : seam + 1));
+      const beside = new Set(cells.filter((q) => q.u === (a === from ? seam + 1 : seam)).map((q) => (across ? q.k : q.i)));
+      const line = cells.filter((q) => q.u === (a === from ? seam : seam + 1) && beside.has(across ? q.k : q.i));
       p.pass.push(...line.map((q) => ({ i: q.i, k: q.k, dir: across ? (a === from ? 0 : 2) : a === from ? 1 : 3 })));
     }
     s.doors.get(a.id)!.push(across ? { i: ua, k: da, dir: 2, wide: lane } : { i: da, k: ua, dir: 3, wide: lane });

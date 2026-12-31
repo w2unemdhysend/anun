@@ -3,10 +3,10 @@ import { luck } from '../chance';
 import { BIOMES, type BiomeId, type Place } from '../plan';
 import type { BiomePlan, Lay } from './types';
 
-const BUILT: Lay = { tile: 15, entry: [6, 7], hall: [8, 11], ritual: [9, 11], side: [5, 7], boss: [11, 11], ragged: 0, lane: 2, bridge: 0 };
+const BUILT: Lay = { tile: 15, entry: [6, 7], hall: [8, 11], ritual: [9, 11], side: [5, 7], boss: [11, 11], ragged: 0, lane: 2, bridge: 0, high: { way: 5.5, hall: 9 } };
 /** Under the sky there is more room, and nothing is straight. */
-const WIDE: Lay = { tile: 18, entry: [8, 9], hall: [10, 13], ritual: [11, 14], side: [7, 8], boss: [13, 14], ragged: 0.6, lane: 3, bridge: 0 };
-const TOWN: Lay = { tile: 17, entry: [7, 8], hall: [8, 12], ritual: [10, 13], side: [6, 7], boss: [12, 13], ragged: 0.12, lane: 2, bridge: 0 };
+const WIDE: Lay = { tile: 18, entry: [8, 9], hall: [10, 13], ritual: [11, 14], side: [7, 8], boss: [13, 14], ragged: 0.6, lane: 3, bridge: 0, high: { way: 6, hall: 12 } };
+const TOWN: Lay = { tile: 17, entry: [7, 8], hall: [8, 12], ritual: [10, 13], side: [6, 7], boss: [12, 13], ragged: 0.12, lane: 2, bridge: 0, high: { way: 6, hall: 12 } };
 
 /** One entry for every land. A new land is a new entry, a look in stage/looks.ts and its name in words/. */
 export const BiomeRegistry: Readonly<Record<BiomeId, BiomePlan>> = {
@@ -17,17 +17,17 @@ export const BiomeRegistry: Readonly<Record<BiomeId, BiomePlan>> = {
     crowd: ['bbbb', 'bbabb', 'ccccc', 'vvvbb', 'hbbb', 'lllb', 'aabbb', 'ebbbb', 'hhaa', 'lllaa', 'elllb', 'fbbb'], keepers: ['knight', 'ringer'], boss: 'warden', bed: 'crypt',
   },
   catacombs: {
-    id: 'catacombs', kin: 'halls', open: false, from: 'ashwood', rim: 'wall', pit: 'lava', lay: { ...BUILT, bridge: 0.45 },
+    id: 'catacombs', kin: 'halls', open: false, from: 'ashwood', rim: 'wall', pit: 'lava', lay: { ...BUILT, bridge: 0.45, high: { way: 5.5, hall: 12 } },
     nature: {}, pillar: 'column', order: 'rows', pillars: [4, 8], lamp: 'brazier', urns: ['urn', 'amphora'], overhead: ['vault', 'arch'],
     crowd: ['bbbb', 'hhbb', 'ccccc', 'iicc', 'vvvbb', 'hcccc', 'iiih', 'sbb', 'ehbbb', 'iivvv', 'qhh'], keepers: ['sentinel', 'ogre'], boss: 'colossus', bed: 'cavern',
   },
   nave: {
-    id: 'nave', kin: 'halls', open: false, from: 'citadel', rim: 'wall', pit: 'lava', lay: { ...BUILT, hall: [9, 11], ritual: [10, 11] },
+    id: 'nave', kin: 'halls', open: false, from: 'citadel', rim: 'wall', pit: 'lava', lay: { ...BUILT, hall: [9, 11], ritual: [10, 11], high: { way: 8, hall: 15 } },
     nature: {}, pillar: 'column', order: 'rows', pillars: [6, 10], lamp: 'brazier', urns: ['urn'], overhead: ['vault', 'arch'],
     crowd: ['bbbb', 'aabb', 'lllb', 'wwwbb', 'mbbb', 'llaa', 'ebbb', 'mmww', 'elll', 'aaabb', 'fbb'], keepers: ['ringer', 'knight'], boss: 'morok', bed: 'nave',
   },
   foundry: {
-    id: 'foundry', kin: 'halls', open: false, from: 'canals', rim: 'wall', pit: 'chasm', lay: { ...BUILT, hall: [9, 10], ritual: [10, 11], bridge: 0.3 },
+    id: 'foundry', kin: 'halls', open: false, from: 'canals', rim: 'wall', pit: 'chasm', lay: { ...BUILT, hall: [9, 10], ritual: [10, 11], bridge: 0.3, high: { way: 7.5, hall: 14 } },
     nature: { gears: 0.9, steams: 2.2 }, pillar: 'boiler', order: 'rows', pillars: [2, 6], lamp: 'brazier', urns: ['crate', 'amphora'], overhead: ['vault', 'arch'],
     crowd: ['bbbb', 'ccccc', 'sbb', 'zccc', 'aabbb', 'yybb', 'lllb', 'sccc', 'yyaa', 'zzyy', 'szz', 'ssaa'], keepers: ['sentinel', 'ogre'], boss: 'regent', bed: 'foundry',
   },
@@ -48,7 +48,7 @@ export const BiomeRegistry: Readonly<Record<BiomeId, BiomePlan>> = {
     crowd: ['bbbb', 'hhbb', 'dddd', 'aabb', 'vvvhh', 'dddhh', 'rhh', 'aaddd', 'rraa', 'vvvdd', 'qhh'], keepers: ['ogre', 'knight'], boss: 'colossus', bed: 'leaves',
   },
   fungal: {
-    id: 'fungal', kin: 'woods', open: false, from: 'jungle', rim: 'cliff', pit: 'chasm', lay: { ...WIDE, tile: 16, hall: [9, 11], ritual: [10, 12], boss: [12, 12], ragged: 0.5, lane: 2 },
+    id: 'fungal', kin: 'woods', open: false, from: 'jungle', rim: 'cliff', pit: 'chasm', lay: { ...WIDE, tile: 16, hall: [9, 11], ritual: [10, 12], boss: [12, 12], ragged: 0.5, lane: 2, high: { way: 6, hall: 13 } },
     nature: { caps: 1.5, pods: 1.3, pools: 0.4 }, pillar: 'shroom', order: 'wild', pillars: [6, 11], lamp: 'glowcap', urns: ['urn'], overhead: ['cap', 'vault'],
     crowd: ['cccccc', 'oohh', 'hhh', 'iicc', 'oocc', 'zcc', 'iioo', 'mhh', 'zzoo', 'mmoo', 'uoo'], keepers: ['serpent', 'ogre'], boss: 'grove', bed: 'fungal',
   },

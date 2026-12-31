@@ -1,6 +1,5 @@
 /* The large pages: the altar, the satchel, the book of the forge and the codex, the end of a run, the way into a land. */
 
-.va .vt-altar,
 .va .vb-page,
 .va .vt-end {
   position: absolute;
@@ -12,26 +11,48 @@
   align-items: stretch;
   justify-content: flex-start;
   overflow: hidden;
-  padding: var(--t) max(var(--r), calc(50vw - 560px)) var(--b) max(var(--l), calc(50vw - 560px));
+  padding: calc(var(--t) + var(--bi-nav, 0px)) max(var(--r), calc(50vw - 560px)) var(--b) max(var(--l), calc(50vw - 560px));
   background: rgb(5 6 8 / 0.88);
   animation: va-in 0.22s ease-out;
 }
-.va :is(.vt-altar, .vb-page, .vt-end)::before,
-.va :is(.vt-altar, .vb-page, .vt-end)::after {
+.va :is(.vb-page, .vt-end)::before,
+.va :is(.vb-page, .vt-end)::after {
   display: none;
 }
-/* What stands on the screen while one plays does not shine through a page that is read. */
-.va:has(.vt-altar, .vb-page, .vt-end, .vh-pause) .va-hud,
-.va:has(.vr-choose[data-over]) :is(.vr-before, .vh-near, .vr-notes, .vh-line, .vr-mark) {
-  opacity: 0;
+/* The same iron, bone and old gold as everywhere, see ./iron.css. */
+.va :is(.vb-page, .vt-end) {
+  --serif: var(--ir-serif);
+  --bone: var(--ir-bone);
+  --brass: var(--ir-brass);
+  --dim: var(--ir-dim);
+  --amber: var(--ir-amber);
+  background: linear-gradient(180deg, rgb(12 13 16 / 0.95), rgb(8 9 11 / 0.93));
 }
-.va :is(.vt-altar, .vb-page) > header {
+.va :is(.vb-page, .vt-end) h2 {
+  font: 400 30px/1.1 var(--ir-serif);
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+}
+.va :is(.vb-page, .vt-end) h3 {
+  font-family: var(--ir-serif);
+  letter-spacing: 0.045em;
+}
+.va .vt-end > footer .ir-deed {
+  flex: none;
+  min-width: 280px;
+}
+.va .vt-end > header {
+  padding-bottom: 18px;
+  background: linear-gradient(90deg, var(--ir-gold), transparent) 0 100% / 100% 1px no-repeat;
+}
+
+.va .vb-page > header {
   display: flex;
   gap: 20px;
   align-items: center;
   padding-bottom: 14px;
 }
-.va :is(.vt-altar, .vb-page) .va-back {
+.va .vb-page .va-back {
   position: relative;
   inset: auto;
   flex: none;
@@ -49,7 +70,6 @@
   height: 19px;
 }
 /* Whatever is long rolls between the head and the foot. */
-.va .vt-body,
 .va .vb-body,
 .va .vb-cols,
 .va .vt-cols {
@@ -62,7 +82,6 @@
   scrollbar-color: #4a4132 transparent;
   overscroll-behavior: contain;
 }
-.va .vt-altar h4,
 .va .vb-page h4,
 .va .vt-end h4 {
   margin: 14px 0 6px;
@@ -83,134 +102,6 @@
 
 /* ------------------------------------------------------------ the altar */
 
-.va .vt-book {
-  margin-left: auto;
-}
-.va .vt-altar .vh-purse {
-  margin-left: 0;
-}
-.va .vt-book .ve {
-  width: 25px;
-  height: 25px;
-}
-.va .vt-modules {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 10px;
-  padding-top: 3px;
-}
-.va .vt-module {
-  position: relative;
-  display: grid;
-  align-items: end;
-  overflow: hidden;
-  height: 168px;
-  padding: 0;
-  border: 0;
-  background: #0c0d10;
-  box-shadow: 0 0 0 1px #34302a;
-  color: #cfc6b2;
-  font: 400 16px/1.15 var(--serif);
-  text-align: left;
-  cursor: pointer;
-  transition: box-shadow 0.15s;
-}
-.va .vt-module > svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  filter: saturate(0.55) brightness(0.66);
-  transition: filter 0.2s;
-}
-.va .vt-module > span {
-  position: relative;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  min-height: 52px;
-  padding: 22px 10px 10px;
-  background: linear-gradient(0deg, rgb(6 7 9 / 0.94) 45%, transparent);
-}
-.va .vt-module b {
-  font-weight: 400;
-}
-.va .vt-module .ve {
-  width: 26px;
-  height: 26px;
-}
-.va .vt-module > small {
-  position: absolute;
-  top: 7px;
-  right: 9px;
-  color: #d8c394;
-  font: 400 12.5px/1 var(--sans);
-  text-shadow: 0 0 4px #000, 0 0 2px #000;
-}
-.va .vt-module:is(:hover, :focus):not(:disabled) {
-  box-shadow: 0 0 0 2px var(--brass);
-  color: var(--bone);
-}
-.va .vt-module:is(:hover, :focus, [aria-pressed='true']) > svg {
-  filter: none;
-}
-.va .vt-module[aria-pressed='true'],
-.va .vt-module[aria-pressed='true']:is(:hover, :focus) {
-  box-shadow: 0 0 0 2px var(--amber);
-  color: #ffe9c4;
-}
-.va .vt-module:focus:not(:disabled) {
-  box-shadow: 0 0 0 2px #fff0cc;
-}
-.va .vt-module:disabled {
-  cursor: default;
-}
-.va .vt-say {
-  min-height: 50px;
-  margin: 14px 0 16px;
-  color: #ddd4c0;
-  font-size: 18px;
-  line-height: 1.38;
-  text-wrap: pretty;
-}
-.va .vt-desk {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
-  gap: 34px;
-  align-items: start;
-}
-.va .vt-land {
-  position: relative;
-  display: grid;
-  grid-template-columns: 66px 1fr;
-  gap: 16px;
-  align-items: center;
-  overflow: hidden;
-  padding: 14px 16px;
-  background: linear-gradient(90deg, #17181c, #0e0f12);
-}
-.va .vt-land > img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.85) 70%);
-}
-.va .vt-land > * {
-  position: relative;
-}
-.va .vt-land h3 {
-  font-size: 21px;
-  text-shadow: 0 0 6px #000, 0 0 3px #000;
-}
-.va .vt-land p {
-  color: var(--shine);
-  text-shadow: 0 0 4px #000, 0 0 2px #000;
-}
-.va .vt-stone {
-  --shine: #d8c9a4;
-}
 /* A slab of dressed stone with a light inside of it. Marked and rare ones have a second and a third line cut in. */
 .va .vt-slab {
   --shine: #d8c9a4;
@@ -249,26 +140,18 @@
   border: solid var(--shine);
   border-width: 0;
 }
-.va :is(.vt-slab[data-rarity='marked'], [data-rarity='marked'] .vt-land .vt-slab)::after {
+.va .vt-slab[data-rarity='marked']::after {
   border-width: 1.5px 0 0;
 }
-.va :is(.vt-slab[data-rarity='rare'], [data-rarity='rare'] .vt-land .vt-slab)::after {
+.va .vt-slab[data-rarity='rare']::after {
   height: 5px;
   border-width: 1.5px 0;
 }
-.va :is(.vt-stone, .vt-slab)[data-rarity='marked'],
-.va .vt-stone[data-rarity='marked'] .vt-land .vt-slab {
+.va .vt-slab[data-rarity='marked'] {
   --shine: #8fc0ee;
 }
-.va :is(.vt-stone, .vt-slab)[data-rarity='rare'],
-.va .vt-stone[data-rarity='rare'] .vt-land .vt-slab {
+.va .vt-slab[data-rarity='rare'] {
   --shine: #ffb95c;
-}
-.va .vt-land .vt-slab {
-  width: 66px;
-  height: 82px;
-  font-size: 30px;
-  cursor: default;
 }
 .va .vt-slab[aria-pressed='true'] {
   background: linear-gradient(160deg, #ffe0ad, var(--shine) 40%, #7a4a18);
@@ -276,190 +159,7 @@
 .va button.vt-slab:is(:hover, :focus) {
   background: #fff2d8;
 }
-.va .vt-affixes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px 18px;
-  margin-top: 10px;
-  color: #cfc6b2;
-}
-.va .vt-affixes .calm {
-  color: var(--dim);
-}
-.va .vt-affixes .gain {
-  color: var(--amber);
-}
-.va .vt-stones {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-.va .vt-seed {
-  display: block;
-  margin-top: 12px;
-  color: #8b8474;
-  font-size: 13px;
-}
-.va .vt-seals h3 {
-  margin-bottom: 11px;
-}
-.va .vt-seals h3 b {
-  color: var(--amber);
-  font-weight: 400;
-}
-.va .vt-seals > [role='group'] {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 8px;
-}
 /* A seal of wax: grey and cold while it is off, pressed in and warm when it is on. */
-.va .vt-seal {
-  display: grid;
-  gap: 2px;
-  justify-items: center;
-  align-content: start;
-  padding: 10px 3px 9px;
-  border: 0;
-  background: rgb(18 20 24 / 0.72);
-  box-shadow: inset 0 0 0 1px #2d2a26;
-  color: #b8af9b;
-  font: 400 14.5px/1.15 var(--serif);
-  text-align: center;
-  cursor: pointer;
-}
-.va .vt-seal .ve {
-  width: 54px;
-  height: 54px;
-  margin-bottom: 3px;
-  filter: grayscale(0.85) brightness(0.72);
-  transition: filter 0.15s;
-}
-.va .vt-seal b {
-  font-weight: 400;
-}
-.va .vt-seal small {
-  color: var(--dim);
-  font: 400 13.5px/1.2 var(--sans);
-}
-.va .vt-seal:is(:hover, :focus):not(:disabled) {
-  box-shadow: inset 0 0 0 1px var(--brass);
-  color: var(--bone);
-}
-.va .vt-seal:focus:not(:disabled) {
-  box-shadow: inset 0 0 0 2px #fff0cc;
-}
-.va .vt-seal[aria-pressed='true'] {
-  background: linear-gradient(0deg, rgb(255 140 40 / 0.2), rgb(18 20 24 / 0.72));
-  box-shadow: inset 0 0 0 1px var(--amber), inset 0 -3px 0 var(--amber);
-  color: #ffe9c4;
-}
-.va .vt-seal[aria-pressed='true'] .ve {
-  filter: none;
-}
-.va .vt-seal[aria-pressed='true'] small {
-  color: var(--amber);
-}
-.va .vt-seal:disabled {
-  cursor: default;
-}
-.va .vt-told {
-  display: grid;
-  gap: 4px;
-  align-content: start;
-  min-height: 76px;
-  margin-top: 11px;
-  color: #cfc6b2;
-  font-size: 16px;
-  line-height: 1.35;
-}
-.va .vt-told b {
-  color: var(--bone);
-  font: 400 1em/1.2 var(--serif);
-}
-.va .vt-rules {
-  margin-top: 8px;
-  border-top: 1px solid #26282c;
-}
-.va .vt-rules summary {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  min-height: 46px;
-  color: #b8af9b;
-  cursor: pointer;
-  list-style: none;
-  outline: none;
-}
-.va .vt-rules summary::-webkit-details-marker {
-  display: none;
-}
-.va .vt-rules summary b {
-  margin-left: auto;
-  color: var(--amber);
-  font-weight: 400;
-}
-.va .vt-rules summary:is(:hover, :focus) {
-  color: var(--bone);
-}
-.va .vt-rules summary:focus {
-  box-shadow: inset 0 -1px 0 var(--amber);
-}
-.va .vt-rules p {
-  margin-top: 8px;
-  color: var(--amber);
-}
-.va .vt-altar > footer {
-  display: flex;
-  gap: 14px 24px;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 14px;
-  border-top: 1px solid rgb(176 138 74 / 0.4);
-}
-.va .vt-altar > footer p {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  align-items: center;
-  min-width: 0;
-}
-.va .vt-altar > footer .ve {
-  width: 30px;
-  height: 30px;
-}
-.va .vt-altar > footer p > .ve:first-child {
-  width: 40px;
-  height: 40px;
-}
-.va .vt-altar > footer p span {
-  margin-right: 6px;
-  color: #b8af9b;
-  font-size: 15px;
-  line-height: 1.3;
-}
-.va .vt-altar > footer p b {
-  display: block;
-  color: var(--bone);
-  font: 400 18px/1.2 var(--serif);
-}
-.va .vt-altar > footer em {
-  color: var(--amber);
-  font: 400 20px/1 var(--serif);
-  font-style: normal;
-}
-.va .vt-light {
-  flex: none;
-  min-width: 270px;
-}
-.va .vt-light[aria-pressed='true'],
-.va .vt-wait[data-lit] {
-  color: var(--amber);
-}
-.va .vt-wait {
-  color: var(--dim);
-  font: 400 19px/1.2 var(--serif);
-}
 
 /* ------------------------------------------------------------ the satchel */
 
@@ -1138,12 +838,6 @@
     grid-column: 2;
     justify-self: start;
   }
-  .va .vt-modules {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .va .vt-module {
-    height: 128px;
-  }
   .va .vb-tab span {
     display: none;
   }
@@ -1159,16 +853,12 @@
   }
 }
 @media (max-width: 760px) {
-  .va .vt-desk,
   .va .vb-cols,
   .va .vb-forge,
   .va .vb-codex,
   .va .vb-mastery,
   .va .vb-prizes {
     grid-template-columns: 1fr;
-  }
-  .va .vt-desk {
-    gap: 24px;
   }
   .va .vb-codex > .vb-leaf {
     position: static;
@@ -1194,44 +884,12 @@
     margin-bottom: 12px;
     font-size: 22px;
   }
-  .va :is(.vt-altar, .vb-page) > header {
+  .va .vb-page > header {
     gap: 12px;
     padding-bottom: 10px;
   }
-  .va :is(.vt-altar, .vb-page) > header h2 {
+  .va .vb-page > header h2 {
     font-size: 22px;
-  }
-  .va .vt-book {
-    padding: 0 10px;
-    font-size: 0 !important;
-  }
-  .va .vt-modules {
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-  .va .vt-module {
-    height: 104px;
-  }
-  .va .vt-say {
-    min-height: 74px;
-    margin: 12px 0;
-    font-size: 16.5px;
-  }
-  .va .vt-seals > [role='group'] {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .va .vt-altar > footer {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-    padding-top: 10px;
-  }
-  .va .vt-altar > footer p > .ve:first-child {
-    width: 32px;
-    height: 32px;
-  }
-  .va .vt-light {
-    min-width: 0;
   }
   .va .vb-open {
     grid-template-columns: 40px 1fr;
@@ -1268,40 +926,12 @@
   }
 }
 @media (max-height: 500px) {
-  .va .vt-modules {
-    grid-template-columns: repeat(6, minmax(112px, 1fr));
-    overflow-x: auto;
-    padding-bottom: 4px;
-    scrollbar-width: none;
-  }
-  .va .vt-module {
-    height: 92px;
-    font-size: 13.5px;
-  }
-  .va .vt-module > span {
-    min-height: 0;
-    padding: 14px 7px 6px;
-  }
-  .va .vt-module .ve {
-    width: 19px;
-    height: 19px;
-  }
-  .va .vt-module > small {
-    display: none;
-  }
-  .va .vt-say {
-    min-height: 0;
-    margin: 10px 0;
-    font-size: 16px;
-  }
-  .va :is(.vt-altar, .vb-page) > header {
+  .va .vb-page > header {
     padding-bottom: 8px;
   }
-  .va .vt-altar > footer,
   .va .vt-end > footer {
     padding-top: 8px;
   }
-  .va .vt-altar > footer .va-big,
   .va .vt-end > footer .va-big {
     min-height: 44px;
   }
@@ -1317,21 +947,17 @@
   }
 }
 @media (min-width: 1700px) and (min-height: 900px) {
-  .va .vt-altar,
   .va .vb-page,
   .va .vt-end {
     padding-inline: max(var(--l), calc(50vw - 720px));
     font-size: 20px;
   }
-  .va :is(.vt-altar, .vb-page, .vt-end) > * {
+  .va :is(.vb-page, .vt-end) > * {
     zoom: 1.16;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .va :is(.vt-altar, .vb-page, .vt-end) {
+  .va :is(.vb-page, .vt-end) {
     animation: none;
-  }
-  .va :is(.vt-module, .vt-module > svg, .vt-seal .ve) {
-    transition: none;
   }
 }

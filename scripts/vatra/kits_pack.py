@@ -1,6 +1,8 @@
-"""Makes files for the game out of what kits_make.py has written down: a .glb for each model, and two sheets with two pictures each: one for halls, one for all other lands.
+"""Makes files for the game out of what kits_make.py has written down: a .glb for each model, and sheets with two pictures each: one for halls, one for all other lands,
+and a third one for what makes high halls look built (kits_works.py). That one has a folder RAW of its own and is laid out by itself.
 
 1. python kits_pack.py plan RAW            decides where each picture lies on the sheet (RAW/sheet.json), writes the two pictures
+   python kits_pack.py works RAW           the same for the third sheet; the first two stay as they are
 2. blender -b --factory-startup -P kits_pack.py -- models RAW     writes public/assets/vatra/models/k-*.glb
 
 COLOR_0 of a corner: r material / 16, g occlusion, b worn edge. TEXCOORD_0: where it lies on the sheet, x < 0: nowhere.
@@ -22,7 +24,9 @@ SHEETS = ('kits', 'lands')
 # Cut off at the height of a wall when one looks from above: there it needs a lid (material 3, see CAPPED in stage/glsl.ts). Middle and half of each, across and deep.
 CUTS = {'span': [(-2.38, 0, 0.42, 0.80), (2.38, 0, 0.42, 0.80)], 'span-broken': [(-2.38, 0, 0.42, 0.80)], 'tower': [(0, 0, 2.5, 2.5)]}
 # How wide the picture of a model is on the sheet: what stands before everybody's eyes gets the most.
-LARGE = {'column', 'pillar', 'arch', 'niche', 'keeper', 'mourner', 'warden', 'fluted', 'lotus', 'lintel', 'roundarch', 'ironpost', 'signs'}
+LARGE = {'altar', 'throne', 'well', 'bell', 'fallen', 'triforium', 'blind', 'rockdoor', 'stonedoor', 'ossuary', 'column', 'pillar', 'arch', 'niche', 'keeper', 'mourner', 'warden', 'fluted', 'lotus', 'lintel', 'roundarch', 'ironpost', 'signs'}
+# How well the normals and the baked dirt of a sheet are kept. The third one is mostly seen from below and from far away.
+FINE = {'works': (62, 48)}
 SMALL = {'debris', 'block', 'sconce', 'post', 'shaft', 'halfshaft', 'slabs'}
 
 
@@ -67,7 +71,22 @@ def plan(raw):
         draw(raw, sheet, own)
         print(f'{sheet}: {len(own)} pictures, {used:.0%} of the sheet')
     (raw / 'sheet.json').write_text(json.dumps(at, indent=1), encoding='utf8')
-    LIST.write_text(json.dumps({k: int(k not in HALLS) for k in sorted(at)}, indent=2) + '\n', encoding='utf8', newline='\n')
+    third = {k: v for k, v in json.loads(LIST.read_text(encoding='utf8')).items() if v == 2 and k not in at}
+    LIST.write_text(json.dumps({k: v for k, v in sorted({**third, **{k: int(k not in HALLS) for k in at}}.items())}, indent=2) + '\n', encoding='utf8', newline='\n')
+
+
+def works(raw):
+    sizes = {}
+    for f in sorted(raw.glob('*.npz')):
+        with np.load(f) as d:
+            a, b = (int(v) for v in d['side'])
+            sizes[f.stem] = (width(f.stem, a), b * width(f.stem, a) // a)
+    at, used = shelves(sizes)
+    draw(raw, 'works', at)
+    print(f'works: {len(at)} pictures, {used:.0%} of the sheet')
+    (raw / 'sheet.json').write_text(json.dumps(at, indent=1), encoding='utf8')
+    old = {k: v for k, v in json.loads(LIST.read_text(encoding='utf8')).items() if v < 2}
+    LIST.write_text(json.dumps({k: v for k, v in sorted({**old, **{k: 2 for k in at}}.items())}, indent=2) + '\n', encoding='utf8', newline='\n')
 
 
 def draw(raw, sheet, at):
@@ -87,7 +106,7 @@ def draw(raw, sheet, at):
             q = img if side == SIDE else img.resize((side, side), Image.LANCZOS)
             f = OUT / f'{sheet}-{suffix}{tail}.webp'
             OUT.mkdir(parents=True, exist_ok=True)
-            q.save(f, quality=74 if suffix == 'n' else 58, method=6)
+            q.save(f, quality=FINE.get(sheet, (74, 58))[suffix == 'o'], method=6)
             print(f.name, f.stat().st_size // 1024, 'KB')
 
 
@@ -162,5 +181,7 @@ if __name__ == '__main__':
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
     if args[0] == 'plan':
         plan(pathlib.Path(args[1]))
+    elif args[0] == 'works':
+        works(pathlib.Path(args[1]))
     else:
         models(pathlib.Path(args[1]), args[2:])

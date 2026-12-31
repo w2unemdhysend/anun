@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { CARDS } from '../items/cards';
 import { GRADES, ITEMS, SHARDS } from '../items/items';
-import { Button, Panel } from '../ui/bits';
+import { Button } from '../ui/bits';
 import { cardText, itemName, itemText } from '../words/items';
 import { sealText } from '../words/modes';
 import { hall, modes, screen, things } from '../words/now';
@@ -44,8 +44,8 @@ const Items = ({ list }: { list: Carried }) => {
   );
 };
 
-/** Everything a run has brought so far, with what it does. */
-export const Bag = ({ g }: { g: Play }) => {
+/** Everything a run has brought so far, with what it does: a page of the bag (ui/inventory/Inventory.tsx). */
+export const Relics = ({ g }: { g: Play }) => {
   const x = screen.value.bag;
   const w = things.value;
   const { items, foeItems, shards, cards, status } = g.watch;
@@ -53,75 +53,69 @@ export const Bag = ({ g }: { g: Play }) => {
   const own = [...cards.value].sort((a, b) => GRADES.indexOf(CARDS[b[0]].grade) - GRADES.indexOf(CARDS[a[0]].grade));
   const total = items.value.reduce((n, [, k]) => n + k, 0);
   return (
-    <Panel over class="vb-page vb-bag" label={x.title}>
-      <header>
-        <h2>{x.title}</h2>
-        <Shut g={g} />
-      </header>
-      <div class="vb-cols" tabIndex={-1}>
-        <section>
-          <h3>
-            <Emblem id="mark:satchel" />
-            {x.items}
-            {total > 0 && <span>{x.many(total)}</span>}
-          </h3>
-          {items.value.length ? <Items list={items.value} /> : <p>{x.none}</p>}
-          {shards.value.some(Boolean) && (
-            <ul class="vb-shards" aria-label={x.shards}>
-              {SHARDS.map((id, i) =>
-                shards.value[i] ? (
-                  <li key={id}>
-                    <Token id={id} grade={gradeOfThing(id)} label={itemName(w, id)} n={shards.value[i]} />
-                    {itemName(w, id)}
-                  </li>
-                ) : null,
-              )}
-            </ul>
-          )}
-        </section>
-        <section>
-          <h3>
-            <Emblem id="mark:cards" />
-            {x.cards}
-          </h3>
-          {own.length ? (
+    <>
+      <section>
+        <h3>
+          <Emblem id="mark:satchel" />
+          {x.items}
+          {total > 0 && <span>{x.many(total)}</span>}
+        </h3>
+        {items.value.length ? <Items list={items.value} /> : <p>{x.none}</p>}
+        {shards.value.some(Boolean) && (
+          <ul class="vb-shards" aria-label={x.shards}>
+            {SHARDS.map((id, i) =>
+              shards.value[i] ? (
+                <li key={id}>
+                  <Token id={id} grade={gradeOfThing(id)} label={itemName(w, id)} n={shards.value[i]} />
+                  {itemName(w, id)}
+                </li>
+              ) : null,
+            )}
+          </ul>
+        )}
+      </section>
+      <section>
+        <h3>
+          <Emblem id="mark:cards" />
+          {x.cards}
+        </h3>
+        {own.length ? (
+          <ul class="vb-list">
+            {own.map(([id, n]) => (
+              <Row key={id} id={id} grade={CARDS[id].grade} name={w.cards[id][0]} n={n}>
+                {cardText(w, id, n)}
+              </Row>
+            ))}
+          </ul>
+        ) : (
+          <p>{x.noCards}</p>
+        )}
+        {seals.length > 0 && (
+          <>
+            <h3>{x.seals}</h3>
             <ul class="vb-list">
-              {own.map(([id, n]) => (
-                <Row key={id} id={id} grade={CARDS[id].grade} name={w.cards[id][0]} n={n}>
-                  {cardText(w, id, n)}
-                </Row>
+              {seals.map((s) => (
+                <li key={s}>
+                  <Emblem id={`seal:${s}`} />
+                  <span>
+                    <b>{modes.value.seals[s][0]}</b>
+                    {sealText(modes.value, s)}
+                  </span>
+                </li>
               ))}
             </ul>
-          ) : (
-            <p>{x.noCards}</p>
-          )}
-          {seals.length > 0 && (
-            <>
-              <h3>{x.seals}</h3>
-              <ul class="vb-list">
-                {seals.map((s) => (
-                  <li key={s}>
-                    <Emblem id={`seal:${s}`} />
-                    <span>
-                      <b>{modes.value.seals[s][0]}</b>
-                      {sealText(modes.value, s)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          {foeItems.value.length > 0 && (
-            <>
-              <h3>
-                <Emblem id="mark:foes" />
-                {x.foes}
-              </h3>
-              <Items list={foeItems.value} />
-            </>
-          )}
-        </section>
-      </div>
-    </Panel>
+          </>
+        )}
+        {foeItems.value.length > 0 && (
+          <>
+            <h3>
+              <Emblem id="mark:foes" />
+              {x.foes}
+            </h3>
+            <Items list={foeItems.value} />
+          </>
+        )}
+      </section>
+    </>
   );
 };

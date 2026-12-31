@@ -1,6 +1,7 @@
 import { landAt } from './biomes/registry';
+import { LOFT, PIER, TIGHT } from './architecturalPlans';
 import { hills, luck } from './chance';
-import { CELL, DX, DZ, PIT, RAMP, RISE, VOID, type Place } from './plan';
+import { CELL, DX, DZ, FLOOR, PIT, RAMP, RISE, VOID, type Place } from './plan';
 
 /**
  * The lines a place is drawn with: walls, rims of pits, steps between two levels. They come from the grid and from the seed, and both the
@@ -19,8 +20,8 @@ export interface Pt {
   rock: Rock;
   /** The line turns sharply here. */
   hard: boolean;
-  /** Stands out of the wall: the front of a pilaster, a jamb. */
-  out?: 'pilaster' | 'jamb';
+  /** Stands out of the wall: the front of a pilaster, of a pier in a narrow way, a jamb. */
+  out?: 'pilaster' | 'pier' | 'jamb';
   /** How far it may be moved from where the grid has it, 0 to 1. */
   free: number;
 }
@@ -211,7 +212,8 @@ export function* outline(p: Place): Generator<void, Outline[]> {
       const [i, k] = [vi + a, vk + b];
       if (i < 0 || k < 0 || i >= p.w || k >= p.d) continue;
       const c = k * p.w + i;
-      if (isGate.has(c)) gate = true;
+      // Between the two sides of a shaft one kicks from wall to wall: they have to be upright as far as the corner.
+      if (isGate.has(c) || shaft(p, c)) gate = true;
       const what = p.kind[c]!;
       if (what === VOID) {
         if (kind === 'step') return 0;
@@ -349,6 +351,20 @@ export function* outline(p: Place): Generator<void, Outline[]> {
           if (Math.hypot(x - q.x, z - q.z) > 0.2 && Math.hypot(x - e.x, z - e.z) > 0.2) whole.push({ ...q, x, z, hard: q.hard && !q.rock, free: 1 });
         }
       });
+      // A thorn without any width has no inside and no outside: everything behind its tip would count as rock.
+      for (let j = 0; j < whole.length && whole.length > 4; ) {
+        const q = whole[j]!;
+        const [a, b] = [whole[j - 1] ?? (ring ? whole.at(-1) : undefined), whole[j + 1] ?? (ring ? whole[0] : undefined)];
+        if (a && b && !q.out && q.free) {
+          const [ax, az, bx, bz] = [q.x - a.x, q.z - a.z, b.x - q.x, b.z - q.z];
+          if (ax * bx + az * bz < -0.8 * Math.hypot(ax, az) * Math.hypot(bx, bz)) {
+            whole.splice(j, 1);
+            j = Math.max(0, j - 1);
+            continue;
+          }
+        }
+        j++;
+      }
       return whole.map((q) => (q.out ? q : { ...q }));
     };
     const cuts = units.map((u, j) => {
@@ -433,6 +449,12 @@ export function* outline(p: Place): Generator<void, Outline[]> {
           put(x - tx * 0.55 + nx * 0.36, z - tz * 0.55 + nz * 0.36, u, 0, true, 0, 'pilaster');
           put(x + tx * 0.55 + nx * 0.36, z + tz * 0.55 + nz * 0.36, v, 0, true, 0);
           put(x + tx * 0.55, z + tz * 0.55, v, 0, true, 0);
+        } else if (kind === 'wall' && !straight && !rock && !rough(u.c, x - tx, z - tz) && a1 > 0 && v.c !== u.c && tight(p, u.c) && tight(p, v.c)) {
+          const [w, deep] = [PIER / 2, TIGHT.pier];
+          put(x - tx * w, z - tz * w, u, 0, true, 0);
+          put(x - tx * w + nx * deep, z - tz * w + nz * deep, u, 0, true, 0, 'pier');
+          put(x + tx * w + nx * deep, z + tz * w + nz * deep, v, 0, true, 0);
+          put(x + tx * w, z + tz * w, v, 0, true, 0);
         } else put(x, z, v, rock, !straight && !rock && !houses, a1);
         continue;
       }
@@ -527,6 +549,13 @@ function torn(p: Place, c: number, x: number, z: number): boolean {
   return hills((x - g.x) / 13, (z - g.z) / 13, g.seed + 92) > 0.46;
 }
 
+/** One cell of ground with a high spot on one side, and another or a wall on the other. */
+export const shaft = (p: Place, c: number): boolean =>
+  p.kind[c] === FLOOR && !p.loft[c] && [1, -1, p.w, -p.w].some((n) => p.loft[c + n] === 1 && p.level[c + n]! >= p.level[c]! + LOFT && (p.kind[c - n] === VOID || (p.loft[c - n] === 1 && p.level[c - n]! >= p.level[c]! + LOFT)));
+/** A low way between two rooms of a hall: piers stand along it. */
+export const tight = (p: Place, c: number): boolean =>
+  p.room[c] === -1 && landAt(p, c % p.w, Math.floor(c / p.w)).kin === 'halls' && p.high[c]! - (p.level[c]! + (p.kind[c] === RAMP ? 1 : 0)) * RISE < TIGHT.high + 0.6;
+
 /** Whether a door is nearer than a pilaster can stand. */
 function near2(p: Place, room: { id: number }, x: number, z: number): boolean {
   const [i, k] = [Math.round(x / CELL), Math.round(z / CELL)];
@@ -538,6 +567,8 @@ function near2(p: Place, room: { id: number }, x: number, z: number): boolean {
 function rounds(p: Place, pts: Pt[], closed: boolean): void {
   const ringOf = (q: Pt, e: Pt) => {
     if (q.rock || q.out) return null;
+    // Fronts of houses stand on the grid (stage/build.ts), whatever the shape of the place: a wall behind them would let one walk into the houses.
+    if (landAt(p, q.cell % p.w, Math.floor(q.cell / p.w)).rim === 'houses') return null;
     const list = p.rooms[p.room[q.cell]!]?.rounds;
     if (!list) return null;
     const [mx, mz] = [(q.x + e.x) / 2, (q.z + e.z) / 2];

@@ -4,9 +4,10 @@ import { STANDS } from '../world/furnish';
 import { cellAt, floorAt } from '../world/ground';
 import { CELL, DX, DZ, FLOOR, PIT, RAMP, RISE, VOID, type Decor, type Place } from '../world/plan';
 import { CAP } from '../world/reliefCraft';
-import { planted } from '../world/thicket';
+import { drain, type Slices } from '../rendering/slices';
+import { planting } from '../world/thicket';
 import baked from './grove/baked.json';
-import { COLUMN } from './kits';
+import { COLUMN, FRONTS } from './kits';
 import { LOOKS, type Look } from './looks';
 import { BLIND, DOORS, FRONT_DOORS, FRONT_WINDOWS, SHUTTERS, THICK } from './sheetPlan';
 import { STAINS } from './stains';
@@ -81,6 +82,8 @@ const face = (nx: number, nz: number): number => Math.atan2(nx, nz);
 const FAR_DOWN = 8;
 const SUNK = 0.42;
 export const ANKLE = 0.13;
+/** The fronts of low houses (shapes 4 and 5 in stage/kits.ts) are made for this height. */
+const LOW = 3;
 /** How far a vault rises over its feet. */
 const CROWN = 1.76;
 
@@ -91,14 +94,18 @@ export interface Rich {
   plain?: boolean;
 }
 
-export function build(p: Place, o: Rich = { much: 1 }): Stones {
-  const rims = new Rims(p);
+export const build = (p: Place, o?: Rich): Stones => drain(building(p, o));
+/** The same in slices. */
+export function* building(p: Place, o: Rich = { much: 1 }): Slices<Stones> {
+  const rims = new Rims(p, true);
+  yield* rims.fill();
   const out = new Stones(rims);
-  halls(p, out, rims, !!o.plain && p.from !== null, !!o.plain);
-  beyond(p, out, rims, o);
-  things(p, out, rims, o);
+  yield* halls(p, out, rims, !!o.plain && p.from !== null, !!o.plain);
+  yield* beyond(p, out, rims, o);
+  yield* things(p, out, rims, o);
   waters(p, out, rims);
-  for (const q of planted(p)) {
+  yield;
+  for (const q of yield* planting(p)) {
     const b = (baked as Record<string, { crown: object | null; high: number; wide: number }>)[q.sort];
     if (b?.crown && b.high * q.size > 3.4) out.crowns.push({ x: q.x, y: q.y + b.high * q.size * 0.68, z: q.z, r: b.wide * q.size * 0.42 });
   }
@@ -107,7 +114,7 @@ export function build(p: Place, o: Rich = { much: 1 }): Stones {
 
 /* ------------------------------------------------------------ where one walks */
 
-function halls(p: Place, out: Stones, rims: Rims, plain: boolean, bare: boolean): void {
+function* halls(p: Place, out: Stones, rims: Rims, plain: boolean, bare: boolean): Slices {
   const at = (i: number, k: number): number => (i < 0 || k < 0 || i >= p.w || k >= p.d ? -1 : k * p.w + i);
   const open = (c: number): boolean => c >= 0 && p.kind[c] !== VOID;
   /** Whether one can see the sky from anywhere. */
@@ -123,10 +130,12 @@ function halls(p: Place, out: Stones, rims: Rims, plain: boolean, bare: boolean)
   };
   const corner = (x: number, z: number): number => rims.corner(Math.round(x / CELL), Math.round(z / CELL));
 
+  let work = 0;
   for (let k = 0; k < p.d; k++)
     for (let i = 0; i < p.w; i++) {
       const c = at(i, k);
       if (!open(c)) continue;
+      if (++work % 24 === 0) yield;
       const land = landOf(p, c);
       const look = LOOKS[land.id];
       out.zone = p.from && p.zone[c] === 1 ? 1 : 0;
@@ -182,7 +191,8 @@ function halls(p: Place, out: Stones, rims: Rims, plain: boolean, bare: boolean)
             const top = rims.top[e]!;
             const wide = pick(i + nx * 3, k + nz * 3, dir + 40);
             const door = kind === FLOOR && p.room[c]! >= 0;
-            const shape = kind === PIT ? 1 : door ? Math.floor(wide * 4) : wide < 0.5 ? 1 : 3;
+            // Before a hidden room it has a mouth, and somebody has walled that up (stage/rigging.ts).
+            const shape = p.secrets.some((s) => s.shut[0] === n) ? FRONTS.mouth : kind === PIT ? 1 : door ? Math.floor(wide * 4) : wide < 0.5 ? 1 : 3;
             if (kind === PIT) out.put('skirt', ex, foot, ez, inward, [0, foot, 0, 1], [level, level, level, level]);
             out.put('front', ex, level, ez, inward, [0, level, 0, shape], SHUT, 1, (top - level) / 6);
             dressed(out, ex, level, ez, inward, shape, (top - level) / 6, bare);
@@ -223,10 +233,13 @@ function halls(p: Place, out: Stones, rims: Rims, plain: boolean, bare: boolean)
           else if (kind === PIT && !lava) {
             out.put('skirt', ex, foot, ez, inward, [0, foot, 0, 1], [theirs - 0.3, theirs - 0.3, theirs - 0.3, theirs - 0.3]);
             out.put('ledge', ex, theirs - RISE, ez, inward, [0, theirs - RISE, 0, 0], NONE);
-          } else if (look.skins.front && Math.abs(steep - 2 * RISE) < 0.1) {
-            const shape = 4 + (pick(i, k, dir + 50) < 0.4 ? 0 : 1);
-            out.put('front', ex, mine, ez, inward, [0, mine, 0, shape], SHUT);
-            dressed(out, ex, mine, ez, inward, shape, 1, bare);
+          } else if (look.skins.front && steep > 2 * RISE - 0.1) {
+            // A low house with a door, or a tower: that one has two storeys of windows, and nobody gets in down here.
+            const tower = steep > 2 * RISE + 0.1;
+            const shape = tower ? 1 : 4 + (pick(i, k, dir + 50) < 0.4 ? 0 : 1);
+            const tall = steep / (tower ? 6 : LOW);
+            out.put('front', ex, mine, ez, inward, [0, mine, 0, shape], SHUT, 1, tall);
+            dressed(out, ex, mine, ez, inward, shape, tall, bare);
           }
           else for (let y = mine; y < theirs - 0.1; y += RISE) out.put('ledge', ex, y, ez, inward, [0, y, 0, 0], [y === mine ? 1 : 0, 0, 0, 0]);
         }
@@ -319,7 +332,7 @@ function ruin(out: Stones, x: number, y: number, z: number, turn: number, wide: 
 
 /* ------------------------------------------------------------ where nobody can go */
 
-function beyond(p: Place, out: Stones, rims: Rims, o: Rich): void {
+function* beyond(p: Place, out: Stones, rims: Rims, o: Rich): Slices {
   /** Watchtowers on the heights, far from each other. */
   const towers: { x: number; z: number }[] = [];
   const far = (x: number, y: number, z: number, size: number, foot = y): void => {
@@ -331,12 +344,14 @@ function beyond(p: Place, out: Stones, rims: Rims, o: Rich): void {
   const DOWN = 99;
   /** A town by the sea is seen from the shore on the other side, too. */
   const sea = [0, 1].some((n) => (n ? p.from !== null && BiomeRegistry[p.from].nature.shore : BiomeRegistry[p.biome].nature.shore));
+  let work = 0;
   for (let k = -PAD; k < p.d + PAD; k++)
     for (let i = -PAD; i < p.w + PAD; i++) {
       const c = rims.at(i, k);
       const ring = rims.ring[c]!;
       const style = rims.style[c]!;
       if (!ring || style === NOTHING) continue;
+      if (++work % 40 === 0) yield;
       out.zone = p.from && rims.zone[c] === 1 ? 1 : 0;
       const id = out.zone ? p.from! : p.biome;
       const look = LOOKS[id];
@@ -405,7 +420,7 @@ function tree(out: Stones, x: number, y: number, z: number, size: number, turn: 
 }
 /* ------------------------------------------------------------ what stands in a place */
 
-function things(p: Place, out: Stones, rims: Rims, o: Rich): void {
+function* things(p: Place, out: Stones, rims: Rims, o: Rich): Slices {
   const zoneAt = (x: number, z: number): number => (out.zone = p.from && p.zone[cellAt(p, x, z)] === 1 ? 1 : 0);
   const landAt = (x: number, z: number): Look => LOOKS[zoneAt(x, z) ? p.from! : p.biome];
 
@@ -420,8 +435,11 @@ function things(p: Place, out: Stones, rims: Rims, o: Rich): void {
     out.stain(STAINS.torch[0], [wx + nx * 0.03, l.y + 0.75, wz + nz * 0.03], [nz, 0, -nx], [nx, 0, nz], [0, -1, 0], 2, l.y - 2.8, 0.72, 1);
     out.put('sconce', l.x + nx * 0.2, l.y - 0.12, l.z + nz * 0.2, Math.PI / 2 - (l.turn ?? 0), [0, l.y - 2.6, 0, 0], NONE);
   }
+  yield;
   for (const q of p.decor) stand(p, out, q, landAt(q.x, q.z), rims);
+  yield;
   spans(p, out);
+  yield;
 
   p.gears.forEach((q) => {
     zoneAt(q.x, q.z);
@@ -451,7 +469,7 @@ function things(p: Place, out: Stones, rims: Rims, o: Rich): void {
     zoneAt(p.shrine.x, p.shrine.z);
     if (!p.decor.some((q) => q.kind === 'shrine')) out.put('shrine', p.shrine.x, p.shrine.y, p.shrine.z, Math.PI / 4, [0, p.shrine.y, 0.1, 0], SHUT);
   }
-  pebbles(p, out, o);
+  yield* pebbles(p, out, o);
 }
 
 function stand(p: Place, out: Stones, q: Decor, look: Look, rims: Rims): void {
@@ -514,9 +532,10 @@ function spans(p: Place, out: Stones): void {
 }
 
 /** Small stones. Whatever grows is in stage/grove. */
-function pebbles(p: Place, out: Stones, o: Rich): void {
+function* pebbles(p: Place, out: Stones, o: Rich): Slices {
   for (let k = 0; k < p.d; k++)
     for (let i = 0; i < p.w; i++) {
+      if (!i && k % 6 === 5) yield;
       const c = k * p.w + i;
       if (p.kind[c] !== FLOOR) continue;
       const land = landOf(p, c);

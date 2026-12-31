@@ -100,11 +100,31 @@ export interface Gain {
   /** The strongest card of the class, and how many of the path. */
   own: number;
   way: number;
+  /* Only gear, see equipment/. */
+  /** Armour: every point is a hundredth of what one can take on top. Parts that are taken off fire, cold, lightning and the void. */
+  mail: number;
+  vsFire: number;
+  vsCold: number;
+  vsStorm: number;
+  vsVoid: number;
+  /** Times the harm of a plunge, seconds more for the sure critical blow after a move, and times the ash one brings home. */
+  plunge: number;
+  flow: number;
+  ash: number;
+  /** How likely a blow marks somebody or makes them bleed. */
+  brand: number;
+  slash: number;
+  /** How likely whoever strikes this hero is set on fire, chilled, stunned or thrown back. */
+  scorch: number;
+  frost: number;
+  jolt: number;
+  repel: number;
 }
 const PLAIN: Gain = {
   dmg: 1, speed: 1, hp: 1, push: 1, jar: 1, burn: 0, chill: 0, arc: 0, leech: 0, haste: 1, cool: 1, crit: 0, keen: 1, plate: 0, hide: 1, moss: 0, ward: 0, souls: 1,
   fire: 1, wall: 1, burst: 1, air: 1, big: 1, dodge: 0, thorns: 0, wasp: 0, sluice: 0, pitch: 0, soles: 0, core: 0, owl: 0, star: 0, drum: 0, coil: 0, hops: 0,
   prism: 0, back: 0, echo: 0, reap: 0, lens: 0, well: 0, spare: 0, heal: 1, brew: 1, spring: 1, last: 1, gift: 1, rolls: 0, flasks: 0, shelter: 0, grit: 0, own: 0, way: 0,
+  mail: 0, vsFire: 0, vsCold: 0, vsStorm: 0, vsVoid: 0, plunge: 1, flow: 0, ash: 1, brand: 0, slash: 0, scorch: 0, frost: 0, jolt: 0, repel: 0,
 };
 export const plain = (): Gain => ({ ...PLAIN });
 
@@ -112,7 +132,7 @@ export const plain = (): Gain => ({ ...PLAIN });
  * Where numbers end, whatever somebody has. Blows and feet no faster than a picture can show, health that fits into a
  * packet, no harm that a line would not carry. Harm itself has no end: that is what a long run is for.
  */
-export const LIMITS = { speed: 1.9, haste: 2.6, cool: 0.3, push: 4, health: 30_000, told: 999_999, hops: 9, rolls: 3, flasks: 3, moss: 0.12, hide: 0.35, coil: 11, well: 7, souls: 12 } as const;
+export const LIMITS = { speed: 1.9, haste: 2.6, cool: 0.3, push: 4, health: 30_000, told: 999_999, hops: 9, rolls: 3, flasks: 3, moss: 0.12, hide: 0.35, coil: 11, well: 7, souls: 12, hard: 0.6 } as const;
 
 /** Each one as likely as the first, on top of the others: 14%, then 26%, and never all of it. */
 export const often = (each: number, n: number): number => 1 - (1 - each) ** n;
@@ -218,6 +238,7 @@ export function limit(g: Gain): Gain {
   g.hops = Math.min(LIMITS.hops, g.hops);
   g.rolls = Math.min(LIMITS.rolls, g.rolls);
   g.flasks = Math.min(LIMITS.flasks, g.flasks);
+  for (const k of ['vsFire', 'vsCold', 'vsStorm', 'vsVoid'] as const) g[k] = Math.min(LIMITS.hard, g[k]);
   return g;
 }
 /** What the satchel alone gives. With the cards of a hero: `gainOf` in cards.ts. */

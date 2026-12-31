@@ -9,20 +9,27 @@ import { BiomeRegistry } from '../world/biomes/registry';
 import { cellAt } from '../world/ground';
 import { gust, type Wind } from '../world/nature';
 import { CELL, DX, DZ, RISE, type BiomeId, type Gate, type Place } from '../world/plan';
+import type { WeatherId } from '../world/weather';
+import { crossed, dustOf, eased, endOf, thickOf } from './atmosphere';
 import type { CameraMask } from './cameraMask';
 import { LIGHT } from './light';
 import { OVER, TONE, type Materials } from './pbrMaterials';
 import type { Scenery } from './scenery';
 import { GATES, plain, type Uniforms } from './shared';
+import { gusty, lightOf, weathered, WeatherLook, type Colour, type Scape } from './weatherLook';
 
 type At = { x: number; y: number; z: number };
 const { abs, floor, hypot, max, min, sin, sign, PI } = Math;
-/** Seconds from one land to the other. */
-const OVER_IN = 2;
 /** Used again and again, so that a frame leaves nothing behind. */
 const [V, X] = [new Vector3(), new Vector3()];
 const ASK: { biome: BiomeId } = { biome: 'crypts' };
 const STORM = { much: 0, way: 0 };
+const DUST: Colour = [0, 0, 0];
+const SCAPE: Scape = { horizon: [0, 0, 0], zenith: [0, 0, 0], nadir: [0, 0, 0], cloud: [0, 0, 0], clouds: 0, sun: [0, 0, 0], disc: 0, stars: 0 };
+/** How much of the light of fires hangs in the dust of a hall, seen along the ground and from above. */
+const DUSTY = [0.05, 0.012] as const;
+/** Seconds between two flashes far away: by itself, and in a storm. */
+const FLASHES = [19, 11] as const;
 
 /** Behind everything, as far away as anything can be. */
 const NOTHING = {
@@ -52,6 +59,8 @@ export class Mood {
   readonly air: Mesh;
   /** The dark where nobody has built anything, seen from above. */
   readonly nothing: Mesh;
+  /** Rain, ash, and what they do to the sky and the light. */
+  readonly weather: WeatherLook;
   /** Which land one is in: 0 its own, 1 the one in front of it. In between while one walks from one to the other. */
   mix = 0;
   /** How bright the light burns that everybody carries. */
@@ -69,6 +78,9 @@ export class Mood {
   private readonly tops = new Float32Array(GATES);
   private stormed = -1;
   private readonly shapes: { dispose(): void }[];
+  /** Light the weather has changed: what it was before. */
+  private readonly plainly = new Map<Vector3, { own: Vector3; last: Vector3 }>();
+  private driven = 0;
 
   constructor(
     private readonly u: Uniforms,
@@ -90,7 +102,8 @@ export class Mood {
     const sheet = corners(new BufferGeometry(), -1);
     this.nothing = plain(sheet, paint.lit(NOTHING, {}, [], { ...OVER }), -5);
     this.heaven.visible = this.air.visible = this.nothing.visible = false;
-    this.shapes = [dome, cloud, sheet];
+    this.weather = new WeatherLook(u, paint);
+    this.shapes = [dome, cloud, sheet, this.weather];
   }
 
   /** The world is somewhere else all of a sudden, and everything in it with it. */
@@ -115,16 +128,27 @@ export class Mood {
     const g = paint.grade;
     const c = cellAt(p, hero.x, hero.z);
     const there = p.from && c >= 0 && p.zone[c] === 1 ? 1 : 0;
-    const step = dt / OVER_IN;
-    this.mix = this.fresh ? there : this.mix + max(-step, min(step, there - this.mix));
-    const t = this.mix * this.mix * (3 - 2 * this.mix);
+    this.mix = this.fresh ? there : crossed(this.mix, there, dt);
+    const t = eased(this.mix);
     const [a, b] = s.looks;
     const iso = u.uIso!.value as number;
     const near = (n: string): Vector3 => u[n]!.value as Vector3;
     near('uLifted').set(...a.lifted).lerp(V.set(...b.lifted), t);
     near('uGain').set(...a.gain).lerp(V.set(...b.gain), t);
-    u.uColour!.value = a.colour + (b.colour - a.colour) * t;
     const mixed = (f: (l: Look) => number): number => f(a) * (1 - t) + f(b) * t;
+    // The weather is only felt where there is a sky.
+    const sky = mixed((l) => (l.heaven ? 1 : 0));
+    const now = this.weather.now;
+    const cast = lightOf(now);
+    this.driven = (this.driven + dt * now.clouds('storm') * 0.045) % 512;
+    near('uCast').set(now.clouds('storm'), now.clouds('ash'), this.driven);
+    // Through ash light falls in long beams, under the clouds of a storm there is hardly any.
+    near('uBeams').set(...cast.sun).multiplyScalar(1 + 0.8 * now.clouds('ash'));
+    u.uColour!.value = mixed((l) => l.colour) * (1 + (cast.colour - 1) * sky);
+    for (let n = 0; n < 2; n++) if (s.looks[n]!.heaven) {
+      for (const name of ['uSky', 'uEarth', 'uSide'] as const) this.tint((u[name]!.value as Vector3[])[n]!, cast.sky);
+      this.tint((u.uSunHue!.value as Vector3[])[n]!, cast.sun);
+    }
     // Looking down from above there is no bright sky in the picture, and the eye gets used to the ground.
     u.uExpose!.value = (LIGHT[s.lands[0]].expose * (1 - t) + LIGHT[s.lands[1]].expose * t) * (s.outside ? 1 + 0.28 * iso : 1);
 
@@ -136,11 +160,18 @@ export class Mood {
     const air = u.uAir!.value as Vector4;
     for (let n = 0; n < 2; n++) {
       const l = n ? b : a;
-      for (let q = 0; q < 3; q++) darks[n]!.setComponent(q, l.dark[q]! + (l.heaven ? l.heaven.horizon[q]! * 0.86 - l.dark[q]! : 0) * (1 - iso));
-      darks[n]!.w = g.dark * l.thick * mask.view.thin;
+      // Under the sky the shaders put the colour of the sky on top of this, for every direction its own.
+      if (l.heaven) for (let q = 0; q < 3; q++) darks[n]!.setComponent(q, l.dark[q]! * iso);
+      else {
+        dustOf(l, DUST);
+        for (let q = 0; q < 3; q++) darks[n]!.setComponent(q, DUST[q]! + (l.dark[q]! - DUST[q]!) * iso);
+      }
+      darks[n]!.w = (thickOf(l, g) * (l.heaven ? cast.thick : 1) * (1 - iso) + g.dark * l.thick * iso) * mask.view.thin;
     }
+    (u.uSkied!.value as Vector4).set(a.heaven ? 1 - iso : 0, b.heaven ? 1 - iso : 0, endOf(g), DUSTY[0] + (DUSTY[1] - DUSTY[0]) * iso);
     u.uMix!.value = t;
-    air.x = max(mixed((l) => l.clear), mask.view.clear);
+    air.x = max(mixed((l) => l.clear) * (1 - 0.35 * now.clouds('storm') * sky), mask.view.clear);
+    air.w = s.outside ? floor(now.rain * 64) + min(0.998, now.soaked) : 0;
     (u.uMist!.value as Vector4).set(mixed((l) => l.mist.hue[0]), mixed((l) => l.mist.hue[1]), mixed((l) => l.mist.hue[2]), mixed((l) => l.mist.much) * (g.detail ? 1 : 0.6));
     const at = u.uMistAt!.value as Vector2;
     at.x = this.fresh ? hero.y : at.x + (hero.y - at.x) * min(1, dt * 1.6);
@@ -148,14 +179,21 @@ export class Mood {
 
     this.heaven.visible = s.outside;
     this.air.visible = true;
+    STORM.much = 0;
     if (s.outside) this.sky(s, eye, hero, t, iso, world, mixed);
+    else this.storm(p, t, world, true);
+    this.weather.update(dt, s.outside ? 1 : 0, p.breaches.length > 0 && (u.uCutawayAlpha!.value as number) > 0.05, STORM.much);
     // Clouds and what stands at the horizon: stage/skies.ts.
     if (s.outside) (u.uVault as unknown as { enter?: Skies['enter'] } | undefined)?.enter?.(s.lands, this.mix, p, this.fresh);
     const wind = this.wind(p, world);
-    (u.uWind!.value as Vector4).set(wind.x, wind.z, wind.k, mixed((l) => l.wind));
+    // A storm blows the way its rain is slanted, over whatever wind there is.
+    const blown = cast.wind * sky;
+    const gale = blown * gusty(world);
+    const all = max(0.001, wind.k + gale);
+    (u.uWind!.value as Vector4).set((wind.x * wind.k + 0.906 * gale) / all, (wind.z * wind.k + 0.423 * gale) / all, min(1.25, all), mixed((l) => l.wind) * (1 - 0.35 * now.at.clear) + blown * 0.55);
     const cloud = (this.mix > 0.5 ? b : a).air;
     u.uKind!.value = AIR[cloud.kind];
-    (u.uAirHue!.value as Vector4).set(...cloud.hue, cloud.much * (a.air === b.air ? 1 : abs(this.mix - 0.5) * 2));
+    (u.uAirHue!.value as Vector4).set(...cloud.hue, cloud.much * (a.air === b.air ? 1 : abs(this.mix - 0.5) * 2) * (cloud.kind === 'drop' ? 1 - 0.8 * now.at.clear : 1));
     this.carried = mixed((l) => l.carried);
   }
 
@@ -174,11 +212,24 @@ export class Mood {
     const sun = (this.mix > 0.5 || !a.sun) && b.sun ? 1 : 0;
     const part = a.sun && b.sun && a !== b ? abs(this.mix - 0.5) * 2 : 1;
     near('uSunAt').copy((u.uSunWay!.value as Vector3[])[sun]!);
-    near('uSunC').copy((u.uSunHue!.value as Vector3[])[sun]!).multiplyScalar(part * gate);
+    const shining = (sun ? b : a).sun;
+    for (const i of [0, 1, 2] as const) {
+      SCAPE.sun[i] = (shining?.hue[i] ?? 0) * part * gate;
+      SCAPE.horizon[i] = above((h) => h.horizon[i]!);
+      SCAPE.zenith[i] = above((h) => h.zenith[i]!);
+      SCAPE.nadir[i] = above((h) => h.nadir[i]!);
+      SCAPE.cloud[i] = above((h) => h.cloud[i]!);
+    }
+    SCAPE.clouds = above((h) => h.clouds);
+    SCAPE.disc = part > 0.02 ? (shining?.disc ?? 0) : 0;
+    SCAPE.stars = above((h) => h.stars);
+    weathered(SCAPE, this.weather.now);
+    near('uSunC').set(...SCAPE.sun);
     near('uGlareWay').copy(near('uSunAt'));
     near('uGlare').copy(near('uSunC')).multiplyScalar(0.16 * (1 - iso) * mixed((l) => (l.sun ? 1 : 0)));
-    for (const [name, k] of [['uZenith', 'zenith'], ['uHorizon', 'horizon'], ['uNadir', 'nadir']] as const)
-      near(name).set(above((h) => h[k][0]), above((h) => h[k][1]), above((h) => h[k][2]));
+    near('uZenith').set(...SCAPE.zenith);
+    near('uHorizon').set(...SCAPE.horizon);
+    near('uNadir').set(...SCAPE.nadir);
     // Beyond the last trees there is only the dark, unless there really is an abyss.
     const deep = mixed((l) => (l === LOOKS.astral ? 1 : 0));
     // Along the ground one sees the sky only where there is one: through a gate, or from under it.
@@ -187,19 +238,17 @@ export class Mood {
     const inside = from >= 0 && p.zone[from] === 1 ? !b.heaven : !a.heaven;
     const shut = u.uShut!.value as Vector4;
     if (hall && iso < 0.5 && !bare) {
-      // As bright as the air makes the walls that stand there.
-      const [air, haze] = [u.uMist!.value as Vector4, near('uGlare')];
-      V.copy(darks[0]!).lerp(X.copy(darks[1]!), t).multiplyScalar(0.15).addScaledVector(X.copy(hall), 0.85).lerp(X.copy(air), min(0.3, air.w * 0.6)).addScaledVector(haze, 0.1);
-      shut.set(V.x, V.y, V.z, inside ? 1 : 0);
+      // The dust that all of that hall ends in.
+      shut.set(hall.x, hall.y, hall.z, inside ? 1 : 0);
     } else shut.w = -1;
     for (let n = 0; n < GATES; n++) {
       const q = this.gates[n]!;
       q.w = hypot(q.x - hero.x, q.y - hero.z) < this.paint.grade.far - 1 ? this.tops[n]! : 0;
     }
     near('uNadir').lerp(V.copy(darks[0]!).lerp(X.copy(darks[1]!), t).multiplyScalar(0.12), iso * (1 - deep));
-    (u.uClouds!.value as Vector4).set(above((h) => h.cloud[0]), above((h) => h.cloud[1]), above((h) => h.cloud[2]), above((h) => h.clouds));
+    (u.uClouds!.value as Vector4).set(...SCAPE.cloud, SCAPE.clouds);
     const storm = this.storm(p, t, world);
-    (u.uHeaven!.value as Vector4).set(above((h) => h.stars) * (1 - iso * (1 - deep)), part > 0.02 ? ((sun ? b : a).sun?.disc ?? 0) : 0, storm.much, storm.way);
+    (u.uHeaven!.value as Vector4).set(SCAPE.stars * (1 - iso * (1 - deep)), SCAPE.disc, storm.much, storm.way);
     const c = cellAt(p, hero.x, hero.z);
     const land = c >= 0 ? landOf(p, c) : null;
     this.sunny = !!land && land.open && !roofed(p, c) && LOOKS[land.id].sun !== null;
@@ -240,22 +289,41 @@ export class Mood {
     ASK.biome = this.mix > 0.5 && p.from ? p.from : p.biome;
     return gust(ASK, world);
   }
-  /** Now and then clouds far away light up from behind, slowly. The thunder comes later. */
-  private storm(p: Place, t: number, world: number): { much: number; way: number } {
+  /** Now and then clouds far away light up from behind, slowly. The thunder comes later. An eye that wants to be calm sees no light, and only hears it. */
+  private storm(p: Place, t: number, world: number, deaf = false): { much: number; way: number } {
     STORM.much = 0;
     const has = (id: BiomeId | null): number => (id && BiomeRegistry[id].nature.lightning ? 1 : 0);
-    const k = has(p.biome) * (1 - t) + has(p.from) * t;
-    if (this.calm || k < 0.5) return STORM;
-    const n = floor(world / 19);
-    const s = world - n * 19 - 2 - ((n * 7.31) % 9);
+    const own = has(p.biome) * (1 - t) + has(p.from) * t;
+    const storm = this.weather.now.rain;
+    // Deep in a hall one hears the storm only where the vault is broken.
+    if (deaf && !p.breaches.length) return STORM;
+    const k = max(own * (1 - this.weather.now.at.clear), storm);
+    if (k < 0.5) return STORM;
+    const every = storm > 0.5 ? FLASHES[1] : FLASHES[0];
+    const n = floor(world / every);
+    const s = world - n * every - 2 - ((n * 7.31) % (every / 2));
     if (s < 0) return STORM;
     if (s > 1.5 && s < 3 && this.stormed !== n) {
       this.stormed = n;
       this.onThunder?.();
     }
+    if (this.calm) return STORM;
     if (s < 2.8) STORM.much = k * sin((s / 2.8) * PI) ** 2 * (0.75 + 0.25 * sin(s * 3.1));
     STORM.way = n * 2.4;
     return STORM;
+  }
+
+  /** Multiplies a light by what the weather leaves of it. Whoever writes a new one into it is not undone: then that is the light. */
+  private tint(v: Vector3, k: Readonly<Colour>): void {
+    let q = this.plainly.get(v);
+    if (!q) this.plainly.set(v, (q = { own: v.clone(), last: v.clone() }));
+    if (!v.equals(q.last)) q.own.copy(v);
+    v.set(q.own.x * k[0], q.own.y * k[1], q.own.z * k[2]);
+    q.last.copy(v);
+  }
+  /** From now on it is this weather. `now`: it is there already. */
+  turn(id: WeatherId | null, now = false): void {
+    this.weather.turn(id, now);
   }
 
   dispose(): void {

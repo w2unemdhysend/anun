@@ -1,0 +1,499 @@
+/*
+ * Tall cards of dull obsidian. All that lies there is grey and gold; the one that is looked at gets its light from inside,
+ * as if a coal lay under the stone. The plate, its lines and the letters come from ./iron.css.
+ */
+.va .ic-table {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(14px, 3.2vh, 40px);
+  align-items: center;
+  justify-content: safe center;
+  overflow: hidden auto;
+  padding: calc(var(--t) + var(--bi-nav, 0px)) var(--r) var(--b) var(--l);
+  background: radial-gradient(ellipse 80% 74% at 50% 50%, rgb(6 7 9 / 0.86), rgb(6 7 9 / 0.62) 62%, rgb(6 7 9 / 0.46));
+  scrollbar-width: thin;
+  scrollbar-color: #4a4132 transparent;
+  animation: hx-comes 0.18s ease-out;
+}
+.va .ic-table > header {
+  display: grid;
+  gap: 9px;
+  justify-items: center;
+  max-width: 660px;
+  text-align: center;
+}
+.va .ic-table .ir-title {
+  font-size: 33px;
+}
+.va .ic-table > header .ir-rule {
+  width: 340px;
+  max-width: 100%;
+}
+.va .ic-table > header p {
+  color: #cfc7b8;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.va .ic-row {
+  display: flex;
+  gap: 26px;
+  align-items: stretch;
+  justify-content: center;
+}
+.va .ic-table[data-two] .ic-row {
+  gap: 44px;
+}
+.va .ic-card {
+  display: grid;
+  grid-template-rows: auto auto auto 1fr auto auto;
+  justify-items: center;
+  width: 274px;
+  min-height: 424px;
+  padding: 34px 26px 26px;
+  color: #d3ccbe;
+  font: 400 16px/1.4 var(--ir-sans);
+  text-align: center;
+  cursor: pointer;
+}
+.va .ic-table[data-two] .ic-card {
+  width: 318px;
+}
+.va .ic-card::before {
+  background: linear-gradient(180deg, #17181c, #0d0e11 58%, #0b0c0f);
+  background-origin: border-box;
+}
+.va .ic-card:focus {
+  outline: 0;
+}
+/* The sign is cut into the stone, in a ring of its own. */
+.va .ic-seal {
+  display: grid;
+  place-items: center;
+  width: 128px;
+  height: 128px;
+  margin-bottom: 22px;
+  border-radius: 50%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128' fill='none' stroke='%239e824c'%3E%3Ccircle cx='64' cy='64' r='63' stroke-opacity='.75'/%3E%3Ccircle cx='64' cy='64' r='58' stroke-opacity='.34'/%3E%3Cg fill='%239e824c' stroke='none'%3E%3Cpath d='M64 -2L67 1.500 64 5 61 1.500Z'/%3E%3Cpath d='M64 123L67 126.500 64 130 61 126.500Z'/%3E%3C/g%3E%3C/svg%3E") 50% / 100% no-repeat, radial-gradient(circle closest-side, #0a0b0d 60%, transparent);
+  color: #b9ab8a;
+}
+.va .ic-seal .ve {
+  width: 78px;
+  height: 78px;
+}
+.va .ic-card .ir-head {
+  max-width: 100%;
+  font-size: 21px;
+  overflow-wrap: break-word;
+}
+.va .ic-card > small {
+  margin: 7px 0 16px;
+  color: color-mix(in srgb, var(--grade, var(--ir-brass)) 64%, #cfc7b8);
+  font: 400 13.5px/1.2 var(--ir-sans);
+  letter-spacing: 0.05em;
+}
+.va .ic-lines {
+  display: grid;
+  gap: 7px;
+  align-content: start;
+  text-wrap: pretty;
+}
+.va .ic-card > em {
+  margin-top: 14px;
+  color: var(--ir-dim);
+  font-size: 14px;
+  font-style: normal;
+}
+.va .ic-pips {
+  display: flex;
+  gap: 5px;
+  justify-content: center;
+}
+.va .ic-pips i {
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--ir-gold);
+  rotate: 45deg;
+}
+.va .ic-pips [data-is='on'] {
+  background: var(--ir-gold);
+}
+.va .ic-pips [data-is='next'] {
+  border-color: var(--ir-amber);
+}
+/* The place of the button is there on every card, so nothing jumps when one looks at the next. */
+.va .ic-take {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  margin-top: 18px;
+  padding: 0 20px;
+  border: 1px solid #d9a558;
+  background: linear-gradient(180deg, rgb(120 78 30 / 0.5), rgb(58 36 14 / 0.7));
+  clip-path: var(--ir-chamfer);
+  color: #fff2d8;
+  font: 400 16px/1 var(--ir-serif);
+  letter-spacing: 0.03em;
+  visibility: hidden;
+}
+.va .ic-n {
+  position: absolute;
+  top: 17px;
+  left: 21px;
+  color: var(--ir-dim);
+  font: 400 15px/1 var(--ir-serif);
+  font-style: normal;
+  font-variant-numeric: lining-nums;
+}
+.va .ic-card:is([data-on], :hover) {
+  color: #ece6da;
+}
+.va .ic-card:is([data-on], :hover)::before {
+  border-image-source: var(--ir-frame-lit);
+  background: radial-gradient(ellipse 78% 46% at 50% 26%, rgb(255 170 80 / 0.2), transparent 74%), radial-gradient(ellipse 100% 46% at 50% 106%, rgb(255 140 48 / 0.26), transparent 74%), linear-gradient(180deg, #221b14, #120f0d);
+  background-origin: border-box;
+}
+.va .ic-card:is([data-on], :hover) .ic-seal {
+  color: #ffcf8f;
+}
+.va .ic-card:is([data-on], :hover) .ir-head {
+  color: #fff4e0;
+}
+.va .ic-card[data-on] .ic-take {
+  visibility: visible;
+}
+.va .ic-card[data-own] > small {
+  color: var(--ir-amber);
+}
+.va .ic-table > footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 30px;
+  align-items: center;
+  justify-content: center;
+  color: #c9c0b0;
+  font-size: 15px;
+}
+.va .ic-table > footer > span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.va .ic-table > footer .ir-key + :not(.ir-key),
+.va .ic-table > footer > span > .ir-key:last-of-type {
+  margin-right: 5px;
+}
+
+/* One of all: a chest under the seal of choice. Small plates in rows, five beside each other. */
+.va .ic-table[data-many] .ic-row {
+  flex-wrap: wrap;
+  gap: 14px;
+  max-width: 1080px;
+}
+.va .ic-table[data-many] .ic-card {
+  width: 200px;
+  min-height: 268px;
+  padding: 22px 18px 16px;
+  font-size: 14px;
+  line-height: 1.32;
+}
+.va .ic-table[data-many] .ic-seal {
+  width: 68px;
+  height: 68px;
+  margin-bottom: 12px;
+}
+.va .ic-table[data-many] .ic-seal .ve {
+  width: 44px;
+  height: 44px;
+}
+.va .ic-table[data-many] .ic-card .ir-head {
+  font-size: 16px;
+}
+.va .ic-table[data-many] .ic-card > small {
+  margin: 4px 0 9px;
+}
+.va .ic-table[data-many] .ic-take {
+  display: none;
+}
+
+/* ------------------------------------------------------------ with friends */
+
+.va .ic-aside {
+  position: absolute;
+  top: var(--t);
+  left: var(--l);
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+  width: 326px;
+  pointer-events: auto;
+  animation: hx-comes 0.2s ease-out;
+}
+.va .ic-aside > h2 {
+  justify-self: start;
+  padding: 3px 34px 3px 0;
+  background: linear-gradient(90deg, rgb(9 10 13 / 0.6) 70%, transparent);
+}
+.va .ic-aside > div {
+  display: grid;
+  gap: 6px;
+}
+.va .ic-clock {
+  height: 2px;
+  background: linear-gradient(90deg, #a8682a, var(--ir-amber)) 0 0 / calc(var(--v, 1) * 100%) 100% no-repeat rgb(158 130 76 / 0.35);
+}
+.va .ic-small {
+  --s: 40px;
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 9px 12px;
+  background-color: rgb(12 13 16 / 0.84);
+  font: 400 14px/1.28 var(--ir-sans);
+  text-align: left;
+}
+.va .ic-small .ir-head {
+  font-size: 15px;
+}
+.va .ic-small > span > span {
+  color: #cfc7b8;
+  text-wrap: pretty;
+}
+.va .ic-aside > p {
+  justify-self: start;
+  padding: 3px 30px 3px 0;
+  background: linear-gradient(90deg, rgb(9 10 13 / 0.62) 70%, transparent);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: #c9c0b0;
+  font-size: 14px;
+}
+.va .ic-aside > p .ir-key + .ir-key {
+  margin-right: 4px;
+}
+.va .ic-aside > p .ir-key:nth-of-type(3) {
+  margin-left: 12px;
+}
+.va .ic-aside[data-many] > div {
+  max-height: calc(54vh / var(--ir-zoom));
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}
+/* While it is there, the state of the run gives its place away. */
+.va .vh-hud[data-aside] .vr-board,
+.va .vh-hud[data-touch][data-aside] :is(.hx-party li:not(.mine), .vr-strip, .hx-loot, .hx-where) {
+  display: none;
+}
+
+/* ------------------------------------------------------------ smaller screens */
+
+@media (max-width: 1100px), (max-height: 760px) {
+  .va .ic-row {
+    gap: 18px;
+  }
+  .va .ic-card {
+    width: 244px;
+    min-height: 372px;
+    padding: 28px 20px 20px;
+    font-size: 15px;
+  }
+  .va .ic-table[data-two] .ic-card {
+    width: 290px;
+  }
+  .va .ic-seal {
+    width: 104px;
+    height: 104px;
+    margin-bottom: 16px;
+  }
+  .va .ic-seal .ve {
+    width: 64px;
+    height: 64px;
+  }
+  .va .ic-card .ir-head {
+    font-size: 19px;
+  }
+}
+/* A phone that lies: low, wide cards, the sign beside the name. */
+@media (max-height: 500px) {
+  .va .ic-table {
+    gap: 9px;
+  }
+  .va .ic-table .ir-title {
+    font-size: 20px;
+  }
+  .va .ic-table > header {
+    gap: 3px;
+  }
+  .va .ic-table > header .ir-rule {
+    display: none;
+  }
+  .va .ic-table > header p {
+    font-size: 14px;
+  }
+  .va .ic-row {
+    gap: 12px;
+  }
+  .va .ic-card,
+  .va .ic-table[data-two] .ic-card {
+    width: min(236px, 30vw);
+    min-height: 236px;
+    padding: 18px 15px 14px;
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .va .ic-table[data-two] .ic-card {
+    width: 320px;
+    /* The bar with the pages takes its height from them. */
+    min-height: calc(236px - var(--bi-nav, 0px));
+  }
+  .va .ic-seal {
+    width: 60px;
+    height: 60px;
+    margin-bottom: 8px;
+  }
+  .va .ic-seal .ve {
+    width: 40px;
+    height: 40px;
+  }
+  .va .ic-card .ir-head {
+    font-size: 16px;
+  }
+  .va .ic-card > small {
+    margin: 3px 0 7px;
+  }
+  .va .ic-lines {
+    gap: 3px;
+  }
+  .va .ic-card > em {
+    margin-top: 6px;
+    font-size: 13px;
+  }
+  .va .ic-take,
+  .va .ic-n {
+    display: none;
+  }
+  .va .ic-table > footer {
+    font-size: 14px;
+  }
+  .va .ic-aside {
+    top: calc(var(--t) + 62px);
+    width: 270px;
+  }
+  .va .ic-small {
+    --s: 30px;
+    grid-template-columns: 30px 1fr;
+    gap: 9px;
+    padding: 6px 9px;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+  .va .ic-aside > p {
+    display: none;
+  }
+}
+/* A phone that stands: one under the other, the sign at the left. */
+@media (max-width: 720px) and (orientation: portrait) {
+  .va .ic-table {
+    gap: 14px;
+  }
+  .va .ic-table .ir-title {
+    font-size: 23px;
+  }
+  .va .ic-row,
+  .va .ic-table:is([data-two], [data-many]) .ic-row {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 10px;
+    width: min(440px, 100%);
+  }
+  .va .ic-table .ic-card,
+  .va .ic-table:is([data-two], [data-many]) .ic-card {
+    grid-template-rows: auto auto 1fr auto;
+    grid-template-columns: 72px 1fr;
+    column-gap: 16px;
+    justify-items: start;
+    width: 100%;
+    min-height: 0;
+    padding: 18px 18px 16px 16px;
+    font-size: 15px;
+    line-height: 1.34;
+    text-align: left;
+  }
+  .va .ic-table .ic-seal,
+  .va .ic-table[data-many] .ic-seal {
+    grid-row: 1 / 9;
+    align-self: center;
+    width: 72px;
+    height: 72px;
+    margin: 0;
+  }
+  .va .ic-table .ic-seal .ve {
+    width: 46px;
+    height: 46px;
+  }
+  .va .ic-card > :not(.ic-seal, .ic-n) {
+    grid-column: 2;
+  }
+  .va .ic-card .ir-head {
+    font-size: 17px;
+  }
+  .va .ic-card > small,
+  .va .ic-table[data-many] .ic-card > small {
+    margin: 2px 0 6px;
+  }
+  .va .ic-lines {
+    gap: 3px;
+  }
+  .va .ic-card > em {
+    margin-top: 8px;
+  }
+  .va .ic-take,
+  .va .ic-n {
+    display: none;
+  }
+  /* Beside the map and over the middle of the picture, where the fight goes on. */
+  .va .ic-aside {
+    top: calc(var(--t) + 68px);
+    right: calc(var(--r) + 116px);
+    left: var(--l);
+    width: auto;
+    gap: 5px;
+  }
+  .va .ic-small {
+    --s: 30px;
+    grid-template-columns: 30px 1fr;
+    gap: 9px;
+    padding: 7px 9px;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+  .va .ic-small .ir-head {
+    font-size: 14px;
+  }
+  .va .ic-aside > p {
+    display: none;
+  }
+}
+@media (max-width: 350px) {
+  .va .ic-aside {
+    right: calc(var(--r) + 98px);
+  }
+  .va .ic-small {
+    grid-template-columns: 1fr;
+  }
+  .va .ic-small > .ve-token {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .va :is(.ic-table, .ic-aside) {
+    animation: none;
+  }
+}

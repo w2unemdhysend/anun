@@ -4,7 +4,7 @@ import type { Step } from '../animation/steps';
 import { AIR, heard } from '../audio/air';
 import { BEDS, type BedId } from '../audio/beds';
 import { cuesOf } from '../audio/cues';
-import { Few } from '../audio/crowd';
+import { Pool } from '../audio/crowd';
 import { FEET, GEAR, loudOf, OTHERS, tread } from '../audio/feet';
 import { MADE, REAL, SWISH } from '../audio/real';
 import { hears, SURFACES, surfaceAt } from '../audio/surface';
@@ -248,7 +248,7 @@ describe('the recordings', () => {
     const files = readdirSync(DIR).filter((f) => f.endsWith('.mp3'));
     expect(files.sort()).toEqual(Object.values(SHEETS).map((s) => s.file).sort());
     const bytes = files.reduce((n, f) => n + statSync(`${DIR}/${f}`).size, 0);
-    expect(bytes).toBeLessThan(6.3 * 1024 * 1024);
+    expect(bytes).toBeLessThan(6.9 * 1024 * 1024);
     expect(existsSync(`${DIR}/CREDITS.txt`)).toBe(true);
     for (const [id, s] of Object.entries(SHEETS)) {
       let end = MARK;
@@ -374,19 +374,26 @@ describe('voices', () => {
     expect(list.indexOf('blows')).toBeLessThan(list.indexOf('voice-hound'));
     for (const s of list) expect(SHEETS, s).toHaveProperty(s);
     // What a land needs before anybody is met is light.
-    const bytes = sheetsFor(land('jungle'), ['ranger'], []).reduce((n, s) => n + statSync(`${DIR}/${SHEETS[s]!.file}`).size, 0);
-    expect(bytes).toBeLessThan(2.2 * 1024 * 1024);
+    const all = sheetsFor(land('jungle'), ['ranger'], []);
+    const size = (l: string[]) => l.reduce((n, s) => n + statSync(`${DIR}/${SHEETS[s]!.file}`).size, 0);
+    // Climbing and loot come after everything else, so they hold nothing up.
+    const late = ['moves', 'spoils', 'place'];
+    expect(size(all.filter((s) => !late.includes(s)))).toBeLessThan(2.2 * 1024 * 1024);
+    expect(all.slice(all.findIndex((s) => late.includes(s))).every((s) => late.includes(s))).toBe(true);
+    expect(size(all)).toBeLessThan(3 * 1024 * 1024);
   });
 });
 
 describe('limits and surroundings', () => {
   it('so many at once and no more, and room is made as they end', () => {
-    const f = new Few(3);
-    const ends = [f.enter(0, 1), f.enter(0, 1), f.enter(0, 0.2)];
-    expect(ends).toEqual([true, true, true]);
-    expect(f.enter(0.1, 1)).toBe(false);
-    expect(f.enter(0.25, 1)).toBe(true);
-    expect(f.enter(0.3, 1, true)).toBe(true);
+    const f = new Pool(3);
+    const enter = (now: number, long: number, rank = 1): boolean => f.room(now, rank) && (f.add({ end: now + long, rank, cut: () => undefined }), true);
+    expect([enter(0, 1), enter(0, 1), enter(0, 0.2)]).toEqual([true, true, true]);
+    expect(enter(0.1, 1)).toBe(false);
+    expect(enter(0.25, 1)).toBe(true);
+    // Whoever must be heard comes in, and somebody else goes for it.
+    expect(enter(0.3, 1, 2)).toBe(true);
+    expect(f.size).toBe(3);
   });
 
   it('every bed has something real beside it, softer than any step', () => {

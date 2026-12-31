@@ -1,7 +1,9 @@
 import type { Fixture } from '../items/fixtures';
 import type { WayKind } from '../modes/modules';
 import type { ClassId } from '../player/classes';
+import type { DriftEvent } from '../realm/types';
 import type { Spot } from '../world/plan';
+import type { Deed } from './state';
 
 /** Small signs of the page that stand over things in the world, and how a spot in the world comes onto the page. */
 export type Mark = { id: string } & (
@@ -9,6 +11,9 @@ export type Mark = { id: string } & (
   | { of: 'way'; kind: WayKind; near: boolean; in: number; all: number }
   | { of: 'fallen'; name: string; cls: ClassId }
   | { of: 'goal'; what: 'device' | 'way' }
+  /** What the hand can do to somebody or something right there. */
+  | { of: 'deed'; what: Deed }
+  | { of: 'event'; what: DriftEvent }
 );
 export interface Put {
   x: number;

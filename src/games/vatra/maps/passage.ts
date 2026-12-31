@@ -18,9 +18,10 @@ const WIDE = 6;
 const LANE = 2;
 /** Between the tunnel and whatever the place has dug. */
 const GAP = 1;
-/** Vaults of tunnels, and what is above open land. */
-const LOW = 6;
+/** What is above open land. */
 const SKY = 34;
+/** The vault of a tunnel is that of the ways in the land it belongs to, which both places know. */
+const lowOf = (land: Place['biome']): number => BiomeRegistry[land].lay.high.way;
 /** From this cell on somebody is far enough in: from here neither end is to be seen. */
 export const DEEP = 4.5;
 
@@ -142,6 +143,7 @@ function grow(s: Site, left: number, top: number, right: number, bottom: number)
   }
   move(p);
   for (const list of s.doors.values()) move(list);
+  move(s.highs);
 }
 
 /** Joins the tunnels of a leg to a place that is as good as dug. False when there is no room for them. */
@@ -180,12 +182,12 @@ export function cut(s: Site, leg: Leg): boolean {
     const lead = way.lane.cells.map(([i, k]) => [i + left, k + top] as [number, number]);
     lead.forEach(([i, k], m) => {
       const near = m >= lead.length - 2 * LANE;
-      set(p, i, k, FLOOR, level, 0, level * RISE + (open && !near ? SKY : LOW), -1);
+      set(p, i, k, FLOOR, level, 0, level * RISE + (open && !near ? SKY : lowOf(joint.land)), -1);
       p.zone[k * p.w + i] = zone;
     });
     for (const [a, b] of cellsIn(joint)) {
       const [i, k] = [box.i + a, box.k + b];
-      set(p, i, k, FLOOR, level, 0, level * RISE + LOW, -1);
+      set(p, i, k, FLOOR, level, 0, level * RISE + lowOf(joint.land), -1);
       p.zone[k * p.w + i] = zone;
     }
     dress(p, joint);

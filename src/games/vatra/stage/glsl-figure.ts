@@ -49,12 +49,26 @@ void drape(vec4 b, inout vec3 q, inout vec3 n) {
 }
 `;
 export const FIGURE = {
+  asks: ['STATUE', 'MAPS', 'WORN', 'ETCHED', 'HEWN', 'ALIVE'],
   vertex: /* glsl */ `
 ${BONES}
 varying vec3 vPos, vNor, vSelf;
 varying vec2 vUv;
 flat varying vec4 vHow, vHue, vMore, vBlow;
+/** What heroes wear (art/gearMeshes.ts), for IS_WORN: the fourth number of aJ says in which place a corner is worn, and what it is made of. The colour of each stuff, of the metal in each place, and the stone that glows there. */
+uniform vec3 uStuff[10], uMetal[11];
+uniform float uStone[11];
+flat varying vec3 vStuff, vMetal;
+flat varying vec2 vStone;
 void main() {
+  vStuff = vMetal = vec3(1.0);
+  vStone = vec2(0.0);
+  if (IS_WORN) {
+    int what = int(aJ.w + 0.5);
+    vStuff = uStuff[what >> 4];
+    vMetal = uMetal[what & 15];
+    vStone = vec2(uStone[what & 15], float(what >> 4));
+  }
   vec4 a, b, c, q = vec4(position * uSize, 1.0);
   bool worn = boned(a, b, c);
   vec3 n = aN.xyz;
@@ -75,26 +89,41 @@ varying vec3 vPos, vNor, vSelf;
 varying vec2 vUv;
 /** Struck, burning, frozen, how much of it is gone. A colour, and how much its own light glows. Then for the corners what it does not wear, how wet it is, how sooty, how strongly its own light burns beyond that. Then from where the last blow came, and its colour. */
 flat varying vec4 vHow, vHue, vMore, vBlow;
-#ifdef MAPS
 uniform sampler2D uC, uM;
 /** 1 where green points the way v grows, -1 in the pictures of before. */
 uniform float uGreen;
 #if DETAIL > 1
 uniform sampler2D uN;
 #endif
-#endif
 uniform vec3 uPlain;
-#ifdef ALIVE
+/** 1: nothing may flicker. */
+uniform float uStill;
+flat varying vec3 vStuff, vMetal;
+flat varying vec2 vStone;
+/**
+ * The light of an ember in the cracks it has made. stone: 1 pyre, 2 glacial, 3 storm, 4 gravi, 5 blood. k: how much of a crack there is at p, metres from the joint.
+ * Fire wanders slowly, ice stands still, a storm runs along, weight breathes, blood beats. When nothing may flicker all of them stand still.
+ */
+vec3 emberlight(float stone, float k, vec3 p) {
+  if (k < 0.004 || stone < 0.5) return vec3(0.0);
+  float t = uTime * (1.0 - uStill);
+  if (stone < 1.5) return mix(vec3(0.62, 0.07, 0.008), vec3(1.5, 0.50, 0.09), k * k) * k * k * (0.12 + 1.25 * smoothstep(0.25, 0.8, noise(p * 9.0 + vec3(0.0, -t * 0.45, 0.0))));
+  if (stone < 2.5) return vec3(0.085, 0.215, 0.32) * k * (0.35 + 0.5 * noise(p * 19.0));
+  if (stone < 3.5) {
+    float run = fract(p.y * 1.7 + 0.8 * noise(p * 6.0) - t * 0.55);
+    return vec3(0.20, 0.27, 0.72) * k * mix(0.14 + 1.5 * pow(run, 9.0), 0.4, uStill);
+  }
+  if (stone < 4.5) return vec3(0.42, 0.15, 0.85) * k * (0.5 + 0.35 * sin(t * 1.1 + p.y * 9.0));
+  float beat = fract(t * 0.62);
+  return vec3(0.75, 0.020, 0.018) * k * (0.36 + 0.55 * mix(exp(-7.0 * beat) + 0.6 * exp(-9.0 * abs(beat - 0.24)), 0.4, uStill));
+}
 /** How clearly it stands out: for foes as much as the player wishes, for heroes a little. Then the light at its rim. */
 uniform float uSeen, uStands;
 uniform vec3 uRim, uLine;
-#endif
-#ifdef HEWN
 /** Things of stone are of the stone of the place. x of the last: whether its pictures have come. */
 uniform sampler2D uTC, uTN;
 uniform vec3 uTrimTint;
 uniform float uHewn;
-#endif
 
 void main() {
   float grain = noise(vSelf * 13.0) * 0.7 + noise(vSelf * 31.0) * 0.3;
@@ -108,7 +137,7 @@ void main() {
     vec3 way = uHero + vec3(0.0, 1.2, 0.0) - uEye, v = vPos - uEye;
     float arm = length(way), along = dot(v, way) / arm, off = length(v - way * (along / arm));
     float gives = arm < 6.0 ? smoothstep(arm - 0.75, arm - 1.5, along) * smoothstep(0.9, 0.5, off) * 0.86 : 0.0;
-    gives = max(gives, smoothstep(0.85, 0.3, length(v)));
+    gives = max(gives, smoothstep(1.05, 0.6, length(v)));
     if (hatched(gives * (1.0 - uIso))) discard;
   }
   vec3 N = normalize(vNor);
@@ -116,21 +145,32 @@ void main() {
   vec3 F = cross(dFdx(vPos), dFdy(vPos));
   F *= (dot(F, uEye - vPos) < 0.0 ? -1.0 : 1.0) * inversesqrt(max(dot(F, F), 1e-20));
   float agrees = dot(N, F);
-  N = normalize((agrees < 0.0 ? -N : N) + F * 3.0 * smoothstep(0.75, 0.15, abs(agrees)));
+  N = normalize((agrees < 0.0 ? -N : N) + F * 3.0 * smoothstep(0.45, 0.05, abs(agrees)));
   vec3 G = N;
   float ao = 1.0;
-  #ifdef STATUE
   vec3 alb = uPlain * (0.6 + 0.8 * grain);
   float rough = 0.7, metal = 0.0, own = 0.0;
-  N = normalize(N + 0.16 * (vec3(noise(vSelf * 24.0), noise(vSelf * 24.0 + 7.0), noise(vSelf * 24.0 + 13.0)) - 0.5));
-  #else
-  #ifdef MAPS
+  vec4 m = vec4(0.0);
+  if (IS_STATUE) N = normalize(N + 0.16 * (vec3(noise(vSelf * 24.0), noise(vSelf * 24.0 + 7.0), noise(vSelf * 24.0 + 13.0)) - 0.5));
+  if (IS_MAPS) {
   // Rags and mail have holes.
   vec4 cut = texture2D(uC, vUv);
   if (cut.a < 0.5) discard;
-  vec3 alb = cut.rgb;
-  vec3 m = texture2D(uM, vUv).rgb;
-  float rough = m.r, metal = m.g, own = m.b;
+  alb = cut.rgb;
+  m = texture2D(uM, vUv);
+  rough = m.r;
+  metal = m.g;
+  own = m.b;
+  if (IS_WORN) {
+  // Cloth is painted pale and takes its colour from whoever wears it; the metal of the trimming from how rare the piece is. That goes by how bright it is and not by its colour, so that no blue comes out of gold where cloth begins.
+  alb = mix(alb * vStuff, vMetal * dot(alb, vec3(0.2126, 0.7152, 0.0722)) / 0.43, (1.0 - m.a) * 1.3334);
+  own = vStone.y > 6.5 && vStone.y < 7.5 ? m.b : 0.0;
+  if (vStone.y > 8.5) {
+    // A small bolt is there for a moment, now here and now there.
+    float when = fract(uTime * 0.9 + dot(floor(vSelf * 9.0), vec3(0.37, 0.61, 0.83)));
+    if (uStill < 0.5 && when > 0.16) discard;
+  }
+  }
   #if DETAIL > 1
   // The slopes, and how open it lies. Pictures of before have the third part of the normal there, which is 1 on everything smooth.
   vec3 t = texture2D(uN, vUv).xyz;
@@ -144,13 +184,8 @@ void main() {
   float big = max(dot(T, T), dot(B, B));
   if (big > 1e-12) N = normalize((T * t.x + B * t.y) * inversesqrt(big) + N * t.z);
   #endif
-  #else
-  vec3 alb = uPlain;
-  float rough = 0.8, metal = 0.0, own = 0.0;
-  #endif
-  #endif
-  #ifdef HEWN
-  if (uHewn > 0.5 && metal < 0.4 && own < 0.12) {
+  }
+  if (IS_HEWN && uHewn > 0.5 && metal < 0.4 && own < 0.12) {
     vec3 px2 = dFdx(vSelf), py2 = dFdy(vSelf), an = abs(cross(px2, py2)) + 1e-9;
     an /= an.x + an.y + an.z;
     float j = (grain - 0.5) * 0.34;
@@ -160,12 +195,8 @@ void main() {
     else { q = vSelf.xy; qx = px2.xy; qy = py2.xy; }
     q *= 0.6; qx *= 0.6; qy *= 0.6;
     vec3 hew = textureGrad(uTC, q, qx, qy).rgb * uTrimTint;
-    #ifdef STATUE
-    alb = hew * 0.8;
-    #else
     // What was baked into it only says where it is dark.
-    alb = hew * clamp(0.3 + dot(alb, vec3(0.3, 0.5, 0.2)) * 7.0, 0.3, 1.15);
-    #endif
+    alb = hew * (IS_STATUE ? 0.8 : clamp(0.3 + dot(alb, vec3(0.3, 0.5, 0.2)) * 7.0, 0.3, 1.15));
     rough = 0.82;
     #if DETAIL > 1
     N = G;
@@ -177,8 +208,16 @@ void main() {
     if (big2 > 1e-12) N = normalize((T2 * t2.x + B2 * t2.y) * inversesqrt(big2) * 0.8 + N * max(t2.z, 0.2));
     #endif
   }
-  #endif
   vec3 glow = alb * own * 3.0 * vHue.w * (1.0 + vMore.w);
+  // The ember that is set into it, and how much of a crack there is here.
+  float set = IS_WORN ? vStone.x : 0.0, crack = vStone.y > 6.5 && vStone.y < 7.5 ? 0.0 : m.b;
+  // A weapon has no cracks in its pictures: they are thrown here, where two halves of a slow noise meet.
+  if (IS_ETCHED) set = floor(mod(vMore.x + 0.5, 256.0) / 16.0);
+  if (IS_ETCHED && set > 0.5) {
+    float e = abs(noise(vSelf * 15.0 + 3.1) + 0.45 * noise(vSelf * 37.0) - 0.725);
+    crack = smoothstep(0.050, 0.008, e) * smoothstep(0.35, 0.62, noise(vSelf * 5.0 + 9.0)) * smoothstep(0.2, 0.6, metal + 0.25);
+  }
+  glow += emberlight(set, crack, vSelf);
   alb *= vHue.rgb;
   // The inner side of a coat or a skirt: little light gets there.
   if (!gl_FrontFacing) { alb *= 0.45; ao *= 0.6; }
@@ -216,9 +255,9 @@ void main() {
   if (vHow.w > 0.0) c += vec3(1.0, 0.36, 0.07) * smoothstep(0.12, 0.0, grain - vHow.w * 1.15 + 0.05) * 3.0;
   // The hero is never in their own dark, nor is what they hold over a wall.
   LOFT = 2.5 * smoothstep(2.6, 1.6, distance(vPos.xz, uHero.xz));
-  #ifdef ALIVE
   // From near everybody can be told from the ground. It is from afar that they are lost.
-  float stands = uSeen * uStands * mix(0.3, 1.0, smoothstep(4.0, 15.0, length(uEye - vPos)));
+  vec3 clear = c;
+  float stands = !IS_ALIVE ? 0.0 : uSeen * uStands * mix(0.3, 1.0, smoothstep(4.0, 15.0, length(uEye - vPos)));
   if (stands > 0.0) {
     // Whoever is darker than the eye can tell from the ground is lifted out of the dark, all of it alike, so that its form stays.
     // In part it goes by the light that falls there and not by the paint: what is painted black stays darker than what is beside it.
@@ -229,17 +268,13 @@ void main() {
     float around = min(pow(1.0 - max(dot(G, V), 0.0), 3.0), 0.55) * (0.45 + 0.55 * clamp(G.y + 0.35, 0.0, 1.0));
     c += (uRim * 0.45 + alb * 1.1) * around * stands;
     // And the air does not swallow it as fast as it does the stone.
-    vec3 clear = c;
-    c = fogged(c, vPos);
-    c = mix(c, clear, 0.55 * stands * (1.0 - lost(vPos.xz, LOFT)));
-  } else c = fogged(c, vPos);
+    clear = c;
+  }
   // Where the hero sees nothing only an outline is left of those who hunt, and of friends.
   float dark = lost(vPos.xz, LOFT);
-  if (dark > 0.0) c += uLine * (pow(1.0 - abs(dot(G, V)), 2.0) * 1.1 + 0.07) * floor((vMore.x + 0.5) / 256.0) * 0.333 * dark * uSeen;
+  c = mix(fogged(c, vPos), clear, 0.55 * max(stands, 0.0) * (1.0 - dark));
+  if (IS_ALIVE && dark > 0.0) c += uLine * (pow(1.0 - abs(dot(G, V)), 2.0) * 1.1 + 0.07) * floor((vMore.x + 0.5) / 256.0) * 0.333 * dark * uSeen;
   gl_FragColor = done(c);
-  #else
-  gl_FragColor = done(fogged(c, vPos));
-  #endif
 }`,
   shade: /* glsl */ `
 ${BONES}

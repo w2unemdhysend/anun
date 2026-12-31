@@ -1,9 +1,11 @@
 import { BufferAttribute, ClampToEdgeWrapping, DataTexture, DataUtils, DoubleSide, DynamicDrawUsage, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Matrix4, Mesh, Object3D, RGBAFormat, ShaderMaterial, Sphere, UnsignedByteType, Vector3, Vector4, type Camera, type IUniform } from 'three';
 import { dice } from '../../audio/dice';
 import type { Building } from '../../rendering/scenery';
+import { planted, stemOf, STEMS } from '../../world/thicket';
 import { CELL } from '../../world/plan';
 import { FINE } from '../../world/reliefCraft';
-import { bedOf, growing, paint, remember, GRASS, type Grass, type Meadow, type Stroke } from '../../world/meadow';
+import { BAKED, type Sort } from './nursery';
+import { bedding, growing, paint, remember, GRASS, type Grass, type Meadow, type Stroke } from '../../world/meadow';
 import type { Tier } from '../../../../perf/tiers';
 import { GRASS_CODE, kept, LAYERS, TILE } from './grass-code';
 import type { Scars } from './scars';
@@ -123,7 +125,7 @@ export class Lawns {
   readonly bed: DataTexture;
   private readonly k: Vector4;
 
-  private constructor(private readonly ctx: Building, readonly meadow: Meadow, bed: Uint16Array, ground: Float32Array, private readonly lawn: Lawn) {
+  private constructor(private readonly ctx: Building, readonly meadow: Meadow, bed: Uint16Array, private readonly lawn: Lawn) {
     const p = ctx.place;
     this.map = new DataTexture(meadow.data, meadow.w, meadow.d, RGBAFormat, UnsignedByteType);
     this.bed = new DataTexture(bed, meadow.w, meadow.d, RGBAFormat, HalfFloatType);
@@ -137,7 +139,6 @@ export class Lawns {
     this.k = new Vector4(1 / (p.w * CELL), 1 / (p.d * CELL), FINE, 1);
     [this.tw, this.td] = [ceil((p.w * CELL) / TILE), ceil((p.d * CELL) / TILE)];
     this.tiles = new Float32Array(this.tw * this.td * 3);
-    this.measure(ground);
     const reach = ceil(lawn.far / TILE) + 1;
     const list: [number, number][] = [];
     for (let b = -reach; b <= reach; b++) for (let a = -reach; a <= reach; a++) if (hypot(a, b) * TILE < lawn.far + TILE) list.push([a, b]);
@@ -145,14 +146,8 @@ export class Lawns {
     this.order = new Int16Array(list.flat());
 
     const uniforms: Record<string, IUniform> = { uBed: { value: this.bed }, uGrass: { value: this.grass }, uMeadow: { value: this.map }, uMeadowK: { value: this.k } };
-    const paintOf = (): ShaderMaterial => {
-      const m = ctx.lit(GRASS_CODE, uniforms, ['GRASS'], { side: DoubleSide });
-      // Blades are too small for mirrors and for the softest of shadows.
-      m.defines.DETAIL = min(1, m.defines.DETAIL as number);
-      if ('SHADOWS' in m.defines) m.defines.SHADOWS = 0;
-      return m;
-    };
-    const m = paintOf();
+    // Blades are too small for mirrors and for the softest of shadows.
+    const m = ctx.lit(GRASS_CODE, uniforms, ['GRASS', `DETAIL=${min(1, ctx.grade.detail)}`, ...(ctx.grade.shadow ? ['SHADOWS=0'] : [])], { side: DoubleSide });
     const ring = (joints: number, most: number): Ring => {
       const r = new Ring(new Mesh(ctx.own(layer(lawn.blades, joints)), m), most);
       this.root.add(r.mesh);
@@ -174,27 +169,30 @@ export class Lawns {
 
   static *grow(ctx: Building, lawn: Lawn): Generator<void, Lawns | null> {
     const p = ctx.place;
-    const meadow = yield* growing(p);
+    // The trees outside, known since they were planted (index.ts).
+    const stems = planted(p).filter((q) => q.out && STEMS[q.sort] && BAKED[q.sort as Sort].high * q.size > 2.4).map((q) => ({ x: q.x, z: q.z, r: stemOf(q.sort, q.size) }));
+    const meadow = yield* growing(p, stems);
     remember(p, meadow);
     yield;
     let any = false;
     for (let i = 0; i < meadow.data.length && !any; i += 4) any = meadow.data[i]! > 20;
     if (!any) return null;
-    const ground = bedOf(p);
-    yield;
+    const ground = yield* bedding(p);
     const half = new Uint16Array(ground.length);
     for (let i = 0; i < half.length; i++) {
       half[i] = DataUtils.toHalfFloat(ground[i]!);
-      if (i % 65536 === 65535) yield;
+      if (i % 32768 === 32767) yield;
     }
-    return new Lawns(ctx, meadow, half, ground, lawn);
+    const lawns = new Lawns(ctx, meadow, half, lawn);
+    yield* lawns.measuring(ground);
+    return lawns;
   }
 
   /** What every tile has at most. After somebody has painted, too. */
-  measure(ground?: Float32Array): void {
+  private *measuring(ground?: Float32Array): Generator<void, void> {
     const { w, d, data } = this.meadow;
     const per = TILE / FINE;
-    for (let b = 0; b < this.td; b++) for (let a = 0; a < this.tw; a++) {
+    for (let b = 0; b < this.td; b++, b % 4 || (yield)) for (let a = 0; a < this.tw; a++) {
       let [thick, lo, hi] = [0, 1e3, -1e3];
       for (let k = max(0, b * per - 1); k <= min(d - 1, (b + 1) * per + 1); k++) for (let i = max(0, a * per - 1); i <= min(w - 1, (a + 1) * per + 1); i++) {
         const at = (k * w + i) * 4;
@@ -282,6 +280,6 @@ export class Lawns {
     this.strokes.push(s);
     paint(this.meadow, s);
     this.map.needsUpdate = true;
-    this.measure();
+    for (const _ of this.measuring());
   }
 }

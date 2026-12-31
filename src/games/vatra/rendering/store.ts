@@ -40,10 +40,24 @@ export class Store {
 
   constructor(
     private readonly renderer: WebGLRenderer,
-    private readonly grade: Grade,
-    private readonly quad: BufferGeometry,
-    private readonly times: Record<string, number>,
+    private grade: Grade,
+    private quad: BufferGeometry,
+    private times: Record<string, number>,
+    /** Waits until it is one's turn to give the card so many bytes: while people play, one after the other. */
+    private turn: (bytes: number) => Promise<void> = () => Promise.resolve(),
   ) {}
+
+  /** Whether everything that lies here would come out the same for another grade. */
+  suits(g: Grade): boolean {
+    const was = this.grade;
+    return was.tex === g.tex && was.detail === g.detail && was.fine === g.fine && was.small === g.small;
+  }
+  /** Another stage goes on with all of it. */
+  hand(grade: Grade, quad: BufferGeometry, times: Record<string, number>, turn: (bytes: number) => Promise<void>): void {
+    [this.grade, this.quad, this.times, this.turn] = [grade, quad, times, turn];
+    this.packer?.dispose();
+    this.packer = null;
+  }
 
   once<T>(name: string, job: () => Promise<T>): Promise<T> {
     let run = this.jobs.get(name) as Promise<T> | undefined;
@@ -56,7 +70,20 @@ export class Store {
     return run;
   }
   private get sharp(): number {
-    return Math.min(this.grade.detail > 1 ? 8 : 2, this.renderer.capabilities.getMaxAnisotropy());
+    return Math.min(this.grade.sharp, this.renderer.capabilities.getMaxAnisotropy());
+  }
+  private get packs(): Packer {
+    const p = (this.packer ??= new Packer(this.renderer, this.quad, this.sharp));
+    p.sharp = this.sharp;
+    return p;
+  }
+  /** Everything that lies here, whether somebody reads it just now or not. */
+  *pictures(): Generator<Texture> {
+    for (const m of this.made) {
+      if ((m as Texture).isTexture) yield m as Texture;
+      else yield* (m as { textures?: Texture[] }).textures ?? [];
+    }
+    for (const { maps } of this.own.values()) for (const t of Object.values(maps)) if ((t as Texture | undefined)?.isTexture) yield t as Texture;
   }
   /** upright: the lower edge of the picture is at v = 0, so that up in the picture is up on a wall. Without it v counts downwards, as models have it. */
   async picture(url: string, colour: boolean, o: { size?: number; share?: number; wrap?: boolean; clear?: boolean; raw?: boolean; upright?: boolean } = {}): Promise<Texture> {
@@ -79,6 +106,8 @@ export class Store {
     map.anisotropy = o.wrap ? this.sharp : 1;
     map.needsUpdate = true;
     this.made.add(map);
+    // With its smaller versions it is a third more.
+    await this.turn(image.width * image.height * (o.raw ? 4 : 5.3));
     if (!this.gone) this.renderer.initTexture(map);
     // Its size is still asked for when the picture itself is closed.
     map.userData = { size: image.width, high: image.height };
@@ -111,8 +140,10 @@ export class Store {
   /** Fetches the files of a surface and puts them into the two pictures the shader reads. */
   private async put(files: Partial<Record<Kind, string>>, at: (f: string) => string, o: { size?: number; wrap?: boolean; sheet?: 'cut' | 'whole'; share?: number }): Promise<Maps> {
     const got = Object.fromEntries(await Promise.all(Object.entries(files).map(async ([k, f]) => [k, await this.picture(at(f), COLOURED.has(k), { ...o, upright: o.wrap || !!o.sheet, raw: k !== 'emissive' && !!files.normal })] as const))) as Partial<Record<Kind, Texture>>;
+    const { size, high = size } = got.albedo!.userData as { size: number; high?: number };
+    await this.turn(size * high * 8);
     if (!got.normal || this.gone) return { uC: got.albedo!, ...(o.sheet && got.emissive ? { uE: got.emissive } : {}) };
-    const packer = (this.packer ??= new Packer(this.renderer, this.quad, this.sharp));
+    const packer = this.packs;
     const [white, rough] = [dot(255, 255, 255), dot(200, 200, 200)];
     const own = packer.pack({ uC: got.albedo!, uN: got.normal, uR: got.roughness ?? rough, uO: got.ao ?? white, uM: got.metallic ?? null, uH: got.height ?? null }, (got.albedo!.userData as { size: number }).size, o.sheet && { high: (got.albedo!.userData as { high: number }).high, cut: o.sheet === 'cut' });
     for (const k of ['albedo', 'normal', 'roughness', 'ao', 'metallic', 'height'] as const) if (got[k]) {
@@ -128,8 +159,7 @@ export class Store {
   stack(maps: readonly Texture[]): Texture {
     let all = this.stacks.get(maps[0]!);
     if (!all) {
-      this.packer ??= new Packer(this.renderer, this.quad, this.sharp);
-      const own = this.packer.stack(maps, (maps[0]!.userData as { size?: number }).size ?? 1024);
+      const own = this.packs.stack(maps, (maps[0]!.userData as { size?: number }).size ?? 1024);
       this.made.add(own);
       this.stacks.set(maps[0]!, (all = own.texture));
       for (const m of maps) if (this.made.delete(m)) m.dispose();
@@ -199,6 +229,7 @@ export class Store {
     await painter.mix(list.map((q) => q.d));
     this.times.recipes = performance.now() - from;
     for (const q of list) {
+      await this.turn(q.size * q.size * 8);
       if (this.gone) break;
       const { maps, own } = painter.draw(q.d, q.metres, q.size);
       this.own.set(q.key, { maps, drawn: true, dispose: () => own.dispose() });

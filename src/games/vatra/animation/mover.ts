@@ -1,6 +1,8 @@
+import type { News } from '../realm/types';
 import type { Figure } from '../stage/poses';
 import { Feet, type Going } from './gait';
-import { bearingOf, styleOf, type Bearing } from './manners';
+import { bearingOf, styleOf, type Bearing, type Carries } from './manners';
+import { Grasp } from './grasp';
 import { Mixer, Stop } from './mixer';
 import { AT, CHEST, HAND_L, HAND_R, HEAD, HIPS, row, whole, type Row } from './pack';
 import { joint, LIMBS, type Frame, type Solved } from './skeleton';
@@ -61,6 +63,9 @@ export class Mover {
   readonly over = new Spring();
   /** How free the arms are to swing with the steps. */
   readonly arms = new Spring(1);
+  /** What lies in the left hand (manners.ts), and how much the arm is there for it. */
+  thing: Carries | null = null;
+  readonly bears = new Spring();
   /** How much of what only somebody does who stands on their feet: it dies away when they leave the ground. */
   readonly stands = new Spring(1);
   readonly leads = new Spring(1);
@@ -98,6 +103,26 @@ export class Mover {
   against = 0;
   /** The fastest it has fallen since it left the ground. */
   fell = 0;
+  /** Edges, walls and friends. */
+  readonly grasp = new Grasp();
+  /** What a hard landing still does: how hard (see the pose `landed`), and seconds since. */
+  hard = 0;
+  landed = 9;
+  /** How much of a run there was in the jump, 0 to 1. */
+  leapt = 0;
+  /** What was left of a dash, and how long a slide had gone on, in the picture before. */
+  dashed = 0;
+  slid = 0;
+  readonly slope = new Spring();
+  /** How far down its knees let it, metres. */
+  knees = 0.52;
+  /** It is the second of two who end somebody. */
+  second = false;
+  /** For what has no hands: whether it is on a wall, where its foot is and how far away, which way it leads, and how high up it is by now. See wall.ts. */
+  readonly wall = { on: false, foot: 0, far: 0, x: 1, z: 0, rise: 0, tilt: new Spring() };
+  /** How much the hands are on an edge, and the foot on a wall. */
+  readonly on = new Spring();
+  readonly treads = new Spring();
   readonly idle = new Spring();
   readonly pant = new Spring();
   breath = 0;
@@ -111,6 +136,8 @@ export class Mover {
   /** The feet stand in the world, or they do not, and what is left of the difference (and how fast that changed). */
   planted = false;
   loosened = 1;
+  /** Seconds in which it still counts that somebody has braked hard. */
+  braked = 0;
   readonly slack = new Float32Array(11);
   readonly slip = new Float32Array(11);
   /** How much of lying and getting up is still to come, 1 to 0. */
@@ -178,6 +205,13 @@ export class Mover {
     this.z = z;
     return !jump;
   }
+  /** The rules have moved it faster than it goes, and that is over: nobody has to catch their balance. */
+  brakes(vx: number, vz: number): void {
+    this.vx.set(vx);
+    this.vz.set(vz);
+    this.ahead.set(0);
+    this.left.set(0);
+  }
   /** How high it is drawn: see `Floor`. */
   follow(flies: boolean, fast: number, dt: number): void {
     const was = this.high.x;
@@ -195,6 +229,13 @@ export class Mover {
     for (const q of [this.ahead, this.left, this.hurtF, this.hurtL, this.hurtR, this.sink, this.aside, this.pace]) q.set(0);
     this.floor.clear();
     this.lies = this.tumbles = this.fell = 0;
+    this.landed = 9;
+    this.on.set(0);
+    this.treads.set(0);
+    this.wall.on = false;
+    this.wall.rise = 0;
+    this.wall.tilt.set(0);
+    this.grasp.lose();
     this.half = false;
   }
   /** The world has been moved, and it goes along. */
@@ -205,6 +246,11 @@ export class Mover {
     this.high.x += y;
     this.floor.shift(y);
     this.feet.shift(x, y, z);
+    this.grasp.shift(x, y, z);
+  }
+  /** News of a move that this body shows. */
+  told(n: News): void {
+    this.grasp.told(n, this);
   }
   get speed(): number {
     return hypot(this.vx.x, this.vz.x);

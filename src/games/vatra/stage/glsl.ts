@@ -1,8 +1,10 @@
 import { STAIN_HUE, STAIN_UV } from './stains';
+import { AIR_HEAD, FOGGED } from '../rendering/atmosphere';
 import { LAY, SHADE, STRUCT } from '../rendering/surface';
 import { MAGMA } from './glsl-liquid';
 import { SEEN } from './glsl-seen';
 import { BENEATH, BITTEN, BREAK, RELIEF, SIGHT } from './glsl-sight';
+import type { Code } from '../rendering/pbrMaterials';
 
 /** What all pictures of the realm share: the light of the place, the few lamps that move, fog, and how it all becomes a colour. */
 
@@ -38,8 +40,12 @@ vec3 tone(vec3 c) {
 }
 `;
 
-/** Rain, puddles and wet walls. Needs `noise`, `hash`, uTime, uWet and ZONE. */
+/** Rain, puddles and wet walls. Needs `noise`, `hash`, uTime, uWet, uAir and ZONE. */
 export const DAMP = /* glsl */ `
+/** How much of the sky is over a point: what a storm brings only gets where that is. Set it before damp(). */
+float BARE = 1.0;
+/** Whether there is no vault over each of the two lands. In halls BARE is 1 as well: it is about light, and they have a light of their own. */
+uniform vec2 uRoofless;
 /** Rings of drops on standing water. */
 vec2 rings(vec2 q) {
   vec2 sum = vec2(0.0);
@@ -56,6 +62,12 @@ vec2 rings(vec2 q) {
 /** How wet it is there, how much of it stands under water that is level, and the slope of the rings on that. */
 vec4 damp(vec3 p, vec3 N) {
   float z = max(ZONE, 0.0), much = mix(uWet.x, uWet.y, z), rain = mix(uWet.z, uWet.w, z);
+  // What a storm adds: whole steps of uAir.w say how hard it rains, what is left of it how much the ground has soaked up.
+  if (uAir.w > 0.0) {
+    float under = smoothstep(0.3, 0.75, BARE) * mix(uRoofless.x, uRoofless.y, z);
+    much = max(much, fract(uAir.w) * 0.86 * under);
+    rain = max(rain, floor(uAir.w) / 64.0 * under);
+  }
   if (much < 0.01) return vec4(0.0);
   float level = smoothstep(0.7, 0.97, N.y), n = noise(vec3(p.xz * 0.31, 7.0)) * 0.62 + noise(vec3(p.xz * 1.07, 2.0)) * 0.28 + noise(vec3(p.xz * 3.7, 5.0)) * 0.1;
   float pool = level * smoothstep(0.93 - much * 0.5, 1.0 - much * 0.5, n);
@@ -73,6 +85,8 @@ uniform float uIsoMaskWeight, uCutawayAlpha, uHatch;
 /** The colour of that dark. */
 uniform vec3 uVoid;
 uniform vec3 uEye, uHero;
+/** Less of a leaf or of a cloth than this in one dot of the screen is nothing. High where edges are not smoothed by the card. */
+uniform float uCrisp;
 /** Two of each: the land one is in, and the one in front of it. What comes from above and from below, and the sun or the moon. */
 uniform vec3 uSky[2], uEarth[2], uSide[2], uSunWay[2], uSunHue[2];
 /** How wet each of them is, and how much it rains there. */
@@ -80,7 +94,7 @@ uniform vec4 uWet;
 /** The colour of the air far away, in both lands. w: how near it is. Then how far one has gone from one to the other. */
 uniform vec4 uDark[2];
 uniform float uMix;
-/** From where on the air is thick, how it thickens, and whether there is a sky anywhere. w: rain and wet. */
+/** From where on the air is thick, how it thickens, and whether there is a sky anywhere. w: what a storm has brought, see damp(). */
 uniform vec4 uAir;
 /** Light that is left on the ground: x, z, its radius, and how dark it is outside of it. */
 uniform vec4 uSafe;
@@ -89,7 +103,7 @@ uniform vec4 uMist;
 uniform vec2 uMistAt;
 /** The air shines around the sun. */
 uniform vec3 uGlare, uGlareWay;
-uniform sampler2D uLight;
+${AIR_HEAD}uniform sampler2D uLight;
 /** First sheet: where most of that comes from, and how much of it. Second: the light of the lamps once more, after it has been to the ground and the walls. Third: the same as uLight, one picture less for whoever reads many. */
 uniform highp sampler2DArray uWays;
 #if DETAIL > 1
@@ -191,44 +205,7 @@ vec3 night(vec3 p) { return abyss(p.xz + (p.xz - uEye.xz) * clamp((p.y - uHero.y
 /** So many metres behind a wall the point at hand is still seen, because it stands high. Whoever has a height sets it before the fog. */
 float LOFT = 0.0;
 
-/** The dark that begins where nobody has been, or the air under the sky. */
-vec3 fogged(vec3 c, vec3 p) {
-  vec3 v = p - uEye;
-  float l = length(v), d = mix(l, length(p.xz - uHero.xz) * 1.15, uIso);
-  // Through a gate one sees the air of the other land.
-  vec4 dark = mix(uDark[0], uDark[1], ZONE < 0.0 ? uMix : mix(uMix, ZONE, 0.85));
-  float k = 1.0 - exp(-pow(max(d - uAir.x, 0.0) * dark.w, uAir.y));
-  vec3 lamps = texture(uWays, vec3(p.xz * uField.xy, 2.0)).rgb;
-  vec3 haze = dark.rgb + lamps * 0.012;
-  if (uAir.z > 0.5) {
-    float g = max(dot(v / l, uGlareWay), 0.0);
-    haze += uGlare * g * g * g * g;
-    if (uMist.w > 0.001) {
-      // A layer that thins out upwards, summed up along the way from the eye.
-      float h = uMistAt.y, a = exp(-max(uEye.y - uMistAt.x, 0.0) / h), b = exp(-max(p.y - uMistAt.x, 0.0) / h), y = (p.y - uEye.y) / h;
-      float t = uMist.w * l * 0.075 * (abs(y) > 0.02 ? (a - b) / y : a);
-      t *= 0.5 + noise(vec3(p.xz * 0.12 - uTime * 0.07, uTime * 0.06)) + 0.35 * (noise(vec3(p.xz * 0.41 + uTime * 0.05, p.y * 0.6)) - 0.5);
-      t = exp(-t);
-      c = mix(uMist.rgb + lamps * 0.06, c, t);
-      DIM *= t;
-    }
-  }
-  DIM *= 1.0 - k;
-  c = mix(c, haze, k);
-  if (uSafe.w > 0.01) {
-    float lost = smoothstep(uSafe.z - 0.6, uSafe.z + 4.0, distance(p.xz, uSafe.xy)) * uSafe.w;
-    c *= 1.0 - lost;
-    DIM *= 1.0 - lost;
-  }
-  // Seen from above everything the hero cannot see is nothing but dark.
-  float sunk = max(lost(p.xz, LOFT), beneath(p));
-  if (sunk > 0.0) {
-    c = mix(c, night(p), sunk);
-    DIM *= 1.0 - sunk;
-  }
-  return c;
-}
-
+${FOGGED}
 /** The finished point. Alpha: how much of it is light from everywhere, for those who darken corners later on. */
 vec4 done(vec3 c) {
   #ifdef DIRECT
@@ -257,21 +234,18 @@ vec3 jag(vec3 p) {
 }
 `;
 
-export const STONE = {
+export const STONE: Code = {
+  asks: ['CAPPED', 'TOPS', 'HOUSE', 'HOLLOW', 'PALE', 'PANEL', 'GEM', 'GILLS', 'CEILING', 'STAYS', 'OCC', 'BAKED', 'METAL', 'VARIED', 'COVER', 'SQUASH', 'SPIN', 'SHAPES', 'FLAGS', 'GLASS'],
   vertex: /* glsl */ `
 attribute float aMat;
 attribute vec4 iMore, iEdge;
-#ifdef OCC
+/** Not every shape has these two: then nobody asks for them (IS_OCC, IS_BAKED). */
 attribute vec2 aOcc;
 varying vec2 vOcc;
-#endif
-#ifdef BAKED
 varying vec2 vKit;
 varying mat3 vTurn;
-#endif
-#ifdef SHAPES
+/** For IS_SHAPES. */
 attribute float aShape;
-#endif
 uniform float uIso, uWorld;
 ${RELIEF}
 varying vec3 vPos, vNor, vAt;
@@ -297,26 +271,18 @@ void main() {
   float grow = (iMore.x - 3.0) / 6.0;
   if (q.y > 3.0) q.y = 3.0 + (q.y - 3.0) * grow;
   #endif
-  #ifdef SPIN
-  if (length(q.xz) < 0.995) {
+  if (IS_SPIN && length(q.xz) < 0.995) {
     float a = -iMore.x * uWorld, c = cos(a), s = sin(a);
     q.xz = vec2(c * q.x + s * q.z, c * q.z - s * q.x);
     n.xz = vec2(c * n.x + s * n.z, c * n.z - s * n.x);
   }
-  #endif
-  #ifdef SQUASH
-  // Somebody has just jumped on it.
-  float since = uWorld - iMore.x, give = since > 0.0 && since < 2.0 ? exp(-since * 4.2) * cos(since * 19.0) * 0.55 : 0.0;
-  float breath = 0.03 * sin(uWorld * 1.3 + iMore.z * 6.0);
-  q *= vec3(1.0 + give * 0.22, 1.0 - give + breath, 1.0 + give * 0.22);
-  #endif
-  #ifdef SHAPES
-  #ifdef FLAGS
-  if (aShape > 0.5 && dot(iEdge, vec4(equal(vec4(aShape), vec4(1.0, 2.0, 3.0, 4.0)))) < 0.5) q = vec3(0.0);
-  #else
-  if (abs(aShape - iMore.w) > 0.5) q = vec3(0.0);
-  #endif
-  #endif
+  if (IS_SQUASH) {
+    // Somebody has just jumped on it.
+    float since = uWorld - iMore.x, give = since > 0.0 && since < 2.0 ? exp(-since * 4.2) * cos(since * 19.0) * 0.55 : 0.0;
+    float breath = 0.03 * sin(uWorld * 1.3 + iMore.z * 6.0);
+    q *= vec3(1.0 + give * 0.22, 1.0 - give + breath, 1.0 + give * 0.22);
+  }
+  if (IS_SHAPES && (IS_FLAGS ? aShape > 0.5 && dot(iEdge, vec4(equal(vec4(aShape), vec4(1.0, 2.0, 3.0, 4.0)))) < 0.5 : abs(aShape - iMore.w) > 0.5)) q = vec3(0.0);
   vAt = q;
   #ifdef BANK
   vec4 w = vec4(over(q.xz), 1.0);
@@ -340,13 +306,9 @@ void main() {
   vFree = smoothstep(0.8, 1.2, relief(instanceMatrix[3].xz).g);
   vMore = iMore;
   vEdge = iEdge;
-  #ifdef OCC
   vOcc = aOcc;
-  #endif
-  #ifdef BAKED
   vKit = uv;
   vTurn = mat3(normalize(instanceMatrix[0].xyz), normalize(instanceMatrix[1].xyz), normalize(instanceMatrix[2].xyz));
-  #endif
   gl_Position = projectionMatrix * viewMatrix * w;
 }`,
   fragment: /* glsl */ `
@@ -379,15 +341,11 @@ uniform vec4 uCover;
 #ifdef LAVA
 uniform sampler2D uE;
 #endif
-#ifdef OCC
 /** What a sculptor knows of a corner: how open it lies, and how worn it is. */
 varying vec2 vOcc;
-#endif
-#ifdef BAKED
 varying vec2 vKit;
 varying mat3 vTurn;
 uniform highp sampler2DArray uKit;
-#endif
 #if defined(DEEP) && defined(MAPS)
 #define HIGH_C(uv, dx, dy) textureGrad(uC, uv, dx, dy).a
 PARALLAX(deepC, HIGH_C)
@@ -428,49 +386,44 @@ void main() {
   gl_FragColor = done(mix(uChasm * (0.22 + 1.05 * fire * fire), uChasm * 0.42, smoothstep(0.3, 0.8, over) * 0.6) * mix(1.0, 0.8, uIso) * (1.0 - max(lost(vPos.xz, 0.0), beneath(vPos))));
   return;
   #endif
-  #ifdef CEILING
-  // What hangs from a ceiling goes with it.
-  if (hatched(1.0 - uCutawayAlpha)) discard;
-  #elif !defined(STAYS)
-  if (bitten(vPos, broken(vPos, base, mix(HOUSE_REACH, FREE_REACH, vFree)) * step(vEdge.z, 0.5))) discard;
-  #endif
-  #ifdef HOUSE
+  // What hangs from a ceiling goes with it. So does the upper part of a wall that is higher than the eye wants to see.
+  bool hangs = IS_CEILING;
+  if ((hangs || (IS_TOPS && !IS_STAYS && vMore.w > 0.5)) && hatched(1.0 - uCutawayAlpha)) discard;
+  if (!hangs && !IS_STAYS && bitten(vPos, broken(vPos, base, mix(HOUSE_REACH, FREE_REACH, vFree)) * step(vEdge.z, 0.5))) discard;
+  // What stands or hangs in a room never fills the whole picture: right before the eye it gives way, chains and lamps a little sooner.
+  if (IS_BAKED && uIso < 0.5) {
+    vec2 ends = hangs ? vec2(1.2, 0.65) : vec2(0.75, 0.4);
+    if (hatched(smoothstep(ends.x, ends.y, length(vPos - uEye)) * (1.0 - uIso))) discard;
+  }
   // Roofs and upper floors are seen from farther away than what stands on the ground.
-  LOFT = max(vPos.y - base - 1.0, 0.0);
-  #endif
-  #if defined(CAPPED) || defined(HOLLOW)
+  if (IS_HOUSE) LOFT = max(vPos.y - base - 1.0, 0.0);
   // Where it has been broken open one looks into the dark.
-  if (!gl_FrontFacing && uIso > 0.5) {
+  if ((IS_CAPPED || IS_HOLLOW) && !gl_FrontFacing && uIso > 0.5) {
     gl_FragColor = done(night(vPos));
     return;
   }
-  #endif
   vec3 G = normalize(vNor);
   #ifdef SKIRT
   G = normalize(mix(normalize(cross(dFdx(vPos), dFdy(vPos))), G, 0.35));
   #endif
-  #ifdef BAKED
   vec4 baked = vec4(1.0, 0.0, 0.0, 1.0);
-  if (vKit.x >= 0.0) {
+  if (IS_BAKED && vKit.x >= 0.0) {
     baked = texture(uKit, vec3(vKit, 1.0));
     vec3 fine = texture(uKit, vec3(vKit, 0.0)).xyz * 2.0 - 1.0;
     if (dot(fine, fine) > 0.2) G = normalize(vTurn * fine);
   }
-  #endif
   vec3 a = abs(G), N = G;
   Face one, two;
-  faces(vPos, G, one, two);
-  #ifdef PANEL
+  faces(vPos, facing(vPos, G), one, two);
   // One carved picture, 3.2 m wide. The frame around it is plain stone.
   vec2 across = dFdx(vAt.xy) / 3.2, upwards = dFdy(vAt.xy) / 3.2;
-  if (vMat < 0.5) {
+  if (IS_PANEL && vMat < 0.5) {
     one.uv = vec2(0.5 + vAt.x / 3.2, vAt.y / 3.2);
     one.dx = across;
     one.dy = upwards;
     one.w = 1.0;
     two.w = 0.0;
   }
-  #endif
   #ifdef DEEP
   float depth = depthful(vPos) * step(0.86, one.w);
   vec3 eye = normalize(uEye - vPos);
@@ -491,10 +444,10 @@ void main() {
   if (mat > 6.5) {
     // Wrought iron: black from the forge, rust in its hollows, bright where hands and chains have rubbed it.
     float pits = noise(vPos * 21.0) * 0.6 + noise(vPos * 57.0) * 0.4, rust = smoothstep(0.46, 0.8, noise(vPos * 6.1) * 0.6 + pits * 0.4), worn = 0.0;
-    #ifdef OCC
-    rust = clamp(rust + (1.0 - vOcc.x) * 0.7 - vOcc.y, 0.0, 1.0);
-    worn = vOcc.y;
-    #endif
+    if (IS_OCC) {
+      rust = clamp(rust + (1.0 - vOcc.x) * 0.7 - vOcc.y, 0.0, 1.0);
+      worn = vOcc.y;
+    }
     alb = mix(mix(vec3(0.036, 0.035, 0.036) * (0.7 + 0.6 * pits), vec3(0.3, 0.29, 0.28), worn * 0.8), vec3(0.12, 0.05, 0.022) * (0.6 + 0.8 * pits), rust);
     rough = mix(0.42 + 0.2 * pits - 0.12 * worn, 0.85, rust);
     metal = mix(0.85, 0.2, rust);
@@ -513,13 +466,18 @@ void main() {
     // What shines by itself.
     vec3 own = mix(uGlow, uGlow2, step(0.62, fract(vMore.z)));
     float beat = 0.82 + 0.18 * sin(uTime * 0.9 + vMore.z * 40.0), core = noise(vPos * 6.0);
-    #ifdef GILLS
     // The underside of a cap: thin plates that run outwards.
-    core *= (0.3 + 0.9 * smoothstep(-0.5, 0.9, sin(atan(vAt.z, vAt.x) * 64.0 + 2.0 * core))) * (0.35 + 0.65 * smoothstep(3.4, 0.9, length(vAt.xz)));
-    #endif
+    if (IS_GILLS) core *= (0.3 + 0.9 * smoothstep(-0.5, 0.9, sin(atan(vAt.z, vAt.x) * 64.0 + 2.0 * core))) * (0.35 + 0.65 * smoothstep(3.4, 0.9, length(vAt.xz)));
     alb = own * 0.16;
     rough = 0.4;
     glow = own * uShine * beat * (0.22 + 0.5 * core) * (0.55 + 0.45 * max(dot(G, normalize(uEye - vPos)), 0.0));
+    // A crystal is a body with faces, no lamp: clear and deep inside, milky at its edges, and light runs only through its veins.
+    if (IS_GEM) {
+      float edge_ = 1.0 - max(dot(G, normalize(uEye - vPos)), 0.0), vein = noise(vPos * vec3(13.0, 3.1, 13.0)) * 0.65 + noise(vPos * vec3(31.0, 9.0, 31.0)) * 0.35;
+    alb = mix(own * 0.1, own * 0.42 + 0.05, smoothstep(0.45, 0.8, vein) * 0.6 + 0.4 * edge_ * edge_);
+    rough = 0.08 + 0.3 * smoothstep(0.55, 0.8, vein);
+    glow = own * uShine * beat * (0.05 + 0.42 * smoothstep(0.52, 0.86, vein) + 0.3 * pow(edge_, 3.0));
+    }
   } else if (mat > 1.5) {
     // Old gold, thin and worn: bright where hands and time have rubbed it, brown in its hollows.
     #ifdef TRIMS
@@ -529,15 +487,15 @@ void main() {
     vec3 push = laid(uGC, uGN, one, two, gc, gn);
     N = normalize(G + push * 0.8);
     float tarnish = smoothstep(0.42, 0.8, noise(vPos * 5.3) * 0.5 + noise(vPos * 17.0) * 0.3 + (1.0 - gn.y) * 0.9);
-    #ifdef OCC
-    tarnish = clamp(tarnish + (1.0 - vOcc.x) * 0.5 - vOcc.y * 0.8, 0.0, 1.0);
-    #endif
+    if (IS_OCC) tarnish = clamp(tarnish + (1.0 - vOcc.x) * 0.5 - vOcc.y * 0.8, 0.0, 1.0);
     alb = mix(gc.rgb * mix(vec3(1.0), uGold, 0.3) * 1.9, vec3(0.16, 0.095, 0.045), tarnish * 0.72);
     rough = clamp(0.16 + gn.x * 0.42 + tarnish * 0.24, 0.16, 0.8);
     metal = mix(0.98, 0.62, tarnish);
     ao = gn.y;
     #else
-    alb = texture2D(uGC, one.uv).rgb * mix(vec3(1.0), uGold, 0.3) * 1.4;
+    // It is worn here as well, or capitals would shine out of a dark wall as if they hung in the air.
+    alb = texture2D(uGC, one.uv).rgb * mix(vec3(1.0), uGold, 0.3) * (0.62 + 0.26 * noise(vPos * 9.0));
+    if (IS_OCC) alb *= mix(0.45, 1.1, vOcc.x);
     rough = 0.42;
     metal = 0.85;
     #endif
@@ -579,10 +537,10 @@ void main() {
     #endif
   } else {
     #ifdef MAPS
-    #ifndef PANEL
-    one = scaled(one, uScale);
-    two = scaled(two, uScale);
-    #endif
+    if (!IS_PANEL) {
+      one = scaled(one, uScale);
+      two = scaled(two, uScale);
+    }
     #if DETAIL > 1
     #ifdef DEEP
     if (depth > 0.01) one.uv = deepC(one, eye, G, uDeep * depth);
@@ -590,10 +548,9 @@ void main() {
     vec4 tc;
     vec2 tn;
     vec3 push = laid(uC, uN, one, two, tc, tn);
-    #ifdef VARIED
     // The same picture once more, turned and wider, in patches: nobody sees that it repeats.
     const mat2 aside = mat2(0.545, 0.839, -0.839, 0.545) * 0.77;
-    float part = smoothstep(0.42, 0.58, noise(vPos * vec3(0.31, 0.2, 0.31) + 5.0) * 0.72 + noise(vPos * 1.9) * 0.28);
+    float part = !IS_VARIED ? 0.0 : smoothstep(0.42, 0.58, noise(vPos * vec3(0.31, 0.2, 0.31) + 5.0) * 0.72 + noise(vPos * 1.9) * 0.28);
     if (part > 0.01) {
       vec2 q = aside * one.uv + 0.37, qx = aside * one.dx, qy = aside * one.dy;
       vec4 s2 = textureGrad(uN, q, qx, qy);
@@ -601,17 +558,14 @@ void main() {
       tn = mix(tn, s2.zw, part);
       push = mix(push, bent(Face(q, qx, qy, one.T, one.B, 1.0), (s2.xy * 2.0 - 1.0) * mat2(0.545, 0.839, -0.839, 0.545)), part);
     }
-    #endif
     N = normalize(G + push);
     alb = tc.rgb * uTint;
     rough = tn.x;
     ao = tn.y;
     grit = 1.0;
     film = uFilm;
-    #ifdef METAL
     // Plates of steel: their alpha says where there is bare metal, and where rust.
-    metal = tc.a;
-    #endif
+    if (IS_METAL) metal = tc.a;
     #else
     alb = texture2D(uC, one.uv).rgb * uTint;
     #endif
@@ -635,23 +589,27 @@ void main() {
     #endif
   }
   alb *= (0.76 + 0.48 * broad) * (1.0 - 0.5 * inner);
-  #ifdef OCC
-  // Edges that hands and weather have reached are paler and smoother, what lies deep is dark.
-  if (mat < 1.5) {
-    alb *= mix(1.0, 1.5, vOcc.y * (0.4 + 0.6 * broad)) * mix(0.55, 1.0, vOcc.x);
-    rough *= 1.0 - 0.18 * vOcc.y;
+  // Old bones, and stone that somebody has only just broken: pale, whatever the walls are made of.
+  if (IS_PALE && inner > 0.5) {
+    alb = mix(vec3(0.46, 0.41, 0.32), vec3(0.25, 0.2, 0.14), smoothstep(0.35, 0.75, noise(vPos * 5.0) * 0.6 + noise(vPos * 27.0) * 0.4));
+    rough = 0.72;
+    film = vec4(0.0, 0.3, 0.0, 0.0);
   }
-  ao *= vOcc.x;
-  #endif
-  #ifdef BAKED
+  if (IS_OCC) {
+    // Edges that hands and weather have reached are paler and smoother, what lies deep is dark.
+    if (mat < 1.5) {
+      alb *= mix(1.0, 1.5, vOcc.y * (0.4 + 0.6 * broad)) * mix(0.55, 1.0, vOcc.x);
+      rough *= 1.0 - 0.18 * vOcc.y;
+    }
+    ao *= vOcc.x;
+  }
+  // As it is set above, this changes nothing without a carving.
   ao *= baked.r;
   alb *= mix(1.0, 1.35, baked.g * step(mat, 1.5)) * (1.0 - 0.7 * baked.b);
-  #endif
   #if DETAIL > 1
   if (grit > 0.0) N = grained(N, vPos, G, grit * (1.0 - 0.7 * film.x), rough);
   #endif
-  #ifdef COVER
-  if (inner < 0.5 && (mat < 1.5 || mat > 4.5)) {
+  if (IS_COVER && inner < 0.5 && (mat < 1.5 || mat > 4.5)) {
     float fine = noise(vPos * 2.3), lay = uCover.w * smoothstep(0.42, 0.86, G.y + (N.y - 1.0) * 0.4 + (fine - 0.5) * 0.3);
     #ifdef GROUND
     vec4 far = max(vec4(2.0 - vAt.x, 2.0 - vAt.z, 2.0 + vAt.x, 2.0 + vAt.z), 0.0);
@@ -669,13 +627,12 @@ void main() {
     film = mix(film, vec4(0.0, 0.3, 0.12, 0.25), lay);
     N = normalize(mix(N, G, lay * 0.55));
   }
-  #endif
-  #ifdef GLASS
-  // Ice lets light through: its thin edges are bright.
-  float thin = pow(1.0 - max(dot(N, normalize(uEye - vPos)), 0.0), 2.0);
-  alb *= 0.75 + 0.6 * thin;
-  glow += uGlow * 0.035 * (thin + 0.5 * smoothstep(0.55, 0.8, broad));
-  #endif
+  if (IS_GLASS) {
+    // Ice lets light through: its thin edges are bright.
+    float thin = pow(1.0 - max(dot(N, normalize(uEye - vPos)), 0.0), 2.0);
+    alb *= 0.75 + 0.6 * thin;
+    glow += uGlow * 0.035 * (thin + 0.5 * smoothstep(0.55, 0.8, broad));
+  }
   // Corners are dark.
   float near = 1.0;
   #ifdef GROUND
@@ -714,16 +671,18 @@ void main() {
   #endif
   #ifdef SKIRT
   // Down a pit the light ends soon.
-  if (vMore.w > 0.5) {
-    gl_FragColor = done(mix(uChasm * mix(0.3, 0.24, uIso) * (1.0 - max(lost(vPos.xz, 0.0), beneath(vPos))), fogged(c * smoothstep(0.0, 0.9, vAt.y), vPos), smoothstep(0.1, 1.0, vAt.y)));
-    return;
-  }
+  bool pit = vMore.w > 0.5;
+  if (pit) c *= smoothstep(0.0, 0.9, vAt.y);
   #endif
-  gl_FragColor = done(fogged(c, vPos));
+  c = fogged(c, vPos);
+  #ifdef SKIRT
+  if (pit) c = mix(uChasm * mix(0.3, 0.24, uIso) * (1.0 - max(lost(vPos.xz, 0.0), beneath(vPos))), c, smoothstep(0.1, 1.0, vAt.y));
+  #endif
+  gl_FragColor = done(c);
 }`,
 };
 
-/** The same corners again for the lamp that throws shadows. */
+/** The same corners again for the lamp that throws shadows. It asks for the same switches as the stone (`asked`). */
 export const STONE_SHADE = STONE.vertex.replace(/varying[^;]+;/g, '').replace(/^\s*v[A-Z]\w+ = [^;]+;$/gm, '').replace('vPos = w.xyz;', '');
 
 /* ------------------------------------------------------------ figures and things */

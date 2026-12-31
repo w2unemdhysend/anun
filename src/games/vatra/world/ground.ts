@@ -1,14 +1,17 @@
 import { gridHeight } from './outline';
 import { CELL, VOID, type Place, type Post } from './plan';
-import { FINE, read, reliefOf, RIM, STEP, WALL, type Relief } from './reliefCraft';
+import { drawn, FINE, read, reliefOf, RIM, STEP, WALL, type Relief } from './reliefCraft';
 
 /** The relief of the place that was asked about last. */
 let last: Int8Array | null = null;
 let relief!: Relief;
+let then = -1;
 function of(p: Place): Relief {
-  if (p.level !== last) {
+  // While a place is being built somebody may have asked before its sea was there.
+  if (p.level !== last || then !== drawn) {
     relief = reliefOf(p);
     last = p.level;
+    then = drawn;
   }
   return relief;
 }
@@ -16,8 +19,8 @@ function of(p: Place): Relief {
 /** The cell the ground belongs to at a point, -1 in stone. Rooms grow a little into the rock around them. */
 export function cellAt(p: Place, x: number, z: number): number {
   const r = of(p);
-  const [u, v] = [x / FINE, z / FINE];
-  const [i, k] = [Math.floor(u), Math.floor(v)];
+  const u = x / FINE, v = z / FINE;
+  const i = Math.floor(u), k = Math.floor(v);
   if (!(i >= 0 && k >= 0 && i < r.w - 1 && k < r.d - 1)) return -1;
   const s = k * (r.w - 1) + i;
   let c = r.own[s]!;
@@ -38,19 +41,19 @@ export const kindAt = (p: Place, x: number, z: number): number => {
 /** Metres by which the ground is higher here than its cell. */
 export function liftAt(p: Place, x: number, z: number): number {
   const r = of(p);
-  const [u, v] = [x / FINE, z / FINE];
+  const u = x / FINE, v = z / FINE;
   return u >= 0 && v >= 0 && u < r.w - 1 && v < r.d - 1 ? read(r.lift, r.w, u, v) : 0;
 }
 /** Metres to the nearest wall, below zero in stone. */
 export function wallAt(p: Place, x: number, z: number): number {
   const r = of(p);
-  const [u, v] = [x / FINE, z / FINE];
+  const u = x / FINE, v = z / FINE;
   return u >= 0 && v >= 0 && u < r.w - 1 && v < r.d - 1 ? read(r.wall, r.w, u, v) : -1;
 }
 /** Metres to the nearest pit, below zero over it. */
 export function pitAt(p: Place, x: number, z: number): number {
   const r = of(p);
-  const [u, v] = [x / FINE, z / FINE];
+  const u = x / FINE, v = z / FINE;
   return u >= 0 && v >= 0 && u < r.w - 1 && v < r.d - 1 ? read(r.pit, r.w, u, v) : -1;
 }
 
@@ -73,14 +76,16 @@ export function vaultAt(p: Place, x: number, z: number): number {
 
 /* Pillars, sorted by the cells they reach into. */
 const NONE: readonly Post[] = [];
-const sorted = new WeakMap<Place, { count: number; cells: Map<number, Post[]> }>();
+const sorted = new WeakMap<Place, { from: readonly Post[]; count: number; cells: Map<number, Post[]> }>();
 /** Something new stands there, or something has gone. */
 export const restack = (p: Place): void => void sorted.delete(p);
 export function postsNear(p: Place, i: number, k: number): readonly Post[] {
   let s = sorted.get(p);
-  if (!s || s.count !== p.posts.length) {
-    s = { count: p.posts.length, cells: new Map() };
-    for (const post of p.posts) {
+  if (!s || s.count !== p.posts.length || s.from !== p.posts) {
+    // While a place is being furnished one comes after the other: only the new ones are sorted in.
+    if (!s || s.from !== p.posts || s.count > p.posts.length) sorted.set(p, (s = { from: p.posts, count: 0, cells: new Map() }));
+    for (; s.count < p.posts.length; s.count++) {
+      const post = p.posts[s.count]!;
       const r = post.r + 0.8;
       for (let b = Math.floor((post.z - r) / CELL); b <= Math.floor((post.z + r) / CELL); b++)
         for (let a = Math.floor((post.x - r) / CELL); a <= Math.floor((post.x + r) / CELL); a++) {
@@ -90,7 +95,6 @@ export function postsNear(p: Place, i: number, k: number): readonly Post[] {
           else s.cells.set(c, [post]);
         }
     }
-    sorted.set(p, s);
   }
   return s.cells.get(k * p.w + i) ?? NONE;
 }
@@ -103,8 +107,8 @@ export function openAt(p: Place, x: number, y: number, z: number, fat = 0): bool
   if (!fat) return true;
   // The walls round about, and whatever is higher than this.
   if (wallAt(p, x, z) < fat) return false;
-  for (const [a, b] of [[fat, 0], [-fat, 0], [0, fat], [0, -fat]] as const) if (y < floorAt(p, x + a, z + b)) return false;
-  return true;
+  // Written out: this is asked thousands of times a picture, and lists would all be thrown away again.
+  return y >= floorAt(p, x + fat, z) && y >= floorAt(p, x - fat, z) && y >= floorAt(p, x, z + fat) && y >= floorAt(p, x, z - fat);
 }
 
 /** Whether a straight line from a to b meets no stone. */

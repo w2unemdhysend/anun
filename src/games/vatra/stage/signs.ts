@@ -20,7 +20,7 @@ export const RAY: Record<Ray, Rgb> = { fire: HUE.fire, water: HUE.water, oil: HU
 export const AIL: Record<Ail, Rgb> = { oiled: [0.8, 0.5, 0.2], chilled: [0.56, 0.8, 0.94], marked: [1, 0.84, 0.5], bleeding: [1, 0.2, 0.1], wet: [0.42, 0.66, 0.74] };
 export const AFFIX: Record<Affix, Rgb> = { vampiric: [0.86, 0.08, 0.06], molten: HUE.fire, arcane: HUE.arcane, repulsor: HUE.force };
 /** Pale colours shine more than red ones: they are held back, so that all of them say the same thing equally loudly. */
-export const OMEN: Record<Omen['hue'], Rgb> = { cold: [0.26, 0.47, 0.62], fire: [1, 0.25, 0.035], spore: [0.52, 0.52, 0.15], arcane: [0.54, 0.32, 0.7], force: [0.54, 0.51, 0.44], water: [0.22, 0.43, 0.47] };
+export const OMEN: Record<Omen['hue'], Rgb> = { cold: [0.26, 0.47, 0.62], fire: [1, 0.25, 0.035], spore: [0.52, 0.52, 0.15], arcane: [0.54, 0.32, 0.7], force: [0.54, 0.51, 0.44], water: [0.22, 0.43, 0.47], storm: [0.36, 0.42, 0.78] };
 
 /** What the splinters of each land are made of. */
 export const ROCK: Record<BiomeId, Rgb> = {

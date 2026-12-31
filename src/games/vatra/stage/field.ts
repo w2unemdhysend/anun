@@ -64,12 +64,12 @@ export function* lighting(p: Place, light = 1): Slices<Field> {
   const sum = new Float32Array(w * d);
   const ground = new Float32Array(w * d).fill(NaN);
   for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) {
+    if (!i && k % 16 === 15) yield;
     // Rooms may reach a little into the rock, and rock into rooms: only the ground itself knows.
     const f = floorAt(p, (i + 0.5) * STEP, (k + 0.5) * STEP);
     if (Number.isFinite(f)) ground[k * w + i] = f;
   }
   yield;
-
   for (const lamp of p.lamps) {
     const g = LAMPS[lamp.kind];
     const hue = hueOf(p, lamp);
@@ -115,8 +115,7 @@ export function* lighting(p: Place, light = 1): Slices<Field> {
   }
   yield;
   const c = yield* returned(p, a, ground, w, d);
-  blur(a, b, ground, w, d);
-  yield;
+  yield* blur(a, b, ground, w, d);
   // Under the sky one sees far more than the first metre of the rock.
   yield* spread(a, b, ground, w, d, 2, 1);
   if (p.kind.some((k, c) => k !== VOID && landOf(p, c).open)) yield* spread(a, b, ground, w, d, 8, 0.86);
@@ -157,10 +156,14 @@ function* returned(p: Place, a: Float32Array, ground: Float32Array, w: number, d
     for (let i = 0; i < n; i++) for (let q = 0; q < 3; q++) c[(from + i * by) * 4 + q] = line[i * 4 + q]!;
   };
   for (const r of [2, 3, 4]) {
-    for (let k = 0; k < d; k++) run(k * w, 1, w, r);
-    yield;
-    for (let i = 0; i < w; i++) run(i, w, d, r);
-    yield;
+    for (let k = 0; k < d; k++) {
+      run(k * w, 1, w, r);
+      if (k % 32 === 31) yield;
+    }
+    for (let i = 0; i < w; i++) {
+      run(i, w, d, r);
+      if (i % 32 === 31) yield;
+    }
   }
   return c;
 }
@@ -237,8 +240,7 @@ export function* skies(p: Place, rims: Rims, crowns: readonly Crown[], posts: bo
       data[o] = top;
     }
   }
-  edges(p, data, w, d);
-  yield;
+  yield* edges(p, data, w, d);
   // The shade of a crown falls where the sun pushes it.
   for (const q of crowns) {
     const zone = p.from && p.zone[Math.floor(q.z / CELL) * p.w + Math.floor(q.x / CELL)] === 1 ? 1 : 0;
@@ -255,17 +257,17 @@ export function* skies(p: Place, rims: Rims, crowns: readonly Crown[], posts: bo
       }
   }
   yield;
-  soften(data, w, d, 2, 3);
-  yield;
-  soften(data, w, d, 3, 5);
+  yield* soften(data, w, d, 2, 3);
+  yield* soften(data, w, d, 3, 5);
   return { w, d, data };
 }
 /** Next to a shadow the light lies as deep below the ground as the shadow stands above it. So its edge runs straight between two points and not in steps. */
-function edges(p: Place, data: Float32Array, w: number, d: number): void {
+function* edges(p: Place, data: Float32Array, w: number, d: number): Slices {
   const over = new Float32Array(w * d);
   const ground = new Float32Array(w * d);
   for (let k = 0; k < d; k++)
     for (let i = 0; i < w; i++) {
+      if (!i && k % 32 === 31) yield;
       const c = Math.floor(k / FINE) * p.w + Math.floor(i / FINE);
       const o = k * w + i;
       ground[o] = p.kind[c] === VOID ? 0 : p.level[c]! * RISE;
@@ -274,6 +276,7 @@ function edges(p: Place, data: Float32Array, w: number, d: number): void {
   const deep = over.slice();
   for (let k = 1; k < d - 1; k++)
     for (let i = 1; i < w - 1; i++) {
+      if (i === 1 && k % 24 === 23) yield;
       const o = k * w + i;
       if (over[o]! > 0) continue;
       const near = Math.max(over[o - 1]!, over[o + 1]!, over[o - w]!, over[o + w]!, over[o - w - 1]!, over[o - w + 1]!, over[o + w - 1]!, over[o + w + 1]!);
@@ -281,6 +284,7 @@ function edges(p: Place, data: Float32Array, w: number, d: number): void {
     }
   for (let k = 1; k < d - 1; k++)
     for (let i = 1; i < w - 1; i++) {
+      if (i === 1 && k % 24 === 23) yield;
       const o = k * w + i;
       const sum = deep[o]! * 4 + (deep[o - 1]! + deep[o + 1]! + deep[o - w]! + deep[o + w]!) * 2 + deep[o - w - 1]! + deep[o - w + 1]! + deep[o + w - 1]! + deep[o + w + 1]!;
       data[o * 4] = ground[o]! + sum / 16;
@@ -291,7 +295,7 @@ const floorOf = (p: Place, rims: Rims, x: number, z: number): number => {
   return Number.isFinite(f) ? f : rims.ground(x, z);
 };
 /** Lets one channel fade over a few points, first along the rows and then down the columns. */
-function soften(data: Float32Array, w: number, d: number, q: number, r: number): void {
+function* soften(data: Float32Array, w: number, d: number, q: number, r: number): Slices {
   const line = new Float32Array(Math.max(w, d));
   const run = (from: number, by: number, n: number) => {
     let sum = 0;
@@ -304,8 +308,14 @@ function soften(data: Float32Array, w: number, d: number, q: number, r: number):
     }
   };
   for (let round = 0; round < 2; round++) {
-    for (let k = 0; k < d; k++) run(k * w * 4 + q, 4, w);
-    for (let i = 0; i < w; i++) run(i * 4 + q, w * 4, d);
+    for (let k = 0; k < d; k++) {
+      run(k * w * 4 + q, 4, w);
+      if (k % 48 === 47) yield;
+    }
+    for (let i = 0; i < w; i++) {
+      run(i * 4 + q, w * 4, d);
+      if (i % 48 === 47) yield;
+    }
   }
 }
 
@@ -320,11 +330,12 @@ function lights(p: Place, x: number, y: number, z: number, dx: number, dy: numbe
 }
 
 /** Soft edges, but not from one level to another. */
-function blur(a: Float32Array, b: Float32Array, ground: Float32Array, w: number, d: number): void {
+function* blur(a: Float32Array, b: Float32Array, ground: Float32Array, w: number, d: number): Slices {
   for (const list of [a, b]) {
     const from = list.slice();
     for (let k = 1; k < d - 1; k++)
       for (let i = 1; i < w - 1; i++) {
+        if (i === 1 && k % 12 === 11) yield;
         const c = k * w + i;
         const f = ground[c]!;
         if (f !== f) continue;
@@ -349,6 +360,7 @@ function* spread(a: Float32Array, b: Float32Array, ground: Float32Array, w: numb
     const known = ground.slice();
     for (let k = 1; k < d - 1; k++)
       for (let i = 1; i < w - 1; i++) {
+        if (i === 1 && k % 24 === 23) yield;
         const c = k * w + i;
         if (known[c] === known[c]) continue;
         let n = 0;

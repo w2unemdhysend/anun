@@ -97,11 +97,12 @@ export function carried(n: Scene, f: Foe, x: number, y: number, z: number): void
     if (f.act === 'hit' && FOES.drowned.blows[f.mode]?.does === 'anchor') anchor(n, f, x, y, z);
   }
   if (f.veil > 0) veiled(n, f, x, y, z);
-  if (f.haste > 0 && n.tick) {
+  if (f.haste > 0) {
     const { fx } = n;
     const v = hypot(f.vx, f.vz);
-    fx.mote({ x: x + (random() - 0.5) * f.r * 2, y: y + 0.1 + random() * 0.4, z: z + (random() - 0.5) * f.r * 2, vx: -f.vx * 0.25, vy: 0.9, vz: -f.vz * 0.25, drag: 1, size: 0.045, life: 0.5, hue: HUE.amber });
-    if (v > 2) fx.mark(MARK.spark, x - (f.vx / v) * 0.5, n.under(x, z), z - (f.vz / v) * 0.5, f.r + 0.5, HUE.amber, 0.35);
+    if (n.tick) fx.mote({ x: x + (random() - 0.5) * f.r * 2, y: y + 0.1 + random() * 0.4, z: z + (random() - 0.5) * f.r * 2, vx: -f.vx * 0.25, vy: 0.9, vz: -f.vz * 0.25, drag: 1, size: 0.045, life: 0.5, hue: HUE.amber });
+    // A mark lives for one picture: drawn on the slow beat alone it would flash eleven times a second.
+    if (v > 2) fx.mark(MARK.spark, x - (f.vx / v) * 0.5, n.under(x, z), z - (f.vz / v) * 0.5, f.r + 0.5, HUE.amber, 0.16);
   }
 }
 

@@ -5,6 +5,7 @@ import { kit } from '../classes/kit';
 import { WAY } from '../items/cards';
 import { HAND, way } from '../player/arms';
 import { rayOf } from '../player/weave';
+import { pierced } from '../realm/masonry';
 import type { Harm, Realm } from '../realm/realm';
 import type { Beam, Foe, Ray } from '../realm/types';
 import { openAt, sees } from '../world/ground';
@@ -72,7 +73,7 @@ const EXTRA: Record<Ray, Harm> = {
   water: { wet: 5, push: 90 },
   oil: { oil: 5 },
   frost: { chill: 1.6 },
-  storm: { stun: 0.12 },
+  storm: { stun: 0.12, el: 'storm' },
   force: { push: 170 },
   light: { burn: 3 },
 };
@@ -82,6 +83,7 @@ const MIGHT: Record<Ray, number> = { fire: 1.15, water: 0.65, oil: 0.45, frost: 
 function burns(r: Realm, b: Beam, touch: boolean): void {
   const h = r.hero(b.id % CLONE)!;
   const s = kit(h, 'primary');
+  pierced(r, b.from.x, b.from.y, b.from.z, b.to.x, b.to.y, b.to.z, h.id);
   const [dx, dy, dz] = [b.to.x - b.from.x, b.to.y - b.from.y, b.to.z - b.from.z];
   const len2 = dx * dx + dy * dy + dz * dz || 1;
   const len = Math.sqrt(len2);

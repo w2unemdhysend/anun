@@ -55,6 +55,9 @@ export function sheetsFor(place: Place, _classes: readonly ClassId[], kinds: Ite
   out.push('things', 'elements');
   for (const land of place.from ? [place.biome, place.from] : [place.biome]) out.push(...sheetsOf(AIR[BiomeRegistry[land].bed]));
   for (const k of crew) out.push(`voice-${k}`);
+  // What a hero does with walls and ledges is heard in the first minute, what a place throws at them a little later.
+  out.push('moves', 'spoils');
+  if (place.secrets?.length || place.hangings?.length || place.lifts?.length) out.push('place');
   return [...new Set(out)].filter((id) => id in SHEETS);
 }
 

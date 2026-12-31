@@ -1,10 +1,11 @@
 import { ground } from '../alchemy/surfaces';
 import { MOST_OMENS } from '../config/caps';
+import { baneOfHue } from '../equipment/stats';
 import type { Realm } from '../realm/realm';
 import type { Glow, Hero, Omen } from '../realm/types';
 import type { Spot } from '../world/plan';
 
-const GLOW: Record<Omen['hue'], Glow> = { cold: 'cold', fire: 'fire', spore: 'spore', arcane: 'arcane', force: 'force', water: 'water' };
+const GLOW: Record<Omen['hue'], Glow> = { cold: 'cold', fire: 'fire', spore: 'spore', arcane: 'arcane', force: 'force', water: 'water', storm: 'storm' };
 /** How thick the ring of a wave is, and how high one has to be above it. */
 const WALL = 0.75;
 const OVER = 0.5;
@@ -69,7 +70,7 @@ export function omens(r: Realm, dt: number): void {
       // Whoever is in the air is not there when it passes.
       if (o.met.includes(h.id) || Math.abs(d - far) > WALL || h.y - o.y > OVER || o.y - h.y > 1.6) continue;
       o.met.push(h.id);
-      r.hurt(h, o.dmg, (h.x - o.x) / d, (h.z - o.z) / d, o.push, o.up, owner(r, o));
+      r.hurt(h, o.dmg, (h.x - o.x) / d, (h.z - o.z) / d, o.push, o.up, owner(r, o), baneOfHue(o.hue));
     }
   }
 }
@@ -80,7 +81,7 @@ function runs(r: Realm, o: Omen, far: number): void {
     const [dx, dz] = [h.x - o.x, h.z - o.z];
     if (o.met.includes(h.id) || Math.abs(dx * c + dz * s - far) > WALL || Math.abs(dx * s - dz * c) > o.half + h.r * 0.5 || h.y - o.y > OVER || o.y - h.y > 1.6) continue;
     o.met.push(h.id);
-    r.hurt(h, o.dmg, c, s, o.push, o.up, owner(r, o));
+    r.hurt(h, o.dmg, c, s, o.push, o.up, owner(r, o), baneOfHue(o.hue));
   }
 }
 const owner = (r: Realm, o: Omen) => r.foes.find((f) => f.id === o.by);
@@ -92,7 +93,7 @@ function strike(r: Realm, o: Omen): void {
   for (const h of r.heroes) {
     const [dx, dz] = [h.x - o.x, h.z - o.z];
     const d = Math.hypot(dx, dz) || 0.01;
-    if (inside(h, o, d)) r.hurt(h, o.dmg, dx / d, dz / d, o.push, o.up, from);
+    if (inside(h, o, d)) r.hurt(h, o.dmg, dx / d, dz / d, o.push, o.up, from, baneOfHue(o.hue));
   }
   r.smash(o.x, o.y, o.z, o.r, null);
   if (o.leaves) leave(r, o, o.leaves, o.r * 0.7);

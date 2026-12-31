@@ -1,4 +1,6 @@
 import type { Grade } from '../items/items';
+import type { ModuleId } from '../maps/waystones';
+import type { Weight } from '../player/weight';
 
 /** What stands on the screen in a run, on the altar, in the book and on the page at the end. */
 export interface Screen {
@@ -23,11 +25,13 @@ export interface Screen {
   marks: { device: string; way: string; waits: (n: number, all: number) => string; metres: (n: number) => string };
   /** In front of a chest or anything else that sells. */
   stand: { open: string; odds: (often: string, rare: string) => string; only: (grade: string) => string; shop: string; one: string; have: (n: number) => string; choice: string; free: string };
-  choice: { hint: string; thumbs: string; more: (n: number) => string; grade: Record<Grade, string>; take: string; safe: string };
+  /** In the middle of a fight, one word each: at somebody who is broken, at a chain, at the bag. */
+  fight: { finish: string; duo: string; chain: string; lower: string; flow: string; life: string; better: string; bag: string; gauge: string; weight: Record<Weight, string>; metres: (n: number) => string; runner: string; beacon: string };
+  choice: { move: string; take: string; once: string; thumbs: string; more: (n: number) => string; grade: Record<Grade, string>; safe: string };
   note: { found: string; by: (name: string) => string; foes: string; card: (name: string) => string };
   down: { title: string; raised: string; waits: string; alone: (s: number) => string; nobody: string; begs: string; press: string; helps: string; coming: string; back: string; stand: string };
   bag: { title: string; items: string; none: string; cards: string; noCards: string; shards: string; foes: string; seals: string; many: (n: number) => string };
-  altar: { where: string; seals: string; noSeals: string; reads: string; stone: string; forge: string; friends: string; pocket: (n: number) => string };
+  altar: { where: string; seals: string; noSeals: string; reads: string; stone: string; forge: string; friends: string; pocket: (n: number) => string; /** What a module is, in a few words. */ short: Record<ModuleId, string> };
   book: { title: string; near: string; later: string; opens: string; sure: string; over: string; keep: string; level: (n: number, top: number) => string; price: (n: number) => string; next: (n: string) => string; ash: (n: number) => string; file: (name: string) => string; tick: string; reached: string; tier: (n: number) => string; more: string; less: string };
   end: { found: (n: number) => string; carried: string; heroes: string; title: string; frame: string; back: string; more: (n: number) => string; none: string };
 }
@@ -59,12 +63,28 @@ export const screenUk: Screen = {
     choice: 'Печатка вибору: обереш реліквію зі списку',
     free: 'Безплатно',
   },
+  fight: {
+    finish: 'Добити',
+    duo: 'Добити разом',
+    chain: 'Вхопити ланцюг',
+    lower: 'Спустити ланцюг',
+    flow: 'Наступний удар буде критичним',
+    life: 'Здоров’я',
+    better: 'У торбі є щось краще за те, що на тобі',
+    bag: 'Реліквії й картки',
+    gauge: 'Дар класу',
+    weight: { light: 'Л', medium: 'С', heavy: 'В' },
+    metres: (n) => `${n} м`,
+    runner: 'Привид зі здобиччю',
+    beacon: 'Маяк',
+  },
   choice: {
-    hint: 'Клавіші 1, 2, 3 або стрілки й клавіша вводу',
+    move: 'Гортати',
+    take: 'Взяти',
+    once: 'Взяти одразу',
     thumbs: 'Торкнися картки',
     more: (n) => `Далі ще виборів: ${n}`,
     grade: { iron: 'Залізо', silver: 'Срібло', gold: 'Золото', ember: 'Жар' },
-    take: 'Взяти',
     safe: 'Поки обираєш, перші секунди тебе ніщо не ранить',
   },
   note: { found: 'Нова реліквія', by: (name) => `Знахідка: ${name}`, foes: 'Мерці знайшли', card: (name) => `${name} бере картку` },
@@ -101,6 +121,7 @@ export const screenUk: Screen = {
     forge: 'Кузня й кодекс',
     friends: 'Вівтар готує власник кімнати. Тут видно все, що він обирає.',
     pocket: (n) => `Каменів у торбі: ${n}`,
+    short: { expedition: 'Одна земля, у кінці її володар', drift: 'Земля за землею, доки вистоїш', arena: 'Протримайся в колі пристрою', gauntlet: 'Хвилі мерців в одному місці', masters: 'Самі лише володарі', night: 'Перша гра, вигляд згори' },
   },
   book: {
     title: 'Кузня й кодекс',

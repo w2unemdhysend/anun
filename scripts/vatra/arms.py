@@ -259,6 +259,57 @@ def maul(name):
     return f
 
 
+def greatsword(name):
+    """As long as whoever swings it is high up to the chest. A blade with a hollow, thorns above the guard, a guard that bends towards the tip."""
+    f = figure(name, (4200, 900), seed=47)
+    z0, z1 = 0.150, 1.390
+    mild = dict(tone=0.33, polish=0.72, rust=0.14)
+    wide = lambda t: np.interp(t, [0, 0.10, 0.80, 0.93, 0.985, 1.0], [0.046, 0.041, 0.033, 0.027, 0.010, 0.0008]) * (1 + 0.02 * np.sin(t * 21))
+
+    def blade(d):
+        d.lay('steel', **mild)
+        P.pitted(d, 1.4)
+        # Sharpened along its edges, dents where it has met other steel.
+        k = np.abs(2 * d.u - 1)
+        d.lay('steel', step(0.70, 0.86, k), tone=0.50, polish=0.92, rust=0.02)
+        P.dents(d, 0.0010, 0.09, cuts=2.4)
+        d.lay('steel', step(0.30, 0.20, k) * step(0.62, 0.56, d.v), tone=0.12, polish=0.4, rust=0.3)
+        # Waves cut into the hollow, up to half its length.
+        w = np.abs((d.s - d.wide / 2) - 0.0040 * np.sin(d.t / 0.020))
+        cut = step(0.0019, 0.0007, w) * step(0.50, 0.44, d.v) * step(0.045, 0.060, d.v)
+        d.h -= cut * 0.0012
+        d.lay('gold', cut * 0.85, tone=0.8)
+
+    def side(s):
+        def g(u, v):
+            w, k = wide(np.clip(v, 0, 1)), np.abs(2 * u - 1)
+            q = np.interp(k, [0, 0.16, 0.26, 0.42, 0.74, 1.0], [0.58, 0.62, 0.97, 1.0, 0.64, 0.02])
+            return np.stack([(2 * u - 1) * w, s * 0.0085 * q * np.minimum(1, w / 0.016), lerp(z0, z1, v)], -1)
+        return g
+    for s in (-1, 1):
+        f.add('weapon', side(s), blade, face=(0, s, 0), share=1.15, fine=1.2)
+    # Leather over the root of the blade, for a hand that goes there, and two thorns before it.
+    f.add('weapon', swept([(0, 0, z0 + 0.012), (0, 0, z0 + 0.075), (0, 0, z0 + 0.142)], lambda t: 0.049 - 0.004 * t, flat=0.25), lambda d: (d.lay('leather', colour=(0.050, 0.028, 0.019)), P.grain(d), P.stitches(d, 0.006, 0.008, 'TB'), P.groove(d, np.mod(d.t, 0.030) - 0.015, 0.002, 0.001)), closed=True, share=1.0)
+    for s in (-1, 1):
+        spike(f, (s * 0.034, 0, z0 + 0.158), (s * 0.094, 0, z0 + 0.205), 0.0125, 'steel', tone=0.30)
+    # The guard: two arms that end in drops.
+    arm = lambda s: [(s * 0.010, 0, z0 - 0.008), (s * 0.075, 0, z0 - 0.010), (s * 0.150, 0, z0 + 0.012), (s * 0.205, 0, z0 + 0.052)]
+    for s in (-1, 1):
+        f.add('weapon', swept(arm(s), soft((0, 0.0195), (0.35, 0.0135), (0.8, 0.0120), (1, 0.0135)), flat=1.25, up=(0, 1, 0)), lambda d: (d.lay('steel', tone=0.22, polish=0.6, rust=0.2), P.pitted(d), [P.groove(d, d.t - q, 0.002, 0.0016) for q in (0.050, 0.060)], d.lay('gold', step(0.80, 0.82, d.v))), closed=True, fine=1.1)
+        knob(f, z0 + 0.062, (0.0195, 0.0170, 0.0235), 'gold', x=s * 0.212)
+    slab(f, (0.030, 0.021, 0.026), at(0, 0, z0 - 0.006), lambda d: (d.lay('gold', tone=0.95), P.border(d, 0.006, 0.0012, 'LRTB', 'gold')), 0.007)
+    for s in (-1, 1):
+        knob(f, z0 - 0.006, (0.0135, 0.0065, 0.0135), 'void', y=s * 0.0215, more=lambda d: d.lay('gem', colour=(0.17, 0.018, 0.014)))
+    # A long handle in two parts, and a weight that pulls against the blade.
+    shaft(f, -0.300, z0 - 0.020, 0.0165, 'weapon', 'wood', colour=(0.050, 0.028, 0.018))
+    grip(f, -0.085, z0 - 0.034, 0.0200)
+    grip(f, -0.285, -0.105, 0.0190)
+    for z in (-0.292, -0.095, z0 - 0.034):
+        ring(f, z, 0.0195, 0.013, 'gold', tone=0.9)
+    knob(f, -0.330, (0.0330, 0.0215, 0.0330), 'steel', tone=0.22, more=lambda d: (P.groove(d, d.t - d.long / 2, 0.002, 0.002), d.lay('gold', step(0.014, 0.013, np.abs(d.t - d.long / 2)))))
+    return f
+
+
 # ---------------------------------------------------------------- a branch with a fire in a cage
 
 def rod(name):
@@ -782,7 +833,7 @@ def launcher(name):
 #: The two paths of each class are in classes/paths.ts.
 WAYS = {'warrior': (maul, 'titan', 'forgemaster'), 'warlock': (rod, 'infernalist', 'plagueweaver'), 'ranger': (bow, 'deadeye', 'windrunner'), 'cleric': (sun, 'inquisitor', 'zealot'),
         'weaver': (five, 'archon', 'cryoarchitect'), 'artificer': (launcher, 'swarm', 'striker'), 'gravimancer': (sceptre, 'singularity', 'chronoblade'), 'reaper': (scythe, 'whirl', 'collector')}
-ARMS = {f'{c}-arm{q}': make for c, (make, a, b) in WAYS.items() for q in ('', f'-{a}', f'-{b}', '-high')}
+ARMS = {f'{c}-arm{q}': make for c, (make, a, b) in WAYS.items() for q in ('', f'-{a}', f'-{b}', '-high')} | {'warrior-arm-blade': greatsword}
 
 if __name__ == '__main__':
     out, *names = sys.argv[1:]

@@ -1,4 +1,6 @@
+import { LOOKS, NATIVE, SLOTS, type GearLook, type GearSlot } from '../equipment/types';
 import type { ClassId } from '../player/classes';
+import type { Weight } from '../player/weight';
 import type { FoeKind, Glow, Look } from '../realm/types';
 import type { EffectId } from './recipes';
 
@@ -26,9 +28,36 @@ export const MADE: Record<FoeKind, Material> = {
 /** What is left of it on the ground. */
 export const FALL: Record<Material, string> = { bone: 'fall-bone', flesh: 'fall-flesh', stone: 'fall-stone', metal: 'fall-metal', wood: 'fall-wood', shell: 'fall-flesh', glass: 'fall-glass', ghost: 'void' };
 
-export type Gear = 'plate' | 'leather' | 'cloth';
+export type Gear = 'plate' | 'mail' | 'leather' | 'cloth';
 /** What a class wears. */
 export const GEAR: Record<ClassId, Gear> = { warrior: 'plate', cleric: 'plate', ranger: 'leather', artificer: 'leather', reaper: 'leather', warlock: 'cloth', gravimancer: 'cloth', weaver: 'cloth' };
+/** What is heard on somebody who moves: what the class has always worn while its weight is still the own one, and else what weighs so much. */
+export const wearing = (cls: ClassId, weight: Weight = NATIVE[cls]): Gear => (weight === NATIVE[cls] ? GEAR[cls] : weight === 'heavy' ? 'plate' : weight === 'medium' ? 'mail' : GEAR[cls] === 'leather' ? 'leather' : 'cloth');
+
+/** What each piece is made of. What is not here is light and soft. */
+const STUFF: Partial<Record<GearSlot, Readonly<Record<string, Gear | 'steel'>>>> = {
+  head: { bonemask: 'leather', circlet: 'mail', sallet: 'plate', greathelm: 'plate' },
+  chest: { robe: 'cloth', vestment: 'cloth', brigandine: 'mail', plate: 'plate' },
+  shoulders: { mantle: 'cloth', spaulders: 'mail', pauldrons: 'plate' },
+  cloak: { fur: 'leather' },
+  main: Object.fromEntries(LOOKS.main.map((l) => [l, 'steel'])) as Record<string, 'steel'>,
+  off: { dagger: 'steel', grimoire: 'leather', censer: 'mail', buckler: 'plate', tower: 'plate' },
+  hands: { wraps: 'cloth', gloves: 'leather', gauntlets: 'plate' },
+  feet: { soft: 'leather', tall: 'leather', sabatons: 'plate' },
+  belt: { sash: 'cloth', studded: 'leather', plates: 'plate' },
+  ring1: { band: 'steel' },
+  ring2: { band: 'steel' },
+};
+const HARD: readonly (Gear | 'steel')[] = ['cloth', 'leather', 'steel', 'mail', 'plate'];
+/** What one hears of somebody who has changed from one look to another: the hardest thing that was put on or taken off. */
+export function changed(was: GearLook, now: GearLook, cls: ClassId): Gear | 'steel' {
+  let best = -1;
+  for (const s of SLOTS)
+    if (was.look[s] !== now.look[s])
+      for (const l of [was.look[s], now.look[s]]) best = Math.max(best, HARD.indexOf(l === 'own' ? (s === 'chest' ? GEAR[cls] : 'cloth') : (STUFF[s]?.[l] ?? 'cloth')));
+  // Another piece of the same look: then as heavy as all of it is.
+  return best < 0 ? wearing(cls, now.weight) : HARD[best]!;
+}
 
 /** What goes through the air when a class strikes, and what it wears moves with it. */
 export const SWISH: Record<ClassId, Real> = {

@@ -1,5 +1,7 @@
 import { mixer } from '../../../audio/mixer';
+import type { WeatherId } from '../world/weather';
 import { Rarely, share, swell, type BedId } from './beds';
+import type { Outs } from './desk';
 import { CLEAR, dive } from './dive';
 import type { Takes } from './takes';
 
@@ -41,6 +43,34 @@ export const AIR: Record<BedId, Air> = {
   ice: { loops: [{ name: 'air-ice', gain: 0.7, calm: 0.35 }], drops: [{ name: 'ice-far', gain: 0.9, every: [10, 32] }] },
 };
 
+/** What the sky does around the hero. `open`: how much of it is over them, 0 under a vault, 1 under none. `green`: it falls on leaves and soil. */
+export interface Sky {
+  weather: WeatherId;
+  open: number;
+  green: boolean;
+}
+export const CALM: Sky = { weather: 'clear', open: 1, green: false };
+/** Thunder far away, unless the picture has just had a flash of its own. */
+const ROLL: Rare = { name: 'thunder-far', gain: 1.7, every: [16, 46] };
+/** Seconds after thunder that somebody has seen, in which no other one comes. */
+const ROLLED = 14;
+
+/** The loops of the weather. Rain has a place of its own on a roof: from inside it is a murmur, and under the edge of a hole one hears both. */
+export function falls({ weather, open, green }: Sky): Map<string, Loop> {
+  const out = new Map<string, Loop>();
+  const put = (name: string, gain: number, more: Partial<Loop> = {}): void => void (gain > 0.02 && out.set(name, { name, gain, ...more }));
+  if (weather === 'storm') {
+    const near = Math.sqrt(open);
+    put(green ? 'air-rain-leaves' : 'air-rain', (green ? 1.55 : 1.25) * near, { calm: 0.8 });
+    // Every ground has a little of the other one: a puddle among leaves, a branch over a street.
+    put(green ? 'air-rain' : 'air-rain-leaves', 0.35 * near, { calm: 0.8 });
+    put('air-rain-roof', 0.95 * Math.sqrt(1 - open));
+  } else if (weather === 'ash') put('air-ash', 0.5 + 1.2 * open, { calm: 0.45 });
+  return out;
+}
+/** What has to be fetched for it. */
+export const sheetsUnder = ({ weather }: Sky): string[] => (weather === 'storm' ? ['storm', 'air-rain', 'air-rain-leaves', 'air-rain-roof'] : weather === 'ash' ? ['air-ash'] : []);
+
 /** Where the drops lie. The loops lie each in a sheet of its own name. */
 const DROPS: Readonly<Record<string, string>> = {
   ...Object.fromEntries(['drip', 'pebbles', 'chain-far', 'deep'].map((n) => [n, 'drops-cave'])),
@@ -80,15 +110,18 @@ export class Airs {
   private readonly rare = new Map<Rare, Rarely>();
   private place: readonly [a: BedId | null, b?: BedId | null, mix?: number] = [null];
   private blow = 0;
+  private sky = CALM;
+  private rolled = -Infinity;
 
   constructor(
     private readonly ctx: AudioContext,
     private readonly takes: Takes,
+    private readonly outs: Outs = mixer,
   ) {
     this.out = ctx.createBiquadFilter();
     this.out.type = 'lowpass';
     this.out.frequency.value = CLEAR;
-    this.out.connect(mixer.sfx);
+    this.out.connect(outs.sfx);
     this.timer = setInterval(() => this.tick(), TICK);
   }
 
@@ -98,6 +131,16 @@ export class Airs {
 
   gust(v: number): void {
     this.blow = v;
+  }
+
+  /** Rain, ash, or nothing of the kind. */
+  weather(sky: Sky): void {
+    this.sky = sky;
+    if (sky.weather !== 'clear' && mixer.audible.sfx) this.takes.need(sheetsUnder(sky));
+  }
+  /** Thunder was heard already. */
+  thundered(): void {
+    this.rolled = this.ctx.currentTime;
   }
 
   dive(soft: boolean): void {
@@ -114,7 +157,7 @@ export class Airs {
   private tick(): void {
     if (this.ctx.state !== 'running') return;
     const on = mixer.audible.sfx;
-    const wish = on ? heard(...this.place) : new Map<string, Loop>();
+    const wish = on ? new Map([...heard(...this.place), ...falls(this.sky)]) : new Map<string, Loop>();
     for (const name of [...this.playing.keys()]) if (!wish.has(name)) this.end(name, on ? SLOW : 0.05);
     const t = this.ctx.currentTime;
     for (const [name, loop] of wish) {
@@ -125,6 +168,7 @@ export class Airs {
     }
     if (!on) return;
     for (const [id, part] of share(...this.place)) for (const d of AIR[id].drops) if (this.due(d, t)) this.fall(d, part);
+    if (this.sky.weather === 'storm' && this.due(ROLL, t) && t - this.rolled > ROLLED) this.fall(ROLL, 0.6 + 0.4 * this.sky.open);
   }
 
   private due(d: Rare, t: number): boolean {
@@ -178,7 +222,7 @@ export class Airs {
     s.connect(g).connect(at);
     at.connect(this.out);
     // It comes from somewhere in the hall, so the hall answers.
-    at.connect(mixer.room);
+    at.connect(this.outs.room);
     s.onended = () => at.disconnect();
     s.start(0, take.at, take.long);
   }

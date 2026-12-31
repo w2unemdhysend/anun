@@ -29,6 +29,8 @@ export interface Cut {
   knob?: number;
   /** Where that point is, 0 to 1. */
   at?: number;
+  /** It is seen from behind as well: it has a back, down where its sides end. */
+  back?: boolean;
   /** How dark it is at its edge and down at its foot. */
   edge: number;
   foot: number;
@@ -128,6 +130,9 @@ export function hew(m: Mass, n: number, p: Plane, c: Cut, ao = 1, least = 0.012)
       const j = i < n - 1 ? i + 1 : 0;
       m.q(ring[r * n + n + i]!, ring[r * n + n + j]!, ring[r * n + j]!, ring[r * n + i]!);
     }
+  if (!c.back) return;
+  for (let i = 0; i < n; i++) ring[i] = m.v(p.ox + p.ux * U[i]! + p.vx * V[i]! - nx * c.sink, p.oy + p.uy * U[i]! + p.vy * V[i]! - ny * c.sink, p.oz + p.uz * U[i]! + p.vz * V[i]! - nz * c.sink, -nx, -ny, -nz, ao * c.edge, 0.1);
+  for (let i = 1; i < n - 1; i++) m.t(ring[0]!, ring[i + 1]!, ring[i]!);
 }
 
 /** Leaves of the outline only what lies on the side of a line where a * u + b * v < c. Gives back how many corners are left. */

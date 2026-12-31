@@ -1,3 +1,4 @@
+import { covered } from '../world/beyond';
 import { landAt } from '../world/biomes/registry';
 import { cellAt, floorAt, sees } from '../world/ground';
 import { waterAt } from '../world/nature';
@@ -7,6 +8,9 @@ import { mossAt, wholeAt } from '../world/soil';
 /** What a foot can come down on. Each of them has its own recorded steps: `steps-stone` and so on, see scripts/vatra/sound. */
 export const SURFACES = ['stone', 'wet', 'wood', 'metal', 'leaves', 'grass', 'earth', 'gravel', 'sand', 'snow', 'ice', 'water', 'soft', 'ash'] as const;
 export type Surface = (typeof SURFACES)[number];
+
+/** Ground on which a shoulder does not knock and rain does not ring. */
+export const SOFT_GROUND: ReadonlySet<Surface> = new Set<Surface>(['leaves', 'grass', 'earth', 'sand', 'snow', 'soft', 'ash', 'water']);
 
 /** What a land is under one's feet: where somebody has paved it, and where nobody has. The picture lays its slabs by the same rule (world/soil). */
 const LIES: Record<BiomeId, readonly [paved: Surface, bare: Surface]> = {
@@ -70,6 +74,24 @@ export function surfaceAt(p: Place, x: number, z: number, zones: readonly Left[]
   const [paved, bare] = LIES[land];
   if (wholeAt(p, x, z, c) >= 0.5) return paved === 'stone' && near(p, x, z, land === 'canals' ? DAMP : SPLASH) ? 'wet' : paved;
   return GREEN.has(land) && mossAt(p, x, z, c) > 0.6 ? 'grass' : bare;
+}
+
+/** What a boot meets that is set against a wall. */
+export type Wall = 'stone' | 'wood' | 'metal' | 'ice';
+const PILLARS: Readonly<Record<string, Wall>> = { trunk: 'wood', log: 'wood', stump: 'wood', shroom: 'wood', boiler: 'metal', column: 'stone', boulder: 'stone', stack: 'stone', spire: 'stone', obelisk: 'stone' };
+/** `nx`, `nz` look out of the wall. Pillars and trunks count as walls as well. */
+export function wallOf(p: Place, x: number, z: number, nx = 0, nz = 0): Wall {
+  const c = cellAt(p, x, z);
+  const land = landAt(p, c < 0 ? -1 : c % p.w, c < 0 ? -1 : Math.floor(c / p.w));
+  const [ax, az] = [x - nx * 0.6, z - nz * 0.6];
+  for (const d of p.decor) {
+    const s = PILLARS[d.kind];
+    if (s && (d.x - ax) ** 2 + (d.z - az) ** 2 < (d.size + 0.6) ** 2) return s;
+  }
+  if (land.id === 'foundry') return 'metal';
+  if (land.id === 'glacier') return 'ice';
+  // Round open woods there is no rock: what stands there has grown.
+  return land.rim === 'grove' && (c < 0 || !covered(p, c)) ? 'wood' : 'stone';
 }
 
 /** Metres: farther off the air has already taken what a wall would take. */

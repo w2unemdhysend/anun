@@ -97,12 +97,14 @@ export class Mixer {
 
 /** Only in the picture: for a blink the blow stands still in what it has hit. The rules know nothing of it. */
 export const STOP = 0.035;
+/** The same for everybody around when something really heavy comes down. */
+export const HEAVY = 0.04;
 export class Stop {
   private left = 0;
   /** So many seconds the picture is behind the rules. */
   behind = 0;
-  hit(): void {
-    if (this.left <= 0 && this.behind < STOP * 0.5) this.left = STOP;
+  hit(long = STOP): void {
+    if (this.left < long && this.behind < long * 0.5) this.left = long;
   }
   /** Whether it stands still right now. */
   get on(): boolean {

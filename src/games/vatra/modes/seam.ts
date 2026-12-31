@@ -69,6 +69,7 @@ export function crossOver(from: Realm, to: Realm): Spot | null {
     shiftAll(d, by);
     to.drops.push({ ...d, id: to.id() });
   }
+  for (const l of from.loot.splice(0)) if (inside(l)) to.lay(l.what, { x: l.x + by.x, y: l.y + by.y, z: l.z + by.z }, l.seat);
   return by;
 }
 

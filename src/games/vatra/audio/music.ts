@@ -1,4 +1,5 @@
 import { mixer } from '../../../audio/mixer';
+import type { Outs } from './desk';
 import type { Bank } from './bank';
 import { CLEAR, dive } from './dive';
 import { INSTRUMENTS, type InstrumentId } from './instruments';
@@ -54,16 +55,17 @@ export class Music {
     private readonly ctx: AudioContext,
     private readonly bank: Bank,
     seed: number,
+    outs: Outs = mixer,
   ) {
     this.score = new Score(seed);
     this.out = ctx.createGain();
     this.water = ctx.createBiquadFilter();
     this.water.type = 'lowpass';
     this.water.frequency.value = CLEAR;
-    this.out.connect(this.water).connect(mixer.music);
+    this.out.connect(this.water).connect(outs.music);
     this.wet = ctx.createGain();
     this.wet.gain.value = 0.35;
-    this.wet.connect(mixer.hall);
+    this.wet.connect(outs.hall);
     this.veil = ctx.createBiquadFilter();
     this.veil.type = 'lowpass';
     this.veil.frequency.value = 200;

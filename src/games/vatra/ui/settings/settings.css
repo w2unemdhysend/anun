@@ -1,0 +1,430 @@
+/* The two pages of settings: a sheet at the side of the picture. Its colours, letters and small parts come from ../../hud/iron.css. */
+
+.va .vo-sheet {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 3;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  width: min(100%, 660px);
+  border-right: 1px solid var(--ir-line);
+  background: rgb(12 13 16 / 0.93);
+  color: var(--ir-bone);
+  font: 400 15.5px/1.35 var(--ir-sans);
+  animation: va-in 0.16s ease-out;
+  container: vo-sheet / inline-size;
+}
+/* One looks at the land here, not at the numbers of the fight. */
+.va:has(.vo-sheet) .va-hud {
+  visibility: hidden;
+}
+
+.vo-head {
+  display: flex;
+  gap: 12px 28px;
+  align-items: center;
+  padding: max(20px, env(safe-area-inset-top)) 34px 14px max(34px, env(safe-area-inset-left));
+}
+.vo-head nav {
+  display: flex;
+  gap: 26px;
+}
+.va .vo-head nav button {
+  position: relative;
+  padding: 8px 2px;
+  border: 0;
+  background: none;
+  color: var(--ir-dim);
+  cursor: pointer;
+  transition: color 0.14s;
+}
+.va .vo-head nav button:is(:hover, :focus, [aria-pressed='true']) {
+  color: var(--ir-bone);
+}
+.va .vo-head nav button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: var(--ir-amber);
+}
+.va .vo-sheet button:focus-visible,
+.va .vo-sheet input:focus-visible {
+  outline: 1px solid #ffe6b8;
+  outline-offset: 3px;
+}
+.va .vo-back {
+  min-height: 38px;
+  padding: 0 16px 0 12px;
+  border-color: var(--ir-faint);
+}
+.vo-back svg {
+  width: 8px;
+  height: 14px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+}
+/* It keeps its height while there is nothing to say: nothing under a finger may jump. */
+.va .vo-state {
+  min-height: 20px;
+  margin: 0;
+  padding: 0 34px 4px max(34px, env(safe-area-inset-left));
+  color: var(--ir-amber);
+  font-size: 14px;
+  line-height: 16px;
+}
+.vo-list {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 6px 34px max(40px, env(safe-area-inset-bottom)) max(34px, env(safe-area-inset-left));
+  border-top: 1px solid var(--ir-faint);
+  scroll-padding: 40px;
+  scrollbar-color: var(--ir-gold) transparent;
+  scrollbar-width: thin;
+}
+
+.vo-group {
+  padding: 18px 0 10px;
+}
+.vo-group + .vo-group {
+  border-top: 1px solid var(--ir-faint);
+}
+.vo-group > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 30px;
+  margin-bottom: 4px;
+}
+.va .vo-group h3 {
+  margin: 0;
+}
+.va .vo-small {
+  flex: none;
+  min-height: 30px;
+  padding: 0 12px;
+  border-color: var(--ir-faint);
+  color: #cfc7b8;
+  font-size: 13.5px;
+}
+.va .vo-clear {
+  margin: 8px 0 6px;
+  min-height: 36px;
+}
+
+/* ------------------------------------------------------------ rows */
+
+.va .vo-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+  gap: 6px 26px;
+  align-items: center;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.vo-row {
+  cursor: pointer;
+}
+.va .vo-row.wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+.va button.vo-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.va .vo-row:disabled {
+  cursor: default;
+}
+.vo-words {
+  display: grid;
+  gap: 2px;
+}
+.va .vo-words b {
+  color: var(--ir-bone);
+  font-weight: 400;
+}
+.va .vo-row:is(:disabled, :has(:disabled)) .vo-words b {
+  color: var(--ir-dim);
+}
+.vo-words output {
+  margin-left: 0.7em;
+  color: var(--ir-brass);
+  font-size: 0.95em;
+  white-space: nowrap;
+}
+.va .vo-words small {
+  color: var(--ir-dim);
+  font-size: 13.5px;
+  line-height: 1.32;
+  text-wrap: pretty;
+}
+.va .vo-words small.off {
+  color: var(--ir-brass);
+}
+/* Whatever the player has changed has a small stone before its name. */
+.vo-own {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 9px;
+  background: var(--ir-amber);
+  transform: translateY(-2px) rotate(45deg);
+}
+.va .vo-row .ir-switch {
+  justify-self: end;
+}
+.va .vo-row .ir-few {
+  gap: 5px;
+}
+.va .vo-row .ir-few > .ir-btn {
+  padding: 0 10px;
+}
+.va .vo-row .ir-btn:disabled {
+  color: #8f8878;
+}
+.va .vo-hint {
+  margin: 6px 0 2px;
+  color: var(--ir-dim);
+  font-size: 13.5px;
+}
+
+/* ------------------------------------------------------------ keys */
+
+.va .vo-keys h4 {
+  margin: 16px 0 4px;
+  color: var(--ir-dim);
+  font: 400 13.5px/1.3 var(--ir-sans);
+}
+.vo-key {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px 84px 84px;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 0;
+}
+.va .vo-key > b {
+  font-weight: 400;
+}
+.va .vo-cap {
+  grid-row: 1;
+  min-height: 34px;
+  padding: 0 6px;
+  font-size: 14px;
+}
+.vo-cap:last-of-type {
+  grid-column: 4;
+}
+.vo-key > .vo-cap {
+  grid-column: 3;
+}
+.vo-key > .vo-cap + .vo-cap {
+  grid-column: 4;
+}
+/* Left and right Shift by one another: the whole name, in two lines. */
+.va .vo-cap.both {
+  padding: 0 2px;
+  font-size: 11.5px;
+  line-height: 1.15;
+  white-space: normal;
+}
+.va .vo-cap.none {
+  border-color: var(--ir-faint);
+  color: var(--ir-dim);
+}
+.va .vo-undo {
+  display: grid;
+  grid-area: 1 / 2;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ir-dim);
+  cursor: pointer;
+}
+.va .vo-undo:is(:hover, :focus) {
+  color: var(--ir-bone);
+}
+.vo-undo svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.4;
+}
+.va .vo-ask {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 6px;
+  padding: 8px 12px;
+  border-left: 1px solid var(--ir-amber);
+  background: rgb(58 42 22 / 0.4);
+  font-size: 14px;
+}
+.va .vo-ask b {
+  color: var(--ir-amber);
+  font-weight: 400;
+}
+.vo-ask > span {
+  flex: 1 1 240px;
+}
+.va .vo-fixed {
+  display: grid;
+  gap: 5px;
+  margin: 16px 0 8px;
+  color: var(--ir-dim);
+  font-size: 14px;
+}
+.vo-fixed div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.vo-fixed dt {
+  min-width: 64px;
+}
+.va .vo-fixed dd {
+  margin: 0;
+}
+
+/* ------------------------------------------------------------ the pause (hud/Pages.tsx) */
+
+.va .vo-pause {
+  grid-template-columns: 252px minmax(0, 400px) minmax(0, 330px);
+  gap: 26px 56px;
+  background: rgb(12 13 16 / 0.86);
+  color: var(--ir-bone);
+  font: 400 15.5px/1.35 var(--ir-sans);
+  scrollbar-color: var(--ir-gold) transparent;
+  scrollbar-width: thin;
+}
+.va .vo-pause nav {
+  justify-items: stretch;
+  gap: 8px;
+}
+.va .vo-pause nav h2 {
+  margin: 0 0 14px;
+}
+.va .vo-pause nav p {
+  margin: -8px 0 8px;
+}
+.va .vo-pause .vo-sure {
+  border-color: var(--ir-blood);
+  color: #ff9d84;
+}
+.va .vo-pause h3 {
+  margin: 14px 0 10px;
+}
+.va .vo-pause .vo-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 170px);
+  min-height: 44px;
+}
+.va .vo-pause .vo-row:is(button, :has(.ir-few)) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.va .vo-list-keys {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.vo-list-keys div {
+  display: grid;
+  grid-template-columns: 118px 1fr;
+  gap: 14px;
+  align-items: center;
+}
+.vo-list-keys .wide {
+  grid-template-columns: 1fr;
+  gap: 2px;
+}
+.vo-list-keys .wide dt {
+  color: var(--ir-brass);
+}
+.vo-list-keys dt {
+  display: flex;
+  gap: 5px;
+}
+.va .vo-list-keys dd {
+  margin: 0;
+  color: #cfc7b8;
+}
+@media (max-width: 1180px) {
+  .va .vo-pause {
+    grid-template-columns: 240px minmax(0, 420px);
+  }
+  .va .vo-pause section:last-child {
+    grid-column: 1 / -1;
+  }
+  .va .vo-list-keys {
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .va .vo-pause {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 14px;
+    padding-inline: max(20px, var(--l)) max(20px, var(--r));
+  }
+}
+
+/* ------------------------------------------------------------ the meter in the corner */
+
+.va .vo-meter {
+  position: absolute;
+  top: max(1px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  z-index: 4;
+  color: var(--ir-bone);
+  font: 400 11.5px/1.35 var(--ir-sans);
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------ narrow */
+
+@container vo-sheet (max-width: 560px) {
+  .vo-head,
+  .va .vo-state,
+  .vo-list {
+    padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+  }
+  .vo-head {
+    flex-wrap: wrap;
+  }
+  .va .vo-row:not(button) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vo-key {
+    grid-template-columns: minmax(0, 1fr) 28px 68px 68px;
+  }
+}
+@media (pointer: coarse) {
+  .va .vo-row .ir-few > .ir-btn,
+  .va .vo-cap,
+  .va .vo-small {
+    min-height: 40px;
+  }
+}
+@media (max-height: 480px) {
+  .vo-head {
+    padding-block: 8px;
+  }
+  .va .vo-state {
+    min-height: 0;
+  }
+}

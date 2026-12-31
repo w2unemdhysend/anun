@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
 import type { CardId } from '../items/cards';
 import { canUse, HAND_FAR, priceOf } from '../items/economy';
+import { shutIn } from '../realm/masonry';
 import type { FixtureKind } from '../items/fixtures';
 import type { ItemId, ShardId } from '../items/items';
 import type { Goal } from '../modes/course';
@@ -10,14 +11,16 @@ import type { SealId } from '../modes/seals';
 import { FALLEN, WAIT } from '../network/revive';
 import { MASTERS } from '../progression/forge';
 import type { Realm } from '../realm/realm';
-import type { FoeKind, Hero, News } from '../realm/types';
+import type { ChaosCard, DriftEvent, FoeKind, Hero, News } from '../realm/types';
 import type { Pen } from '../ui/pen';
 import { clockOf } from '../ui/pen';
 import { BiomeRegistry } from '../world/biomes/registry';
-import type { BiomeId } from '../world/plan';
+import type { BiomeId, Spot } from '../world/plan';
+import type { WeatherId } from '../world/weather';
 import { beside, choiceOf, DEAF, type Choice } from './choice';
 import { project, type Lens, type Mark, type Put, type Rim } from './marks';
 import { carried, type Carried } from './satchel';
+import { deedOf, fallOf, flows, type Deed } from './state';
 
 /** What the page knows of a run: the state of its module, souls and satchel, choices, what stands in front of one, who has fallen. */
 
@@ -77,9 +80,29 @@ const RIM: Rim = { t: 150, r: 96, b: 168, l: 96 };
 const RIM_SMALL: Rim = { t: 246, r: 34, b: 320, l: 34 };
 const RIM_LOW: Rim = { t: 96, r: 150, b: 70, l: 150 };
 
+/** Seconds a card of the Deck of Chaos lies open, and those in which its text can be read. After that its sign is enough. */
+const OPEN = 30;
+const TOLD = 6;
+/** So long the page says how something on the road has ended. */
+const ENDS = 5;
+
 const { ceil, hypot, max, abs } = Math;
 export const heatStep = (hp: number): number => HEATS.filter((h) => hp >= h).length;
 export const short = (n: number): string => (n < 10_000 ? String(n) : `${Math.floor(n / 1000)}k`);
+
+/** The card of the Deck of Chaos that lies open. `told`: what it does has been read by now. */
+export interface Flip {
+  card: ChaosCard;
+  told: boolean;
+}
+export interface Event {
+  what: DriftEvent;
+  s: 'begins' | 'won' | 'lost';
+  /** Whole seconds until it is too late. */
+  left: number;
+  /** Everybody has read what to do: the name is enough. */
+  told: boolean;
+}
 
 export class Watch {
   readonly status = signal<Status | null>(null);
@@ -95,8 +118,18 @@ export class Watch {
   readonly fallen = signal<Fallen | null>(null);
   readonly marks = signal<readonly Mark[]>([]);
   readonly keys = signal(0);
+  /** What the hand would do right now, beside opening and buying. */
+  readonly deed = signal<Deed | null>(null);
+  readonly weather = signal<WeatherId>('clear');
+  readonly flip = signal<Flip | null>(null);
+  readonly event = signal<Event | null>(null);
+  /** Times the size of everything on the page, see `--ir-zoom` in ./iron.css. The rim that signs stop at grows with it. */
+  zoom = 1;
 
-  private spots = new Map<string, { x: number; y: number; z: number; rim: boolean }>();
+  private spots = new Map<string, { at: Spot; y: number; rim: boolean }>();
+  private ended: { what: DriftEvent; s: 'won' | 'lost'; at: number } | null = null;
+  private opened = 0;
+  private began = 0;
   private was: Record<string, string> = {};
   private wait = 0;
   private clock = 0;
@@ -110,6 +143,7 @@ export class Watch {
   /** Another place. */
   clear(): void {
     this.status.value = this.choice.value = this.stall.value = this.fallen.value = null;
+    this.deed.value = this.flip.value = this.event.value = this.ended = null;
     this.items.value = this.foeItems.value = this.cards.value = this.notes.value = this.marks.value = [];
     this.spots.clear();
     this.was = {};
@@ -158,6 +192,11 @@ export class Watch {
       else if (e.e === 'print' || e.e === 'scrap') this.note({ ...n, of: 'turn', from: e.from, to: e.to });
       else if (e.e === 'evolve') this.note({ ...n, of: 'foes', id: e.id });
       else if (e.e === 'card' && e.by !== h.id) this.note({ ...n, of: 'card', id: e.id, by: e.by });
+      else if (e.e === 'flip') this.opened = this.clock;
+      else if (e.e === 'event') {
+        if (e.s === 'begins') this.began = this.clock;
+        this.ended = e.s === 'begins' ? null : { what: e.what, s: e.s, at: this.clock };
+      }
     }
     if (this.notes.peek().some((q) => this.clock - q.at > STAYS)) this.notes.value = this.notes.peek().filter((q) => this.clock - q.at <= STAYS);
   }
@@ -185,6 +224,11 @@ export class Watch {
     this.set('shards', this.shards, [r.items.ironshard ?? 0, r.items.silvershard ?? 0, r.items.goldshard ?? 0, r.items.embershard ?? 0]);
     this.set('cards', this.cards, Object.entries(h.cards) as [CardId, number][]);
     this.set('keys', this.keys, r.keys);
+    const { now } = r.fate;
+    this.weather.value = now.weather;
+    this.set('flip', this.flip, deep && now.card ? { card: now.card, told: this.clock - this.opened > TOLD } : null);
+    if (this.ended && this.clock - this.ended.at > ENDS) this.ended = null;
+    this.set('event', this.event, now.event ? { what: now.event.what, s: 'begins', left: ceil(now.event.left), told: this.clock - this.began > TOLD } : this.ended && { what: this.ended.what, s: this.ended.s, left: 0, told: false });
     this.set('stall', this.stall, deep ? this.reach(r, h) : null);
     this.set('fallen', this.fallen, this.lies(r, h));
     this.sign(r, h, o, deep);
@@ -215,16 +259,23 @@ export class Watch {
   private sign(r: Realm, h: Hero, o: { at: Readonly<Record<string, number>>; open: boolean }, deep: boolean): void {
     const out: Mark[] = [];
     this.spots.clear();
-    const put = (m: Mark, x: number, y: number, z: number, rim = false): void => {
+    // What walks takes its sign along.
+    const over = (m: Mark, at: Spot, y: number, rim = false): void => {
       out.push(m);
-      this.spots.set(m.id, { x, y, z, rim });
+      this.spots.set(m.id, { at, y, rim });
     };
+    const put = (m: Mark, x: number, y: number, z: number, rim = false): void => over(m, { x, y, z }, 0, rim);
+    const deed = deedOf(r, h);
+    this.deed.value = deed?.what ?? null;
+    if (deed) over({ id: 'deed', of: 'deed', what: deed.what }, deed.at, deed.high + 0.35);
     for (const f of r.heroes) if (f !== h && f.down && !f.gone) put({ id: `f${f.id}`, of: 'fallen', name: f.name, cls: f.cls }, f.x, f.y + 1.5, f.z, true);
     if (deep) {
       const { now } = r.course;
       const far = (q: { x: number; z: number }): number => hypot(q.x - h.x, q.z - h.z);
       const all = r.heroes.filter((q) => !q.gone && !q.down).length;
       const near = this.stall.peek();
+      const { event } = r.fate.now;
+      if (event) over({ id: 'event', of: 'event', what: event.what }, r.foes.find((f) => f.id === event.id) ?? event, event.what === 'runner' ? 2.6 : 3.4, true);
       if (r.ways.length && o.open) {
         const next = [...r.ways].sort((a, b) => far(a) - far(b))[0]!;
         for (const w of r.ways) if (far(w) < 26 || (w === next && now.goal === 'leave')) put({ id: `w${w.id}`, of: 'way', kind: w.kind, near: w === next && far(w) < READS, in: o.at[w.kind] ?? 0, all }, w.x, w.y + 3.5, w.z, w === next && now.goal === 'leave' && far(w) > HERE);
@@ -232,7 +283,7 @@ export class Watch {
       if (r.place.device && now.goal === 'call' && near?.of !== 'device') put({ id: 'device', of: 'goal', what: 'device' }, now.x, now.y + 3.4, now.z, true);
       else if (now.goal === 'hold' && now.r > 0 && far(now) > now.r) put({ id: 'device', of: 'goal', what: 'device' }, now.x, now.y + 3.4, now.z, true);
       r.fixtures.forEach((f, i) => {
-        if (f.used || (near?.of === 'stand' && near.i === i) || far(f) > READS || far(f) < HAND_FAR * 0.4 || abs(f.y - h.y) > 3) return;
+        if (f.used || (near?.of === 'stand' && near.i === i) || far(f) > READS || far(f) < HAND_FAR * 0.4 || abs(f.y - h.y) > 3 || shutIn(r, f)) return;
         const cost = priceOf(r, f);
         put({ id: `p${i}`, of: 'price', kind: f.kind, item: f.kind === 'stall' ? f.item : null, cost, poor: cost > r.souls }, f.x, f.y + (f.kind === 'stall' ? 2 : f.kind === 'chest' ? 1.5 : 2.1), f.z);
       });
@@ -259,6 +310,13 @@ export class Watch {
     pen.text('w-souls', short(Math.round(this.shown)));
     pen.text('w-keys', r.keys ? String(r.keys) : '');
     pen.bar('w-left', (r.offers.find((o) => o.seat === h.id)?.left ?? 0) / 15);
+    pen.bar('w-open', r.fate.now.open / OPEN);
+    // A sure blow, and how deep a plunge would go. Both only say that something is there.
+    pen.mark('flow', flows(h) ? 'on' : 'off');
+    const fall = fallOf(r, h);
+    // The last height stays there while its sign fades away.
+    if (fall) pen.text('fall', String(fall));
+    pen.mark('falls', fall ? (h.m.plunge === null ? 'on' : 'goes') : 'off');
     pen.bar('w-raise', this.fallen.peek()?.how === 'back' ? h.down / FALLEN : h.raise);
     for (const f of r.heroes) {
       if (!f.down || f === h) continue;
@@ -267,15 +325,18 @@ export class Watch {
     }
   }
   private place(l: Lens, touch: boolean): void {
-    const rim = !touch ? RIM : l.h < 500 ? RIM_LOW : l.w < 700 ? RIM_SMALL : RIM;
-    for (const [id, q] of this.spots) {
+    const own = !touch ? RIM : l.h < 500 ? RIM_LOW : l.w < 700 ? RIM_SMALL : RIM;
+    const k = this.zoom;
+    const rim = k === 1 ? own : { t: own.t * k, r: own.r * k, b: own.b * k, l: own.l * k };
+    for (const [id, { at, y, rim: stays }] of this.spots) {
+      const q = { x: at.x, y: at.y + y, z: at.z };
       let p: Put = project(l, q, rim);
       // The sign over a thing leaves the picture before the thing does: then it hangs lower.
       if (p.out) {
         const foot = project(l, { x: q.x, y: q.y - 2.4, z: q.z }, rim);
         if (!foot.out) p = { ...foot, y: max(rim.t, foot.y - 60) };
       }
-      this.pen.place(`m-${id}`, !q.rim && (p.out || l.sees?.(q.x, q.z) === false) ? null : { x: p.x, y: p.y, turn: 0 });
+      this.pen.place(`m-${id}`, !stays && (p.out || l.sees?.(q.x, q.z) === false) ? null : { x: p.x, y: p.y, turn: 0 });
       this.pen.mark(`m-${id}`, p.out ? 'out' : 'in');
       this.pen.place(`a-${id}`, p.out ? { x: 0, y: 0, turn: p.turn } : null);
     }

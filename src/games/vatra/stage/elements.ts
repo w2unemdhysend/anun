@@ -1,31 +1,33 @@
-import { BackSide, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, CustomBlending, DataTexture, DataUtils, DoubleSide, DstColorFactor, DynamicDrawUsage, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, Object3D, OneFactor, RGBAFormat, ShaderMaterial, UnsignedByteType, Vector2, Vector3 } from 'three';
-import { OVER, TONE, type Code } from '../rendering/pbrMaterials';
+import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, CustomBlending, DataTexture, DataUtils, DoubleSide, DynamicDrawUsage, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, Object3D, OneFactor, RGBAFormat, ShaderMaterial, UnsignedByteType, Vector2, Vector3 } from 'three';
+import { BRIGHTER, OVER, TONE } from '../rendering/pbrMaterials';
+import type { Grade } from '../rendering/tiers';
 import { BUILDERS } from '../rendering/builders';
 import type { Building } from '../rendering/scenery';
-import { plain, type Uniforms } from '../rendering/shared';
+import { plain } from '../rendering/shared';
 import type { Slices } from '../rendering/slices';
-import { HEAT, HEAVEN, LITTEN, RISING, SHAFT, VAPOUR } from './glsl-air';
+import { LEAN, loftOf } from '../rendering/skylightParallax';
+import { crownAt } from './relief/bays';
+import { HEAT, LITTEN, RISING, SHAFT, VAPOUR } from './glsl-air';
 import { ABYSS, LAVA } from './glsl-lava';
 import { FALLS, WATER } from './glsl-water';
 import { dry, EDGE, KIND, liquidOf, type Liquids } from './liquid';
-import type { Rgb } from './fx';
 import { breachAt } from '../world/beyond';
-import { CELL, type Place } from '../world/plan';
+import type { Place } from '../world/plan';
 
-/** Light in a hall whose vault is broken, where the land itself has no sun. */
-const PALE: Rgb = [0.52, 0.66, 0.92];
-const HALLS: Partial<Record<string, Rgb>> = { nave: [1.35, 0.98, 0.56], foundry: [1.2, 0.74, 0.4], astral: [0.55, 0.5, 1.2] };
 /** Which way lava runs. */
 const RUNS = new Vector2(0.82, 0.57);
 /** Tiles of the open sea beyond the map: how wide, and how many of them. */
 const [WIDE, OUT] = [16, 6];
+
+/** What water can do on this machine, and how far a mirrored ray is followed through the picture. */
+export const watersOf = (g: Grade): string[] => [...(g.waves > 5 ? ['FELT'] : []), ...(g.post ? [`GLASS=${g.waves > 5 ? 20 : 11}`] : [])];
 
 /** Lava, water, fog in pits, waterfalls, shafts of light and all that rises: whatever flows in a place. */
 export function* elements(ctx: Building): Slices {
   const { place: p, grade: g, uniforms } = ctx;
   const q = yield* liquidOf(p, ctx.stones.rims, { step: g.detail ? 0.5 : 1, much: g.much });
   ctx.instead('lava', 'chasm', 'water', 'foam');
-  const map = ctx.own(picture(q));
+  const map = ctx.own(yield* picture(q));
   yield;
   // The one and only picture everybody reads belongs to the place that is on the screen.
   ctx.each(() => {
@@ -37,8 +39,6 @@ export function* elements(ctx: Building): Slices {
   root.matrixAutoUpdate = bends.matrixAutoUpdate = false;
   ctx.group(root, undefined, bends);
   const v3 = (c: readonly number[]) => ({ value: new Vector3(c[0], c[1], c[2]) });
-  const bare = (code: Code, own: Uniforms, more: Partial<ShaderMaterial>): ShaderMaterial =>
-    ctx.own(Object.assign(new ShaderMaterial({ vertexShader: code.vertex, fragmentShader: code.fragment, uniforms: { ...uniforms, ...own }, defines: { DETAIL: g.detail, ...(g.post ? { DEPTHS: 1 } : { DIRECT: 1 }) } }), more, g.post ? {} : { blendSrcAlpha: null, blendDstAlpha: null }));
 
   /* ---- lava */
   const lava = ctx.set('lava');
@@ -62,19 +62,18 @@ export function* elements(ctx: Building): Slices {
     if (layers.length) root.add(tiled(ctx, layers, grid(1), ctx.lit(ABYSS, { uChasm: hue }, [], { ...OVER }), 1));
   }
   /* ---- water */
-  const best = g.waves > 5 ? ['FELT'] : [];
-  // How far a mirrored ray is followed through the picture.
-  const glass = (m: ShaderMaterial): ShaderMaterial => (g.post ? (m.defines.GLASS = g.waves > 5 ? 20 : 11) : 0, m);
+  const best = watersOf(g);
   for (const zone of [0, 1] as const) {
     const look = ctx.look(zone);
     const own = { uWater: v3(look.water.hue), uClear: { value: look.water.clear }, uSwell: { value: 1 }, uShore: { value: new Vector2(q.shore.x, q.shore.z) } };
     const still = of(q.tiles.still, zone);
-    if (still.length) root.add(tiled(ctx, still, grid(g.detail ? 4 : 2), glass(ctx.lit(WATER, own, best, { ...OVER })), 2));
+    if (still.length) root.add(tiled(ctx, still, grid(g.detail ? 4 : 2), ctx.lit(WATER, own, best, { ...OVER }), 2));
     const sea = of(q.tiles.sea, zone);
     if (sea.length) {
-      const m = glass(ctx.lit(WATER, own, ['SEA', ...best], { ...OVER }));
+      const m = ctx.lit(WATER, own, ['SEA', ...best], { ...OVER });
       root.add(tiled(ctx, sea, grid(g.detail > 1 ? 14 : g.detail ? 8 : 5), m, 2));
-      const wide = beyond(q);
+      // Where there is a far land the sea goes on with it.
+      const wide = g.lods[2] > 0 ? [] : beyond(q);
       if (wide.length) root.add(tiled(ctx, wide, grid(g.detail > 1 ? 16 : 6, WIDE), m, 2));
     }
     yield;
@@ -95,25 +94,26 @@ export function* elements(ctx: Building): Slices {
   yield;
   /* ---- light through gaps */
   const looks = [ctx.look(0), ctx.look(1)] as const;
-  const hues = looks.map((l, i) => new Vector3(...(l.sun?.hue ?? HALLS[ctx.land(i as 0 | 1)] ?? PALE)));
+  // Where the land itself has no sun, what comes in is the light of the sky over its vaults.
+  const hues = looks.map((l, i) => new Vector3(...(l.sun?.hue ?? loftOf(ctx.land(i as 0 | 1)).beam)));
   if (q.shafts.length) {
     const n = q.shafts.length;
-    const [from, to, own] = [new Float32Array(n * 4), new Float32Array(n * 4), new Float32Array(n * 3)];
+    const [from, to, own, hue] = [new Float32Array(n * 4), new Float32Array(n * 4), new Float32Array(n * 3), new Float32Array(n * 3)];
     q.shafts.forEach((s, i) => {
       from.set([s.from.x, s.from.y, s.from.z, s.wide], i * 4);
       to.set([s.to.x, s.to.y, s.to.z, s.open], i * 4);
-      own.set([s.seed, s.zone, s.leaves ? 1 : 0], i * 3);
+      own.set([s.seed, s.leaves ? 1 : 0, 0], i * 3);
+      hue.set(hues[s.zone]!.toArray(), i * 3);
     });
     const geometry = ctx.own(ribbon());
     geometry.setAttribute('iFrom', new InstancedBufferAttribute(from, 4));
     geometry.setAttribute('iTo', new InstancedBufferAttribute(to, 4));
     geometry.setAttribute('iOwn', new InstancedBufferAttribute(own, 3));
+    geometry.setAttribute('iHue', new InstancedBufferAttribute(hue, 3));
     geometry.instanceCount = n;
-    // Halls have no sky of their own: a piece of it over each hole, seen from below only.
-    if (p.breaches.length) root.add(plain(ctx.own(heavens(p)), bare({ vertex: HEAVEN.vertex, fragment: HEAVEN.fragment(TONE) }, { uHues: { value: hues } }, { side: BackSide }), 0));
     // Under an open sky the sun is drawn already.
-    if (p.breaches.length) root.add(plain(ctx.own(patches(p, q.shafts, g.detail ? 22 : 10)), bare(LITTEN, { uHues: { value: hues } }, { transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: DstColorFactor, blendDst: OneFactor, side: DoubleSide }), 1));
-    root.add(plain(geometry, bare({ vertex: SHAFT.vertex, fragment: SHAFT.fragment(TONE) }, { uHues: { value: hues }, uGlowing: uniforms.uSpill ?? { value: 1 } }, { ...OVER, side: DoubleSide }), 6));
+    if (p.breaches.length) root.add(plain(ctx.own(patches(p, q.shafts, g.detail ? 22 : 10)), ctx.bare(LITTEN, { uHues: { value: hues } }, { ...BRIGHTER }), 1));
+    if (g.rays) root.add(plain(geometry, ctx.bare({ vertex: SHAFT.vertex, fragment: SHAFT.fragment(TONE) }, { uGlowing: uniforms.uSpill ?? { value: 1 } }, { ...OVER, side: DoubleSide }), 6));
   }
   /* ---- what rises */
   if (q.vents.length) {
@@ -126,9 +126,9 @@ export function* elements(ctx: Building): Slices {
     }
     const fogs = looks.map((l) => new Vector3(...l.mist.hue).multiplyScalar(1));
     const fires = [new Vector3(1, 0.2, 0.03), new Vector3(1, 0.2, 0.03)];
-    const m = bare({ vertex: VAPOUR.vertex, fragment: VAPOUR.fragment(TONE) }, { uFogs: { value: fogs }, uFires: { value: fires } }, { ...OVER, side: DoubleSide });
+    const m = ctx.bare({ vertex: VAPOUR.vertex, fragment: VAPOUR.fragment(TONE) }, { uFogs: { value: fogs }, uFires: { value: fires } }, { ...OVER, side: DoubleSide });
     root.add(some(ctx, list, m, 5));
-    if (heat.length && g.post) bends.add(some(ctx, heat, bare(HEAT, {}, { transparent: true, depthTest: false, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, side: DoubleSide }), 0));
+    if (heat.length && g.post) bends.add(some(ctx, heat, ctx.bare(HEAT, {}, { transparent: true, depthTest: false, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, side: DoubleSide }), 0));
   }
 }
 
@@ -160,32 +160,15 @@ function beyond(q: Liquids): number[] {
   return out;
 }
 
-/** So much higher than the beginning of a vault its highest point and the edge of a hole in it can be. */
-const OVER_VAULT = 3.9;
-function heavens(p: Place): BufferGeometry {
-  const [at, lit, index]: [number[], number[], number[]] = [[], [], []];
-  for (const b of p.breaches) {
-    const c = Math.floor(b.z / CELL) * p.w + Math.floor(b.x / CELL);
-    const [y, r, zone, base] = [p.high[c]! + OVER_VAULT, b.r * 1.5 + 5, p.zone[c] ? 1 : 0, at.length / 3];
-    for (const [u, v] of [[-r, -r], [r, -r], [r, r], [-r, r]] as const) {
-      at.push(b.x + u, y, b.z + v);
-      lit.push(1, zone);
-    }
-    index.push(base, base + 2, base + 1, base, base + 3, base + 2);
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3));
-  g.setAttribute('aLit', new BufferAttribute(new Float32Array(lit), 2));
-  g.setIndex(index);
-  return g;
-}
-
 /** The ground under each hole in a vault, and how bright it is there: the light has the shape of the hole. */
 function patches(p: Place, shafts: Liquids['shafts'], n: number): BufferGeometry {
   const [at, lit, index]: [number[], number[], number[]] = [[], [], []];
   for (const s of shafts) {
-    if (!p.breaches.some((b) => Math.hypot(b.x - s.from.x, b.z - s.from.z) < 0.1)) continue;
-    const [lx, lz, r] = [s.to.x - s.from.x, s.to.z - s.from.z, s.open * 1.5];
+    if (!s.hole) continue;
+    // From the hole down to the ground.
+    const c = p.breaches.find((b) => Math.hypot(s.to.x - b.x - LEAN.x * (crownAt(p, b) - s.to.y), s.to.z - b.z - LEAN.z * (crownAt(p, b) - s.to.y)) < 0.1);
+    if (!c) continue;
+    const [lx, lz, r] = [s.to.x - c.x, s.to.z - c.z, s.open * 1.5];
     const base = at.length / 3;
     for (let k = 0; k <= n; k++)
       for (let i = 0; i <= n; i++) {
@@ -194,8 +177,8 @@ function patches(p: Place, shafts: Liquids['shafts'], n: number): BufferGeometry
         at.push(x, s.to.y, z);
         lit.push(Math.max(-0.4, Math.min(1, (1 - Math.hypot(u, v)) * 5, (0.5 - breachAt(p, x - lx, z - lz)) / 1.4)), s.zone);
         if (i === n || k === n) continue;
-        const c = base + k * (n + 1) + i;
-        index.push(c, c + n + 1, c + 1, c + 1, c + n + 1, c + n + 2);
+        const o = base + k * (n + 1) + i;
+        index.push(o, o + n + 1, o + 1, o + 1, o + n + 1, o + n + 2);
       }
   }
   const g = new BufferGeometry();
@@ -288,9 +271,12 @@ function strip(across: number, along: number, foot = false): InstancedBufferGeom
 const sheet = (): InstancedBufferGeometry => strip(6, 16, true);
 const ribbon = (): InstancedBufferGeometry => strip(2, 6);
 
-function picture(q: Liquids): DataTexture {
+function* picture(q: Liquids): Slices<DataTexture> {
   const half = new Uint16Array(q.data.length);
-  for (let i = 0; i < half.length; i++) half[i] = DataUtils.toHalfFloat(q.data[i]!);
+  for (let i = 0; i < half.length; i++) {
+    half[i] = DataUtils.toHalfFloat(q.data[i]!);
+    if (i % 24576 === 24575) yield;
+  }
   const m = new DataTexture(half, q.w, q.d, RGBAFormat, HalfFloatType);
   m.minFilter = m.magFilter = LinearFilter;
   m.wrapS = m.wrapT = ClampToEdgeWrapping;

@@ -165,6 +165,17 @@ export abstract class Four implements Beast {
     this.twitch = 1 + 2 * abs(m.own[4]!);
   }
 
+  shift(x: number, y: number, z: number): void {
+    for (const q of this.feet) {
+      [q.x, q.y, q.z] = [q.x + x, q.y + y, q.z + z];
+      [q.fx, q.fy, q.fz] = [q.fx + x, q.fy + y, q.fz + z];
+      [q.tx, q.ty, q.tz] = [q.tx + x, q.ty + y, q.tz + z];
+    }
+    this.stood += y;
+    this.lastX += x;
+    this.lastZ += z;
+  }
+
   drive(m: Mover, f: Foe, x: number, y: number, z: number, dt: number, far: boolean, slow: number, around: Around): void {
     this.m = m;
     this.f = f;

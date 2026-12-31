@@ -7,6 +7,8 @@ export interface Model {
   scale: number;
   /** Fine and coarse. */
   lods: BufferGeometry[];
+  /** Whatever else its file says (art/gearMeshes.ts). */
+  more?: object;
 }
 
 export function unpack(raw: ArrayBuffer): Model {
@@ -44,7 +46,7 @@ export function unpack(raw: ArrayBuffer): Model {
     g.setIndex(new BufferAttribute(index, 1));
     return g;
   });
-  return { joints: head.joints, scale: head.scale, lods };
+  return { joints: head.joints, scale: head.scale, lods, more: head };
 }
 
 export async function model(url: string): Promise<Model> {

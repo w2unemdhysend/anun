@@ -17,7 +17,7 @@ export const SHEETS = {
   glass: { wide: 4, high: 2, cell: lancet.cell as unknown as readonly [number, number], lands: { crypts: 1, catacombs: 1, nave: 1 } },
   banners: { wide: 4, high: 2, cell: [0.9512, 0.9798], lands: { crypts: 1.5, catacombs: 1.4, nave: 1.5, citadel: 1.5, canals: 1.5 } },
   doors: { wide: 4, high: 2, cell: [0.985, 0.992], lands: { citadel: 1.5, canals: 1.15 } },
-  panels: { wide: 4, high: 2, cell: [0.985, 0.992], lands: { crypts: 1.9, catacombs: 1.5, nave: 1.5 } },
+  panels: { wide: 4, high: 2, cell: [0.985, 0.992], lands: { crypts: 1.75, catacombs: 1.4, nave: 0.6 } },
 } as const satisfies Record<string, Sheet>;
 export type SheetName = keyof typeof SHEETS;
 export const SHEET_NAMES = Object.keys(SHEETS) as SheetName[];

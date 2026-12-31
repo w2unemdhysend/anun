@@ -8,9 +8,10 @@ import type { Look, Slot } from '../stage/looks';
 import { PARTS, PART_NAMES, type Part, type PartSpec } from '../stage/parts';
 import type { Fine } from '../stage/pieces';
 import { isSheet, liftOf, SHEETS } from '../stage/sheetPlan';
+import { RISE, type Place } from '../world/plan';
 import { SHAPES } from './builders';
 import { film } from './light';
-import { OVER } from './pbrMaterials';
+import { asked, OVER } from './pbrMaterials';
 import type { Building } from './scenery';
 import { POOLS, type Uniforms } from './shared';
 import type { Slices } from './slices';
@@ -39,6 +40,15 @@ const CARVED = 0.1;
 /** Where the second and the third shape begin when a part does not say so. */
 const REACH = [13, 28] as const;
 
+/** What a town, a wood and a ruin are recognised by from far away. These go on to the second distance. */
+const OUTLINE: ReadonlySet<string> = new Set<Part>(['front', 'roof', 'k-gable', 'k-gable-broken', 'k-colossus', 'column', 'bow', 'trunk', 'crown', 'boulder', 'stack', 'spire', 'obelisk', 'shroom']);
+
+/**
+ * Parts that move by themselves, see stage/rigging.ts. Before every picture this writes into `all` where each of them is: EACH numbers for one, as
+ * `Stones.put` lays them. A 0 as the last number of its matrix: it is not there. Says whether anything has changed.
+ */
+export const MOVES: Partial<Record<Part, (place: Place, zone: 0 | 1, all: Float32Array, dt: number) => boolean>> = {};
+
 /** Everything that is put together from the parts of stage/parts.ts: many of one shape in one call, and only the near ones of them. */
 export class Kit {
   private readonly solid = new Map<string, Solid>();
@@ -48,6 +58,14 @@ export class Kit {
     ctx.near((x, z) => {
       this.at = { x, z };
       for (const s of this.solid.values()) this.fill(s);
+    });
+    const jobs = Object.entries(MOVES);
+    ctx.each((dt) => {
+      for (const [part, job] of jobs)
+        for (const zone of [0, 1] as const) {
+          const s = this.solid.get(`${part}${zone}`);
+          if (s && job(ctx.place, zone, s.all, dt)) this.fill(s);
+        }
     });
   }
 
@@ -118,7 +136,7 @@ export class Kit {
     const land = ctx.land(zone);
     // A shape that is shared gets numbers of its own for this place, so it is only borrowed.
     const lods = spec.kit ? SHAPES.lods(spec.kit, ctx.grade.fine, land) : null;
-    const baked = lods && spec.kit ? SHAPES.maps(spec.kit) : null;
+    const baked = lods && spec.kit ? SHAPES.maps(spec.kit, ctx.store) : null;
     if (baked) {
       uniforms.uKit = { value: ctx.stack([baked.n, baked.o]) };
       defines.push('BAKED');
@@ -128,9 +146,10 @@ export class Kit {
     let casts: ShaderMaterial | undefined;
     if (spec.casts && ctx.grade.shadow) {
       const leaf = spec.code === 'leaf';
+      const kind = asked(leaf ? LEAF : STONE, defines.filter((d) => d === 'TALL' || d === 'SHAPES'));
       casts = ctx.own(new ShaderMaterial({
-        vertexShader: leaf ? LEAF.vertex : STONE_SHADE, fragmentShader: leaf ? LEAF.shade : 'void main() { gl_FragColor = vec4(1.0); }', uniforms: { ...ctx.uniforms, ...uniforms }, side: DoubleSide,
-        defines: Object.fromEntries([...(leaf ? ['SHADE'] : []), ...defines.filter((d) => d === 'TALL' || d === 'SHAPES')].map((d) => [d, 1])),
+        vertexShader: leaf ? LEAF.vertex : `${kind.head}${STONE_SHADE}`, fragmentShader: leaf ? LEAF.shade : 'void main() { gl_FragColor = vec4(1.0); }', uniforms: { ...ctx.uniforms, ...uniforms, ...kind.uniforms }, side: DoubleSide,
+        defines: Object.fromEntries([...(leaf ? ['SHADE'] : []), ...kind.rest].map((d) => [d, 1])),
       }));
     }
     const order = part === 'stain' || part === 'k-gleam' ? 1 : part === 'water' ? 2 : part === 'foam' || part === 'eddy' ? 3 : 0;
@@ -160,9 +179,7 @@ export class Kit {
         return ctx.lit(STAIN, uniforms, [], OVER);
       case 'sheet': {
         const [cloth, carved] = [defines.includes('CLOTH'), defines.includes('CARVED') && defines.includes('MAPS') && ctx.grade.fine > 0];
-        const m = ctx.lit(SHEET, uniforms, [...defines, ...(cloth && post ? ['SOFT'] : [])], { side: spec.both ? DoubleSide : FrontSide, alphaToCoverage: cloth && post });
-        if (carved) m.defines.DEPTH = CARVED.toFixed(3);
-        return m;
+        return ctx.lit(SHEET, { ...uniforms, uCarve: { value: carved ? CARVED : 0 } }, [...defines, ...(cloth && post ? ['SOFT'] : [])], { side: spec.both ? DoubleSide : FrontSide, alphaToCoverage: cloth && post });
       }
       case 'gleam':
         return ctx.lit(GLEAM, uniforms, [], OVER);
@@ -177,7 +194,8 @@ export class Kit {
       case 'eddy':
         return ctx.lit(EDDY, uniforms, [], { ...OVER, side: DoubleSide });
       default:
-        return ctx.lit(STONE, uniforms, spec.both || defines.some((d) => d === 'GROUND' || d === 'CEILING' || d === 'STAYS') ? defines : [...defines, 'HOLLOW'], { side: spec.both ? DoubleSide : FrontSide });
+        // Both are always there: a shader for all of them must find a stack of pictures where it looks for one.
+        return ctx.lit(STONE, { uKit: { value: null }, ...uniforms }, spec.both || defines.some((d) => d === 'GROUND' || d === 'CEILING' || d === 'STAYS') ? defines : [...defines, 'HOLLOW'], { side: spec.both ? DoubleSide : FrontSide });
     }
   }
 
@@ -185,7 +203,9 @@ export class Kit {
   private fill({ meshes, all }: Solid): void {
     const { x, z } = this.at;
     if (x !== x) return;
-    const far = (this.ctx.grade.far + 4) ** 2;
+    const { far: end, lods } = this.ctx.grade;
+    const near = (end + 4) ** 2;
+    const far = OUTLINE.has(meshes[0]!.mesh.name) && lods[2] > 0 && lods[1] > end ? (lods[1] + 4) ** 2 : near;
     for (let l = 0; l < meshes.length; l++) {
       const { mesh, shade, from } = meshes[l]!;
       const to = Math.min(far, meshes[l + 1]?.from ?? far);
@@ -193,23 +213,28 @@ export class Kit {
       const [more, edge] = [mesh.geometry.getAttribute('iMore'), mesh.geometry.getAttribute('iEdge')] as [InstancedBufferAttribute, InstancedBufferAttribute];
       const [a, b] = [more.array as Float32Array, edge.array as Float32Array];
       let n = 0;
-      for (let o = 0; o < all.length; o += EACH) {
-        // A last number of 0 in the matrix: it has burnt down or burst.
-        if (all[o + 15] === 0) continue;
-        const d = (all[o + 12]! - x) ** 2 + (all[o + 14]! - z) ** 2;
-        if (d < from || d >= to) continue;
-        for (let q = 0; q < 16; q++) m[n * 16 + q] = all[o + q]!;
-        for (let q = 0; q < 4; q++) {
-          a[n * 4 + q] = all[o + 16 + q]!;
-          b[n * 4 + q] = all[o + 20 + q]!;
+      let throwing = 0;
+      // First those that throw a shadow, then the ones too far away for it.
+      for (const [lo, hi] of [[from, Math.min(to, near)], [Math.max(from, near), to]] as const) {
+        for (let o = 0; o < all.length && lo < hi; o += EACH) {
+          // A last number of 0 in the matrix: it has burnt down or burst.
+          if (all[o + 15] === 0) continue;
+          const d = (all[o + 12]! - x) ** 2 + (all[o + 14]! - z) ** 2;
+          if (d < lo || d >= hi) continue;
+          for (let q = 0; q < 16; q++) m[n * 16 + q] = all[o + q]!;
+          for (let q = 0; q < 4; q++) {
+            a[n * 4 + q] = all[o + 16 + q]!;
+            b[n * 4 + q] = all[o + 20 + q]!;
+          }
+          n++;
         }
-        n++;
+        if (lo === from) throwing = n;
       }
       mesh.count = n;
       mesh.visible = n > 0;
       if (shade) {
-        shade.count = n;
-        shade.visible = n > 0;
+        shade.count = throwing;
+        shade.visible = throwing > 0;
       }
       mesh.instanceMatrix.needsUpdate = more.needsUpdate = edge.needsUpdate = true;
     }
@@ -230,7 +255,7 @@ export class Kit {
       const [dx, dz] = [[1, 0], [0, 1], [-1, 0], [0, -1]][g.dir]!;
       const a = Math.atan2(dx!, dz!);
       const [c, s] = [Math.cos(a), Math.sin(a)];
-      const y = p.level[g.k * p.w + g.i]! * 1.5;
+      const y = p.level[g.k * p.w + g.i]! * RISE;
       list.push(c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, (g.i + 0.5) * 4 + dx! * 1.9, y, (g.k + 0.5) * 4 + dz! * 1.9, 1, 0, y, 0, 0, 0, 0, 0, 0);
     }
     this.lay('bars', 0, new Float32Array(list));

@@ -61,7 +61,7 @@ export class CameraMask {
 
   constructor(
     private readonly u: Uniforms,
-    private readonly far: number,
+    public far: number,
   ) {
     this.view = viewOf(1, far);
   }

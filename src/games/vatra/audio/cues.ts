@@ -1,13 +1,15 @@
+import { plainLook, RARITIES, type GearLook, type GearRarity } from '../equipment/types';
+import { readLook } from '../equipment/look';
 import type { Sign } from '../modes/course';
 import type { ClassId } from '../player/classes';
 import { isBoss } from '../realm/kinds';
 import type { Realm } from '../realm/realm';
-import type { Glow, Look, News, Reaction } from '../realm/types';
+import type { ChaosCard, Glow, Look, News, Reaction } from '../realm/types';
 import type { UrnLook } from '../world/plan';
 import { nearest } from './crowd';
-import { BURSTS, FALL, FLIGHT, GEAR, MADE, real, SWISH, type Real } from './real';
+import { BURSTS, changed, FALL, FLIGHT, MADE, real, SWISH, wearing, type Real } from './real';
 import type { EffectId } from './recipes';
-import { surfaceAt, type Surface } from './surface';
+import { SOFT_GROUND, surfaceAt, wallOf } from './surface';
 
 /** One sound that the news of the realm ask for. Without a place it is heard in the middle. */
 export interface Cue {
@@ -21,6 +23,14 @@ export interface Cue {
   must: boolean;
   /** Sounds of one kind hold each other back. */
   kind: 'hit' | 'crit' | 'kill' | 'burst' | 'swing' | 'step' | 'wound' | null;
+  /** Seconds later. */
+  at?: number;
+  /** No wall and no distance makes it dull: it hangs in the stone itself, or one has to find it. */
+  clear?: boolean;
+  /** It is about oneself: everything small steps aside for it, and no crowd pushes it out. */
+  mine?: boolean;
+  /** Everything falls silent for a moment: in how many seconds, and for how long. */
+  breath?: readonly [at: number, long: number];
   /** What is heard of it once the recordings are there. Without this the table in real.ts is asked. */
   real?: Real;
 }
@@ -38,8 +48,6 @@ const RIFT = 5;
 /** So many of a kind are worth a sound at once. */
 const FEW = 4;
 
-/** Ground on which a shoulder does not knock. */
-const SOFT: ReadonlySet<Surface> = new Set<Surface>(['leaves', 'grass', 'earth', 'sand', 'snow', 'soft', 'ash', 'water']);
 /** The same with more weight behind it. */
 const heavier = (r: Real | undefined, by: number): Real | undefined => r && { keep: r.keep, layers: r.layers.map((l) => ({ ...l, rate: (l.rate ?? 1) * by })) };
 
@@ -50,10 +58,26 @@ const SIGN: Partial<Record<Sign, Voice>> = { called: ['kindle', 0.8], half: ['ri
 /** Stones come down behind everybody. */
 export const fallen = (soft: boolean): Cue[] => (soft ? [cue('stone', { rate: 0.55, gain: 0.5 })] : [cue('slam', { rate: 0.6, gain: 0.8, must: true }), cue('stone', { rate: 0.5, gain: 0.9, must: true })]);
 /** Far behind the clouds. */
-export const thunder = (): Cue => cue('thunderFar', { gain: 0.8 });
+export const thunder = (): Cue => cue('thunderFar', { gain: 0.8, real: real(0, { name: 'thunder-far', gain: 2 }) });
+
+/** How a body of that weight sounds against the middle one: lower and louder the heavier it is. */
+const BULK = { light: { rate: 1.12, gain: 0.82 }, medium: { rate: 1, gain: 0.92 }, heavy: { rate: 0.88, gain: 1.05 } } as const;
+const CARD: Record<ChaosCard, EffectId> = { plus: 'cardPlus', reverse: 'cardReverse', skip: 'cardSkip', wild: 'cardWild' };
+/** What lies there, from a dull bump to bells that one hears through any fight. */
+const FOUND: Record<GearRarity, Partial<Cue> & { id: EffectId }> = {
+  common: { id: 'ember', gain: 0.75, real: real(0, 'loot-common') },
+  magic: { id: 'findMagic', gain: 0.9, must: true, real: real(0.5, 'loot-magic') },
+  rare: { id: 'findRare', must: true, mine: true, clear: true, floor: 0.6, real: real(0.45, 'loot-rare') },
+  legendary: { id: 'findBest', must: true, mine: true, clear: true, floor: 1, real: real(0.5, 'loot-legendary') },
+};
+/** What everybody wore the last time they changed. */
+const worn = new WeakMap<Realm, Map<number, GearLook>>();
 
 export function cuesOf(r: Realm, news: readonly News[], me: number): Cue[] {
   const out: Cue[] = [];
+  let wore = worn.get(r);
+  // What they came in is written down before anybody changes, or the first piece would sound like all of it.
+  if (!wore) worn.set(r, (wore = new Map(r.heroes.map((h) => [h.id, h.dress]))));
   const own = r.hero(me) ?? r.heroes[0] ?? { x: 0, z: 0 };
   const hits: Extract<News, { e: 'hit' }>[] = [];
   const dead: Extract<News, { e: 'die' }>[] = [];
@@ -61,7 +85,15 @@ export function cuesOf(r: Realm, news: readonly News[], me: number): Cue[] {
   const shot = new Set<number>();
   let warned = false;
   const at = ({ x, z }: { x: number; z: number }) => ({ x, z });
-  const gearOf = (id: number): string => `${GEAR[r.hero(id)?.cls ?? 'ranger']}-move`;
+  const gearOf = (id: number): string => {
+    const h = r.hero(id);
+    return `${h ? wearing(h.cls, h.dress?.weight) : 'leather'}-move`;
+  };
+  const bulk = (id: number) => BULK[r.hero(id)?.dress?.weight ?? 'medium'];
+  /** One's own is heard as it is, that of a friend from where they are. */
+  const mine = (id: number, friend = 0.5): number => (id === me ? 1 : friend);
+  /** The best of what falls out of one chest. */
+  let find: { rare: number; x: number; z: number } | null = null;
   for (const n of news)
     switch (n.e) {
       case 'swing': {
@@ -87,6 +119,11 @@ export function cuesOf(r: Realm, news: readonly News[], me: number): Cue[] {
         out.push(cue('slam', { ...at(n), rate: 1.28 - Math.min(0.3, n.speed * 0.012), gain: Math.min(1, 0.45 + n.speed * 0.03), must: true, real: real(0.45, 'thud', { name: 'hit-stone', gain: 0.6 }) }));
         break;
       case 'boom':
+        if (n.how === 'storm' && n.by < 0) {
+          // Out of the sky: it is heard from everywhere.
+          out.push(cue('arcs', { ...at(n), floor: 0.4, must: true, real: real(0.5, 'thunder-near', { name: 'zap', gain: 0.9 }) }));
+          break;
+        }
         if (n.how === 'arcane' && n.r > RIFT) {
           out.push(cue('collapse', { ...at(n), floor: 0.3, must: true, real: real(0.8, 'rock', { name: 'void', gain: 0.8 }) }));
           break;
@@ -110,7 +147,7 @@ export function cuesOf(r: Realm, news: readonly News[], me: number): Cue[] {
         const roll = n.e === 'roll';
         const ground = surfaceAt(r.place, n.x, n.z, r.zones, n.y);
         // The drawn breath is much softer than its own gain says, so the recording brings its loudness along.
-        const heard = roll ? real(0.5, { name: SOFT.has(ground) ? 'roll-soft' : 'roll-hard', gain: 2 }, { name: gearOf(n.by), gain: 1.6, at: 0.06 }) : real(0.5, { name: gearOf(n.by), gain: 1.5 }, { name: `${ground}-scuff`, gain: 1.6 });
+        const heard = roll ? real(0.5, { name: SOFT_GROUND.has(ground) ? 'roll-soft' : 'roll-hard', gain: 2 }, { name: gearOf(n.by), gain: 1.6, at: 0.06 }) : real(0.5, { name: gearOf(n.by), gain: 1.5 }, { name: `${ground}-scuff`, gain: 1.6 });
         out.push(cue('snuff', { ...at(n), rate: roll ? 1.5 : 1.9, gain: n.by === me ? 0.42 : 0.2, kind: 'step', real: heard }));
         break;
       }
@@ -189,6 +226,10 @@ export function cuesOf(r: Realm, news: readonly News[], me: number): Cue[] {
         break;
       }
       case 'omen':
+        if (n.o.hue === 'storm') {
+          out.push(cue('shimmer', { ...at(n.o), rate: 1.4, gain: 0.5, floor: 0.4, must: true, real: real(0.4, { name: 'stroke-soon', gain: 2 }) }));
+          break;
+        }
         if (warned || n.o.r < 2) break;
         warned = true;
         out.push(cue('windup', { ...at(n.o), rate: 1.12 }));
@@ -238,12 +279,106 @@ export function cuesOf(r: Realm, news: readonly News[], me: number): Cue[] {
       case 'altar':
         out.push(cue('path', { ...at(n), rate: 0.8, gain: 0.7, floor: 0.4, must: true }));
         break;
+      case 'climb': {
+        // Hands first, then the whole body, and the boots come last.
+        const top = surfaceAt(r.place, n.tx, n.tz, r.zones, n.ty);
+        out.push(cue('snuff', { ...at(n), rate: 1.8, gain: mine(n.by, 0.55), kind: 'step', real: real(0.2, 'grab', { name: gearOf(n.by), gain: 0.7, at: 0.08 }, { name: 'haul', gain: 0.95, at: Math.max(0.06, n.long * 0.35) }, { name: `${top}-scuff`, gain: 0.8, at: n.long }) }));
+        break;
+      }
+      case 'kick': {
+        const wall = wallOf(r.place, n.x, n.z, n.nx, n.nz);
+        const { rate, gain } = bulk(n.by);
+        const boot = { name: `boot-${wall === 'ice' ? 'stone' : wall}`, rate, gain };
+        out.push(cue('hit', { ...at(n), rate: 0.7, gain: mine(n.by, 0.55), kind: 'step', real: real(0.15, boot, { name: gearOf(n.by), gain: 0.8, at: 0.03 }, ...(wall === 'ice' ? [{ name: 'ice-form', gain: 0.6 }] : wall === 'stone' ? [{ name: 'crumbs', at: 0.12 }] : [])) }));
+        break;
+      }
+      case 'dash': {
+        const { rate, gain } = bulk(n.by);
+        out.push(cue('snuff', { ...at(n), rate: 1.3, gain: mine(n.by, 0.5), kind: 'step', real: real(0.3, { name: 'dash', rate, gain: 1.1 }, { name: gearOf(n.by), gain: 0.7 * gain }) }));
+        break;
+      }
+      case 'slide':
+        out.push(cue('snuff', { ...at(n), rate: 1.2, gain: mine(n.by, 0.5), kind: 'step', real: real(0.3, { name: `${surfaceAt(r.place, n.x, n.z, r.zones, n.y)}-scuff`, gain: 1.6, rate: 0.85 }, { name: `${surfaceAt(r.place, n.x, n.z, r.zones, n.y)}-scuff`, gain: 1.2, rate: 0.75, at: 0.16 }, { name: gearOf(n.by), gain: 0.8 }) }));
+        break;
+      case 'plunge': {
+        // From high up more of it comes down with the hero.
+        const { rate, gain } = bulk(n.by);
+        const deep = Math.min(1, 0.72 + n.high * 0.035);
+        out.push(cue('slam', { ...at(n), rate: 0.8 * rate, gain: gain * deep * mine(n.by, 0.7), floor: 0.25, must: true, mine: n.by === me, real: real(0.4, { name: 'quake', rate }, { name: `${surfaceAt(r.place, n.x, n.z, r.zones, n.y)}-land`, gain: 0.9 }, { name: gearOf(n.by), at: 0.04 }) }));
+        break;
+      }
+      case 'flow':
+        // Only whoever may strike it needs to know.
+        if (n.by === me) out.push(cue('flow', { gain: 1.4, must: true, mine: true }));
+        break;
+      case 'finish': {
+        // The arm goes up, for one breath there is nothing, then it falls.
+        const falls = n.long * 0.6;
+        const own = n.by === me;
+        const loud = own ? 1 : 0.6;
+        const body = MADE[r.foes.find((f) => f.id === n.id)?.kind ?? 'husk'];
+        out.push(cue('hurl', { ...at(n), rate: 0.8, gain: 0.8 * loud, must: true, mine: own, real: real(0.3, { name: 'whoosh-heavy', rate: 0.85 }, { name: gearOf(n.by), gain: 0.8 }), ...(own && { breath: [falls - 0.14, 0.12] as const }) }));
+        out.push(cue('crit', { ...at(n), rate: 0.72, gain: loud, floor: 0.2, must: true, mine: own, at: falls, real: real(0.6, { name: 'blow-deep', rate: 0.86, gain: 1.15 }, { name: `hit-${body}`, rate: 0.9 }, { name: 'quake', rate: 1.15, gain: n.duo ? 0.8 : 0.55 }, ...(n.duo ? [{ name: 'ring', rate: 0.8, gain: 0.9 }, { name: 'blow-deep', rate: 1.05, at: 0.05 }] : [])) }));
+        break;
+      }
+      case 'launch':
+        out.push(n.how === 'field' ? cue('gust', { ...at(n), rate: 1.3, gain: mine(n.by), real: real(0.4, { name: 'gust', rate: 1.2 }, { name: 'dash' }) }) : cue('kick', { ...at(n), gain: mine(n.by), rate: 1.2, real: real(0.25, ...(n.how === 'shield' ? [{ name: 'shield', rate: 0.9 }] : []), { name: 'dash', gain: 1.1, rate: 0.9 }, { name: gearOf(n.by), gain: 0.7 }) }));
+        break;
+      case 'secret': {
+        const s = r.place.secrets?.[n.i];
+        out.push(cue('breakdown', { ...(s && at(s)), rate: 0.7, floor: 0.55, must: true, clear: true, real: real(0.3, 'wall-fall') }));
+        break;
+      }
+      case 'hanging': {
+        const q = r.place.hangings?.[n.i];
+        out.push(n.s === 1 ? cue('plate', { ...(q && at(q)), rate: 1.7, gain: 0.9, floor: 0.35, must: true, clear: true, real: real(0.2, 'chain-snap') }) : cue('whoomp', { ...(q && at(q)), rate: 0.9, floor: 0.35, must: true, clear: true, real: real(0.4, 'bowl-burst', { name: 'fire-burst', gain: 0.8 }) }));
+        break;
+      }
+      case 'lift': {
+        const q = r.place.lifts?.[n.i];
+        out.push(cue('guardSet', { ...(q && at(q)), rate: 0.7, gain: mine(n.by, 0.7), floor: 0.15, must: n.by === me, clear: true, real: real(0.2, 'chain-pull') }));
+        break;
+      }
+      case 'loot':
+        if (n.l.seat !== me && n.l.seat >= 0) break;
+        if ('gear' in n.l.what) {
+          const rare = RARITIES.indexOf(n.l.what.gear.rarity);
+          if (!find || rare > find.rare) find = { rare, ...at(n.l) };
+        } else out.push(cue('ember', { ...at(n.l), rate: 0.85, gain: 0.75, floor: 0.5, must: true, mine: true, real: real(1, 'loot-magic', { name: 'fire-small', gain: 1.1 }) }));
+        break;
+      case 'taken':
+        if (n.by === me) out.push(cue('take', { gain: 0.55, must: true, real: real(0.4, { name: 'pick', gain: 1.6 }, { name: 'leather-move', gain: 1.3, at: 0.05 }) }));
+        break;
+      case 'dress': {
+        const h = r.hero(n.by);
+        if (!h) break;
+        const now = readLook(n.look, h.cls) ?? h.dress;
+        const what = changed(wore.get(n.by) ?? plainLook(h.cls), now, h.cls);
+        wore.set(n.by, now);
+        const by = n.by === me ? 1 : 0.35;
+        out.push(cue('guardSet', { ...(n.by !== me && at(h)), rate: 0.9, gain: by, must: n.by === me, real: what === 'steel' ? real(0, { name: 'wear-leather' }, { name: 'shield', gain: 0.35, rate: 1.2, at: 0.12 }) : real(0, `wear-${what}`) }));
+        break;
+      }
+      case 'weather':
+        out.push(n.id === 'storm' ? cue('thunderFar', { must: true, real: real(0.4, { name: 'thunder-far', gain: 2.2 }, { name: 'gust', gain: 0.7, rate: 0.8 }) }) : n.id === 'ash' ? cue('gust', { rate: 0.6, gain: 0.9, must: true, real: real(0.6, { name: 'gust', rate: 0.6 }, { name: 'crackle', gain: 0.6, at: 0.4 }) }) : cue('shimmer', { rate: 0.7, gain: 0.7, real: real(0.6, { name: 'gust', rate: 0.75, gain: 0.6 }) }));
+        break;
+      case 'flip':
+        out.push(cue(CARD[n.card], { must: true, mine: true, real: real(0.85, 'card-turn') }));
+        break;
+      case 'event':
+        if (n.s === 'begins') out.push(n.what === 'runner' ? cue('kindle', { ...at(n), rate: 1.4, gain: 0.7, floor: 0.8, must: true, clear: true, real: real(0.2, { name: 'purse', gain: 2.2 }, { name: 'purse', gain: 2.4, at: 0.22 }, { name: 'purse', gain: 2, at: 0.46 }) }) : cue('horn', { ...at(n), rate: 0.8, floor: 0.7, must: true, clear: true, real: real(0.35, 'horn-call', { name: 'fire-burst', gain: 0.6, at: 0.2 }) }));
+        else out.push(n.s === 'won' ? cue('bless', { ...at(n), rate: 0.9, floor: 0.7, must: true, ...(n.what === 'runner' && { real: real(0.8, { name: 'coins', gain: 1.5 }, { name: 'purse', gain: 1.6, at: 0.1 }) }) }) : cue('snuff', { ...at(n), rate: 0.6, gain: 0.9, floor: 0.7, must: true }));
+        break;
       case 'path':
         out.push(cue('path', { gain: n.by === me ? 1 : 0.4, must: n.by === me }));
         if (n.path === 'forgemaster') out.push(cue('anvil', { gain: n.by === me ? 0.8 : 0.3 }));
         break;
       default:
     }
+  if (find) {
+    const { id, ...how } = FOUND[RARITIES[find.rare] ?? 'common'];
+    out.push(cue(id, { ...how, x: find.x, z: find.z }));
+  }
   const hard = hits.filter((n) => n.how === 'crit' || n.how === 'splat');
   const soft = hits.filter((n) => n.how !== 'crit' && n.how !== 'splat');
   /** Of whoever is dead already the news of its fall still knows the kind. */

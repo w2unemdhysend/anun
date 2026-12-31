@@ -1,5 +1,6 @@
 import type { FileStore, TextStore } from '../../../profile/storage';
 import { BundleError } from '../../../profile/bundle';
+import { caught, type Stash } from '../equipment/stash';
 import type { Satchel } from '../maps/satchel';
 import { forge, ledgerOf, raise, type Ledger } from './forge';
 
@@ -20,6 +21,8 @@ export class Vault {
   private dirty = false;
   /** The stamp of what this tab has last seen on the shelf. */
   private seen = 0;
+  /** And the gear in it: what another tab finds must not be lost, and what was broken up here must not come back. */
+  private had: Stash = this.ledger.gear;
   private opened = false;
   /** A satchel that came while the shelf was still being read. */
   private early: Satchel | null = null;
@@ -58,6 +61,7 @@ export class Vault {
     const { early } = this;
     if (early && (bag || !newer)) this.ledger = { ...this.ledger, bag: early };
     this.seen = a?.at ?? 0;
+    this.had = a?.gear ?? this.ledger.gear;
     this.opened = true;
     if (!bag) this.write(KEYS.bag, this.ledger.bag);
     if (!a || b || early) {
@@ -91,12 +95,14 @@ export class Vault {
     try {
       const other = await this.files.get(KEYS.ledger);
       let next = mine;
-      if (other && forge(other).at !== this.seen) next = raise(mine, forge(other));
+      const theirs = other ? forge(other) : null;
+      if (theirs && theirs.at !== this.seen) next = { ...raise(mine, theirs), gear: caught(mine.gear, this.had, theirs.gear) };
       await this.files.put(KEYS.ledger, next);
       this.seen = next.at;
+      this.had = next.gear;
       this.write(KEYS.spare, null);
       if (next === mine) return;
-      this.ledger = this.ledger === mine ? next : raise(this.ledger, next);
+      this.ledger = this.ledger === mine ? next : { ...raise(this.ledger, next), gear: caught(this.ledger.gear, mine.gear, next.gear) };
       this.onchange?.(this.ledger);
     } catch {
       this.write(KEYS.spare, this.ledger);
@@ -118,6 +124,7 @@ export class Vault {
     try {
       await this.files.put(KEYS.ledger, this.ledger);
       this.seen = this.ledger.at;
+      this.had = this.ledger.gear;
       this.write(KEYS.spare, null);
     } catch {
       this.write(KEYS.spare, this.ledger);

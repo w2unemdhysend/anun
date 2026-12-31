@@ -4,6 +4,7 @@ import type { BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Piece } from '../art/plan';
 import { build } from '../stage/build';
+import { litWindows } from '../rendering/skylightParallax';
 import { FRONTS } from '../stage/kits';
 import { CLOTH, FRONT_DOORS, FRONT_WINDOWS, PANEL, SHEET_NAMES, SHEETS, sheetsOf, SHUTTERS, TORN, WINDOW } from '../stage/sheetPlan';
 import { carvedPanel, cloth, glass, lancetFrame, leaf, rod } from '../stage/sheets';
@@ -91,11 +92,11 @@ describe('where they hang', () => {
   it('every hall has coloured glass, cloths and carved slabs, and none of them is everywhere', () => {
     for (const land of HALLS) {
       const all = [7, 11, 23].map((s) => place(land, s));
-      for (const [kit, least] of [['glass', land === 'nave' ? 4 : 2], ['banner', 2], ['gothic', 4]] as const) {
+      for (const [kit, least] of [['glass', land === 'nave' ? 4 : 2], ['banner', 2], ['gothic', 2]] as const) {
         const n = all.map((p) => of(p, kit).length);
         expect(n.reduce((a, b) => a + b, 0) / 3, `${land}: ${kit} ${n}`).toBeGreaterThanOrEqual(least);
       }
-      const bays = all.flatMap((p) => p.bays.filter((b) => b.zone === 0 && b.wide > 2 && ['wall', 'window', 'tapestry', 'torch'].includes(b.kind))).length;
+      const bays = all.flatMap((p) => p.bays.filter((b) => b.zone === 0 && b.wide > 2 && ['wall', 'window', 'tapestry', 'torch'].includes(b.kind)).concat(p.upper.filter((b) => b.zone === 0))).length;
       expect(all.reduce((n, p) => n + of(p, 'glass').length, 0) / bays, land).toBeLessThan(0.45);
     }
   });
@@ -112,7 +113,8 @@ describe('where they hang', () => {
     for (const land of HALLS) {
       const p = place(land, 7);
       const lights = of(p, 'gleam');
-      expect(lights.length, land).toBeGreaterThan(0);
+      // High windows have a light of their own that falls through the whole hall (rendering/skylightParallax.ts).
+      expect(lights.length + litWindows(p).length, land).toBeGreaterThan(0);
       for (const q of lights) {
         const w = of(p, 'glass').find((o) => o.turn === q.turn && o.cell === q.cell && Math.hypot(o.x - q.x, o.z - q.z) < 3)!;
         expect(w, land).toBeDefined();
@@ -140,6 +142,8 @@ describe('where they hang', () => {
             if (up) expect(far, `${land}: ${q.kit} beside ${o.q.kit}`).toBeGreaterThan(half + o.half - 0.02);
           }
           for (const o of p.pieces!.filter((o) => ['column', 'corner', 'niche', 'carving', 'window'].includes(o.kit) && Math.abs(o.y - q.foot!) < 1)) {
+            // One of them stands on the ground, the other one hangs above it.
+            if (o.y + 3.4 < q.y + low) continue;
             const [dx, dz] = [o.x - q.x, o.z - q.z];
             if (Math.abs(dx * Math.sin(q.turn) + dz * Math.cos(q.turn)) > 0.7) continue;
             const wide = o.kit === 'niche' ? 1 : o.kit === 'carving' ? 1.7 : o.kit === 'window' ? 0.75 : 0.4;

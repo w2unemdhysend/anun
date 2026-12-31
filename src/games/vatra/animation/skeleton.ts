@@ -1,5 +1,5 @@
 import type { Joint } from '../stage/poses';
-import { AT, BOW, CHEST, ELBOW_L, ELBOW_R, FOOT_L, FOOT_R, GRIP, HAND_L, HAND_R, HEAD, HEELS, HELD, HEM, HIPS, HOLD, LIFT, MIDDLE, NOCKED, DRAWN, SWAY, TILT, TOES, UP, WIND, type Row } from './pack';
+import { AT, BACK, BOW, CHEST, ELBOW_L, ELBOW_R, FOOT_L, FOOT_R, GRIP, HAND_L, HAND_R, HEAD, HEELS, HELD, HEM, HIPS, HOLD, LIFT, MIDDLE, NOCKED, DRAWN, PALM, SWAY, TILT, TOES, UP, WIND, type Row } from './pack';
 
 /** From a pose to the joints. In here x is right, -y is where the figure looks and z is up; what comes out has y up and looks to +z. */
 export interface Size {
@@ -27,6 +27,8 @@ export interface Frame {
   heart: 'chest' | 'stones' | null;
   /** The hands close around what they hold. */
   grips: boolean;
+  /** A shield may hang on the left arm of any hero. */
+  hero?: boolean;
 }
 export type M = number[];
 export type Solved = Partial<Record<Joint, M>>;
@@ -163,7 +165,7 @@ const NAMES = [
   { arm: 'arm_r', fore: 'fore_r', hand: 'hand_r', pad: 'pad_r', thigh: 'thigh_r', shin: 'shin_r', foot: 'foot_r', sleeve: 'sleeve_r', knee: 'knee_r' },
   { arm: 'arm_l', fore: 'fore_l', hand: 'hand_l', pad: 'pad_l', thigh: 'thigh_l', shin: 'shin_l', foot: 'foot_l', sleeve: 'sleeve_l', knee: 'knee_l' },
 ] as const;
-const [t1, t2, t3] = [fresh(), fresh(), fresh()];
+const [t1, t3] = [fresh(), fresh()];
 const lean = fresh();
 const GONE: M = Array<number>(12).fill(0);
 const top: V = [0, 0, 0];
@@ -218,6 +220,56 @@ function clasp(f: Frame, n: 0 | 1, a: V, x: number, y: number, z: number, wx: nu
   axes(o.hand, end[0], end[1], end[2], m[2]! * g + zx * shut, m[6]! * g + zy * shut, m[10]! * g + zz * shut, m[1]! * g + yx * shut, m[5]! * g + yy * shut, m[9]! * g + yz * shut);
 }
 
+/** Where the middle of what is held is, on its own axis, and how it lies across the back: from the right shoulder down to the left hip. */
+const [SLING, SLING_AT] = [[-0.46, 0.1, 0.88], [0.02, 0.25, 0.02]] as const;
+/** Over the shoulder onto the back, `k` of the way. It goes around the arm and not through the chest. */
+function slung(o: M, chest: M, k: number, mid: number): void {
+  const q = k * k * (3 - 2 * k);
+  const out = sin(PI * q);
+  const [dx, dy, dz] = SLING;
+  const [px, py, pz] = [SLING_AT[0] - dx * mid - 0.24 * out, SLING_AT[1] - dy * mid + 0.04 * out, SLING_AT[2] - dz * mid + 0.16 * out];
+  const x = chest[0]! * px + chest[1]! * py + chest[2]! * pz + chest[3]!;
+  const y = chest[4]! * px + chest[5]! * py + chest[6]! * pz + chest[7]!;
+  const z = chest[8]! * px + chest[9]! * py + chest[10]! * pz + chest[11]!;
+  // Its front looks out of the back.
+  axes(
+    o, o[3]! + (x - o[3]!) * q, o[7]! + (y - o[7]!) * q, o[11]! + (z - o[11]!) * q,
+    o[2]! * (1 - q) + (chest[0]! * dx + chest[1]! * dy + chest[2]! * dz) * q, o[6]! * (1 - q) + (chest[4]! * dx + chest[5]! * dy + chest[6]! * dz) * q, o[10]! * (1 - q) + (chest[8]! * dx + chest[9]! * dy + chest[10]! * dz) * q,
+    o[1]! * (1 - q) - chest[1]! * q, o[5]! * (1 - q) - chest[5]! * q, o[9]! * (1 - q) - chest[9]! * q,
+  );
+}
+/** A hand that holds nothing lies on what is under it, its fingers ahead. */
+function flat(o: M, k: number): void {
+  axes(o, o[3]!, o[7]!, o[11]!, o[2]! * (1 - k), o[6]! * (1 - k) + k, o[10]! * (1 - k) + 0.12 * k, o[1]! * (1 - k), o[5]! * (1 - k), o[9]! * (1 - k) + k);
+}
+
+const about = fresh();
+const spinning = fresh();
+/** How the whole figure leans: about its middle, over whichever shoulder. False: it does not. */
+function leaned(p: Row, o: M): boolean {
+  if (p[TILT] === 0 && p[TILT + 1] === 0 && p[TILT + 2] === 0 && p[UP] === 0) return false;
+  const mid = p[MIDDLE]!;
+  spun(about, p[TILT]!, p[TILT + 1]!, p[TILT + 2]!, 0, 0, mid + p[UP]!);
+  // Over which shoulder it goes.
+  const way = p[SWAY + 2]!;
+  if (way) {
+    mul(t3, spun(spinning, 0, 0, way, 0, 0, 0), about);
+    mul(about, t3, spun(spinning, 0, 0, -way, 0, 0, 0));
+  }
+  shifted(o, about, 0, 0, -mid);
+  return true;
+}
+const leans1 = fresh();
+/** A place seen from where the figure stands (x right, y back, z up, metres before it grows), in the space of a pose: there the lean of the whole figure is not in it yet. */
+export function unleaned(p: Row, v: [number, number, number]): void {
+  if (!leaned(p, leans1)) return;
+  const m = leans1;
+  const [x, y, z] = [v[0] - m[3]!, v[1] - m[7]!, v[2] - m[11]!];
+  v[0] = m[0]! * x + m[4]! * y + m[8]! * z;
+  v[1] = m[1]! * x + m[5]! * y + m[9]! * z;
+  v[2] = m[2]! * x + m[6]! * y + m[10]! * z;
+}
+
 /** Every joint of a figure in its own space, already in its size. Writes into `out`; makes only what is not there yet. */
 export function joint(f: Frame, p: Row, out: Solved = {}, before: Float32Array | null = null, dt = 0): Solved {
   const s = f.size;
@@ -239,6 +291,9 @@ export function joint(f: Frame, p: Row, out: Solved = {}, before: Float32Array |
 
   let held = false;
   const { weapon } = w;
+  const back = p[BACK]! > 0.002 ? min(1, p[BACK]!) : 0;
+  /** So far a hand has let go of it. */
+  const freed = min(1, back * 1.6);
   if (f.bow) {
     turned(w.bow, p, BOW, p[HAND_L]!, p[HAND_L + 1]!, p[HAND_L + 2]!);
     if (p[NOCKED]! > 0.5) axes(w.shaft, p[HAND_R]!, p[HAND_R + 1]!, p[HAND_R + 2]!, p[HAND_L]! - p[HAND_R]!, p[HAND_L + 1]! - p[HAND_R + 1]!, p[HAND_L + 2]! - p[HAND_R + 2]!, 0, 1, 0);
@@ -246,6 +301,7 @@ export function joint(f: Frame, p: Row, out: Solved = {}, before: Float32Array |
     turned(weapon, p, HELD, p[AT]!, p[AT + 1]!, p[AT + 2]!);
     held = true;
   }
+  const palm = p[PALM]!;
   for (let n = 0; n < 2; n++) {
     const sign = n ? 1 : -1;
     const o = sides[n as 0 | 1];
@@ -257,11 +313,12 @@ export function joint(f: Frame, p: Row, out: Solved = {}, before: Float32Array |
     limb = n * 3;
     if (before && n && (!held || p[HOLD]! <= 0.01)) before[13] = 0;
     if (held && !n) {
-      closed = f.grips;
-      if (closed) clasp(f, 0, top, p[AT]!, p[AT + 1]!, p[AT + 2]!, weapon[2]!, weapon[6]!, weapon[10]!, hx, hy, hz);
-      else bend(top, p[AT]!, p[AT + 1]!, p[AT + 2]!, s.ua, s.fa, hx, hy, hz);
-    } else if (held && p[HOLD]! > 0.01) {
-      const k = p[HOLD]!;
+      closed = f.grips && freed < 0.99;
+      const [x, y, z] = freed ? [p[AT]! + (p[h]! - p[AT]!) * freed, p[AT + 1]! + (p[h + 1]! - p[AT + 1]!) * freed, p[AT + 2]! + (p[h + 2]! - p[AT + 2]!) * freed] : [p[AT]!, p[AT + 1]!, p[AT + 2]!];
+      if (closed) clasp(f, 0, top, x, y, z, weapon[2]!, weapon[6]!, weapon[10]!, hx, hy, hz, 1 - freed);
+      else bend(top, x, y, z, s.ua, s.fa, hx, hy, hz);
+    } else if (held && p[HOLD]! * (1 - freed) > 0.01) {
+      const k = p[HOLD]! * (1 - freed);
       let g = within(top, weapon, p[GRIP]!, (s.ua + s.fa) * 0.97);
       if (before) {
         // It slides along the shaft and does not leap. The last of the numbers says whether it held anything before.
@@ -275,8 +332,8 @@ export function joint(f: Frame, p: Row, out: Solved = {}, before: Float32Array |
       if (closed) clasp(f, 1, top, x, y, z, weapon[2]!, weapon[6]!, weapon[10]!, hx, hy, hz, ease((k - 0.25) / 0.7));
       else bend(top, x, y, z, s.ua, s.fa, hx, hy, hz);
     } else if (f.bow && n) {
-      closed = f.grips;
-      if (closed) clasp(f, 1, top, p[h]!, p[h + 1]!, p[h + 2]!, w.bow[2]!, w.bow[6]!, w.bow[10]!, hx, hy, hz);
+      closed = f.grips && freed < 0.99;
+      if (closed) clasp(f, 1, top, p[h]!, p[h + 1]!, p[h + 2]!, w.bow[2]!, w.bow[6]!, w.bow[10]!, hx, hy, hz, 1 - freed);
       else bend(top, p[h]!, p[h + 1]!, p[h + 2]!, s.ua, s.fa, hx, hy, hz);
     } else bend(top, p[h]!, p[h + 1]!, p[h + 2]!, s.ua, s.fa, hx, hy, hz);
     // The elbow is a hinge: both halves of the arm turn about the same axis, so a sleeve over it does not twist.
@@ -288,6 +345,7 @@ export function joint(f: Frame, p: Row, out: Solved = {}, before: Float32Array |
       else {
         for (let i = 0; i < 12; i++) o.hand[i] = o.fore[i]!;
         [o.hand[3], o.hand[7], o.hand[11]] = [end[0], end[1], end[2]];
+        if (palm > 0.01) flat(o.hand, min(1, palm));
       }
     }
     // Shoulder plates go along with the arm, but only a little: up, to the front and to the back.
@@ -307,19 +365,9 @@ export function joint(f: Frame, p: Row, out: Solved = {}, before: Float32Array |
     spun(o.foot, p[TOES + n]!, 0, sign * 9 + p[HIPS + 2]! * 0.5 + p[HEELS + n]!, end[0], end[1], end[2]);
   }
 
+  if (back) slung(f.bow ? w.bow : weapon, chest, back, f.bow ? 0 : 0.2);
   // The whole figure leans about its middle, and grows to its size. A roll turns about the belly, a fall about the feet.
-  const leans = p[TILT] !== 0 || p[TILT + 1] !== 0 || p[TILT + 2] !== 0 || p[UP] !== 0;
-  if (leans) {
-    const mid = p[MIDDLE]!;
-    spun(t1, p[TILT]!, p[TILT + 1]!, p[TILT + 2]!, 0, 0, mid + p[UP]!);
-    // Over which shoulder it goes.
-    const way = p[SWAY + 2]!;
-    if (way) {
-      mul(t3, spun(t2, 0, 0, way, 0, 0, 0), t1);
-      mul(t1, t3, spun(t2, 0, 0, -way, 0, 0, 0));
-    }
-    shifted(lean, t1, 0, 0, -mid);
-  }
+  const leans = leaned(p, lean);
   const { grown } = f;
   const give = (name: Joint, m: M): void => {
     const o = (out[name] ??= fresh());
@@ -341,7 +389,7 @@ export function joint(f: Frame, p: Row, out: Solved = {}, before: Float32Array |
     give('shaft', p[NOCKED]! > 0.5 ? w.shaft : GONE);
     if (p[NOCKED]! <= 0.5) out.shaft!.fill(0);
   }
-  if (f.shield) give('off', shifted(w.off, sides[1].fore, 0, 0, -0.18));
+  if (f.shield || f.hero) give('off', shifted(w.off, sides[1].fore, 0, 0, -0.18));
   if (f.heart === 'chest') give('heart', shifted(w.heart, chest, 0, -0.02, -0.1));
   // Stones hang in the air around somebody, whatever they do.
   else if (f.heart === 'stones') give('heart', spun(w.heart, 0, 0, (p[HIPS + 2]! + p[CHEST + 2]!) * 0.4 + p[DRAWN]!, chest[3]!, chest[7]!, chest[11]! + 0.03 * sin(p[DRAWN]! * 3 * RAD)));

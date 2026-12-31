@@ -34,7 +34,7 @@ export interface PartSpec {
 
 /** Sculpted, see scripts/vatra/kits_*.py. `up`: it stands or hangs high above the ground. */
 const carved = (kit: Kit, casts = false, up = false, reach?: readonly [number, number]): PartSpec => ({
-  of: 'wall', trims: 'dressed', kit: `k-${kit}`, casts, ...(up ? { defines: ['CAPPED'] } : {}), ...(reach ? { reach } : {}), make: (f) => kits.plain(kit, f),
+  of: 'wall', trims: 'dressed', kit: `k-${kit}`, casts, ...(up ? { defines: ['CAPPED', 'TOPS'] } : {}), ...(reach ? { reach } : {}), make: (f) => kits.plain(kit, f),
 });
 /** Higher than a wall. */
 const tall = (kit: Kit, more: Partial<PartSpec> = {}): PartSpec => ({ ...carved(kit, true), defines: ['CAPPED'], both: true, reach: [14, 34], ...more });
@@ -51,9 +51,9 @@ const CARVED = {
   'k-arch': carved('arch', true),
   'k-archbroken': carved('archbroken', true),
   'k-niche': carved('niche'),
-  'k-keeper': carved('keeper'),
-  'k-mourner': carved('mourner'),
-  'k-warden': carved('warden'),
+  'k-keeper': carved('keeper', false, true),
+  'k-mourner': carved('mourner', false, true),
+  'k-warden': carved('warden', false, true),
   'k-balustrade': carved('balustrade', true, false, [10, 24]),
   'k-balustrade-broken': carved('balustrade-broken', true, false, [10, 24]),
   'k-post': carved('post', true, false, [10, 24]),
@@ -118,6 +118,53 @@ const CARVED = {
   'k-pipes': carved('pipes', false, false, [9, 20]),
   'k-boiler': { ...carved('boiler', true), shine: 3, fire: true },
   'k-cogs': carved('cogs', false, false, [9, 20]),
+  /* what makes high halls look built, see art/orders.ts and scripts/vatra/kits_works.py */
+  'k-cornice': carved('cornice', false, true, [11, 24]),
+  'k-triforium': carved('triforium', false, true, [17, 34]),
+  'k-blind': carved('blind', false, true, [14, 30]),
+  'k-roundel': carved('roundel', false, true, [11, 24]),
+  'k-bench': carved('bench', true, false, [9, 20]),
+  'k-stonedoor': carved('stonedoor', false, false, [11, 24]),
+  'k-ossuary': { ...carved('ossuary', false, false, [9, 20]), defines: ['PALE'] },
+  'k-bones': { ...carved('bones', false, false, [7, 15]), defines: ['PALE'] },
+  'k-pierfoot': carved('pierfoot', false, false, [7, 16]),
+  'k-pierhead': carved('pierhead', false, true, [7, 16]),
+  'k-balcony': carved('balcony', true, true, [12, 28]),
+  'k-lantern': { ...carved('lantern', false, false, [9, 20]), shine: 3, fire: true },
+  'k-spout': carved('spout'),
+  'k-furnace': { ...carved('furnace', false, true, [14, 32]), shine: 0.75, fire: true },
+  'k-hooks': carved('hooks', false, true, [10, 22]),
+  'k-irons': carved('irons', false, true, [9, 20]),
+  'k-roots': carved('roots', false, true, [12, 26]),
+  'k-rockdoor': carved('rockdoor', false, false, [14, 34]),
+  'k-altar': carved('altar', true, false, [14, 32]),
+  'k-throne': carved('throne', true, false, [14, 32]),
+  'k-well': carved('well', true, false, [14, 32]),
+  'k-bell': carved('bell', true, false, [14, 32]),
+  'k-fallen': carved('fallen', true, false, [14, 32]),
+  'k-ladle': { ...carved('ladle', true, false, [14, 32]), shine: 3, fire: true },
+  'k-hammer': carved('hammer', true, false, [14, 32]),
+  'k-orrery': { ...carved('orrery', true, false, [14, 32]), shine: 1.8 },
+  'k-crystals': { ...carved('crystals', true, false, [14, 32]), defines: ['GEM'], shine: 1.1 },
+  /* what hangs and moves, see ./rigging.ts */
+  'k-bowl': { ...carved('bowl', true, true, [12, 26]), shine: 3, fire: true },
+  'k-bowl-torn': carved('bowl-torn', true, false, [9, 20]),
+  'k-coil': carved('coil', false, false, [8, 18]),
+  'k-weight': carved('weight', true, true, [9, 20]),
+  'k-crane': carved('crane', true, false, [10, 22]),
+  'k-chain': { ...carved('chain', false, true, [9, 20]), kit: 'k-links' },
+  'k-shutpanel': { of: 'panels', code: 'sheet', defines: ['CARVED'], eased: true, reach: [9, 20], make: (f) => sheets.carvedPanel(f) },
+  'k-remains': { ...carved('remains', false, false, [9, 20]), kit: 'k-heap' },
+  'k-shutdoor': { ...carved('shutdoor', false, false, [11, 24]), kit: 'k-stonedoor' },
+  /** The wall over a door, one metre each way. */
+  'k-tympan': { of: 'wall', trims: 'dressed', defines: ['CAPPED', 'TOPS'], make: (f) => kits.plain('tympan', f) },
+  /** What the mouth of a hidden room is walled up with. */
+  'k-slab': { of: 'wall', trims: 'dressed', defines: ['CAPPED'], make: (f) => kits.plain('slab', f) },
+  'k-nook': { of: 'wall', trims: 'dressed', make: (f) => kits.plain('nook', f) },
+  'k-crag': { of: 'rock', trims: 'rock', defines: ['CAPPED'], make: (f) => kits.plain('crag', f) },
+  'k-brow': { of: 'rock', trims: 'rock', defines: ['CAPPED', 'TOPS'], make: (f) => kits.plain('brow', f) },
+  /** Where hands and boots have broken an edge. */
+  'k-chips': { ...carved('chips', false, false, [12, 26]), defines: ['PALE'] },
   /** The back of a hollow in a wall. The code builds it, there is no file. */
   'k-recess': carved('recess'),
   /* what has a picture of its own, see ./sheets.ts. The code builds what it hangs on */
@@ -134,6 +181,8 @@ const CARVED = {
   'k-printer': { ...carved('printer', true, false, [9, 20]), shine: 3, fire: true },
   'k-scrapper': carved('scrapper', true, false, [9, 20]),
   'k-stall': carved('stall', true, false, [8, 18]),
+  /** Weapons against a wall, only in the sanctuary. The code builds it. */
+  'k-rack': carved('rack', true, false, [12, 26]),
 } satisfies Record<`k-${Kit}`, PartSpec>;
 export const PARTS = {
   ...CARVED,

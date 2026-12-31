@@ -13,27 +13,26 @@ uniform vec4 uSheet;
 vec2 field(float n, vec2 q) { return (vec2(mod(n, uSheet.x), uSheet.y - 1.0 - floor(n / uSheet.x)) + 0.5 + (q - 0.5) * uSheet.zw) / uSheet.xy; }
 `;
 export const SHEET = {
+  asks: ['PANES', 'CARVED', 'PLANKS'],
   vertex: /* glsl */ `
 attribute vec4 iMore, iEdge;
 uniform float uTime;
 varying vec2 vUv;
 varying vec3 vPos, vNor, vTan;
-flat varying vec3 vMore;
+flat varying vec4 vMore;
 ${FIELD}
 #ifdef CLOTH
 ${WIND}
 #endif
-#if defined(CARVED) && defined(DEPTH)
 uniform sampler2D uC;
-#endif
+/** By how many metres a carving stands out, 0: by none. */
+uniform float uCarve;
 void main() {
   vec3 q = position;
   vUv = field(iMore.x, uv);
-  #if defined(CARVED) && defined(DEPTH)
   // Only its face, and at its edges it stays where it is.
   vec2 rim = smoothstep(vec2(0.0), vec2(0.03, 0.015), min(uv, 1.0 - uv));
-  if (normal.z > 0.5) q.z += (textureLod(uC, vUv, 1.5).a - 0.55) * DEPTH * rim.x * rim.y;
-  #endif
+  if (uCarve > 0.0 && normal.z > 0.5) q.z += (textureLod(uC, vUv, 1.5).a - 0.55) * uCarve * rim.x * rim.y;
   vec4 w = instanceMatrix * vec4(q, 1.0);
   vNor = normalize(mat3(instanceMatrix) * normal);
   vTan = normalize(instanceMatrix[0].xyz);
@@ -49,35 +48,41 @@ void main() {
   vNor = normalize(vNor + vec3(0.0, 1.0, 0.0) * cos(down * 7.0 - uTime * (2.6 + iMore.z) + uv.x * 2.4 + iMore.z * 40.0) * air * 1.1 * down);
   #endif
   vPos = w.xyz;
-  vMore = iMore.xyz;
+  vMore = iMore;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`,
   fragment: /* glsl */ `
 varying vec2 vUv;
 varying vec3 vPos, vNor, vTan;
-flat varying vec3 vMore;
+flat varying vec4 vMore;
 uniform sampler2D uC, uN, uE;
 uniform vec4 uSheet;
 uniform vec3 uTint;
 uniform float uShine;
 void main() {
   if (bitten(vPos, broken(vPos, vMore.y, HOUSE_REACH))) discard;
+  #ifdef CLOTH
+  // From behind the shoulder no cloth fills the picture: it gives way before it touches the eye, and to an eye between it and the wall much sooner.
+  if (uIso < 0.5) {
+    vec2 near = gl_FrontFacing ? vec2(1.25, 0.65) : vec2(3.4, 2.2);
+    if (hatched(smoothstep(near.x, near.y, length(vPos - uEye)) * (1.0 - uIso))) discard;
+  }
+  #endif
   LOFT = max(vPos.y - vMore.y - 1.0, 0.0);
   vec4 c = texture(uC, vUv);
   float keeps = 1.0;
   #ifdef CLOTH
   #ifdef SOFT
   keeps = clamp((c.a - 0.45) / max(fwidth(c.a), 0.0001) + 0.5, 0.0, 1.0);
-  if (keeps < 0.02) discard;
+  if (keeps < uCrisp) discard;
   #else
   if (c.a < 0.45) discard;
   #endif
   #endif
   vec3 G = normalize(vNor);
-  #ifdef CLOTH
-  if (!gl_FrontFacing) G = -G;
-  #endif
-  vec3 T = normalize(vTan - G * dot(vTan, G)), B = vec3(0.0, 1.0, 0.0), N = G;
+  // On its narrow sides the way along it points straight at the eye: there it is the way into the wall.
+  vec3 along = vTan - G * dot(vTan, G), B = vec3(0.0, 1.0, 0.0), N = G;
+  vec3 T = dot(along, along) > 0.01 ? normalize(along) : normalize(vec3(-G.z, 0.0, G.x) + 1e-5);
   B = normalize(B - G * dot(B, G) + T * 1e-4);
   vec3 alb = c.rgb * uTint, glow = vec3(0.0);
   float rough = 0.8, metal = 0.0, ao = 1.0;
@@ -90,43 +95,43 @@ void main() {
   #endif
   // Dust has settled where nobody wipes it, and no two of them are equally old.
   float broad = noise(vPos * 0.8) * 0.6 + noise(vPos * 2.3) * 0.4;
-  #ifdef PANES
   float lead = 0.0;
+  #ifdef CLOTH
+  alb *= 0.72 + 0.5 * broad;
+  // From behind one sees only its weave, and the light that falls through it: that of its front. On its back there is only the wall.
+  if (!gl_FrontFacing) alb = mix(alb, vec3(dot(alb, vec3(0.3, 0.55, 0.15))), 0.5) * 0.8;
+  #else
+  if (IS_PANES) {
   #ifdef MAPS
   lead = smoothstep(0.35, 0.7, c.a);
   #endif
   // Behind it burns something that nobody has seen. Each window is lit from another height.
   vec2 in_ = fract(vUv * uSheet.xy);
   float lit_ = (0.62 + 0.5 * exp(-dot(in_ - vec2(0.5, 0.42 + 0.2 * vMore.z), in_ - vec2(0.5, 0.42 + 0.2 * vMore.z)) * 5.0)) * (0.8 + 0.35 * broad);
-  glow = texture(uE, vUv).rgb * uShine * lit_;
+  // On the dark side of a hall there is only the night behind it (iMore.w): what little shines is left over from inside.
+  glow = texture(uE, vUv).rgb * uShine * lit_ * (1.0 - 0.8 * vMore.w);
   alb = mix(c.rgb * 0.28, vec3(0.05, 0.052, 0.058), lead);
   metal = lead * 0.7;
   rough = mix(clamp(rough, 0.08, 0.5), 0.55, lead);
-  #elif defined(CLOTH)
-  alb *= 0.72 + 0.5 * broad;
-  // From behind one sees only its weave.
-  if (!gl_FrontFacing) alb = mix(alb, vec3(dot(alb, vec3(0.3, 0.55, 0.15))), 0.5) * 0.6;
-  #elif defined(PLANKS)
+  } else if (IS_PLANKS) {
   #ifdef MAPS
   metal = c.a * 0.8;
   #endif
   alb *= (0.7 + 0.5 * broad) * (0.85 + 0.3 * vMore.z);
-  #else
-  alb *= 0.76 + 0.48 * broad;
+  } else alb *= 0.76 + 0.48 * broad;
   #endif
-  #ifndef PANES
   // At the foot of a wall it is darker.
-  alb *= 1.0 - 0.4 * exp(-max(vPos.y - vMore.y, 0.0) * 2.2);
-  #endif
+  if (!IS_PANES) alb *= 1.0 - 0.4 * exp(-max(vPos.y - vMore.y, 0.0) * 2.2);
   #if DETAIL > 1
-  #if defined(CARVED)
-  N = grained(N, vPos, G, 0.6, rough);
+  #ifndef CLOTH
+  if (IS_CARVED) N = grained(N, vPos, G, 0.6, rough);
   #endif
   Surface s = surface(alb * mix(1.0, ao, 0.35), clamp(rough, 0.08, 1.0), metal, ao);
-  #ifdef PANES
-  s.coat = 0.7 * (1.0 - lead);
-  s.coatRough = 0.14;
-  #elif defined(CLOTH)
+  if (IS_PANES) {
+    s.coat = 0.7 * (1.0 - lead);
+    s.coatRough = 0.14;
+  }
+  #ifdef CLOTH
   s.sheen = 0.35;
   s.sheenHue = alb * 1.5;
   // Light comes through it from the other side.

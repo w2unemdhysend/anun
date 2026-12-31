@@ -1,3 +1,4 @@
+import { RIM, SKYLIKE } from '../rendering/atmosphere';
 import { NOISE } from './glsl';
 
 /**
@@ -5,12 +6,15 @@ import { NOISE } from './glsl';
  * otherwise, or as long as there is none, it paints its own.
  */
 export const HEAVEN = /* glsl */ `
+${SKYLIKE}
 uniform vec3 uZenith, uHorizon, uNadir;
 /** w: how much of the sky they cover. */
 uniform vec4 uClouds;
 /** Stars, how large the sun is, how bright a storm behind the clouds is just now, and where that is. */
 uniform vec4 uHeaven;
 uniform vec3 uSunAt, uSunC;
+/** The weather: how much of a storm hangs there, how much ash before the sun, and how far the clouds of a storm have been driven. */
+uniform vec3 uCast;
 /** How bright the clouds were the last time somebody looked. Stars and the moon shine through where that is little. */
 float VEIL = 0.0;
 #ifdef VAULT
@@ -27,14 +31,14 @@ vec3 vault(vec3 d, float e, vec2 aside) {
 #endif
 vec3 heaven(vec3 d, float fine) {
   float up = d.y;
-  vec3 c = up > 0.0 ? mix(uHorizon, uZenith, 1.0 - pow(1.0 - min(up, 1.0), 3.2)) : mix(uHorizon, uNadir, smoothstep(0.0, -0.22, up));
+  vec3 c = skyRim(d, uHorizon, uZenith, uNadir), halo = skyHalo(d, uSunAt, uSunC);
   float s = max(dot(d, uSunAt), 0.0);
-  vec3 halo = uSunC * (pow(s, 6.0) * 0.09 + pow(s, 48.0) * 0.2);
   vec2 far = d.xz - vec2(cos(uHeaven.w), sin(uHeaven.w)) * 0.9;
   float glow = uHeaven.z * exp(-8.0 * dot(far, far)), k = 0.0;
   VEIL = 0.0;
   #ifdef VAULT
-  k = uVaultK.w;
+  // Clouds that were scanned lie still. Before a storm those come that can be driven.
+  k = uVaultK.w * (1.0 - 0.8 * uCast.x);
   if (k > 0.001) {
     // Its small folds are ours: the picture alone is too coarse for a whole screen. It creeps along, and begins again before one sees it stretch.
     float e = asin(clamp(up, -1.0, 1.0)), t = uTime * 0.011;
@@ -48,7 +52,12 @@ vec3 heaven(vec3 d, float fine) {
     float grain_ = noise(vec3(q * 9.0, 2.0)) * 0.55 + noise(vec3(q * 23.0, 8.0)) * 0.45;
     vec3 body = c * pow(l, uVaultC.x) * mix(vec3(1.0), v / l, uVaultC.y) * uVaultC.z * (0.86 + 0.28 * grain_);
     body += halo * min(l, 2.2) + vec3(0.42, 0.5, 0.62) * glow * l * 0.9;
-    VEIL = smoothstep(0.35, 1.5, l) * k;
+    // Low over the ground there is so much air before them that nothing is left but its colour: what stands far away goes into the very same.
+    float clear_ = smoothstep(0.0, ${RIM.toFixed(2)}, up);
+    // Ash hangs before them.
+    body *= mix(vec3(1.0), vec3(0.78, 0.55, 0.38), uCast.y * 0.8);
+    body = mix(c + halo, body, clear_);
+    VEIL = smoothstep(0.35, 1.5, l) * k * clear_;
     c = mix(c, body, k);
   }
   #endif
@@ -56,10 +65,10 @@ vec3 heaven(vec3 d, float fine) {
     vec3 own = c + halo * (1.0 - k);
     if (up > 0.015 && uClouds.w > 0.0) {
       // Layers of noise on a ceiling, each pushed aside by the one before. Their edge next to the sun is bright.
-      vec2 q = d.xz / (up + 0.16) * 1.15 + uTime * vec2(0.006, 0.0035);
+      vec2 q = d.xz / (up + 0.16) * 1.15 + uTime * vec2(0.006, 0.0035) + vec2(0.9, 0.42) * uCast.z;
       q += (vec2(noise(vec3(q * 0.9, 4.0)), noise(vec3(q * 0.9, 9.0))) - 0.5) * 0.7;
       float a = noise(vec3(q * 1.3, 1.0)) * 0.5 + noise(vec3(q * 2.9 + 3.1, 2.0)) * 0.28 + (fine > 0.5 ? noise(vec3(q * 6.3 + 7.7, 3.0)) * 0.14 + noise(vec3(q * 13.0, 4.0)) * 0.08 : 0.11);
-      float cover = smoothstep(0.74 - uClouds.w * 0.42, 1.0 - uClouds.w * 0.34, a) * smoothstep(0.015, 0.17, up), thick = smoothstep(0.42, 0.86, a);
+      float cover = smoothstep(0.74 - uClouds.w * 0.42, 1.0 - uClouds.w * 0.34, a) * smoothstep(0.015, ${(RIM * 0.85).toFixed(3)}, up), thick = smoothstep(0.42, 0.86, a);
       vec3 cloud = uClouds.rgb * (1.45 - 0.9 * thick) + uSunC * pow(s, 5.0) * 0.22 * (1.0 - thick);
       cloud += vec3(0.42, 0.5, 0.62) * glow * (0.35 + 0.9 * (1.0 - thick));
       own = mix(own, cloud, cover);
@@ -79,6 +88,10 @@ uniform vec4 uFar[3];
 uniform vec4 uFarAt;
 /** w: how much it moves when the eye does. A place is wider than the way to the nearest hills. */
 uniform vec4 uFarHue;
+/** z: where the last thing of the land has gone into the air. */
+uniform vec4 uSkied;
+/** So many metres out there is real land: no row is painted before that. */
+uniform float uReal;
 float dice(float n, float k) { return hash(vec3(n * 1.37 + 0.31, k * 3.11 + 0.7, 2.9)); }
 float ridge(vec2 r, float seed) {
   float a = 0.0, m = 0.5, k = 1.0;
@@ -232,25 +245,28 @@ void horizon(inout vec3 c, vec3 d) {
   float flat_ = length(d.xz);
   if (flat_ < 0.3) return;
   vec2 way = d.xz / flat_, from = (uEye.xz - uFarAt.xz) * uFarHue.w;
-  vec3 air = uHorizon * 1.02 + uSunC * pow(max(dot(normalize(vec3(way.x, 0.12, way.y)), uSunAt), 0.0), 5.0) * 0.16;
+  // The same air that far things of the land itself end in.
+  vec3 air = skyRim(d, uHorizon, uZenith, uNadir) + skyHalo(d, uSunAt, uSunC);
   float over = uEye.y - uFarAt.y, slope = d.y / flat_;
   if (slope < 0.0 && uFar[0].x == 5.0) {
     // The sea goes on to the very end.
     float t = over / -slope;
     vec2 p = uEye.xz + way * t;
     float n = noise(vec3(p * 0.11, uTime * 0.24)) * 0.55 + noise(vec3(p * vec2(0.31, 0.27), uTime * 0.4)) * 0.45, l = pow(max(dot(normalize(vec3(way.x, 0.35, way.y)), uSunAt), 0.0), 14.0);
-    c = mix(mix(uNadir * (0.35 + 1.1 * n), air, smoothstep(60.0, 520.0, t) * 0.9), c, 1.0 - uFarAt.w);
+    c = mix(mix(uNadir * (0.35 + 1.1 * n), air, smoothstep(uSkied.z * 0.3, max(uSkied.z * 1.4, 260.0), t)), c, 1.0 - uFarAt.w);
     c += uSunC * l * smoothstep(0.55, 0.75, n) * 0.35 * uFarAt.w;
   }
   for (int i = 2; i >= 0; i--) {
     vec4 f = uFar[i];
-    if (f.x < 0.5) continue;
+    if (f.x < 0.5 || f.y < uReal) continue;
     // Where the look meets a wall that goes all around.
     float b = dot(from, way), t = -b + sqrt(max(b * b - dot(from, from) + f.y * f.y, 1.0)), y = over + slope * t;
     if (y < -2.0 || y > f.z * 1.9 + 22.0) continue;
     vec2 r = (from + way * t) / f.y;
     vec2 a = yonder(f.x, atan(r.y, r.x) * 0.15915494 + 0.5, r, y, f.y, f.z, float(i) * 7.3 + f.x);
-    float haze = mix(f.w, 1.0, 0.72 * exp(-max(y, 0.0) / (f.z * 0.15)));
+    // No less air before it than before the land that is really there.
+    float haze = max(f.w, min(0.74, 1.0 - exp(-pow(f.y / uSkied.z * 2.2, 1.6))));
+    haze = mix(haze, 1.0, 0.72 * exp(-max(y, 0.0) / (f.z * 0.15)));
     vec3 body = uFarHue.rgb * (0.30 + 0.25 * a.y) * dot(uZenith + uHorizon, vec3(0.45)) * 2.0 + uFarHue.rgb * uSunC * a.y * a.y * 0.30;
     c = mix(c, mix(body, air, haze), a.x * uFarAt.w * step(-0.5, y));
   }
@@ -400,20 +416,32 @@ void main() {
   }
   #if DETAIL > 0
   if (uWonder.z > 0.01) c += north(d) * uWonder.z * (1.0 - veil * 0.7);
-  if (uWonder.w > 0.01) {
+  float fans = max(uWonder.w * (1.0 - uCast.x), uCast.y * 1.25);
+  if (fans > 0.01) {
     // Light falls through the gap in fans.
     vec3 side = normalize(cross(uSunAt, vec3(0.0, 1.0, 0.0))), over = cross(side, uSunAt);
     vec2 r = vec2(dot(d, side), dot(d, over));
     float l = length(r), a = atan(r.x, -r.y), t = uTime * 0.012;
     float ray = noise(vec3(cos(a) * 5.0, sin(a) * 5.0, t)) * 0.6 + noise(vec3(cos(a) * 13.0, sin(a) * 13.0, t * 1.7)) * 0.4;
-    c += uSunC * smoothstep(0.30, 0.86, ray) * exp(-l * 1.9) * smoothstep(0.05, 0.40, l) * smoothstep(1.7, 0.5, abs(a)) * smoothstep(-0.02, 0.12, d.y) * uWonder.w * step(0.0, dot(d, uSunAt));
+    c += uSunC * smoothstep(0.30, 0.86, ray) * exp(-l * 1.9) * smoothstep(0.05, 0.40, l) * smoothstep(1.7, 0.5, abs(a)) * smoothstep(-0.02, 0.12, d.y) * fans * step(0.0, dot(d, uSunAt));
   }
   #endif
   if (uHeaven.y > 0.0) {
     float s = dot(d, uSunAt), r = cos(uHeaven.y), disc = smoothstep(r, mix(r, 1.0, 0.18), s);
     // Seas on it, when it is a moon.
     float seas = 1.0 - 0.45 * smoothstep(0.45, 0.62, noise(d * 0.5 / uHeaven.y + 2.0) * 0.65 + noise(d * 1.3 / uHeaven.y) * 0.35) * step(uSunC.r, uSunC.b);
-    c += uSunC * (disc * 2.6 * seas + pow(max(s, 0.0), 320.0) * 0.7) * (1.0 - 0.7 * veil);
+    vec3 shine = uSunC * (disc * 2.6 * seas + pow(max(s, 0.0), 320.0) * 0.7) * (1.0 - 0.7 * veil);
+    if (uCast.y > 0.001) {
+      // Something dark stands before it, a little aside. Its light comes around the edge as a thin ring.
+      vec3 side = normalize(cross(uSunAt, vec3(0.0, 1.0, 0.0))), over = cross(side, uSunAt);
+      vec2 q = vec2(dot(d, side), dot(d, over)) / sin(uHeaven.y) - vec2(0.17, 0.12) * (2.0 - uCast.y);
+      float l = length(q), a = atan(q.y, q.x), front = step(0.0, s);
+      float threads = 0.65 + 0.7 * noise(vec3(cos(a) * 3.0, sin(a) * 3.0, uTime * 0.09)) * noise(vec3(cos(a) * 9.0 + 3.0, sin(a) * 9.0, uTime * 0.13));
+      vec3 ring = uSunC * (exp(-pow((l - 0.97) * 17.0, 2.0)) * 5.0 + exp(-max(l - 1.0, 0.0) * 2.6) * 0.9 * threads) * step(0.9, l) * front;
+      shine = mix(shine, shine * smoothstep(0.93, 1.0, l) * 0.5 + ring, uCast.y);
+      c *= 1.0 - 0.85 * uCast.y * smoothstep(1.0, 0.93, l) * front;
+    }
+    c += shine;
   }
   horizon(c, d);
   // No steps in the dark.

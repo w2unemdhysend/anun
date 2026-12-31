@@ -1,3 +1,4 @@
+import { HEAVY } from '../animation/mixer';
 import type { Eye } from '../camera/eye';
 import type { Aim } from '../camera/snap';
 import { pathsOf } from '../classes/paths';
@@ -14,16 +15,21 @@ import { behind, hunts, isBody } from '../rendering/seen';
 import type { Foe, Hero, News } from '../realm/types';
 import { floorAt } from '../world/ground';
 import type { Place, Spot } from '../world/plan';
-import { Cast, type Joints } from './cast';
+import { gearOf, STATUE } from '../art/gearMeshes';
+import { Cast, onlyOf, type Joints } from './cast';
+import { Hung } from './hung';
 import { course, shut } from './course';
 import { FIGURED } from './crew';
 import { Events } from './events';
 import { PLAIN, SELF, type Hue } from './figures';
+import { Fates, hearth } from './fates';
 import { Flying } from './flying';
 import { BEAM, MARK, SPRITE } from './glsl-fx';
 import { altar, Heroes } from './heroes';
+import { loot } from './loot';
 import { affix, broken, heads, omen, warn } from './omens';
 import { poseOf, solve } from './poses';
+import { rig } from './rigging';
 import type { Living, Scene } from './scene';
 import { grand, HUE, PATH, type Rgb } from './signs';
 import type { Stage } from './stage';
@@ -79,12 +85,18 @@ export class Show {
   readonly cast = new Cast();
   private readonly flashes: Flash[] = Array.from({ length: FLASHES }, () => ({ x: 0, y: 0, z: 0, reach: 0, hue: HUE.bone, power: 0, age: 1, life: 1 }));
   private readonly statues = new Map<ClassId, Joints>();
+  private readonly carved = new Hung();
   private readonly events = new Events();
   private readonly heroes = new Heroes();
   private readonly flying = new Flying();
   private readonly streams = new Streams();
   private readonly curse = new Curse();
+  private readonly fates = new Fates();
   private beat = 0;
+  /** Seconds for which dust and sparks still stand in the air, because something heavy has come down. */
+  private still = 0;
+  /** Whether that happens at all: a choice of the player, and never in Eye-Comfort. */
+  stops = true;
   /** Red at the edges of the picture, right after a wound. */
   private wound = 0;
   /** How the brush and the pods stood in the last picture. */
@@ -138,6 +150,7 @@ export class Show {
     this.n = n;
     this.spot = spot;
     this.cast.has = (kind) => stage.joints(kind);
+    this.cast.wear = (h) => stage.wear(h.id, h.cls, h.dress);
     // The air gives metres by which something soft gives way. For a cloak that is a wind of so many metres a second.
     this.cast.wind = (x, z, out) => {
       stage.fx.gale.at(x, z, out);
@@ -156,14 +169,22 @@ export class Show {
     this.flying.empty();
     this.streams.empty();
     this.curse.empty();
+    this.fates.empty();
     this.withered = [];
     for (const f of this.flashes) f.age = f.life;
     this.wound = 0;
   }
 
+  /** The place has been built once more under everybody: what is gone from it has to be taken away again. */
+  again(): void {
+    this.withered = [];
+  }
+
   /** The world has been moved under everybody: poses, cloth and what lies there go along. */
   move(by: Spot): void {
     this.cast.move(by);
+    this.events.moved.move(by);
+    this.fates.move(by);
     this.n.fx.move(by);
     for (const f of this.flashes) [f.x, f.y, f.z] = [f.x + by.x, f.y + by.y, f.z + by.z];
   }
@@ -177,9 +198,15 @@ export class Show {
   news(r: Realm, list: readonly News[], s: Sight): void {
     const { n } = this;
     [n.r, n.me, n.calm] = [r, s.me, s.calm];
+    this.cast.stops = this.stops && !s.calm;
     for (const e of list) {
       this.cast.tell(r, e);
+      if (this.cast.stops && (e.e === 'plunge' || e.e === 'break' || (e.e === 'boom' && this.events.moved.ending(n, e)))) {
+        this.cast.stand(e.x, e.z, (e.e === 'break' ? 4 : e.r) + 1, HEAVY);
+        this.still = HEAVY;
+      }
       this.events.tell(n, e, s.numbers);
+      this.fates.tell(n, e);
       if (e.e === 'hurt' && e.id === s.me) {
         this.wound = min(1, this.wound + 0.25 + (e.n / (r.hero(e.id)?.max ?? 100)) * 2);
         this.eye.shake(0.3);
@@ -187,14 +214,15 @@ export class Show {
     }
   }
 
-  /** A soft shadow at the feet, and a thread down to it from whoever is in the air. */
+  /** A soft shadow at the feet, and a thread down to it from whoever is high up in the air: from above nobody could tell how high. Behind the shoulder one sees that. */
   private readonly shade = (x: number, y: number, z: number, size: number): void => {
     const { fx, stage } = this.n;
     const f = this.n.under(x, z);
     const up = max(0, y - f);
     if (up > 30 || f > 90) return;
     fx.mark(MARK.blob, x, f, z, size * (1 + up * 0.06), HUE.bone, (stage.grade.shadow ? 0.34 : 0.62) / (1 + up * 0.16) + (up > 0.7 ? 0.2 : 0));
-    if (up > 0.7) fx.stretch(BEAM.tether, x, f + 0.05, z, x, y, z, 0.035, HUE.bone, 0.34);
+    const thread = min(1, (up - 0.7) * 2) * (0.05 + 0.29 * this.n.above);
+    if (thread > 0) fx.stretch(BEAM.tether, x, f + 0.05, z, x, y, z, 0.03, HUE.bone, thread);
   };
 
   draw(r: Realm, alpha: number, dt: number, s: Sight): void {
@@ -214,6 +242,7 @@ export class Show {
     this.wound = max(0, this.wound - dt * 1.7);
     stage.wound = this.wound * (s.calm ? 0.5 : 1);
     if ('world' in stage) stage.world = r.time;
+    stage.weather = r.weather;
     stage.begin(eye, spot, dt);
     const across = atan2(eye.way.x, -eye.way.z);
 
@@ -222,6 +251,8 @@ export class Show {
     if (isHaven(p)) this.haven(p, me, s, across);
     r.ways.forEach((w, i) => portal(n, OUT[w.kind], w, across, max(0, min(1, s.open * 1.5 - i * 0.25)), i));
     course(n, across);
+    this.fates.draw(n, across);
+    cast.ghost = r.fate.now.event?.id ?? -1;
 
     /* Who lives, and who does not. */
     [cast.eye.x, cast.eye.y, cast.eye.z] = [spot.x, spot.y, spot.z];
@@ -234,6 +265,7 @@ export class Show {
       stage.hides = h.id === s.me ? (eye.above > 0.5 ? 3 : 0) : 2;
       cast.hero(h, alpha, dt, this.puts, hidden, this.heroes.dress(h), this.heroes.arm(h, n));
       shade(x, y, z, 0.62);
+      this.events.moved.hero(n, h, x, y, z);
       if (!h.down) this.heroes.draw(n, h, x, y, z, hidden);
       // Whoever plays alone has nobody who could kneel there.
       else if (r.heroes.length > 1) revive(n, h, h.raise);
@@ -247,6 +279,9 @@ export class Show {
     for (const b of r.barrels) if (n.near(b)) this.flying.barrel(n, b, shade);
     this.flying.shots(n);
     for (const d of r.drops) this.flying.drop(n, d);
+    loot(n);
+    this.events.moved.draw(n);
+    rig(n, this.events.moved);
     r.fixtures.forEach((f, i) => stand(n, f, i, i < p.fixtures.length));
     for (const z of r.zones) zone(n, z);
     for (let i = 0; i < p.brush.length; i++) if (r.brush[i] === 1) brush(n, p.brush[i]!, i);
@@ -266,7 +301,9 @@ export class Show {
       const k = 1 - f.age / f.life;
       stage.lamp(f.x, f.y, f.z, f.reach, f.hue, f.power * k * k * (s.calm ? 0.5 : 1));
     }
-    stage.end(dt, n.under);
+    const slow = this.still > 0 ? 0.12 : 1;
+    this.still = max(0, this.still - dt);
+    stage.end(dt * slow, n.under);
   }
 
   private foe(f: Foe): void {
@@ -419,12 +456,16 @@ export class Show {
       const mine = me?.cls === cls;
       const close = !!me && hypot(me.x - q.x, me.z - q.z) < 2.6;
       const hue: Hue = mine ? [1.9, 1.35, 0.85, 1] : close ? [1.5, 1.45, 1.4, 1] : SELF;
-      stage.put(`${cls}!`, joints, q.x, q.y + 0.49, q.z, 0, PLAIN, hue);
+      // The statue of one's own class wears what one wears.
+      const hide = mine ? stage.wear(STATUE, cls, me.dress, true) : 0;
+      stage.put(`${cls}!`, joints, q.x, q.y + 0.49, q.z, 0, PLAIN, hue, 1, onlyOf(hide));
+      if (mine) stage.put(gearOf(STATUE), this.carved.follow(joints, q.x, q.y + 0.49, q.z, 0, 0.016, 0, me.dress?.look.off, me.dress?.tuck), q.x, q.y + 0.49, q.z, 0, PLAIN, hue);
       if (!stage.joints(`${cls}!`).some((j) => j === 'weapon' || j === 'bow')) stage.put(`${cls}-arm!`, joints, q.x, q.y + 0.49, q.z, 0, PLAIN, hue);
       if (mine || close) fx.mark(MARK.light, q.x, q.y + 0.03, q.z, 1.15, mine ? HUE.amber : HUE.bone, mine ? 0.8 : 0.5);
       if (mine) stage.lamp(q.x, q.y + 2.6, q.z + 1.5, 6, HUE.amber, 1.5);
       if (mine && n.tick && random() < 0.5) fx.mote({ x: q.x + (random() - 0.5) * 1.1, y: q.y + 0.4, z: q.z + (random() - 0.5) * 1.1, vy: 0.5 + random() * 0.8, size: 0.03, life: 1.6, hue: HUE.amber, drag: 0.2 });
     });
+    hearth(n, p.altar, p.grown?.fire ?? 0);
     smithy(n, p.forge, !!me && hypot(me.x - p.forge.x, me.z - p.forge.z) < 2.8);
     p.portals.forEach((q, i) => {
       fx.mark(MARK.vent, q.x, q.y + 0.02, q.z, 1.35, s.open > 0 ? WAYS[i % 2]! : HUE.bone, s.open > 0 ? 0.35 + 0.65 * s.open : 0.1);

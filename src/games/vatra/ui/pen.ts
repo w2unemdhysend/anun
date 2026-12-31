@@ -20,7 +20,11 @@ export class Pen {
   }
   text(key: string, value: string): void {
     const el = this.fresh(key, value);
-    if (el) el.textContent = value;
+    if (!el) return;
+    // The same node with other letters: no node comes or goes, and nothing has to be asked for its style again.
+    const at = el.firstChild;
+    if (at instanceof Text && at === el.lastChild) at.data = value;
+    else el.textContent = value;
   }
   /** A share from 0 to 1 as a length, in steps nobody can see. */
   bar(key: string, share: number): void {

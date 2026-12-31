@@ -1,3 +1,6 @@
+import { wears } from '../equipment/stats';
+import type { Worn } from '../equipment/types';
+import { gains } from '../items/items';
 import { boonsOf, cleanLevels } from '../progression/forge';
 import type { Haul } from '../progression/haul';
 import type { ClassId } from '../player/classes';
@@ -11,7 +14,7 @@ export type Ending = (typeof ENDINGS)[number];
 export const KEPT = 0.5;
 
 /** What one hero brings home. The numbers are the ones to add: what was lost on the way is gone already. */
-export function haulOf(run: Run, seat: number, cls: ClassId, how: Ending): Haul {
+export function haulOf(run: Run, seat: number, cls: ClassId, how: Ending, worn: Worn = {}): Haul {
   const me = run.seats[seat] ?? freshSeat();
   const safe = how === 'won' || how === 'cut';
   // The better half of the stones stays behind.
@@ -19,7 +22,7 @@ export function haulOf(run: Run, seat: number, cls: ClassId, how: Ending): Haul 
   return {
     module: run.module, seals: [...run.seals], won: how === 'won', time: Math.round(run.time), loop: run.loop, tier: run.tier, segments: run.segments,
     lands: run.lands.map((l) => ({ ...l, time: Math.round(l.time), masters: [...l.masters] })),
-    ash: Math.floor(run.ash * (safe ? 1 : KEPT) * boonsOf(cleanLevels(me.levels)).ash), stones: safe ? stones : stones.slice(0, Math.floor(stones.length / 2)),
+    ash: Math.floor(run.ash * (safe ? 1 : KEPT) * boonsOf(cleanLevels(me.levels)).ash * wears(gains({}), worn, cls).ash), stones: safe ? stones : stones.slice(0, Math.floor(stones.length / 2)),
     items: { ...run.items }, cls, path: me.path,
   };
 }

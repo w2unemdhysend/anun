@@ -89,7 +89,9 @@ vec2 share(float rough, float nv) {
 /** What lies that way. level: 1 on flat ground, which would mirror one of the small fires of the picture over its whole width. open: how much of the sky one sees from here. In a hall it is the light of its lamps that is mirrored. */
 vec3 mirrored(vec3 p, vec3 R, float rough, float zone, float open, float level) {
   #if DETAIL > 1
-  float lod = rough * uEnvK.z;
+  // A player can have less of it (w): then it is weaker and has no outlines, or it is not looked for at all.
+  if (uEnvK.w <= 0.0) return vec3(0.0);
+  float lod = max(rough, 1.0 - uEnvK.w) * uEnvK.z;
   vec2 at = vec2(atan(R.z, R.x) * 0.15915494 + 0.5, asin(clamp(R.y, -1.0, 1.0)) * 0.31830989 + 0.5);
   vec4 e = zone < 0.99 ? textureLod(uEnv, vec3(at, uEnvK.x), lod) : vec4(0.0);
   if (zone > 0.01) e = mix(e, textureLod(uEnv, vec3(at, uEnvK.y), lod), zone);
@@ -107,6 +109,9 @@ vec3 mirrored(vec3 p, vec3 R, float rough, float zone, float open, float level) 
 vec3 mirrored(vec3 p, vec3 R, float rough, float zone, float open) { return mirrored(p, R, rough, zone, open, 0.0); }
 
 /** Everything that shines on a point. */
+#ifdef IS_OUTER
+uniform float uOuter;
+#endif
 vec3 shade(Surface s, vec3 p, vec3 N, vec3 G) {
   vec3 V = normalize(uEye - p);
   // Seen from behind there is no light to speak of: bend it back to the eye.
@@ -116,9 +121,17 @@ vec3 shade(Surface s, vec3 p, vec3 N, vec3 G) {
   ZONE = 0.0;
   if (uAir.z > 0.5) {
     P = texture(uPlace, (p.xz + G.xz * 0.3) * uField.xy);
+    #ifdef IS_OUTER
+    // The mountain over a hall is seen from the open country only, and lies in its light and its air, whatever is below.
+    if (IS_OUTER) {
+      P.r = mix(-99.0, P.r, abs(P.b - uOuter) > 0.02 ? 0.0 : 1.0);
+      P.b = uOuter;
+    }
+    #endif
     ZONE = P.b;
   }
   #if DETAIL > 0
+  BARE = P.a;
   vec4 soak = damp(p, G) * (1.0 - DRY);
   s.wet = max(s.wet, soak.x);
   if (s.wet > 0.004) {
@@ -222,6 +235,9 @@ vec3 shade(Surface s, vec3 p, vec3 N, vec3 G) {
   up *= up;
   down *= down;
   vec3 bounce = texture(uWays, vec3((p.xz + N.xz * 1.1) * uField.xy, 1.0)).rgb * (1.0 - 0.62 * up);
+  #if DETAIL > 1
+  bounce *= uEnvK.w;
+  #endif
   vec3 all = sky * up + earth * down + side * (1.0 - up - down) + bounce;
   #ifdef MAGMA
   all += magma(p, N);
@@ -273,6 +289,13 @@ Face sideOf(vec3 p, vec3 dx, vec3 dy, vec3 G, int axis) {
   return Face(vec2(s * p.x, p.y), vec2(s * dx.x, dx.y), vec2(s * dy.x, dy.y), vec3(s, 0, 0), vec3(0, 1, 0), 1.0);
 }
 /** The two sides that matter most. b.w is 0 where one is enough. p in metres; multiply uv, dx and dy by one over the width of the picture. */
+/** Which way a face looks for its pictures: as its corners say, unless it lies quite differently itself. Else one line of the picture would be drawn over all of it, as stripes. */
+vec3 facing(vec3 p, vec3 G) {
+  vec3 F = cross(dFdx(p), dFdy(p)), n = abs(G) * vec3(1.0, 1.12, 1.0);
+  F *= (dot(F, G) < 0.0 ? -1.0 : 1.0) / max(length(F), 1e-12);
+  float most = n.x > n.y && n.x > n.z ? F.x : n.y > n.z ? F.y : F.z;
+  return abs(most) < 0.3 ? F : G;
+}
 void faces(vec3 p, vec3 G, out Face a, out Face b) {
   vec3 n = abs(G), dx = dFdx(p), dy = dFdy(p);
   // Level ground is seen from above a little longer than it should be: joints must not climb up walls.

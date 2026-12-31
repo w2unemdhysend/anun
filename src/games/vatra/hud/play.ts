@@ -1,8 +1,9 @@
 import { effect, signal } from '@preact/signals';
 import { go } from '../../../app/nav';
 import * as perf from '../../../app/perf';
+import { burnSparks, progress } from '../../../app/profile';
 import { here } from '../../../app/session';
-import { calm, glow, settings, t } from '../../../app/settings';
+import { calm, glow, lang, settings, t } from '../../../app/settings';
 import { invitedTo } from '../../../app/state';
 import { vatraCodeIn, vatraUrl, type NetworkAdapter } from '../../../net/adapter';
 import { FrameGate } from '../../../perf/pace';
@@ -10,11 +11,12 @@ import { pixelRatio } from '../../../perf/tiers';
 import { nextFocus, type Dir } from '../../../ui/spatial';
 import { takeSteps } from '../animation/steps';
 import { cuesOf, fallen, thunder } from '../audio/cues';
+import { Purse } from '../audio/road';
 import { Sound } from '../audio/sound';
 import { hears, surfaceAt } from '../audio/surface';
 import { sheetsFor } from '../audio/takes';
 import { Throats } from '../audio/throats';
-import type { PathId } from '../classes/paths';
+import { pathsOf, type PathId } from '../classes/paths';
 import { canGive } from '../classes/deeds';
 import { kit } from '../classes/kit';
 import { BROKEN } from '../combat/blows';
@@ -24,23 +26,33 @@ import type { Aim } from '../camera/snap';
 import { MOST_FOES } from '../config/caps';
 import { PRESETS, type Knob, type PresetId } from '../config/sandbox';
 import { Gate, type Door } from '../hideout/gate';
-import { isHaven } from '../hideout/haven';
+import { isHaven, type Haven } from '../hideout/haven';
+import { growthOf } from '../hideout/sanctuaryGrowth';
 import { Party, type Fate, type State } from '../link/party';
 import { endOf, spotOf } from '../maps/passage';
 import { carve, chosen, load, reforge, save, take, type Satchel } from '../maps/satchel';
 import type { ModuleId, Waystone } from '../maps/waystones';
+import { Drift } from '../modes/drift';
 import type { Ending } from '../modes/haul';
 import { SEALS, type SealId } from '../modes/seals';
 import type { Affix } from '../enemies/champions';
 import { aimOf, autoAim, inputOf } from '../player/aim';
 import { CLASSES, onGround, PLANS, type ClassId } from '../player/classes';
-import { Controls, isOurs, pluggedIn, type Tap, type Wish } from '../player/controls';
+import type { ActionId } from '../player/binds';
+import type { Weight } from '../player/weight';
+import { Controls, pluggedIn, type Tap, type Wish } from '../player/controls';
+import { learnKeys } from '../player/keys';
 import { MAX_CHARGES, type Slot } from '../player/moves';
-import { ELEMENTS } from '../player/weave';
-import { levelsOf } from '../progression/forge';
+import { ELEMENTS, SLOTS } from '../player/weave';
+import { Hand } from '../equipment/loot';
+import { better, type Who } from '../equipment/page';
+import type { Loot } from '../equipment/types';
+import { boons, levelsOf, type Ledger } from '../progression/forge';
 import type { Fresh, Haul } from '../progression/haul';
-import { attendForge, ledger, takeHome } from '../progression/live';
+import { STAKE } from '../progression/hubRelics';
+import { attendForge, clothesOf, ledger, read, takeHome, takeLoot } from '../progression/live';
 import { HEAVY, isBoss } from '../realm/kinds';
+import { shootable } from '../realm/masonry';
 import type { Realm } from '../realm/realm';
 import type { FoeKind, Hero, News, Phase } from '../realm/types';
 import type { Scenery } from '../rendering/scenery';
@@ -48,25 +60,32 @@ import { roomFor } from '../stage/crew';
 import { crew, Show, type Sight } from '../stage/show';
 import { Stage } from '../stage/stage';
 import { PadKeys } from '../ui/input';
+import { Booth } from '../ui/inventory/booth';
+import { Desk, leafOf, pageOf, spotOf as pointed, type PageId } from '../ui/inventory/desk';
+import { graphics, handling, setHandling, untouched } from '../ui/settings/kept';
+import { Look } from '../ui/settings/look';
+import { Meter } from '../ui/settings/meter';
 import { Pen } from '../ui/pen';
 import { seatToken } from '../ui/seat';
 import type { Call } from '../words/hall.uk';
 import { signText } from '../words/modes';
-import { hall, modes } from '../words/now';
+import { gear, hall, modes } from '../words/now';
 import { BiomeRegistry } from '../world/biomes/registry';
 import { gust } from '../world/nature';
 import type { Spot } from '../world/plan';
-import { keyed } from './choice';
+import type { WeatherId } from '../world/weather';
+import { cardKey, DEAF, type Deal } from './choice';
 import { Calls, foremost } from './foremost';
 import { Chart } from './map';
 import { perils } from './perils';
 import { paintRing } from './ring';
 import { tab, type Tab } from './tabs';
 import { Tally } from './tally';
+import { amounts, flows, heftOf } from './state';
 import { Watch } from './watch';
 
 export type Page = 'menu' | 'join' | 'play';
-export type Over = 'altar' | 'pause' | 'friends' | 'end' | 'path' | 'choice' | 'bag' | 'book';
+export type Over = 'altar' | 'pause' | 'friends' | 'end' | 'path' | 'choice' | 'bag' | 'skills' | 'ways' | 'stones' | 'home' | 'book' | 'graphics' | 'controls';
 export type Near = 'altar' | 'path' | 'shrine' | 'forge' | ClassId;
 /** Whose health stands at the top of the screen. */
 export interface Target {
@@ -96,7 +115,7 @@ export interface Summary {
 }
 
 const NOBODY: State = { role: 'solo', joining: false, code: null, mates: [], seat: 0, away: false, desk: { stone: chosen(load()), module: 'expedition', seals: [], config: PRESETS.standard, lit: false } };
-const REST: Wish = { x: 0, z: 0, lookX: 0, lookY: 0, point: null, turn: null, primary: false, heavy: false, special: false, sprint: false, roll: false, jump: false, element: null, flask: null, gift: false, use: false };
+const REST: Wish = { x: 0, z: 0, lookX: 0, lookY: 0, point: null, turn: null, primary: false, heavy: false, special: false, sprint: false, roll: false, jump: false, element: null, flask: null, gift: false, use: false, held: false, climb: false };
 /** How near one has to be for a hand on something, in metres. */
 const TO_ALTAR = 3.5;
 const TO_FORGE = 2.6;
@@ -109,17 +128,27 @@ const EARLY = 0.5;
 const FALL = 2.2;
 /** Seconds a line of news stays. */
 const STAYS = 4.5;
+/** Seconds until it is said again that the bag is full. */
+const FULL = 12;
 const CALLED = 1.3;
 const COPIED = 1800;
 /** Below so many pixels on its short side a picture is that of a phone, and there the eye comes closer. */
 const PHONE = 560;
 const CLOSER = 0.8;
 /** Pages that one opens out of others, and from which one goes back there. */
-const LEAVES: ReadonlySet<Over> = new Set<Over>(['bag', 'book']);
+const LEAVES: ReadonlySet<Over> = new Set<Over>(['bag', 'skills', 'ways', 'stones', 'home', 'book', 'graphics', 'controls']);
+/** What was pressed to open a page also shuts it. */
+const SHUTS: Partial<Record<Over, readonly ActionId[]>> = { pause: ['pause'], altar: ['use'], path: ['use'], book: ['use'] };
+/** Milliseconds in which one press of Escape can say the same thing twice: once by letting the mouse go, once by itself. */
+const TWICE = 250;
 /** A page that slept does not come back with one long step. */
 const LONGEST = 0.1;
 /** Seconds from the view of the menu to that of the hero. */
 const COMES = 1.5;
+/** And from the hero to the altar, while its page is open. */
+const BESIDE = 0.8;
+/** Metres from it. */
+const NEAR = 5.9;
 const ARROWS: Partial<Record<string, Dir>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 
 async function adapter(): Promise<NetworkAdapter> {
@@ -127,7 +156,9 @@ async function adapter(): Promise<NetworkAdapter> {
   const [{ peerJsAdapter }, { relayAdapter }, { withFallback }] = await Promise.all([import('../../../net/peerjs'), import('../../../net/relay'), import('../../../net/fallback')]);
   return withFallback(peerJsAdapter, relayAdapter);
 }
-const deskOf = (s: Satchel, lit = false) => ({ stone: chosen(s), module: s.module, seals: s.seals, config: s.config, lit });
+const deskOf = (s: Satchel, lit = false) => ({ stone: chosen(s), module: s.module, seals: s.seals, config: s.config, lit, weather: s.weather, sparks: s.sparks });
+/** The ledger comes from disk in a few milliseconds. It is not waited for longer than that. */
+const READS = 700;
 /** What a class sets up has a body too. */
 const TOOLS: Partial<Record<ClassId, readonly (readonly [string, number])[]>> = { artificer: [['guard', 12], ['snare', 24]], weaver: [['snare', 24]], warrior: [['anvil', 12]] };
 const bossOf = (r: Realm): Target['kind'] => BiomeRegistry[r.place.biome].boss as Target['kind'];
@@ -168,12 +199,20 @@ export class Play {
   readonly sum = signal<Summary | null>(null);
   /** The mouse turns the view. */
   readonly caught = signal(false);
+  /** Which of the two ways is looked at. */
+  readonly fork = signal(0);
+  /** How heavy the own hero is dressed, and dodges beyond those everybody has. */
+  readonly heft = signal<Weight>('medium');
+  readonly spare = signal(0);
+  /** Something better than what is worn came into the bag, and nobody has looked yet. */
+  readonly finer = signal(false);
   readonly touch = signal(globalThis.matchMedia?.('(pointer: coarse)').matches ?? false);
   readonly stick = signal<{ x: number; y: number; dx: number; dy: number } | null>(null);
   /** The place that is shown, for its name. */
   readonly place = signal<{ stone: Waystone | null }>({ stone: null });
 
   readonly sound = new Sound();
+  private readonly purse = new Purse();
   readonly controls = new Controls();
   readonly party: Party;
   private readonly pen = new Pen();
@@ -192,6 +231,12 @@ export class Play {
   private readonly me = { token: seatToken(), name: '' };
   private readonly pads = new PadKeys();
   private readonly pace = new FrameGate();
+  /** The page of the bag: what it does, and the hero on their slab in the middle of it. */
+  readonly desk = new Desk({ cls: () => this.cls.value, more: () => this.carries(), sound: (what) => this.sound.ui(what), leaf: (page) => this.goTo(page), shut: () => this.close() });
+  readonly booth = new Booth();
+  /** Changes the picture while everybody plays, and counts how fast it is. */
+  readonly look = new Look({ stage: () => this.stage, shown: () => this.shown, swap: (next, s) => this.swap(next, s), again: () => this.rebuilt(), fit: () => this.fit(), still: () => this.still });
+  readonly gauge = new Meter();
   private readonly stops: (() => void)[] = [];
   private box: HTMLElement | null = null;
   private ground: HTMLElement | null = null;
@@ -218,7 +263,7 @@ export class Play {
     },
   ) {
     const bag = this.bag.peek();
-    this.party = new Party({ adapter, me: this.me, cls: bag.cls, desk: deskOf(bag), load: (r) => this.bring(r), changed: (s) => this.changed(s), over: (why) => this.fail(why), most: () => MOST_FOES[perf.tier.peek()], levels: () => levelsOf(ledger.peek()), home: (haul, how) => this.banked(haul, how), prepare: (r) => this.foresee(r), crossed: (from, to, by) => this.crossed(from, to, by) });
+    this.party = new Party({ adapter, me: this.me, cls: bag.cls, desk: deskOf(bag), load: (r) => this.bring(r), changed: (s) => this.changed(s), over: (why) => this.fail(why), most: () => MOST_FOES[perf.tier.peek()], levels: () => levelsOf(ledger.peek()), grown: () => growthOf(ledger.peek()), dress: clothesOf, home: (haul, how) => this.banked(haul, how), prepare: (r) => this.foresee(r), crossed: (from, to, by) => this.crossed(from, to, by) });
     this.party.patient = true;
     if (o.home) {
       this.page.value = 'play';
@@ -241,7 +286,8 @@ export class Play {
     const { signal: until } = stop;
     window.addEventListener('keydown', (e) => this.press(e), { capture: true, signal: until });
     window.addEventListener('keyup', (e) => this.release(e), { capture: true, signal: until });
-    document.addEventListener('pointerlockchange', () => (this.caught.value = controls.locked = document.pointerLockElement === ground), { signal: until });
+    document.addEventListener('pointerlockchange', () => this.catches(document.pointerLockElement === ground), { signal: until });
+    window.addEventListener('pointerdown', (e) => this.grabs(e), { capture: true, signal: until });
     box.addEventListener('pointerover', (e) => e.pointerType === 'mouse' && this.hover(e.target as HTMLElement), { signal: until });
     // Whoever closes the page in the middle of a run has walked away from it, and keeps what one keeps then.
     window.addEventListener('pagehide', (e) => e.persisted || this.party.leave(), { signal: until });
@@ -252,12 +298,27 @@ export class Play {
       () => stop.abort(),
       () => fit.disconnect(),
       attendForge(this.bag),
-      ledger.subscribe(() => this.party.refit()),
+      ledger.subscribe((l) => this.owns(l)),
       effect(() => {
         perf.plan.value;
         perf.share.value;
         this.fit();
       }),
+      effect(() => {
+        perf.plan.value;
+        graphics.value;
+        this.look.ask();
+      }),
+      effect(() => {
+        controls.hand = handling.value;
+        box.style.setProperty('--thumb', String(handling.value.thumbs));
+        this.eye.side = handling.value.side;
+      }),
+      effect(() => {
+        const { hitstop } = graphics.value;
+        if (this.show) this.show.stops = hitstop;
+      }),
+      () => this.look.stop(),
     );
     if (import.meta.env.DEV) Object.assign(window, { vatra: this });
     this.begin(canvas);
@@ -267,16 +328,17 @@ export class Play {
 
   private begin(canvas: HTMLCanvasElement): void {
     try {
-      this.stage = new Stage(canvas, perf.plan.peek());
-      this.show = new Show(this.stage, this.eye);
-      this.stage.onThunder = () => this.sound.cues([thunder()], this.eye.at, 0);
+      this.stage = new Stage(canvas, perf.plan.peek(), graphics.peek());
+      this.dress(this.stage);
     } catch {
       this.broken.value = true;
       return;
     }
     const bag = this.bag.peek();
-    this.eye.side = bag.side;
-    this.look(bag.tps, -Math.PI / 2);
+    // The shoulder was chosen before there was a page for it.
+    if (untouched && bag.side !== handling.peek().side) setHandling({ side: bag.side });
+    learnKeys();
+    this.see(bag.tps, -Math.PI / 2);
     this.introduce();
     const code = invitedTo.peek();
     invitedTo.value = '';
@@ -286,7 +348,42 @@ export class Play {
       // Whoever has no name yet is asked for one first.
       if (settings.peek().name.trim()) return this.join();
     }
-    this.party.solo();
+    // The hall shows what its owner has done, so the ledger is read first. Whoever has gone to friends meanwhile is not called back.
+    void Promise.race([read, new Promise((go) => setTimeout(go, READS))]).then(() => {
+      if (this.box && !this.party.realm && this.state.peek().role === 'solo') this.party.solo();
+    });
+  }
+
+  private dress(stage: Stage): void {
+    this.show = new Show(stage, this.eye);
+    this.show.stops = graphics.peek().hitstop;
+    stage.idle = () => this.still;
+    stage.onThunder = () => this.sound.thunder([thunder()], this.eye.at);
+  }
+  /** Another stage goes on from here. Nobody who plays notices more than that the picture is another one. */
+  private swap(next: Stage, s: Scenery): void {
+    const { stage: old, shown, ahead } = this;
+    if (!old || !shown) return;
+    if (ahead) old.drop(ahead.scenery);
+    this.dress(next);
+    this.show!.world = shown.place;
+    next.show(s);
+    this.stage = next;
+    this.fit();
+    old.dispose(next);
+    this.pace.reset();
+    this.tick(0);
+    this.ahead = null;
+    if (ahead) void this.party.again();
+  }
+  /** The place on the screen was built once more, and so has to be the one after it. */
+  private rebuilt(): void {
+    const { stage, ahead } = this;
+    this.show?.again();
+    if (!stage || !ahead) return;
+    stage.drop(ahead.scenery);
+    this.ahead = null;
+    void this.party.again();
   }
 
   private dispose(): void {
@@ -298,6 +395,8 @@ export class Play {
     this.address(null);
     for (const stop of this.stops) stop();
     this.sound.dispose();
+    this.booth.dispose();
+    this.desk.dispose();
     this.stage?.dispose();
     this.stage = this.show = null;
   }
@@ -315,14 +414,20 @@ export class Play {
     this.progress.value = 0;
     this.place.value = { stone: r.stone };
     if (!stage || !show) return;
+    const far = (share: number): void => void (mine === this.turn && (this.progress.value = share));
     try {
-      await stage.load(r.place.biome, crew(r.place, [...new Set(r.heroes.map((h) => h.cls))]), (share) => mine === this.turn && (this.progress.value = share), r.place);
+      await stage.load(r.place.biome, crew(r.place, [...new Set(r.heroes.map((h) => h.cls))]), (share) => far(share * 0.5), r.place);
       if (mine !== this.turn || !this.box) return;
       show.empty();
       show.world = r.place;
       stage.set(r.place, r.terms.light);
       this.fit();
-      await stage.ready();
+      // The card needs as long for its part as the net for the files: nobody should look at a full bar for all of that time.
+      // Only there does another land follow without a screen like this one.
+      const more = r.course instanceof Drift && stage.lacks;
+      await stage.ready(undefined, undefined, (share) => far(0.5 + share * (more ? 0.3 : 0.5)));
+      if (more) await stage.stock((share) => far(0.8 + share * 0.2));
+      await this.booth.rehearse(stage, r.hero(this.party.seat));
     } catch {
       if (mine === this.turn) this.broken.value = true;
       return;
@@ -335,6 +440,7 @@ export class Play {
     eye.cut();
     this.chart.begin(r.place, r.mode === 'haven');
     this.progress.value = null;
+    this.look.ask();
     if (sum) {
       this.sum.value = sum;
       this.over.value = 'end';
@@ -346,6 +452,24 @@ export class Play {
   private owed: Summary | null = null;
   private summed(r: Realm, haul: Haul, how: Ending, fresh: Fresh[]): Summary {
     return { won: how === 'won', boss: bossOf(r), time: haul.time, level: r.level, ash: haul.ash, stones: haul.stones, heroes: r.heroes.filter((h) => !h.gone).map(({ id, cls, name, kills, dealt }) => ({ id, cls, name, kills, dealt })), how, haul, fresh };
+  }
+  private had: Ledger = ledger.peek();
+  /** Something was bought, or put on or off. What only lies in the bag is nobody's business. */
+  private owns(l: Ledger): void {
+    const was = this.had;
+    this.had = l;
+    if (l.levels !== was.levels || l.open !== was.open) this.party.refit();
+    if (l.gear.worn !== was.gear.worn) this.party.wear();
+  }
+  private readonly hand = new Hand();
+  /** What was picked up last, for the line that tells of it. `better`: more than what is worn. */
+  readonly got = signal<{ what: Loot['what']; better: boolean; n: number } | null>(null);
+  private crammed = -99;
+  /** The own hero has taken something up. It is kept at once, whatever comes of the run. */
+  private pockets(what: Loot['what'], h: Hero): void {
+    if (!takeLoot(what)) return;
+    this.got.value = { what, better: 'gear' in what && better(what.gear, h), n: this.clock };
+    if (this.got.peek()!.better) this.finer.value = true;
   }
   /** A run is over: the ledger gets what is left of it, and the page at the end tells. */
   private banked(haul: Haul, how: Ending): void {
@@ -359,14 +483,19 @@ export class Play {
   /** The picture of the place after this one, made while everybody plays. */
   private ahead: { realm: Realm; scenery: Scenery } | null = null;
   private async foresee(r: Realm): Promise<void> {
-    const { stage } = this;
-    if (!stage) return;
     try {
-      await stage.load(r.place.biome, crew(r.place, [...new Set(r.heroes.map((h) => h.cls))]), undefined, r.place);
-      const scenery = await stage.prepare(r.place, r.terms.light);
-      if (this.stage !== stage || !this.shown) return stage.drop(scenery);
-      if (this.ahead) stage.drop(this.ahead.scenery);
-      this.ahead = { realm: r, scenery };
+      // Another stage may take over in the meantime, and it needs one, too. The one before must not be held by whoever waits here.
+      for (let stage = this.stage; stage && this.shown && this.shown !== r; stage = this.stage) {
+        await stage.load(r.place.biome, crew(r.place, [...new Set(r.heroes.map((h) => h.cls))]), undefined, r.place);
+        const scenery = await stage.prepare(r.place, r.terms.light);
+        if (this.stage !== stage || !this.shown || this.shown === r) {
+          stage.drop(scenery);
+          continue;
+        }
+        if (this.ahead) stage.drop(this.ahead.scenery);
+        this.ahead = { realm: r, scenery };
+        return;
+      }
     } catch {
       // Without a picture of its own it is made in one go when everybody is there.
     }
@@ -374,14 +503,14 @@ export class Play {
   private crossed(from: Realm, to: Realm, by: Spot): void {
     const { stage, show, ahead } = this;
     if (!stage || !show || this.shown !== from) return;
-    const old = stage.shown;
-    if (ahead?.realm === to) {
-      stage.show(ahead.scenery, by);
-      if (old) stage.drop(old);
-    } else {
-      stage.set(to.place, to.terms.light);
-      this.eye.cut();
+    // The others have gone on while this browser was still at it: behind the loading screen all of its pictures come.
+    if (ahead?.realm !== to) {
+      if (ahead) stage.drop(ahead.scenery);
+      return void this.bring(to);
     }
+    const old = stage.shown;
+    stage.show(ahead.scenery, by);
+    if (old) stage.drop(old);
     this.ahead = null;
     show.world = to.place;
     show.move(by);
@@ -408,6 +537,7 @@ export class Play {
     this.calls = new Calls();
     this.down.value = false;
     this.line.value = '';
+    this.got.value = null;
     this.lost = 0;
     this.meter.clear();
     this.controls.clear();
@@ -420,7 +550,15 @@ export class Play {
     const { scale, smooth } = perf.plan.peek();
     const [w, h] = [box.clientWidth, box.clientHeight];
     this.eye.close = min(w, h) < PHONE ? CLOSER : 1;
-    if (w && h) stage.resize(w, h, pixelRatio(scale, smooth, w * h) * perf.share.peek());
+    this.watch.zoom = Number(getComputedStyle(box).getPropertyValue('--ir-zoom')) || 1;
+    const { scale: own } = stage.grade;
+    const all = min(2, devicePixelRatio || 1);
+    if (!w || !h) return;
+    const k = (own === null ? pixelRatio(scale, smooth, w * h) : all * own) * perf.share.peek();
+    stage.resize(w, h, k);
+    const { size } = this.look;
+    const now = { w: Math.round(w * k), h: Math.round(h * k), share: Math.round((k / all) * 100) / 100 };
+    if (now.w !== size.peek().w || now.h !== size.peek().h || now.share !== size.peek().share) size.value = now;
   }
 
   private keep(next: Satchel): void {
@@ -505,11 +643,23 @@ export class Play {
     this.controls.clear();
     this.lock(false);
     const was = this.over.peek();
-    this.from = LEAVES.has(over) && (was === 'altar' || was === 'pause') ? was : null;
+    this.grab = null;
+    this.from = LEAVES.has(over) && (was === 'altar' || was === 'pause') ? was : LEAVES.has(over) && was && LEAVES.has(was) ? this.from : null;
+    if (over === 'bag') {
+      // The sign at the edge of the screen has called for the gear.
+      if (this.finer.peek()) this.desk.tab.value = 'gear';
+      this.finer.value = false;
+    }
+    // The way that is walked already is the one that is looked at.
+    if (over === 'path') this.fork.value = max(0, pathsOf(this.cls.peek()).indexOf(this.path.peek()!));
+    this.opened = this.clock;
     this.over.value = over;
   }
+  /** When the page that is open came up. The key that has opened it shall not choose on it at once. */
+  private opened = 0;
   close(): void {
     const { from } = this;
+    this.grab = null;
     this.from = null;
     if (from) return this.open(from);
     this.sound.ui('back');
@@ -518,6 +668,18 @@ export class Play {
     this.lock(true);
   }
 
+  /** From one page of the bar to another. Shutting it leads back to the game and not to the page before. */
+  goTo(page: PageId): void {
+    const to = leafOf(page, this.shown?.mode !== 'depths');
+    if (this.over.peek() === to) return;
+    this.open(to);
+    this.from = null;
+  }
+  /** Everything a run has given the own hero, for the numbers beside them. */
+  private carries(): Partial<Who> {
+    const { items, cards } = this.watch;
+    return { path: this.path.value, items: Object.fromEntries(items.value), cards: Object.fromEntries(cards.value), level: this.booth.level.value, tough: boons(ledger.value).hp };
+  }
   /** Leafs through the book. */
   leaf(to: Tab): void {
     if (tab.peek() === to) return;
@@ -578,6 +740,7 @@ export class Play {
     if (!this.over.peek()) return this.open('pause');
     if (this.over.peek() === 'choice') return this.open('pause');
     if (this.over.peek() === 'end') return this.shown?.mode === 'haven' ? this.done() : undefined;
+    if (this.over.peek() === 'bag' && this.desk.back()) return;
     this.close();
   }
 
@@ -588,33 +751,71 @@ export class Play {
     else if (tap === 'shoulder') this.other();
     else if (tap === 'use') this.use();
     else if (tap === 'auto') this.auto();
+    // In front of the stone of the two ways its key opens the stone itself.
+    else if (tap === 'ways' && this.near.peek() === 'path') this.open('path');
+    else if (tap === 'bag' || tap === 'skills' || tap === 'ways' || tap === 'stones' || tap === 'home') this.goTo(tap);
+  }
+  /** Whoever changes a key waits for the next one, whatever it is. null lets go. */
+  grab: ((code: string | null) => void) | null = null;
+  private grabs(e: PointerEvent): void {
+    const { grab } = this;
+    // Its own buttons can still be pressed while it waits.
+    if (!grab || (e.target as Element | null)?.closest?.('[data-spare]')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    // The same press must not click on whatever lies under it. With its release it is over.
+    const done = new AbortController();
+    const swallow = (c: Event): void => (c.preventDefault(), c.stopImmediatePropagation());
+    for (const type of ['click', 'auxclick', 'contextmenu', 'mousedown', 'mouseup']) window.addEventListener(type, swallow, { capture: true, signal: done.signal });
+    for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => setTimeout(() => done.abort(), 40), { capture: true, signal: done.signal });
+    grab(e.pointerType === 'mouse' ? `Mouse${e.button}` : null);
   }
   /** From above to behind the shoulder and back. */
   swing(): void {
     const h = this.shown?.hero(this.party.seat);
-    this.look(!this.eye.tps, h?.yaw ?? this.eye.yaw);
+    this.see(!this.eye.tps, h?.yaw ?? this.eye.yaw);
     this.sound.ui('move');
     this.keep({ ...this.bag.peek(), tps: this.eye.tps });
     this.lock(this.eye.tps);
   }
   other(): void {
-    this.eye.side = this.eye.side > 0 ? -1 : 1;
-    this.keep({ ...this.bag.peek(), side: this.eye.side > 0 ? 1 : -1 });
+    this.shoulder(handling.peek().side > 0 ? -1 : 1);
   }
-  private look(tps: boolean, facing: number): void {
+  shoulder(side: 1 | 0 | -1): void {
+    setHandling({ side });
+    // The satchel is older and knows only two of them.
+    if (side) this.keep({ ...this.bag.peek(), side });
+  }
+  private see(tps: boolean, facing: number): void {
     if (this.eye.tps !== tps) this.eye.toggle(facing);
     this.tps.value = this.controls.turning = tps;
     this.controls.clear();
   }
   /** Catches the mouse, or lets it go. A browser that does not want to is not asked twice. */
   private lock(on: boolean): void {
-    if (!on) return void (document.pointerLockElement && document.exitPointerLock());
+    if (!on) {
+      this.letting = true;
+      return void (document.pointerLockElement && document.exitPointerLock());
+    }
     const { ground } = this;
     if (!ground || !this.eye.tps || this.touch.peek() || document.pointerLockElement === ground || !ground.requestPointerLock) return;
     try {
       void Promise.resolve(ground.requestPointerLock()).catch(() => {});
     } catch {
       // The next click asks again.
+    }
+  }
+
+  private letting = false;
+  /** The page itself has let the mouse go. */
+  private freed = -Infinity;
+  private catches(on: boolean): void {
+    this.caught.value = this.controls.locked = on;
+    if (on) this.letting = false;
+    // Escape gives the mouse back before anybody hears of it, and so does another window. Both mean a pause.
+    else if (!this.letting && this.playing) {
+      this.freed = performance.now();
+      this.open('pause');
     }
   }
 
@@ -635,8 +836,10 @@ export class Play {
     this.keep({ ...this.bag.peek(), auto: on });
     this.say(hall.peek().hud.auto(on));
   }
-  choose(path: PathId): void {
-    if (this.party.choose(path)) this.close();
+  choose(path: PathId, stays = false): void {
+    if (!this.party.choose(path)) return;
+    if (stays) this.sound.ui('gift');
+    else this.close();
   }
   /** The body of a class, and what it sets up. */
   private fetch(cls: ClassId): void {
@@ -667,6 +870,16 @@ export class Play {
   pick(id: number): void {
     this.sound.ui('pick');
     this.change({ ...this.bag.peek(), chosen: id });
+  }
+  sky(weather: WeatherId | null): void {
+    this.sound.ui('pick');
+    this.change({ ...this.bag.peek(), weather });
+  }
+  /** Lays sparks into the altar, or takes them out again. */
+  stake(sparks: boolean): void {
+    if (sparks && progress.peek().sparks < STAKE) return;
+    this.sound.ui('pick');
+    this.change({ ...this.bag.peek(), sparks });
   }
   module(module: ModuleId): void {
     this.sound.ui('pick');
@@ -714,6 +927,11 @@ export class Play {
   }
   private depart(): void {
     const { stone } = this.state.peek().desk;
+    // Sparks burn too. Whoever has none left goes without the deck.
+    if (this.bag.peek().sparks) {
+      if (!burnSparks(STAKE)) this.change({ ...this.bag.peek(), sparks: false });
+      this.keep({ ...this.bag.peek(), sparks: false });
+    }
     // It burns on the way in.
     this.keep(take(this.bag.peek(), stone.id));
     this.party.travel(stone);
@@ -727,26 +945,41 @@ export class Play {
   /* ------------------------------------------------------------ keys and gamepads */
 
   private press(e: KeyboardEvent): void {
+    if (this.grab) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return void (e.repeat || this.grab(e.code === 'Escape' ? null : e.code || 'Unidentified'));
+    }
     // On the way through the television there is nothing to press.
     if (e.ctrlKey || e.metaKey || e.altKey || /^F\d/.test(e.key) || document.documentElement.hasAttribute('data-tube')) return;
     e.stopImmediatePropagation();
     const field = (e.target as HTMLElement).closest?.<HTMLInputElement>('input');
     if (e.key === 'Escape') {
       e.preventDefault();
-      if (!e.repeat) this.back();
+      if (!e.repeat && performance.now() - this.freed > TWICE) this.back();
       return;
     }
     const dir = ARROWS[e.key];
     if (field && !(dir === 'up' || dir === 'down')) return;
     if (this.chooses(e)) return;
     if (this.playing) {
-      if (e.code === 'KeyB' && !e.repeat && this.shown?.mode === 'depths') return void (e.preventDefault(), this.open('bag'));
-      if (!isOurs(e.code)) return;
+      if (!this.controls.ours(e.code)) return;
       e.preventDefault();
       return void this.controls.key(e.code, true);
     }
     const over = this.over.peek();
-    if (!e.repeat && ((e.code === 'KeyP' && over === 'pause') || (e.code === 'KeyE' && (over === 'altar' || over === 'path' || over === 'book')) || (e.code === 'KeyB' && over === 'bag'))) {
+    const page = pageOf(over);
+    if (page) {
+      const { desk } = this;
+      desk.by.value = 'keys';
+      if (!desk.spot.peek()) desk.look(pointed(document.activeElement?.getAttribute('data-spot')));
+      if (desk.key(e.code, page, handling.peek().binds, e.repeat)) {
+        e.preventDefault();
+        if (over === 'bag' && (e.code === 'KeyZ' || e.code === 'KeyC')) this.booth.turn = e.code === 'KeyZ' ? -1 : 1;
+        return;
+      }
+    }
+    if (!e.repeat && over && SHUTS[over]?.some((a) => handling.peek().binds[a].includes(e.code))) {
       e.preventDefault();
       return this.back();
     }
@@ -754,33 +987,40 @@ export class Play {
     e.preventDefault();
     this.walk(dir);
   }
-  /** While cards lie there the numbers mean them, and with friends the arrows do, too. */
+  /** While cards lie there the keys mean them: all that move and take where the world waits, only arrows, Enter and numbers in a fight that goes on. */
   private chooses(e: KeyboardEvent): boolean {
-    const c = this.watch.choice.peek();
     const over = this.over.peek();
-    if (!c || (over && over !== 'choice')) return false;
-    const n = keyed(c, e.code);
-    const side = !over && (e.key === 'ArrowLeft' || e.key === 'ArrowRight');
-    const enter = !over && (e.key === 'Enter' || e.code === 'NumpadEnter');
-    if (n === null && !side && !enter) return false;
+    const c = this.watch.choice.peek();
+    const ways = over === 'path';
+    if (!ways && (!c || (over && over !== 'choice'))) return false;
+    // A button beside the cards that has the focus is pressed by Enter as everywhere.
+    if (over && e.key === 'Enter' && !(document.activeElement as HTMLElement | null)?.matches('.ic-card')) return false;
+    const to = cardKey(ways ? 2 : c!.list.length, e.code, handling.peek().binds, !!over, !ways && c!.of === 'scrap');
+    if (!to) return false;
     e.preventDefault();
-    if (side) this.lean(e.key === 'ArrowLeft' ? -1 : 1);
-    else if (!e.repeat) this.take(n ?? this.watch.at.peek());
+    if (typeof to === 'object' && 'by' in to) this.lean(to.by);
+    else if (!e.repeat) this.deal(to);
     return true;
   }
+  private deal(to: Exclude<Deal, { by: number }>): void {
+    if (this.over.peek() !== 'path') return this.take(to === 'take' ? this.watch.at.peek() : to.take);
+    if (this.clock - this.opened > DEAF) this.choose(pathsOf(this.cls.peek())[to === 'take' ? this.fork.peek() : to.take]!);
+  }
   private lean(by: -1 | 1): void {
-    this.watch.turn(by);
+    if (this.over.peek() === 'path') this.fork.value = 1 - this.fork.peek();
+    else this.watch.turn(by);
     this.sound.ui('move');
   }
   private release(e: KeyboardEvent): void {
+    if (e.code === 'KeyZ' || e.code === 'KeyC') this.booth.turn = 0;
     this.controls.key(e.code, false);
     // A button that had the focus is not pressed by the roll.
-    if (e.code === 'Space' && this.playing) e.preventDefault();
+    if (this.playing && this.controls.ours(e.code)) e.preventDefault();
   }
 
   private walk(dir: Dir): void {
     // What lies in a closed fold has a size, but nobody can get there.
-    const root = this.box?.querySelector('[data-over]') ?? this.box?.querySelector('[data-page]');
+    const root = this.box?.querySelector('[data-modal]') ?? this.box?.querySelector('[data-over]') ?? this.box?.querySelector('[data-page]');
     const all = [...(root?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), summary') ?? [])].filter((el) => el.getClientRects().length && (el.checkVisibility?.() ?? true));
     if (!all.length) return;
     const boxes = all.map((el) => {
@@ -788,8 +1028,12 @@ export class Play {
       return { x, y, w, h };
     });
     const at = all.indexOf(document.activeElement as HTMLElement);
-    const to = all[at < 0 ? 0 : nextFocus(boxes, at, dir)];
-    if (!to || to === document.activeElement) return;
+    const to = all[at < 0 ? max(0, all.findIndex((el) => el.dataset.start !== undefined)) : nextFocus(boxes, at, dir)];
+    if (!to || to === document.activeElement) {
+      // A page with nothing more to press is only read: it rolls.
+      if (dir === 'up' || dir === 'down') root?.scrollBy({ top: dir === 'down' ? 140 : -140 });
+      return;
+    }
     this.sound.ui('move');
     to.focus({ focusVisible: true } as FocusOptions);
   }
@@ -816,11 +1060,34 @@ export class Play {
     const pressed = this.pads.look(pads);
     // In the world the buttons belong to the hero, and ./controls.ts asks for them.
     if (this.playing) return this.padChoice(pads);
+    if (this.grab && pressed.length) return this.grab(null);
+    if (pageOf(this.over.peek())) this.padPage(pads, pressed.length > 0);
     for (const key of pressed) {
       if (key === 'back' || (key === 'pause' && this.over.peek() === 'pause')) this.back();
       else if (key === 'ok') (document.activeElement as HTMLElement | null)?.click();
       else if (key !== 'pause' && !this.slides(key)) this.walk(key);
     }
+  }
+
+  /** On the pages of the hero: the shoulders leaf, X breaks up, Y keeps, the right trigger lays open, the right stick turns the hero. */
+  private padWas = 0;
+  private padPage(pads: readonly (Gamepad | null)[], pressed: boolean): void {
+    const { desk, booth } = this;
+    const down = (i: number): boolean => pads.some((p) => p?.buttons[i]?.pressed);
+    const now = [2, 3, 4, 5, 7].reduce((n, i) => n | (down(i) ? 1 << i : 0), 0);
+    const hit = (i: number): boolean => !!(now & ~this.padWas & (1 << i));
+    if (pressed || now) desk.by.value = 'pad';
+    const page = pageOf(this.over.peek())!;
+    if (hit(4) || hit(5)) desk.turn(page, hit(5) ? 1 : -1);
+    else if (page === 'bag') {
+      if (hit(2)) desk.deed('break');
+      if (hit(3)) desk.deed('keep');
+      if (hit(7)) desk.deed('more');
+      const x = pads.reduce((n, p) => (Math.abs(p?.axes[2] ?? 0) > Math.abs(n) ? p!.axes[2]! : n), 0);
+      if (Math.abs(x) > 0.2) booth.turn = x;
+      else if (desk.by.peek() === 'pad') booth.turn = 0;
+    }
+    this.padWas = now;
   }
 
   /** With friends the fight goes on while one chooses: the cross leans to a card, and the button for the hand takes it. */
@@ -879,14 +1146,18 @@ export class Play {
   private readonly run = (now: number): void => {
     this.frame = requestAnimationFrame(this.run);
     const { fps } = perf.plan.peek();
-    this.pace.limit = fps;
+    const own = this.stage?.grade.fps ?? null;
+    this.pace.limit = own === null ? fps : own || 'max';
     if (!this.pace.pass(now)) return;
     const ms = now - this.last;
     this.last = now;
-    perf.onFrame(ms);
+    perf.onFrame(ms, this.pace.limit);
     this.pad();
     this.tick(ms / 1000);
+    this.gauge.frame(ms, this.calls_);
   };
+
+  private readonly calls_ = (): number => this.stage?.info.calls ?? 0;
 
   /** One picture. */
   tick(real: number): void {
@@ -901,15 +1172,21 @@ export class Play {
     let wish = playing ? controls.read(dt) : REST;
     const { wide } = stage;
     if (eye.tps) eye.look(wish.lookX, wish.lookY);
-    this.aim = h ? aimOf(r.place, eye, h, r.foes, wish, wide) : null;
+    this.aim = h ? aimOf(r.place, eye, h, r.foes, wish, wide, r.place.hangings.length ? shootable(r) : undefined) : null;
     if (h && playing) wish = this.itself(r, h, wish);
-    const input = inputOf(wish, this.aim ?? { id: -1, ...r.place.start }, eye.forward);
+    const hand = handling.peek();
+    const input = inputOf(wish, this.aim ?? { id: -1, ...r.place.start }, eye.forward, hand);
     if (!this.still) {
       this.alpha = party.frame(real, input);
       // By the real time: with few pictures a second the way out would take longer than it says.
       this.ways(r, min(1, real));
       // The way out may have changed the place just now. In a drift the next one stands there already.
       if (r !== party.realm) return this.shown === party.realm ? this.tick(0) : undefined;
+    }
+    this.hand.step(r, party.seat, ledger.peek().gear, (id) => party.takes(id));
+    if (this.hand.full && this.clock - this.crammed > FULL) {
+      this.crammed = this.clock;
+      this.say(gear.peek().full);
     }
     const news = party.news();
     const quiet = calm.peek();
@@ -921,13 +1198,20 @@ export class Play {
     show.news(r, news, sight);
     if (h) {
       const { alpha: a } = this;
-      const seen: Seen = { x: h.ox + (h.x - h.ox) * a, y: h.oy + (h.y - h.oy) * a, z: h.oz + (h.z - h.oz) * a, yaw: h.yaw, vx: h.vx, vz: h.vz, fast: h.sprinting || h.thrown > 0, air: !h.grounded };
+      const seen: Seen = { x: h.ox + (h.x - h.ox) * a, y: h.oy + (h.y - h.oy) * a, z: h.oz + (h.z - h.oz) * a, yaw: h.yaw, vx: h.vx, vz: h.vz, fast: h.sprinting || h.thrown > 0, air: !h.grounded, m: h.m };
       show.cast.beat(h.id, seen);
-      eye.update(r.place, seen, this.aim ?? h, dt, { calm: quiet || !bag.shake, wide, bob: quiet ? 0 : bag.feel.bob, lag: bag.feel.lag });
+      eye.update(r.place, seen, this.aim ?? h, dt, { calm: quiet || !bag.shake, wide, bob: quiet ? 0 : bag.feel.bob, lag: bag.feel.lag, fov: hand.fov, arm: hand.arm });
     }
     this.view(r, dt);
     stage.glow = glow.peek();
-    show.draw(r, this.alpha, dt, sight);
+    const { booth } = this;
+    const bagged = this.over.peek() === 'bag';
+    if (bagged && h) booth.feel(h, r.level, dt);
+    // While the bag is open nobody sees the world: one hero is drawn in its place.
+    if (!bagged || !h || !booth.draw(stage, (this.desk.mate.peek() !== null && r.hero(this.desk.mate.peek()!)) || h, r.level, r.run.loop, dt, quiet)) {
+      booth.ready(stage);
+      show.draw(r, this.alpha, dt, sight);
+    }
     this.hearing(r, h ?? null, news);
     if (h) this.follow(r, h, news, dt);
   }
@@ -972,9 +1256,10 @@ export class Play {
     }
     const ear = { x: me.x, y: me.y + 1.6, z: me.z };
     sound.walls((x, z) => hears(r.place, ear, x, z));
-    sound.steps(takeSteps(), (s) => surfaceAt(r.place, s.x, s.z, r.zones, s.y), me, seat, yaw, this.bag.peek().feel.steps);
+    sound.steps(takeSteps(), (s) => surfaceAt(r.place, s.x, s.z, r.zones, s.y), me, seat, yaw, this.bag.peek().feel.steps, (id) => r.hero(id)?.dress?.weight);
     sound.voices(throats.ears.hear(r.foes, news, me, now), me, yaw);
-    sound.cues(cuesOf(r, news, seat), me, yaw);
+    sound.stand(r, h, calm.peek(), perf.tier.peek());
+    sound.cues([...cuesOf(r, news, seat), ...this.purse.hear(r, me, now)], me, yaw);
     sound.beams(r.beams.map((b) => ({ el: b.el, x: b.from.x, z: b.from.z, own: b.id % 10 === seat })), me, yaw);
     const { biome, from } = r.place;
     if (r.mode === 'haven') sound.bed('hearth');
@@ -998,9 +1283,33 @@ export class Play {
   }
 
   /** Behind the menu the picture goes slowly around the fire, and from there it comes down to the hero. */
+  /** While the page of the altar is open the camera stands near it, looking down on the slab. */
+  private beside = 0;
+  private angle: number | null = null;
+  private lookAt({ altar }: Haven, h: Hero | undefined): void {
+    const { eye } = this;
+    const k = soft(this.beside);
+    // From the side one has come from, but past the hero.
+    if (h && this.angle === null) this.angle = Math.atan2(h.z - altar.z, h.x - altar.x) + 0.72;
+    const a = (this.angle ?? 0) + sin(this.clock * 0.09) * (calm.peek() ? 0 : 0.06);
+    const at = { x: altar.x + cos(a) * NEAR, y: altar.y + 3.2, z: altar.z + sin(a) * NEAR };
+    const n = hypot(NEAR, 1.95);
+    const to = { x: (-cos(a) * NEAR) / n, y: -1.95 / n, z: (-sin(a) * NEAR) / n };
+    for (const q of ['x', 'y', 'z'] as const) {
+      eye.at[q] += (at[q] - eye.at[q]) * k;
+      eye.way[q] += (to[q] - eye.way[q]) * k;
+    }
+    const l = hypot(eye.way.x, eye.way.y, eye.way.z) || 1;
+    for (const q of ['x', 'y', 'z'] as const) eye.way[q] /= l;
+    eye.fov += (46 - eye.fov) * k;
+  }
   private view(r: Realm, dt: number): void {
     const menu = this.page.peek() !== 'play';
     this.away = menu ? 1 : max(0, this.away - dt / COMES);
+    const here = isHaven(r.place) && !menu;
+    this.beside = calm.peek() ? Number(this.over.peek() === 'altar') : min(1, max(0, this.beside + (this.over.peek() === 'altar' ? dt : -dt) / BESIDE));
+    if (!this.beside) this.angle = null;
+    if (here && this.beside > 0) this.lookAt(r.place as Haven, r.hero(this.state.peek().seat));
     if (this.away <= 0 || !isHaven(r.place)) return;
     const { eye } = this;
     const k = soft(this.away);
@@ -1030,7 +1339,10 @@ export class Play {
       else if (n.e === 'hit' && n.by === h.id && r.mode === 'haven') this.meter.add(n.n, r.time);
       // That the portals are open stands on the board already.
       else if (n.e === 'sign' && n.what !== 'ways') this.say(n.what === 'hazard' && r.course.now.hazard ? modes.peek().hazards[r.course.now.hazard].join('. ') : signText(modes.peek(), n.what, n.n));
-      else if (n.e === 'altar') this.say(hall.peek().hud.risen);
+      else if (n.e === 'taken') {
+        const what = this.hand.taken(n.id, n.by, h.id);
+        if (what) this.pockets(what, h);
+      } else if (n.e === 'altar') this.say(hall.peek().hud.risen);
       else if (n.e === 'path' && n.by === h.id) this.say(hall.peek().hud.walks(hall.peek().paths[n.path][0]));
       else if (n.e === 'shrine' && (n.s === 'won' || n.s === 'lost')) this.say(n.s === 'won' ? hall.peek().hud.lifted : hall.peek().hud.faded);
     }
@@ -1038,6 +1350,9 @@ export class Play {
     this.watch.follow(r, h, news, dt, { at: this.gate.at, open: this.gate.open > 0, lens: { at: eye.at, way: eye.way, fov: eye.fov, w: box?.clientWidth ?? 1, h: box?.clientHeight ?? 1, sees: this.stage?.sees }, touch: this.touch.peek() });
     this.offered();
     if (this.line.peek() && this.clock - this.said > STAYS) this.line.value = '';
+    if (this.got.peek() && this.clock - this.got.peek()!.n > STAYS) this.got.value = null;
+    this.heft.value = heftOf(h);
+    this.spare.value = max(0, Math.round(h.boon.rolls));
     const call = this.calls.hear(news, h, h.id, this.clock);
     if (call) this.call.value = { what: call, n: this.clock };
     else if (this.call.peek() && this.clock - this.call.peek()!.n > CALLED) this.call.value = null;
@@ -1115,21 +1430,25 @@ export class Play {
   }
 
   /** The numbers that change all the time go straight into the page. */
+  private life = { n: -1, lang: '', text: '' };
   private paint(r: Realm, me: Hero, dt: number): void {
     const { pen, eye } = this;
-    pen.text('level', me.path ? `${hall.peek().hud.level(r.level)}, ${hall.peek().paths[me.path][0]}` : hall.peek().hud.level(r.level));
+    pen.text('level', hall.peek().hud.level(r.level));
+    pen.text('way', me.path ? hall.peek().paths[me.path][0] : '');
+    const life = Math.ceil(me.hp) * 65536 + Math.round(me.max);
+    if (life !== this.life.n || lang.peek() !== this.life.lang) this.life = { n: life, lang: lang.peek(), text: `${amounts(me.hp, lang.peek())} / ${amounts(me.max, lang.peek())}` };
+    pen.text('hpn', this.life.text);
     pen.text('ash', String(r.ash));
     pen.text('stones', String(r.stones.length));
     for (const h of r.heroes) {
       pen.bar(`hp${h.id}`, h.hp / h.max);
+      pen.bar(`life${h.id}`, h.hp / h.max);
       pen.bar(`sh${h.id}`, h.shield / h.max);
       pen.bar(`xp${h.id}`, r.share);
       pen.mark(`hero${h.id}`, h.down ? 'down' : h.hp < h.max * 0.3 ? 'weak' : 'fine');
     }
-    for (let i = 0; i < MAX_CHARGES; i++) {
-      pen.bar(`roll${i}`, me.m.charges - i);
-      pen.mark(`weave${i}`, me.weave[i] ?? 'none');
-    }
+    for (let i = 0; i < MAX_CHARGES + this.spare.peek(); i++) pen.bar(`roll${i}`, me.m.charges - i);
+    for (let i = 0; i < SLOTS; i++) pen.mark(`weave${i}`, me.weave[i] ?? 'none');
     for (const el of ELEMENTS) pen.mark(`el${el}`, me.sparks >= 1 && me.weave.length < 3 ? 'ready' : 'wait');
     for (const slot of ['heavy', 'special'] as const) {
       const { cool } = kit(me, slot);
@@ -1139,8 +1458,13 @@ export class Play {
     }
     const { long, cool, cost } = PLANS[me.cls].gift;
     const free = me.path === 'infernalist';
-    pen.bar('gift', me.gift > 0 ? (free ? 1 : me.gift / long) : min(free ? 1 : me.gauge / cost, me.rest > 0 ? 1 - me.rest / (long + cool) : 1));
-    pen.mark('gift', me.gift > 0 ? 'on' : canGive(me) ? 'ready' : 'wait');
+    const full = me.gift > 0 ? (free ? 1 : me.gift / long) : min(free ? 1 : me.gauge / cost, me.rest > 0 ? 1 - me.rest / (long + cool) : 1);
+    const gift = me.gift > 0 ? 'on' : canGive(me) ? 'ready' : 'wait';
+    pen.bar('gauge', full);
+    pen.mark('gauge', gift);
+    pen.bar('gift', full);
+    pen.mark('gift', gift);
+    pen.mark('sure', flows(me) ? 'on' : 'off');
     for (const i of [0, 1] as const) {
       const n = Math.floor(me.flasks[i] + 1e-6);
       pen.text(`flask${i}n`, String(n));

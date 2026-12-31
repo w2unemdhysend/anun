@@ -4,6 +4,7 @@ import type { FoeKind } from '../realm/types';
 import { pack, row } from '../animation/pack';
 import { BREEDS } from '../animation/breeds';
 import { joint, MAN, type Frame, type Size, type Solved } from '../animation/skeleton';
+import { cuts, GUARD, shouldered } from './greatsword';
 import { arms, BASE, bent, blend, blow, chop, clamp, cleave, cos, crouch, ease, FREE, legs, max, min, mix3, mixPose, P, PI, pound, rad, run, sin, swept, wide, WIDE, type Pose, type V3 } from './posing';
 
 export { mixPose, type Pose } from './posing';
@@ -59,7 +60,7 @@ const RUN: Record<ClassId, { long: number; high: number; lean: number; hold: (s:
   weaver: { long: 0.34, high: 0.13, lean: 11, hold: (s) => ({ at: [-0.4, -0.16 + 0.08 * s, 1.0], way: [-0.2, -0.42, 0.88], hand_l: [0.31, -0.2 - 0.12 * s, 1.04], wind: [0, 0.2, 0], hem: [0.02 * s, 0.24, 0] }) },
   artificer: { long: 0.33, high: 0.13, lean: 11, hold: (s) => ({ at: [-0.2, -0.17 + 0.02 * s, 1.0], way: [0.62, -0.58, 0.4], front: [0, 0, 1], more: [0.36, 0, 0], wind: [0, 0.24, 0], hem: [0, 0.14, 0] }) },
 };
-const STAND: Record<ClassId, Partial<Pose>> = {
+export const STAND: Record<ClassId, Partial<Pose>> = {
   warrior: { lift: -0.05, hips: [3, 0, -10], chest: [5, 0, -8], head: [0, 0, 14], foot_r: [-0.24, 0.12, 0], foot_l: [0.23, -0.14, 0], at: [-0.26, -0.3, 1.03], way: [-0.52, 0.02, 0.86], front: [0.2, -1, 0], more: [-0.36, 0, 0], wind: [0.03, 0.05, 0] },
   warlock: { lift: -0.02, hips: [2, 0, 6], chest: [4, 0, 6], head: [6, 0, -8], foot_r: [-0.12, 0.05, 0], foot_l: [0.12, -0.08, 0], at: [-0.38, -0.2, 1.14], way: [-0.1, -0.06, 1], hand_l: [0.34, -0.4, 1.3], hem: [0, 0.02, 0] },
   ranger: { lift: -0.03, hips: [2, 0, -12], chest: [3, 0, -8], head: [0, 0, 18], foot_r: [-0.16, 0.12, 0], foot_l: [0.14, -0.14, 0], hand_l: [0.3, -0.34, 1.06], hand_r: [-0.3, -0.14, 0.98], way2: [0.16, 0.3, 0.94], front2: [0.35, -0.9, 0.3], wind: [0, 0.03, 0] },
@@ -221,7 +222,26 @@ const crawl = (a: number, k = 0): Pose => {
 };
 const morokArms = (r: V3, l: V3, more: Partial<Pose>): Pose => P({ hand_r: r, hand_l: l, elbow_r: [-1, 0.3, 0.3], elbow_l: [1, 0.3, 0.3], ...more });
 
+/** The number of a blow that is none: somebody picks up a rock and hurls it (`THROW` in realm/chase.ts). */
+const HURLS = 6;
+/** Down to the ground for it, far back, and forward over the shoulder. The hand that holds nothing does it, or the one that has no bow. */
+function hurls(stand: Pose, t: number, right: boolean): Pose {
+  const s = right ? -1 : 1;
+  const arm = (hand: V3, elbow: V3): Partial<Pose> => {
+    const [h, e]: [V3, V3] = [[s * hand[0], hand[1], hand[2]], [s * elbow[0], elbow[1], elbow[2]]];
+    return right ? { hand_r: h, elbow_r: e, at: h } : { hand_l: h, elbow_l: e };
+  };
+  const legs: Partial<Pose> = right ? { foot_r: [-0.2, 0.24, 0], foot_l: [0.18, -0.22, 0] } : { foot_l: [0.2, 0.24, 0], foot_r: [-0.18, -0.22, 0] };
+  const all: Pose = { ...stand, ...legs, more: [FREE, stand.more[1], stand.more[2]] };
+  const low: Pose = { ...all, lift: -0.26, hips: [30, 0, 8 * s], chest: [40, 0, 10 * s], head: [-34, 0, 0], ...arm([0.26, -0.5, 0.2], [0.9, 0.2, 0.3]), hem: [0, 0.16, 0] };
+  const back: Pose = { ...all, lift: -0.06, hips: [-6, 0, 16 * s], chest: [-16, 0, 30 * s], head: [8, 0, -34 * s], ...arm([0.42, 0.24, 1.78], [0.8, 0.7, 0.2]), wind: [0, 0.1, 0] };
+  const gone: Pose = { ...all, lift: -0.1, hips: [14, 0, -12 * s], chest: [26, 0, -30 * s], head: [-22, 0, 30 * s], ...arm([0.04, -0.68, 1.4], [0.9, 0.2, 0.1]), wind: [0, 0.3, 0] };
+  if (t < 0.36) return mixPose(stand, low, ease(0, 1, t / 0.36));
+  return t < 0.82 ? mixPose(low, back, ease(0, 1, (t - 0.36) / 0.42)) : mixPose(back, gone, ease(0, 1, (t - 0.82) / 0.18));
+}
+
 function dead(kind: Exclude<FoeKind, 'dummy'>, d: Doing): Pose {
+  if (d.what === 'wind' && d.mode === HURLS) return hurls(dead(kind, { what: 'stand', t: 0 }), d.t, kind === 'archer');
   const breed = BREEDS[kind];
   if (breed) return breed.pose(d);
   const walk = d.what === 'walk';
@@ -403,7 +423,18 @@ const HEROES = Object.keys(STAND) as ClassId[];
 export const isHero = (f: Figure): f is ClassId => (HEROES as Figure[]).includes(f);
 
 /** What arms and cloth do in a run. How the legs move the body is added by whoever lets it walk. */
-export const runningPose = (cls: ClassId, step: number): Pose => P({ lift: -0.03, ...RUN[cls].hold(cos(2 * PI * step)) });
+/** `blade`: with a greatsword in both hands. */
+export const runningPose = (cls: ClassId, step: number, blade = false): Pose => P({ lift: -0.03, ...(blade ? shouldered : RUN[cls].hold)(cos(2 * PI * step)) });
+/** How somebody stands with what they hold. */
+export const guardOf = (cls: ClassId, blade = false): Pose => P(blade ? GUARD : STAND[cls]);
+/** Whatever a warrior does, done with a greatsword. */
+export function bladed(d: Doing): Pose {
+  if (d.what === 'act') return cuts(d.slot, clamp(d.t), d.hit, d.swing ?? 0);
+  const p = poseOf('warrior', d);
+  const breath = d.what === 'stand' ? 0.006 * sin((d.t ?? 0) * 2) : 0;
+  if (d.what === 'stand') return { ...P(GUARD), lift: GUARD.lift! + breath };
+  return p.more[0] === FREE ? p : { ...p, more: GUARD.more! };
+}
 /** How far somebody of this class leans into a run, degrees. */
 export const leanOf = (cls: ClassId): number => RUN[cls].lean;
 
@@ -461,6 +492,7 @@ export function frameOf(kind: Figure): Frame {
   const breed = isHero(kind) ? undefined : BREEDS[kind];
   if (!f)
     frames.set(kind, (f = {
+      hero: isHero(kind),
       size: { ...MAN, ...(breed?.built ?? BUILT[kind]) }, grown: breed?.size ?? FOE_SIZE[kind] ?? 1, bow: BOWS.has(kind), empty: breed ? !breed.holds : EMPTY.has(kind), crawls: kind === 'crawler', shield: breed ? !!breed.shield : kind === 'bones' || kind === 'warden',
       heart: kind === 'morok' ? 'chest' : kind === 'gravimancer' ? 'stones' : null, grips: true,
     }));

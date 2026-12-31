@@ -2,6 +2,7 @@ import {
   CanvasTexture, ClampToEdgeWrapping, DataTexture, GLSL3, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, NoBlending, NoColorSpace, OrthographicCamera, RawShaderMaterial, RepeatWrapping, RGBAFormat, Scene, SRGBColorSpace, WebGLRenderTarget,
   type BufferGeometry, type Texture, type WebGLRenderer, Vector3,
 } from 'three';
+import { Translator } from '../rendering/translate';
 import type { BiomeId } from '../world/plan';
 import type { Drawn, Flora, Slot } from './looks';
 import { leafSheet } from './leaves';
@@ -135,20 +136,25 @@ export class Painter {
       uniforms: { uA: { value: new Vector3() }, uB: { value: new Vector3() }, uD: { value: new Vector3() }, uK: { value: 0 }, uSize: { value: 1 }, uH: { value: null }, uPaint: { value: null }, uPush: { value: 1 }, uDice: { value: this.dice }, uOne: { value: 1 }, uOctaves: { value: 5 }, uClouds: { value: this.clouds.texture } },
     });
   }
-  /** Translates all recipes at once: this is what takes the time, and it goes on beside everything else. */
+  /** Translates all recipes at once: this is what takes the time, and where the browser can it goes on beside everything else. */
   async mix(list: readonly Drawn[]): Promise<void> {
-    const quads = new Scene();
+    const fresh: RawShaderMaterial[] = this.deep ? [this.slopes] : [];
     for (const d of list) {
       if (this.brushes.has(d.recipe)) continue;
       const m = this.brush(paint(d.recipe));
       this.brushes.set(d.recipe, m);
-      quads.add(new Mesh(this.sheet.geometry, m));
+      fresh.push(m);
     }
-    if (this.deep) quads.add(new Mesh(this.sheet.geometry, this.slopes));
-    this.renderer.setRenderTarget(this.draft(256));
-    const done = this.renderer.compileAsync(quads, this.camera);
-    this.renderer.setRenderTarget(null);
-    await done;
+    const { renderer: r } = this;
+    await new Translator(r).each(fresh.map((m) => ({
+      m,
+      ask: () => {
+        r.setRenderTarget(this.draft(256));
+        const done = r.compileAsync(new Mesh(this.sheet.geometry, m), this.camera);
+        r.setRenderTarget(null);
+        return done;
+      },
+    })));
   }
   draw(d: Drawn, metres: number, size: number): { maps: Maps; own: WebGLRenderTarget } {
     const own = new WebGLRenderTarget(size, size, { count: this.deep ? 2 : 1, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, anisotropy: this.sharp, colorSpace: SRGBColorSpace });

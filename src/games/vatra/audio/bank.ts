@@ -16,6 +16,7 @@ const LATE: readonly EffectId[] = [
   ...(['horn', 'roar', 'dawn', 'dusk'] as const),
   ...(['breakdown', 'steam', 'freeze', 'arcs', 'vortex', 'collapse', 'well', 'rage', 'guardSet', 'guardShot', 'snare', 'kick'] as const),
   ...(['amphora', 'chest', 'spore', 'bounce', 'gust', 'anvil', 'shrine', 'path', 'thunderFar'] as const),
+  ...(['findMagic', 'findRare', 'findBest', 'cardPlus', 'cardReverse', 'cardSkip', 'cardWild'] as const),
 ];
 
 export async function render(seed: number, channels: number, seconds: number, rate: number, draw: (k: Kit) => void): Promise<AudioBuffer> {

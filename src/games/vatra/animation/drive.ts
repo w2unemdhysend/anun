@@ -1,16 +1,20 @@
 import { kit } from '../classes/kit';
+import { plainLook } from '../equipment/types';
 import { PLANS } from '../player/classes';
 import { ROLL as ROLL_LONG } from '../player/moves';
 import { FOES, isBoss } from '../realm/kinds';
 import type { Foe, Hero } from '../realm/types';
 import { leanOf } from '../stage/poses';
+import type { Weight } from '../player/weight';
+import { kindOf } from './feats';
+import { grips, pushes, reach, THROWS, wayOf } from './grasp';
 import { along as goesAlong, carry, hold, type Carried } from './carry';
 import { runsAt, strideAt, strides } from './gait';
 import { aimed, breathe, flinch, gesture, GESTURE, GESTURES, leaning, shift, sunk } from './layers';
 import { libraryOf, SLOTS } from './library';
-import { SWINGS } from './manners';
+import { CARRIES, SWINGS, type Carries } from './manners';
 import { ACT, AIR, aim, before, BROKEN, clamp, DOWN, going, LIES, MOVE, Mover, other, REEL, RISE, ROLL, SLEEP, TUMBLE } from './mover';
-import { CHEST, FOOT_L, FOOT_R, HEAD, HEELS, HIPS, LIFT, MIDDLE, SWAY, TILT, TOES, toward, UP, type Row } from './pack';
+import { CHEST, ELBOW_L, FOOT_L, FOOT_R, HAND_L, HEAD, HEELS, HIPS, HOLD, LIFT, MIDDLE, SWAY, TILT, TOES, toward, UP, type Row } from './pack';
 import { stepped } from './steps';
 
 /** What a hero or one of the dead does, turned into how the body moves. Everything is read from the realm, nothing is written there. */
@@ -18,7 +22,16 @@ const { sin, cos, PI, atan2, hypot, min, max, abs, round, exp } = Math;
 const DEG = 180 / PI;
 const wrap = (a: number): number => atan2(sin(a), cos(a));
 /** A beam stands as long as the button is held: however often the rules begin it anew, it is one thing. Two rolls are two things. */
-const [ROLL2, DASH, BEAM] = [12, 13, 14] as const;
+const [ROLL2, DASH] = [12, 13] as const;
+const BEAM = 40;
+/** What a hero does where there are no stairs. Two kicks, one after the other, are two things. */
+const [CLIMB, PULLED, KICK, KICK2, SWOOP, SLIDE, PLUNGE, STUCK, FINISH, FLUNG, THROW, CLIMBS] = [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31] as const;
+/** Seconds a kick is seen, a landing from high up is felt, and the weapon of a plunge stays in the ground. */
+const [KICKED, LANDED, STAYS] = [0.42, 0.46, 0.4] as const;
+/** From this speed on a landing goes into the knees, and from that one a hand has to help. Metres a second: 3 and 6 metres. */
+const [HARD, HARDEST] = [11, 16.5] as const;
+/** How deep somebody goes into the knees, and how much they lean into what they do. */
+const HEFT: Readonly<Record<Weight, readonly [number, number]>> = { light: [0.86, 0.9], medium: [1, 1], heavy: [1.24, 1.22] };
 /** Seconds somebody needs to get up again. */
 const UPRIGHT = 0.8;
 /** Nobody farther away than that is worked out in every picture. Metres. */
@@ -37,6 +50,8 @@ export interface Around {
   /** Chosen by whoever plays, 0 to 1: how softly one movement goes over into the next, and how much a body rocks. See maps/feel.ts. */
   smooth?: number;
   sway?: number;
+  /** Whether somebody holds up a shield for a friend to jump on. */
+  lifts?(h: Hero): boolean;
   /** So far away that whoever only walks needs a pose no more than twenty times a second, with everything in between drawn from two of them. */
   rare?: boolean;
 }
@@ -162,9 +177,48 @@ function landing(m: Mover, p: Row, y: number, vy: number, around: Around): void 
   for (const o of [TOES, TOES + 1]) p[o] = p[o]! + (min(p[o]!, 14) - p[o]!) * q;
 }
 
+/** The way of a flight that has nothing to do with where somebody looks. */
+const flightOf = (m: Mover, h: Hero): number | null => {
+  const { climb, dash, kicked, slide } = h.m;
+  if (climb) return wayOf(m.grasp);
+  if (dash > 0 || slide > 0) return atan2(h.m.dz, h.m.dx) + (m.backwards ? PI : 0);
+  if (kicked < 0.5 && !h.grounded && !h.m.act) return hypot(h.vx, h.vz) > 1 ? atan2(h.vz, h.vx) : m.yaw.x;
+  return null;
+};
+/** What lies on top of a landing from high up: into the knees, and a hand on the ground if nobody goes on running. */
+function lands(m: Mover, p: Row, kind: ReturnType<typeof kindOf>, h: Hero, dt: number, free: boolean): void {
+  if (m.landed >= LANDED) return;
+  m.landed += dt;
+  const u = m.landed / LANDED;
+  if (u >= 1) return void (m.landed = 9);
+  if (!free) m.hard *= exp(-dt * 14);
+  // Down in a tenth of a second, a moment there, and up again.
+  const k = (1 - (1 - clamp(u / 0.24, 0, 1)) ** 2) * (1 - clamp((u - 0.42) / 0.58, 0, 1) ** 2 * (3 - 2 * clamp((u - 0.42) / 0.58, 0, 1)));
+  const runs = m.pace.x;
+  libraryOf(h.cls, kind === 'blade').landed(other, kind, m.hard * (1 - 0.5 * runs));
+  const much = k * (1 - 0.45 * runs);
+  toward(p, other, much, 0, FOOT_R);
+  toward(p, other, much * (1 - runs), FOOT_R, TOES + 2);
+  toward(p, other, much, TOES + 2);
+}
+
+/** The left arm carries what lies in it, and leaves the shaft for it. */
+function carries(p: Row, c: Carries, much: number, walks: number): void {
+  for (let i = 0; i < 3; i++) {
+    p[HAND_L + i] = p[HAND_L + i]! + (c.stand[i]! + (c.run[i]! - c.stand[i]!) * walks - p[HAND_L + i]!) * much;
+    p[ELBOW_L + i] = p[ELBOW_L + i]! + (c.elbow[i]! - p[ELBOW_L + i]!) * much;
+  }
+  p[HOLD] = p[HOLD]! * (1 - much);
+}
+
 export function driveHero(m: Mover, h: Hero, x: number, y: number, z: number, dt: number, around: Around): void {
-  const lib = libraryOf(h.cls);
-  const { roll, act } = h.m;
+  const { roll, act, climb, dash, kicked, slide, plunge, finish } = h.m;
+  const { grasp } = m;
+  const { look, weight } = h.dress ?? plainLook(h.cls);
+  const kind = kindOf(h.cls, look.main);
+  const lib = libraryOf(h.cls, kind === 'blade');
+  const [deep, leans] = HEFT[weight];
+  m.knees = 0.3 + 0.2 * deep;
   const rolls = roll > 0 && h.down <= 0;
   if (rolls && (m.rolled <= 0 || roll > m.rolled + 0.05)) {
     m.rolls++;
@@ -177,19 +231,35 @@ export function driveHero(m: Mover, h: Hero, x: number, y: number, z: number, dt
   const soft = (m.mix.soft = softOf(around));
   const sway = swayOf(around);
   const faces = m.faces.at(h.yaw, stamp, alpha, !m.known);
-  if (!m.place(x, y, z, rolls ? ahead : faces, dt, (rolls ? 30 : h.down > 0 ? 6 : 27) / (0.6 + 0.4 * soft))) m.reset();
+  if (climb) grasp.finds(climb.from, climb.to, around.under);
+  else grasp.let();
+  if (m.did === 'climb' && !climb) m.brakes(h.vx, h.vz);
+  if ((dash > 0 && m.dashed <= 0) || (slide > 0 && m.slid <= 0)) m.backwards = abs(wrap(atan2(h.m.dz, h.m.dx) - m.yaw.x)) > 2.3;
+  m.dashed = dash;
+  m.slid = slide;
+  const flight = rolls || h.down > 0 ? null : flightOf(m, h);
+  if (!m.place(x, y, z, rolls ? ahead : (flight ?? faces), dt, (rolls || flight !== null ? 30 : h.down > 0 ? 6 : 27) / (0.6 + 0.4 * soft))) m.reset();
   const t = m.stop.step(dt, h.hold > 0);
   m.time += t;
   const v = min(m.speed, 14);
   const { speed } = PLANS[h.cls];
-  const flying = !h.grounded && (h.m.air > 0.08 || abs(h.vy) > 1.8);
-  if (flying) m.fell = min(m.fell, h.vy);
+  const hangs = !!climb || dash > 0 || plunge !== null;
+  const flying = !hangs && !h.grounded && (h.m.air > 0.08 || abs(h.vy) > 1.8);
+  if (climb) m.fell = 0;
+  else if (flying || plunge !== null) m.fell = min(m.fell, h.vy);
   else if (m.fell < -2) {
-    m.sink.kick(clamp(m.fell, -13, 0) * 0.62);
+    const falls = m.fell < -HARD && grasp.stuck > 1;
+    if (falls) [m.hard, m.landed] = [clamp(0.35 + (0.65 * (-m.fell * (0.6 + 0.4 * deep) - HARD)) / (HARDEST - HARD), 0.3, 1), 0];
+    // Both together never go down faster than the fall went.
+    m.sink.kick(clamp(m.fell, -13, 0) * 0.62 * min(deep, falls ? 0.8 : 2));
     m.fell = 0;
   } else m.fell = 0;
+  if (h.grounded || climb) m.leapt = min(1, v / (speed * 1.35));
+  grasp.flung = max(0, grasp.flung - (h.grounded ? dt * 4 : dt));
+  grasp.throws = max(0, grasp.throws - dt);
+  if (grasp.stuck < 9) grasp.stuck += dt;
   // Up a stair the body comes after the feet.
-  m.follow(flying, 15, dt);
+  m.follow(flying || hangs, 15, dt);
 
   let state: number = MOVE;
   let span = 0.17;
@@ -202,7 +272,7 @@ export function driveHero(m: Mover, h: Hero, x: number, y: number, z: number, dt
     lib.down(aim, down / 0.75);
     if (m.mix.begins(state)) lib.down(before, (down - dt) / 0.75);
   } else if (m.lies > 0) {
-    m.lies = act || rolls || v > 1.2 || flying ? 0 : max(0, m.lies - dt / UPRIGHT);
+    m.lies = act || rolls || v > 1.2 || flying || hangs ? 0 : max(0, m.lies - dt / UPRIGHT);
     if (m.lies > 0) {
       state = RISE;
       lib.up(aim, 1 - m.lies);
@@ -217,6 +287,27 @@ export function driveHero(m: Mover, h: Hero, x: number, y: number, z: number, dt
       lib.roll(aim, m.backwards ? 1 - u : u);
       lib.roll(before, m.backwards ? 1 - u + dt / ROLL_LONG : u - dt / ROLL_LONG);
       aim[SWAY + 2] = before[SWAY + 2] = -wrap(ahead - m.yaw.x) * DEG;
+    } else if (climb) {
+      span = 0.12;
+      if (climb.chain) {
+        state = PULLED;
+        lib.pulled(aim, kind);
+      } else {
+        // How far the edge is over the feet says what the body does; only the last of it is a matter of time.
+        state = CLIMB;
+        const u = m.times.at(climb.t, stamp, alpha, m.did !== 'climb', TICK) / climb.long;
+        lib.climb(aim, kind, 0.7 * clamp(1 - reach(m).up / 2.02, 0, 1) + 0.3 * clamp((u - 0.62) / 0.38, 0, 1));
+      }
+      before.set(aim);
+    } else if (finish) {
+      state = FINISH;
+      span = 0.12;
+      const u = m.times.at(finish.t, stamp, alpha, m.did !== 'finish', TICK) / finish.long;
+      // Of two the one who joins the other comes from above. Whoever was first hears of it when they are at it already.
+      if (m.did !== 'finish') m.second = finish.duo;
+      lib.finish(aim, kind, m.second, u);
+      lib.finish(before, kind, m.second, u - dt / finish.long);
+      lead = 0.4;
     } else if (act) {
       const n = SLOTS.indexOf(act.slot);
       const skill = kit(h, act.slot);
@@ -242,15 +333,63 @@ export function driveHero(m: Mover, h: Hero, x: number, y: number, z: number, dt
         before[TILT + 2] = before[TILT + 2]! + whirls;
       }
       lead = 0.4;
-    } else if (flying) {
-      state = AIR;
-      span = h.vy > 0 ? 0.12 : 0.18;
-      lib.air(aim, h.vy);
+    } else if (plunge !== null) {
+      state = PLUNGE;
+      span = 0.12;
+      const fell = m.times.at(h.m.fell, stamp, alpha, m.did !== 'plunge', TICK);
+      lib.plunge(aim, kind, fell / 0.2);
+      // What is about to hit the ground is on its way there already.
+      const d = y - around.under(x, z);
+      if (d < 3.4 && h.vy < -4) {
+        const k = 1 - clamp(d / 3.4, 0, 1) ** 1.4;
+        toward(aim, lib.stuck(other, kind, 0), k, 0, FOOT_R);
+        toward(aim, other, k, TOES + 2);
+      }
       landing(m, aim, y, h.vy, around);
+      before.set(aim);
+    } else if (dash > 0) {
+      state = SWOOP;
+      span = 0.12;
+      lib.dash(aim, kind, 1 - dash / 0.16);
+      if (m.backwards) aim[TILT] = -0.6 * aim[TILT]!;
+      before.set(aim);
+    } else if (flying) {
+      span = h.vy > 0 ? 0.12 : 0.18;
+      if (kicked < KICKED) {
+        state = grasp.foot ? KICK2 : KICK;
+        lib.kick(aim, kind, grasp.foot, kicked / KICKED);
+        before.set(aim);
+      } else if (grasp.flung > 0 && grasp.flight < 2) {
+        state = FLUNG;
+        lib.flung(aim, kind, grasp.flight as 0 | 1, 1 - grasp.flung / (grasp.flight ? 0.9 : 0.7));
+        before.set(aim);
+      } else {
+        state = AIR;
+        lib.air(aim, h.vy);
+        if (m.leapt > 0.02) toward(aim, lib.leap(other, kind, h.vy), m.leapt);
+        before.set(aim);
+      }
+      landing(m, aim, y, h.vy, around);
+    } else if (grasp.stuck < STAYS && h.stun <= 0.05 && (v < 2.5 || grasp.stuck < 0.1)) {
+      state = STUCK;
+      span = 0.14;
+      lib.stuck(aim, kind, grasp.stuck / STAYS);
+      before.set(aim);
+    } else if (slide > 0) {
+      state = SLIDE;
+      span = 0.16;
+      lib.slide(aim, kind);
+      sloping(m, aim, around);
       before.set(aim);
     } else if (h.stun > 0.05 || h.thrown > 0.2) {
       state = REEL;
       lib.reel(aim);
+      before.set(aim);
+    } else if (grasp.throws > 0 || around.lifts?.(h)) {
+      state = THROW;
+      span = 0.16;
+      // Whoever only waits for the friend stands low under the shield.
+      lib.throws(aim, kind, grasp.throws > 0 ? grasp.throwing : 0, grasp.throws > 0 ? 1 - grasp.throws / THROWS : 0);
       before.set(aim);
     } else {
       aim.set(lib.stand);
@@ -264,8 +403,8 @@ export function driveHero(m: Mover, h: Hero, x: number, y: number, z: number, dt
     }
   }
   m.acting = !!act && !rolls;
-  m.did = h.down > 0 ? 'down' : rolls ? `roll${m.rolls}` : '';
-  const legs = !flying && (state === MOVE || state === REEL || state >= BEAM) && !whirls;
+  m.did = h.down > 0 ? 'down' : rolls ? `roll${m.rolls}` : climb ? 'climb' : finish ? 'finish' : plunge !== null ? 'plunge' : '';
+  const legs = !flying && (state === MOVE || state === REEL || state === THROW || state === STUCK || state >= BEAM) && !whirls;
   m.pace.step(legs ? min(1, v / (speed * 0.5)) : 0, 16, dt);
   m.run.step(legs ? runsAt(v) : 0, 14, dt);
   // Whoever strikes on the run keeps the legs of the run.
@@ -277,14 +416,19 @@ export function driveHero(m: Mover, h: Hero, x: number, y: number, z: number, dt
   /* What lies on top. */
   // Nothing of it is ever taken away at once, or there would be a jump: when the feet leave the ground it dies away.
   const walks = m.pace.x;
+  const thing = h.dress?.tuck ? undefined : CARRIES[look.off];
+  const bears = m.bears.step(thing && state === MOVE ? 1 : 0, 14, dt);
+  if (thing) m.thing = thing;
+  if (m.thing && bears > 0.002) carries(p, m.thing, bears, walks);
   const strikes = state >= BEAM;
-  const stands = m.stands.step(flying || rolls || h.down > 0 || whirls ? 0 : 1, 22, dt);
+  const stands = m.stands.step(flying || hangs || rolls || h.down > 0 || whirls || slide > 0 ? 0 : 1, 22, dt);
+  lands(m, p, kind, h, dt, state === MOVE);
   hold(p, m.frame);
   asides(m, p, dt, legs ? v : 0, legs ? 1 : 0);
-  turning(m, p, rolls || whirls || h.down > 0 ? 0 : wrap(faces - m.yaw.x), dt, strikes ? 0.4 : 1);
-  leaning(p, m.ahead.x * (0.75 + 0.25 * m.pace.x) * min(1.25, sway) * stands, m.left.x * min(1.25, sway) * stands);
+  turning(m, p, rolls || whirls || h.down > 0 ? 0 : clamp(wrap(faces - m.yaw.x), flight === null ? -PI : -0.7, flight === null ? PI : 0.7), dt, strikes ? 0.4 : 1);
+  leaning(p, m.ahead.x * (0.75 + 0.25 * m.pace.x) * min(1.25, sway) * stands * leans, m.left.x * min(1.25, sway) * stands * leans);
   // Whoever strikes has the arms for that, and whoever is hit has none.
-  const swinging = m.arms.step(strikes || state === REEL ? 0 : 1, 14, dt);
+  const swinging = m.arms.step(strikes || (state >= CLIMB && state <= CLIMBS) || state === REEL ? 0 : 1, 14, dt);
   goesAlong(p, m.frame, 0.35 + 0.45 * swinging);
   if (walks > 0.01) {
     const swings = SWINGS[h.cls]!;
@@ -294,16 +438,20 @@ export function driveHero(m: Mover, h: Hero, x: number, y: number, z: number, dt
     carried.lean = (leanOf(h.cls) * (0.35 + 0.65 * m.run.x) + max(0, v / speed - 1.05) * 22) * m.leads.step(lead, 16, dt) * stands;
     carried.ahead = along.f;
     carried.left = along.l;
-    carried.free = swings[0] * swinging * min(1, 0.4 + 0.6 * sway);
+    carried.free = swings[0] * swinging * min(1, 0.4 + 0.6 * sway) * (m.thing ? 1 - bears * (1 - m.thing.swings) : 1);
     carried.bound = swings[1] * swinging;
     carry(p, m.frame, m.feet.gait.at(v), carried, true);
   }
-  const calm = state === MOVE && !walks ? 1 : 0;
+  const calm = state === MOVE && !walks && m.landed > 1 ? 1 : 0;
   m.idle.step(state === MOVE ? 1 - min(1, m.pace.x * 3) : 0, calm ? 4 : 11, dt);
   m.pant.step(v > speed * 0.7 || state >= ACT || rolls ? 1 : 0, v > 2 ? 1.2 : 0.45, dt);
   m.breath += t * (1.75 + 2.3 * m.pant.x);
   breathe(p, m.breath, (0.8 + 0.8 * m.pant.x) * (1 - 0.6 * walks) * stands);
-  if (m.idle.x > 0.01) shift(p, m.time, m.idle.x * min(1.3, sway));
+  if (m.idle.x > 0.01) {
+    shift(p, m.time, m.idle.x * min(1.3, sway));
+    // The guard bends the back. The eyes stay up.
+    p[HEAD] = p[HEAD]! - max(0, p[HIPS]! + p[CHEST]! + p[HEAD]! - 3) * 0.85 * m.idle.x;
+  }
   // Now and then something small that only this class does.
   if (m.idle.x > 0.97) {
     m.until -= dt;
@@ -324,22 +472,59 @@ export function driveHero(m: Mover, h: Hero, x: number, y: number, z: number, dt
   }
   // Eyes and weapon follow what is aimed at. From above that is always the ground, and nobody stares at the ground.
   const up = clamp(atan2(h.aim.y - (y + 1.4), max(1.8, hypot(h.aim.x - x, h.aim.z - z))), -0.65, 0.75) * (1 - 0.75 * around.above);
-  m.nod.step(h.down > 0 || rolls ? 0 : up, 18, dt);
+  m.nod.step(h.down > 0 || rolls || (state >= CLIMB && state <= CLIMBS) ? 0 : up, 18, dt);
   m.over.step(strikes && !whirls ? 1 : 0.25, 16, dt);
   aimed(p, m.nod.x * (h.down > 0 ? 0 : stands), m.over.x);
   wounds(m, p, t);
   stepping(m, p, dt, legs && upright(p), strikes ? 1.7 : 1, strikes ? 0.17 : 0.1, around);
-  steps(m, h.id, true, TREADS[h.cls] ?? 0.38, m.ahead.x < -14 && v < speed * 0.8);
+  // Heavy ones are often in the air just then: the first foot that comes down after it is the one that scuffs.
+  m.braked = m.ahead.x < -9 && v < speed * 0.8 ? 0.35 : max(0, m.braked - dt);
+  steps(m, h.id, true, TREADS[h.cls] ?? 0.38, m.braked > 0);
+  if (m.feet.landed) m.braked = 0;
   // A whirl turns on the balls of the feet.
   if (whirls) p[TOES] = p[TOES + 1] = 24;
+  holds(m, h, p, dt);
   m.solve(p, dt);
+}
+/** Hands and feet on what the world has there: the edge that is climbed, the wall that was kicked. */
+function holds(m: Mover, h: Hero, p: Row, dt: number): void {
+  const { climb, kicked } = h.m;
+  const climbs = climb && !climb.chain ? climb : null;
+  const { up, on } = climbs ? reach(m) : NOWHERE;
+  // They let go once the chest is over it and the body stands on its first foot.
+  const much = m.on.step(climbs ? clamp((up + 0.02) / 0.24, 0, 1) * clamp((on + 0.3) / 0.2, 0, 1) : 0, climbs ? 60 : 26, dt);
+  // The first foot stands on top until the other one has come.
+  const treads = m.treads.step(climbs ? 1 - clamp((up - 0.56) / 0.34, 0, 1) : 0, climbs ? 45 : 24, dt);
+  if (much > 0.002 || treads > 0.002) grips(m, p, min(1, much), min(1, treads));
+  if (m.grasp.kicked) {
+    const k = kicked < 0.24 ? clamp(kicked / 0.03 + 0.25, 0, 1) * (1 - clamp((kicked - 0.1) / 0.14, 0, 1)) : 0;
+    if (kicked > 0.24) m.grasp.kicked = false;
+    else if (!h.grounded) pushes(m, p, k);
+  }
+}
+/** The same for one of the dead that comes up after somebody. */
+function clings(m: Mover, p: Row, climbs: boolean, dt: number): void {
+  if (!climbs && m.on.x < 0.002 && m.treads.x < 0.002) return;
+  const { up, on } = climbs ? reach(m) : NOWHERE;
+  const much = m.on.step(climbs ? clamp((1.9 - up) / 0.3, 0, 1) * clamp((up + 0.02) / 0.24, 0, 1) * clamp((on + 0.3) / 0.2, 0, 1) : 0, 26, dt);
+  const treads = m.treads.step(climbs ? 1 - clamp((up - 0.56) / 0.34, 0, 1) : 0, 26, dt);
+  if (much > 0.002 || treads > 0.002) grips(m, p, min(1, much), min(1, treads));
+}
+const NOWHERE = { up: 0, on: 0 };
+/** Somebody who slides lies as the ground does. */
+function sloping(m: Mover, p: Row, around: Around): void {
+  const [c, s] = [cos(m.yaw.x), sin(m.yaw.x)];
+  const [a, b] = [around.under(m.x + c * 0.5, m.z + s * 0.5), around.under(m.x - c * 0.5, m.z - s * 0.5)];
+  const d = abs(a - b) < 1.2 ? b - a : 0;
+  p[TILT] = p[TILT]! + m.slope.step(atan2(d, 1) * DEG, 14, 1 / 60);
 }
 
 function wounds(m: Mover, p: Row, t: number): void {
   const [a, b, c] = [m.hurtF.step(0, 10.5, t), m.hurtL.step(0, 10.5, t), m.hurtR.step(0, 9, t)];
   if (abs(a) + abs(b) + abs(c) > 0.002) flinch(p, a, b, c);
   const s = m.sink.step(0, 12, t);
-  if (abs(s) > 0.0005) sunk(p, clamp(s, -0.42, 0.1));
+  // Never lower than knees go, whatever else is bent already.
+  if (abs(s) > 0.0005) sunk(p, clamp(s, max(-0.42, min(0, -m.knees - p[LIFT]!)), 0.1));
 }
 
 /** One of the dead. False: it stands as it stood in the picture before. */
@@ -353,8 +538,8 @@ export function driveFoe(m: Mover, f: Foe, x: number, y: number, z: number, dt: 
   const sway = swayOf(around);
   const faces = m.faces.at(f.yaw, stamp, alpha, !m.known);
   if (!m.place(x, y, z, faces, dt, (boss ? 9 : 14) / (0.6 + 0.4 * soft))) m.reset();
-  const flying = !f.grounded && f.vy !== 0 && y - around.under(x, z) > 0.22;
-  m.follow(flying || bearing.floats, 13, dt);
+  const flying = !f.grounded && f.vy !== 0 && f.act !== 'climb' && y - around.under(x, z) > 0.22;
+  m.follow(flying || bearing.floats || f.act === 'climb', 13, dt);
   const size = m.frame.grown;
   const v = min(m.speed, 16);
   const own = v / Math.sqrt(size);
@@ -380,6 +565,8 @@ export function driveFoe(m: Mover, f: Foe, x: number, y: number, z: number, dt: 
   const long = max(0.01, f.long);
   /** How long it has been at it, at the moment of this picture. */
   const since = m.times.at(f.t, stamp, alpha, m.did !== f.act, TICK);
+  const climbs = f.act === 'climb';
+  if (climbs && m.did !== 'climb') m.grasp.before(x, y, z, f.yaw, f.h, around.under);
   m.did = f.act;
   const small = !boss && f.mass < 200;
   let tense = 0;
@@ -448,6 +635,15 @@ export function driveFoe(m: Mover, f: Foe, x: number, y: number, z: number, dt: 
         lib.wind(aim, f.mode, u);
         tense = clamp((u - 0.62) / 0.38, 0, 1);
       }
+      before.set(aim);
+    } else if (climbs && !bearing.floats) {
+      // Hand over hand as fast as the rules lift it, and the last bit as heroes do it.
+      state = CLIMBS;
+      span = 0.18;
+      const { up } = reach(m);
+      lib.scales(aim, y / (1.15 * size));
+      const over = clamp((1.75 - up) / 0.3, 0, 1);
+      if (over > 0) toward(aim, lib.climb(other, 'maul', 0.7 * clamp(1 - up / 2.02, 0, 1) + 0.3 * clamp((since / long - 0.8) / 0.2, 0, 1)), over);
       before.set(aim);
     } else if ((f.thrown > 0.05 || f.stun > 0.12) && !boss && f.act !== 'dash') {
       state = REEL;
@@ -532,6 +728,7 @@ export function driveFoe(m: Mover, f: Foe, x: number, y: number, z: number, dt: 
     p[HEAD] = p[HEAD]! + m.nod.step(nod, bearing.quick, dt) * 0.7;
   }
   wounds(m, p, t);
+  if (!far && !bearing.floats) clings(m, p, climbs, dt);
   if (!far) {
     stepping(m, p, dt, legs && upright(p), state >= ACT ? 1.5 : 1, state >= ACT ? 0.16 : 0.1, around);
     steps(m, f.id, false, heavyOf(f.mass), false);

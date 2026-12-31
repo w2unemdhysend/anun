@@ -142,6 +142,10 @@ export class Scars {
     this.put(x, z, r, 0, 0, 0.8, CUT);
   }
 
+  /** What it draws with, so that it can be translated before the first step into the grass. */
+  get passes(): readonly Mesh[] {
+    return [this.old, this.stamps];
+  }
   before(r: WebGLRenderer, dt: number): void {
     if (!this.pair) return;
     // Every blast that the wind carries has also lain on the grass.

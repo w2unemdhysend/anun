@@ -148,6 +148,15 @@ export function buyAll(gates: readonly Gate[]): boolean {
   return true;
 }
 
+/** Puts so many Table Sparks into the fire. false, and nothing is gone, when there are not enough. */
+export function burnSparks(n: number): boolean {
+  const p = progress.peek();
+  if (p.sparks < n) return false;
+  setProgress({ ...p, sparks: p.sparks - n });
+  flush();
+  return true;
+}
+
 /** What a whole mix would still cost this player. */
 export const locksOf = (d: Partial<Design>): Gate[] => missing(d, wallet.value);
 

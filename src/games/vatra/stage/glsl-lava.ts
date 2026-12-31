@@ -158,10 +158,13 @@ void main() {
   c *= seen_;
   // Where it meets the rock it is as dark as the foot of the rock, or it would be a cut-out piece of paper.
   float close = smoothstep(-0.4, 2.6, min(R.g, -R.b));
-  if (vKind < 0.5) { gl_FragColor = done(c * mix(0.16, 0.75, close)); return; }
+  bool last = vKind < 0.5;
   float a = smoothstep(0.40, 0.74, n) * 0.58;
   // Close to the eye a layer would be a wall.
   a *= seen_ * smoothstep(1.0, 5.0, distance(vPos, uEye)) * smoothstep(0.0, 1.6, behind());
-  gl_FragColor = vec4(done(c * (1.0 + 0.35 * vKind)).rgb * a, a);
+  c *= last ? mix(0.16, 0.75, close) : 1.0 + 0.35 * vKind;
+  // The air between the eye and the pit lies over it as over everything else. From above there is none.
+  vec4 all = done(mix(fogged(c, vPos), c, uIso));
+  gl_FragColor = last ? all : vec4(all.rgb * a, a);
 }`,
 };

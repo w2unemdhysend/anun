@@ -98,7 +98,9 @@ export const WHERE: Readonly<Record<BiomeId, readonly GroupId[]>> = {
 export const leftIn = (lands: readonly BiomeId[]): ScanId[] => [...new Set(lands.flatMap((l) => WHERE[l]).flatMap((g) => (GROUPS[g] as Group).items.flatMap((q) => q.id)))];
 
 /** What hangs on a wall and stands out of it wants that wall for itself. */
-const HUNG: ReadonlySet<string> = new Set(['signs', 'mask', 'grille', 'pipes', 'cogs', 'alcove', 'niche', 'sandheap']);
+const HUNG: ReadonlySet<string> = new Set(['signs', 'mask', 'grille', 'pipes', 'cogs', 'alcove', 'niche', 'sandheap', 'stonedoor', 'bench', 'ossuary', 'bones', 'furnace', 'hooks', 'crystals', 'spout']);
+/** What hangs or stands so high over the floor is in nobody's way. */
+const HIGH = 2.6;
 /** So far the little arches along the foot of a wall stand out, and the plinth of a house. */
 const ARCHES = 0.25;
 const PLINTH = 0.12;
@@ -143,8 +145,9 @@ export function leave(p: Place): void {
   const count = new Map<number, number>();
   const used = new Map<GroupId, number>();
   const clear = (list: readonly { x: number; z: number }[], x: number, z: number, d: number): boolean => list.every((q) => Math.hypot(q.x - x, q.z - z) > d);
-  const standing = (p.pieces ?? []).filter((q) => q.kit !== 'debris' && q.kit !== 'block' && q.kit !== 'swag' && q.kit !== 'chandelier' && q.kit !== 'links' && q.kit !== 'dado' && !HUNG.has(q.kit));
-  const flat = (p.pieces ?? []).filter((q) => q.kit === 'dado' || HUNG.has(q.kit));
+  const low = (p.pieces ?? []).filter((q) => q.y - (q.foot ?? q.y) < HIGH && q.kit !== 'roundel');
+  const standing = low.filter((q) => q.kit !== 'debris' && q.kit !== 'block' && q.kit !== 'swag' && q.kit !== 'chandelier' && q.kit !== 'links' && q.kit !== 'dado' && !HUNG.has(q.kit));
+  const flat = low.filter((q) => q.kit === 'dado' || HUNG.has(q.kit));
   const mine: { x: number; z: number }[] = [];
   const landOf = (q: { zone: 0 | 1 }): BiomeId => (q.zone ? p.from! : p.biome);
   const wild = (q: { zone: 0 | 1 }): boolean => ['woods', 'wilds'].includes(BiomeRegistry[landOf(q)].kin);

@@ -74,8 +74,8 @@ let usual = 0;
 let stalls = 0;
 export const lately = () => ({ fps: usual && Math.round(1000 / usual), stalls });
 
-/** Called for every frame the arena draws, with the time since the one before. */
-export function onFrame(ms: number): void {
+/** Called for every frame the arena draws, with the time since the one before. A game with a limit of its own says which. */
+export function onFrame(ms: number, limit: number | 'max' = plan.value.fps): void {
   // Longer than a second is a tab in the background.
   if (ms < 1000) {
     usual += (ms - usual) * (usual ? 0.02 : 1);
@@ -96,9 +96,9 @@ export function onFrame(ms: number): void {
   const auto = p.preset === 'auto';
   const now = tier.value;
   const at = TIERS.indexOf(now);
-  const { fps } = plan.value;
   const move = scaler.sample(ms, {
-    budget: 1000 / (fps === 'max' ? 60 : fps),
+    // Whoever asks for more than 60 does not want to pay for it with a coarser picture.
+    budget: 1000 / (limit === 'max' ? 60 : Math.min(60, limit)),
     // Ultra-Lite changes a lot, so the player decides about that last step.
     down: !night && auto && at > TIERS.indexOf('low'),
     // A phone could go higher for a minute and then grow hot. A computer may prove the guess too modest by one level.

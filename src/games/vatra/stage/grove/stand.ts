@@ -1,12 +1,16 @@
 import { BufferAttribute, DataTexture, DoubleSide, EqualDepth, FloatType, InstancedBufferGeometry, Mesh, NearestFilter, Object3D, RedFormat, RGBAFormat, ShaderMaterial, Sphere, Vector3, Vector4, type Camera, type WebGLRenderer } from 'three';
 import type { Building } from '../../rendering/scenery';
 import type { Slices } from '../../rendering/slices';
+import { TIERS } from '../../../../perf/tiers';
+import { around, WAYS } from '../../art/vegetation';
 import { aloftAt } from '../../world/beyond';
 import type { BiomeId } from '../../world/plan';
+import { luck } from '../../world/chance';
 import { wallAt } from '../../world/ground';
 import { broken, REACH } from '../../camera/cutaway';
+import { CRAFT } from '../relief/lands';
 import type { Sight as Gaze } from '../../world/sight';
-import { planting, sortsOf, thinned, type Standing } from '../../world/thicket';
+import { LYING, planting, reachOf, seat, sortsOf, thinned, type Standing } from '../../world/thicket';
 import { sawn, stumpOf, type Corners } from './crown';
 import { BAKED, FINE_SKIN, nurseryOf, type Sort } from './nursery';
 import { BOOK, PLANT } from './plant-code';
@@ -22,6 +26,8 @@ interface Nature {
   vary: number;
   hangs?: boolean;
   fungus?: boolean;
+  /** Those with a dark leaf get more of what light there is, or they would be black holes in a dark wood: 1 is twice as much. */
+  lift?: number;
 }
 const TREE: Nature = { give: 0.42, flutter: 0.05, rough: 0.62, through: 0.8, vary: 0.55 };
 const FERN: Nature = { give: 0.24, flutter: 0.02, rough: 0.6, through: 0.85, vary: 0.34 };
@@ -30,17 +36,21 @@ const STIFF: Nature = { give: 0.015, flutter: 0, rough: 0.5, through: 0.35, vary
 const FUNGUS: Nature = { give: 0.004, flutter: 0, rough: 0.5, through: 0.85, vary: 0.22, fungus: true };
 const DEAD: Nature = { give: 0.02, flutter: 0, rough: 0.9, through: 0.1, vary: 0.2 };
 const IVY: Nature = { give: 0.1, flutter: 0.022, rough: 0.5, through: 0.75, vary: 0.42, hangs: true };
+/** Flowers: their colours are their own, and hardly differ. */
+const BLOOM: Nature = { give: 0.12, flutter: 0.006, rough: 0.6, through: 0.95, vary: 0.12 };
 const NATURE: Partial<Record<Sort, Nature>> = {
-  palm: { ...TREE, give: 0.7, vary: 0.25 }, treefern: { ...TREE, give: 0.3, flutter: 0.03, vary: 0.3 }, willow: { ...TREE, give: 0.7, flutter: 0.09 }, pinedead: { ...TREE, give: 0.2 }, bare: { ...TREE, give: 0.24 }, acacia: { ...TREE, give: 0.16 }, cypress: { ...TREE, give: 0.4, vary: 0.35 },
+  fig: { ...TREE, lift: 0.3 }, figledge: { ...TREE, lift: 0.3 }, palm: { ...TREE, give: 0.7, vary: 0.25 }, treefern: { ...TREE, give: 0.3, flutter: 0.03, vary: 0.3 }, willow: { ...TREE, give: 0.7, flutter: 0.09 }, pinedead: { ...TREE, give: 0.2 }, bare: { ...TREE, give: 0.24 }, acacia: { ...TREE, give: 0.16 }, cypress: { ...TREE, give: 0.4, vary: 0.35, through: 1, lift: 0.5 },
   banana: { ...FERN, give: 0.4, vary: 0.25 }, elephant: { ...FERN, give: 0.2, vary: 0.25 }, monstera: { ...FERN, give: 0.12, vary: 0.25 }, heliconia: { ...FERN, give: 0.3 }, reed: { ...FERN, give: 0.7, through: 0.6 }, cattail: { ...FERN, give: 0.55, through: 0.5 },
-  bilberry: BUSH, sage: BUSH, thorn: { ...BUSH, through: 0.35 }, holly: { ...BUSH, rough: 0.42 }, heather: BUSH, birch: BUSH,
+  bilberry: { ...BUSH, lift: 1 }, sage: BUSH, thorn: { ...BUSH, through: 0.35 }, holly: { ...BUSH, rough: 0.42 }, heather: BUSH, birch: BUSH,
   bromeliad: STIFF, agave: STIFF, aloe: STIFF, barrel: STIFF, lily: { ...STIFF, rough: 0.35 }, cushion: { ...STIFF, rough: 1 }, haircap: { ...STIFF, rough: 1, through: 0.6 }, liverwort: { ...STIFF, rough: 0.4 }, reindeer: { ...STIFF, rough: 1 },
+  ginger: { ...BLOOM, give: 0.3 }, flamingo: BLOOM, fireweed: { ...BLOOM, give: 0.34 }, anemone: BLOOM, sowbread: BLOOM, iris: { ...BLOOM, give: 0.24 }, kingcup: BLOOM, lavender: BLOOM, statice: BLOOM, sunny: BLOOM, cotton: { ...BLOOM, give: 0.2 },
+  edelweiss: BLOOM, bluebell: BLOOM, snowdrop: BLOOM,
   twigs: DEAD, stump: DEAD, mosslog: DEAD, rootfan: DEAD,
-  ivy: { ...IVY, give: 0 }, creeper: { ...IVY, give: 0 }, ivyfall: IVY, pothos: IVY, beard: { ...IVY, give: 0.3, rough: 0.9 },
+  vine: { ...IVY, give: 0 }, ivy: { ...IVY, give: 0 }, creeper: { ...IVY, give: 0 }, ivyfall: IVY, pothos: IVY, beard: { ...IVY, give: 0.3, rough: 0.9 },
   giant: FUNGUS, parasol: FUNGUS, funnel: FUNGUS, spire: FUNGUS, agaric: FUNGUS, chanterelle: FUNGUS, deceiver: FUNGUS, coral: { ...FUNGUS, vary: 0.4 }, inkcap: FUNGUS, elfcup: { ...FUNGUS, vary: 0.12 }, pod: { ...FUNGUS, rough: 0.8 }, shelf: FUNGUS,
 };
 /** A bough of a conifer is wide: were each of another brightness, one would see leaves as large as a man. */
-const BOUGH: Nature = { ...TREE, vary: 0.28 };
+const BOUGH: Nature = { ...TREE, vary: 0.28, lift: 0.6 };
 const CONIFERS: ReadonlySet<Sort> = new Set<Sort>(['pine', 'pinetier', 'pineroots', 'spruce', 'sapling']);
 const natureOf = (s: Sort): Nature => NATURE[s] ?? (CONIFERS.has(s) ? BOUGH : null) ?? (BAKED[s].kind === 'tree' ? TREE : FERN);
 
@@ -71,7 +81,7 @@ const LEVEL = [1, 2.5] as const;
 const LONG = 1.14;
 /** Metres around the hero in which plants throw shadows. */
 const SHADE = 24;
-const { min, max, abs, hypot, ceil, sin, cos } = Math;
+const { min, max, abs, hypot, ceil, sin, cos, round } = Math;
 /** The view from above cuts trees at this height (at size 1). What their wood looks like, as a root of the light. */
 const CUT = 1.35;
 const cutOf = (s: Sort): number => (s === 'banyan' ? 0.22 : CUT);
@@ -145,16 +155,30 @@ export class Stand {
   private aspect = 2;
 
   static *grow(ctx: Building): Slices<Stand | null> {
-    const list = thinned(yield* planting(ctx.place), ctx.grade.much);
+    let list = thinned(yield* planting(ctx.place), ctx.grade.much);
+    // A model that has not arrived is missing, and not the whole wood with it.
+    const missing = new Set((sortsOf(list) as Sort[]).filter((n) => !nurseryOf(ctx.store).lods(n, ctx.grade)));
+    const wanted = sortsOf(list) as Sort[];
+    if (missing.size) list = list.filter((q) => !missing.has(q.sort as Sort));
     if (!list.length) return null;
+    // Weak devices draw the land outside with a coarser net, and what stands there has to stand in that.
+    const step = TIERS.indexOf(ctx.grade.tier) < 2 ? 2 : 1;
+    if (step > 1) list = list.map((q) => { const y = q.out ? seat(ctx.place, q.sort, q.x, q.z, q.size, step) : NaN; return y === y ? { ...q, y } : q; });
+    /* The ground around everything that touches it. */
+    const grounds = new Float32Array(list.length * (1 + 2 * WAYS));
+    for (const [n, q] of list.entries()) {
+      const reach = q.hung || natureOf(q.sort as Sort).hangs ? 0 : reachOf(q.sort, q.size);
+      if (reach) around(ctx.place, q.x, q.y, q.z, reach, step, grounds.subarray(n * (1 + 2 * WAYS), (n + 1) * (1 + 2 * WAYS)));
+      if (n % 400 === 399) yield;
+    }
     const nursery = nurseryOf(ctx.store);
     const names = sortsOf(list) as Sort[];
-    const sheets = nursery.picture(names);
+    const sheets = nursery.picture(wanted);
     if (!sheets) return null;
     const got = names.map((n) => nursery.lods(n, ctx.grade));
     if (got.some((q) => !q)) return null;
-    nursery.hold(names, 1);
-    ctx.own({ dispose: () => nursery.hold(names, -1) });
+    nursery.hold(wanted, 1);
+    ctx.own({ dispose: () => nursery.hold(wanted, -1) });
 
     /* One heap of corners. For what is cut across the last one of a sort is its stump. */
     const lods = got as Corners[][];
@@ -200,10 +224,10 @@ export class Stand {
     g.instanceCount = 0;
     g.boundingSphere = new Sphere(new Vector3(), 1e5);
     yield;
-    return new Stand(ctx, list, names, lods, cut, g, from, long, sheets);
+    return new Stand(ctx, list, grounds, names, lods, cut, g, from, long, sheets);
   }
 
-  private constructor(private readonly ctx: Building, readonly list: readonly Standing[], names: readonly Sort[], lods: readonly Corners[][], cut: ReadonlySet<Sort>, g: InstancedBufferGeometry, from: Int32Array, long: Int32Array, sheets: { names: string[]; colour: unknown; rough: unknown }) {
+  private constructor(private readonly ctx: Building, readonly list: readonly Standing[], grounds: Float32Array, names: readonly Sort[], lods: readonly Corners[][], cut: ReadonlySet<Sort>, g: InstancedBufferGeometry, from: Int32Array, long: Int32Array, sheets: { names: string[]; colour: unknown; rough: unknown }) {
     const { grade } = ctx;
     [this.from, this.long] = [from, long];
     const sheet = (n: string | undefined): number => max(0, sheets.names.indexOf(n ?? FINE_SKIN));
@@ -220,8 +244,8 @@ export class Stand {
         const [a, z] = l === n ? [-2, 1e5] : [l ? LEVEL[l - 1]! : -2, l < n - 1 ? LEVEL[l]! : 1e5];
         const spray = grade.fine === 2 && l === 0 ? b.leaf : (b.spray ?? b.leaf);
         models.set([
-          b.high - (q.hangs ? min(0, b.low) : 0), q.give, q.flutter, q.hangs ? 1 : 0,
-          sheet(b.bark), sheet(spray), sheet(FINE_SKIN), q.fungus ? 1 : 0,
+          b.high - (q.hangs ? min(0, b.low) : 0), q.give, q.flutter, q.hangs ? 1 : LYING.has(name) ? -1 : 0,
+          sheet(b.bark), sheet(spray), sheet(FINE_SKIN), q.fungus ? 1 : (q.lift ?? 0) * 0.25,
           q.rough, q.through, q.vary, cutOf(name),
           a, a > 0 ? a * LONG : -1, z, z * LONG,
         ], m * 16);
@@ -248,11 +272,14 @@ export class Stand {
       // Nobody comes close to the leaves of a crown that begins high up.
       const lofty = (b.crown?.lo[1] ?? 0) * q.size > 3.6;
       const near = high > 4 ? (CONIFERS.has(name) ? 9 : lofty ? 6.5 : 8) : high > 1.5 ? 9 : high > 0.6 ? 6.5 : 4.5;
-      const reach = high > 4 ? 400 : high > 1.5 ? 54 : high > 0.6 ? 38 : high > 0.25 ? 26 : 15;
+      // Trees make the outline of a land: they are there for as long as walls are (`Grade.lods`), every second one of them. What is small ends before that.
+      const [whole, plain] = grade.lods;
+      const reach = high > 4 ? max(grade.far, plain) * (q.out && luck(round(q.x * 3), round(q.z * 3), 402) < 0.5 ? 0.62 : 1) : min(whole, high > 1.5 ? 54 : high > 0.6 ? 38 : high > 0.25 ? 26 : 15);
       const all = lods[names.indexOf(name)]!.length - (cut.has(name) ? 1 : 0);
       // What stands on the hill over a tunnel goes with it, whole.
       const aloft = q.out && aloftAt(ctx.place, q.x, q.z);
-      at.set([q.x, q.y, q.z, q.size, cos(q.turn), sin(q.turn), q.lx, q.lz, q.own, q.dry, q.glow, 0, q.zone, near, reach, aloft ? 2 : q.hung], n * 16);
+      at.set([q.x, q.y, q.z, q.size, cos(q.turn), sin(q.turn), q.lx, q.lz, q.own, q.dry, q.glow, grounds[n * (1 + 2 * WAYS)]!, q.zone + 2 * round((q.hung || hangs ? 0 : reachOf(name, q.size)) * 16), near, reach, aloft ? 2 : q.hung], n * BOOK.dots * 4);
+      at.set(grounds.subarray(n * (1 + 2 * WAYS) + 1, (n + 1) * (1 + 2 * WAYS)), n * BOOK.dots * 4 + 16);
       this.far.set([q.x, q.y, q.z, (lo + hi) / 2, hypot(b.wide * q.size, high / 2) + 0.4 + high * hypot(q.lx, q.lz) * 0.5, near, reach, high], n * 8);
       this.which[n] = first.get(name)!;
       this.stumps[n] = high > 3.4 && !aloft && !hangs && cut.has(name) ? first.get(name)! + all : 0;
@@ -272,7 +299,16 @@ export class Stand {
       uPlants: { value: plants }, uModels: { value: book }, uSkin: { value: sheets.colour }, uRough: { value: sheets.rough }, uLens: this.lens,
       uMossy: { value: air.map((q) => new Vector4(...(q.moss ?? [0, 0, 0, 0]))) }, uHue: { value: air.map((q) => new Vector3(...(q.hue ?? [1, 1, 1]))) }, uShine: { value: air.map((q) => new Vector3(...(q.shine ?? [0.4, 0.8, 0.7]))) }, uSnow: { value: air.map((q) => q.snow ?? 0) },
     };
-    const [seen, ways] = [{ ...uniforms, uSeen: { value: this.sight.map } }, [...(grade.post ? ['SOFT'] : []), ...(sheets.rough ? ['BARKED'] : [])]];
+    /* The ground they come out of, for the feet of all of them. */
+    const zones = ctx.place.from ? ([0, 1] as const) : ([0] as const);
+    const soil = zones.map((zone) => ctx.maps('earth', zone));
+    const soiled = grade.detail > 0 && soil.every((q) => q?.maps?.uC);
+    if (soiled) Object.assign(uniforms, {
+      uSoil: { value: soil[0]!.maps!.uC }, uSoil1: { value: (soil[1] ?? soil[0])!.maps!.uC },
+      uSoilK: { value: [0, 1].map((n) => { const q = soil[n] ?? soil[0]!; return new Vector4(...q.skin.tint, 1 / q.skin.metres); }) },
+      uSoilM: { value: ([0, 1] as const).map((n) => { const q = CRAFT[ctx.land(zones[n] ?? 0)]; return new Vector4(...q.moss, q.mossy); }) },
+    });
+    const [seen, ways] = [{ ...uniforms, uSeen: { value: this.sight.map } }, [...(soiled ? ['SOILED'] : []), ...(grade.post ? ['SOFT'] : []), ...(sheets.rough ? ['BARKED'] : [])]];
     const paint = ctx.lit(PLANT, seen, ways, { side: DoubleSide, alphaToCoverage: grade.post, ...(grade.post ? { depthWrite: false, depthFunc: EqualDepth } : {}) });
     // Leaves are too small for mirrors and for the softest of shadows.
     paint.defines.DETAIL = min(1, paint.defines.DETAIL as number);
@@ -338,7 +374,7 @@ export class Stand {
   /** Which plants are in the picture, and how fine each of them has to be. */
   move(eye: Vector3, right: Vector3, up: Vector3, hero: Vector3, iso: number, gaze?: Gaze): void {
     const { far, levels, which, gone, sight, dark, ctx } = this;
-    const { fine, detail, far: end } = ctx.grade;
+    const { fine, detail } = ctx.grade;
     const lens = (this.lens.value = this.tall / 0.6 / (fine === 2 ? 1 : detail ? 0.75 : 0.6));
     const [fx, fy, fz] = [up.y * right.z - up.z * right.y, up.z * right.x - up.x * right.z, up.x * right.y - up.y * right.x];
     const [ty, tx] = [this.tall * 1.03, this.tall * this.aspect * 1.03];
@@ -357,7 +393,7 @@ export class Stand {
       const depth = x * fx + y * fy + z * fz;
       const all = levels[n]!;
       const m = which[n]!;
-      if (depth > -r && depth < end + r + 14) {
+      if (depth > -r) {
         const [a, b] = [abs(x * right.x + y * right.y + z * right.z), abs(x * up.x + y * up.y + z * up.z)];
         // The shader measures from a little above the foot.
         const e = hypot(x, y, z) * lens;

@@ -140,6 +140,23 @@ function stone(y: Yard, run: Run, o: Sheet, zone: 0 | 1, s0: number, s1: number,
     U[n] = u;
     V[n++] = v;
   };
+  // Cut to nothing at one end it is a wedge: it stops where its foot and its top meet.
+  const [d0, d1] = [t0 - f0 - gap * 2, t1 - f1 - gap * 2];
+  if (d0 <= 0.01 || d1 <= 0.01) {
+    if (d0 <= 0.01 && d1 <= 0.01) return;
+    const k = clamp(d0 / (d0 - d1), 0, 1);
+    const tip = (): void => put(lerp(u0, len + u1, k), lerp(f0, f1, k) - y0 + gap);
+    if (d0 <= 0.01) {
+      tip();
+      put(len + u1, f1 - y0 + gap);
+      put(len + u1, t1 - y0 - gap);
+    } else {
+      put(u0, f0 - y0 + gap);
+      tip();
+      put(u0, t0 - y0 - gap);
+    }
+    return void hew(m, n, plane, cut, ao);
+  }
   put(u0, f0 - y0 + gap);
   put(len + u1, f1 - y0 + gap);
   // A corner that has broken off.
@@ -199,6 +216,12 @@ function mortar(y: Yard, run: Run, o: Sheet, zone: 0 | 1): void {
       m.wet = 0;
       const quad = (l0: number, l1: number, h0: number, h1: number): void => {
         if (h0 - l0 < 0.02 && h1 - l1 < 0.02) return;
+        // It ends in a point where its foot meets its top.
+        if (h0 - l0 < 0.02 || h1 - l1 < 0.02) {
+          const ao = plain ? 0.95 : 0.3;
+          const [a, b] = [m.v(ax, h0 - l0 < 0.02 ? (h0 + l0) / 2 : l0, az, nx, 0, nz, ao), m.v(bx, h1 - l1 < 0.02 ? (h1 + l1) / 2 : l1, bz, nx, 0, nz, ao)];
+          return void m.t(a, b, h0 - l0 < 0.02 ? m.v(bx, h1, bz, nx, 0, nz, ao) : m.v(ax, h0, az, nx, 0, nz, ao));
+        }
         if (!plain) return void m.q(m.v(ax, l0, az, nx, 0, nz, 0.3), m.v(bx, l1, bz, nx, 0, nz, 0.3), m.v(bx, h1, bz, nx, 0, nz, 0.3), m.v(ax, h0, az, nx, 0, nz, 0.3));
         // It is darker at its foot.
         const dark = o.stands === false ? 0.95 : 0.5;
@@ -220,6 +243,8 @@ function mortar(y: Yard, run: Run, o: Sheet, zone: 0 | 1): void {
 /** A row of flat stones along the top of a wall or the edge of a terrace. */
 interface Crest {
   top: Edge;
+  /** Where none lies, because what was under it has fallen. */
+  gone?: (s: number) => boolean;
   deep: number;
   over: number;
   long: readonly [number, number];
@@ -263,7 +288,14 @@ export function* crest(y: Yard, run: Run, o: Crest): Slices {
     const [x1, z1, nx1, nz1] = [q1.x, q1.z, q1.nx, q1.nz];
     const len = Math.hypot(x1 - x0, z1 - z0) || 1;
     const [ux, uz] = [(x1 - x0) / len, (z1 - z0) / len];
-    const [h0, h1] = [o.top(s), o.top(e)];
+    if (o.gone?.((s + e) / 2)) {
+      s = e;
+      continue;
+    }
+    let [h0, h1] = [o.top(s), o.top(e)];
+    // Where the edge breaks off no stone lies aslant: a block stands there that fills the step.
+    const jump = Math.abs(h1 - h0) > 0.45 * len + 0.08 ? Math.abs(h1 - h0) : 0;
+    if (jump) h0 = h1 = Math.max(h0, h1);
     const split = o.twice && y.fine > 1 && luck(n, 5, seed) < 0.55 ? lerp(0.35, 0.6, luck(n, 6, seed)) : 0;
     const m = y.masses.at((x0 + x1) / 2 - nx0 * 0.1, (z0 + z1) / 2 - nz0 * 0.1, zone, o.high);
     for (const [d0, d1, w] of split ? ([[0, split, 0], [split, 1, 1]] as const) : ([[0, 1, 0]] as const)) {
@@ -296,7 +328,7 @@ export function* crest(y: Yard, run: Run, o: Crest): Slices {
       cut.tv = (luck(n * 2 + w, 11, seed) - 0.5) * o.wild * 0.5;
       cut.bevel = o.craft.bevel * lerp(1, 2, g);
       cut.low = y.fine < 2;
-      cut.sink = o.thick * lerp(0.85, 1.15, g);
+      cut.sink = o.thick * lerp(0.85, 1.15, g) + jump;
       cut.edge = 0.85;
       cut.foot = 0.4;
       m.built = o.rock ? 0 : 1;

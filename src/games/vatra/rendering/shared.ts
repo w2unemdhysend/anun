@@ -8,21 +8,27 @@ export type Uniforms = Record<string, IUniform>;
 export const POOLS = 8;
 /** Gates between two lands the sky knows. */
 export const GATES = 4;
+/** Holes in vaults that are near enough to be lit and rained through. */
+export const WELLS = 4;
 
 /** Numbers and pictures that every shader reads. There is one set of them: a place that is put on the screen writes its own into it. */
 export function shared(g: Grade): Uniforms {
   const v3 = () => ({ value: new Vector3() });
   const four = (n: number) => ({ value: Array.from({ length: n }, () => new Vector4()) });
   const two = () => ({ value: [new Vector3(), new Vector3()] });
+  // The sky and the air before it are painted with the same five numbers. The air has them under one name, for shaders that know nothing of a sky.
+  const [uHorizon, uZenith, uNadir, uSunAt, uSunC] = [v3(), v3(), v3(), { value: new Vector3(0, 1, 0) }, v3()];
   return {
+    uAirs: { value: [uHorizon.value, uZenith.value, uNadir.value, uSunAt.value, uSunC.value] }, uSkied: { value: new Vector4(0, 0, 60, 0.012) }, uCast: v3(), uReal: { value: 0 }, uCalm: { value: 0 }, uOuter: { value: 0 },
+    uFalls: { value: new Vector4() }, uRoofless: { value: new Vector2(1, 1) }, uFlash: { value: 0 }, uWells: four(WELLS), uWellTops: { value: new Vector4() }, uWellDay: v3(), uWellSun: v3(), uWellWay: { value: new Vector3(0, 1, 0) }, uBeams: { value: new Vector3(1, 1, 1) },
     uTime: { value: 0 }, uWorld: { value: 0 }, uIso: { value: 1 }, uIsoMaskWeight: { value: 1 }, uCutawayAlpha: { value: 0 }, uVoid: v3(), uLook: { value: looks() }, uLookAt: { value: new Vector2() }, uHatch: { value: 0.2 }, uEye: v3(), uHero: v3(), uRight: v3(), uUp: v3(),
     uSky: two(), uEarth: two(), uSide: two(), uSunWay: two(), uSunHue: two(), uDark: four(2), uMix: { value: 0 }, uAir: { value: new Vector4(4, 1.6, 0, 0) }, uMist: { value: new Vector4() }, uMistAt: { value: new Vector2(0, 1) }, uGlare: v3(), uGlareWay: { value: new Vector3(0, 1, 0) },
     uLight: { value: null }, uWays: { value: null }, uPlace: { value: null }, uField: { value: new Vector4() }, uLampAt: four(g.lamps), uLampC: four(g.lamps), uShade: { value: null }, uShadeM: { value: new Matrix4() }, uShadeK: { value: new Vector2(1, 0) }, uShadeS: { value: new Vector2(0.002, 0.0009) }, uShadeR: { value: 1 }, uFireAt: { value: new Vector4() }, uFireK: { value: new Vector4() },
-    uEnv: { value: null }, uEnvK: { value: new Vector4(0, 0, 1, 1) }, uWet: { value: new Vector4() }, uPolish: { value: new Vector2() }, uFine: { value: g.detail > 1 ? fine() : null }, uExpose: { value: 1 }, uSeen: { value: 0.6 },
+    uEnv: { value: null }, uEnvK: { value: new Vector4(0, 0, 1, 1) }, uWet: { value: new Vector4() }, uPolish: { value: new Vector2() }, uFine: { value: g.detail > 1 ? fine() : null }, uExpose: { value: 1 }, uSeen: { value: 0.6 }, uCrisp: { value: 0.05 },
     uRelief: { value: null }, uReliefK: { value: new Vector4(1, 1, 0.5, 0) },
     uDepth: { value: null }, uDepthK: { value: new Vector4(0.1, 90, 1, 1) }, uBehind: { value: null },
     uGrain: { value: grain() }, uLifted: v3(), uGain: { value: new Vector3(1, 1, 1) }, uColour: { value: 1 },
-    uZenith: v3(), uHorizon: v3(), uNadir: v3(), uClouds: { value: new Vector4() }, uHeaven: { value: new Vector4() }, uSunAt: { value: new Vector3(0, 1, 0) }, uSunC: v3(), uWind: { value: new Vector4() }, uKind: { value: 0 }, uAirHue: { value: new Vector4() }, uPool: four(POOLS), uGates: four(GATES), uWidth: { value: new Vector4() }, uShut: { value: new Vector4(0, 0, 0, -1) }, uSafe: { value: new Vector4(0, 0, 9, 0) },
+    uZenith, uHorizon, uNadir, uClouds: { value: new Vector4() }, uHeaven: { value: new Vector4() }, uSunAt, uSunC, uWind: { value: new Vector4() }, uKind: { value: 0 }, uAirHue: { value: new Vector4() }, uPool: four(POOLS), uGates: four(GATES), uWidth: { value: new Vector4() }, uShut: { value: new Vector4(0, 0, 0, -1) }, uSafe: { value: new Vector4(0, 0, 9, 0) },
   };
 }
 

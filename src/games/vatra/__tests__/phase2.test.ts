@@ -13,7 +13,7 @@ import { FLASKS, G } from '../realm/realm';
 import { TIERS } from '../../../perf/tiers';
 import { LANDS } from '../world/biomes/registry';
 import { dig } from '../world/dig';
-import { BIOMES, CELL, FLOOR, PIT, VOID } from '../world/plan';
+import { BIOMES, CELL, FLOOR, PIT, RISE, VOID } from '../world/plan';
 import { LOW_PULL, STEAM_EVERY } from '../world/nature';
 import { reach } from '../world/ways';
 import { calm, DT, east, has, make, run } from './act';
@@ -71,8 +71,8 @@ describe('fourteen lands', () => {
       const c = Math.floor(p.boss!.z / CELL) * p.w + Math.floor(p.boss!.x / CELL);
       const up = p.high[c]! - p.boss!.y;
       if (b.open) expect(up, b.id).toBeGreaterThan(20);
-      else expect(up, b.id).toBeLessThan(14);
-      for (const g of p.pass) expect(p.high[g.k * p.w + g.i]! - p.level[g.k * p.w + g.i]! * 1.5, b.id).toBeLessThan(9);
+      else expect(up, b.id).toBeLessThan(15.1);
+      for (const g of p.pass) expect(p.high[g.k * p.w + g.i]! - p.level[g.k * p.w + g.i]! * RISE, b.id).toBeLessThan(9);
     }
   });
 
@@ -80,7 +80,7 @@ describe('fourteen lands', () => {
     const p = some.find((q) => q.b.id === 'astral')!.p;
     let [open, drop] = [0, 0];
     for (let c = 0; c < p.kind.length; c++) {
-      if (p.kind[c] !== FLOOR || p.room[c] !== -1 || p.zone[c] === 1 || p.high[c]! - p.level[c]! * 1.5 < 12) continue;
+      if (p.kind[c] !== FLOOR || p.room[c] !== -1 || p.zone[c] === 1 || p.high[c]! - p.level[c]! * RISE < 12) continue;
       for (const d of [1, -1, p.w, -p.w]) {
         if (p.kind[c + d] === PIT) drop++;
         if (p.kind[c + d] === VOID) open++;

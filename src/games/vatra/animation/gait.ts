@@ -97,6 +97,8 @@ const now = new Float32Array(5);
 const raw = new Float32Array(MOVES);
 /** How quickly what is left of the movement before dies away. */
 const DIES = 17;
+/** More than that no way is bent, radians a second: whoever turns on their heel does not run in a curve. */
+const BENDS = 4;
 
 /**
  * Two feet that stand where they stand. In a walk each of them is set down ahead, stays in its place in the world while the body
@@ -113,6 +115,12 @@ export class Feet {
   private stood = 0;
   private known = false;
   private readonly drop = new Spring();
+  /** How the way it goes is bent, radians a second. */
+  private readonly bend = new Spring();
+  /** How much quicker the steps are for a moment. */
+  private hurry = 1;
+  private wasX = 0;
+  private wasZ = 0;
   /** How much of it goes backwards: whoever turns around changes their steps over a few of them. */
   aback = 0;
   /** Which feet have come down in this picture (1 right, 2 left), and which of them only turned on the spot. */
@@ -205,10 +213,15 @@ export class Feet {
     /** So far ahead of the hips a foot is set down. */
     const travel = stands * stride * (gait.reach + (back > 0.01 ? (aft.reach - gait.reach) * back : 0));
     const leg = (f.size.thigh + f.size.shin) * size;
+    /** And so far behind them it leaves the ground again. */
+    const leaves = max(0.42 * leg, stands * stride - travel);
     const [dx, dz] = g.speed > 0.05 ? [g.vx / g.speed, g.vz / g.speed] : [s, c];
     if (!this.known) {
       this.known = true;
       this.drop.set(0);
+      this.bend.set(0);
+      this.hurry = 1;
+      [this.wasX, this.wasZ] = [g.vx, g.vz];
       // On the run the foot that is ahead comes down now, and the other one is on its way.
       this.walks = v > 0.55;
       const ahead: 0 | 1 = p[FOOT_R + 1]! < p[FOOT_L + 1]! ? 0 : 1;
@@ -287,8 +300,24 @@ export class Feet {
     const look = PI / 2 - g.turn - g.aside;
     const [hc, hs] = [cos(g.turn + g.aside), sin(g.turn + g.aside)];
     const runs = runsAt(v);
-    const full = stride / max(0.05, g.speed);
+    // Whoever turns around has a foot far behind all at once: they take quicker steps for a moment, or the leg would drag it along.
+    // The way of this one picture does not count: after a long one everybody would seem late.
+    let late = 0;
+    if (this.walks)
+      for (let i = 0; i < 2; i++) {
+        const q = feet[i]!;
+        if (q.air) continue;
+        const lx = (i ? 1 : -1) * f.size.hip * (1 - 0.45 * runs) * manner.wide * size;
+        const [ox, oz] = [g.x + hc * lx - q.x, g.z - hs * lx - q.z];
+        if (ox * dx + oz * dz > 0) late = max(late, (sqrt(ox * ox + oz * oz) - g.speed * dt) / leaves - 1);
+      }
+    this.hurry += (min(2.4, 1 + 8 * late) - this.hurry) * (1 - Math.exp(-dt * 20));
+    const full = stride / max(0.05, g.speed) / this.hurry;
     if (this.walks) this.phase = part(this.phase + dt / full);
+    // Whoever runs in a curve comes down on it, and not where they would be if they had run straight on.
+    const turns = this.walks && dt > 0 && g.speed > 0.8 ? (this.wasX * g.vz - this.wasZ * g.vx) / (dt * g.speed * g.speed) : 0;
+    this.bend.step(max(-BENDS, min(BENDS, turns)), 14, dt);
+    [this.wasX, this.wasZ] = [g.vx, g.vz];
     let need = 0;
     for (let i = 0; i < 2; i++) {
       const q = feet[i]!;
@@ -331,8 +360,9 @@ export class Feet {
         q.air = q.round >= stands;
         // Where the hips will be when it comes down, and so far ahead of them.
         const left = (1 - q.round) * full;
-        const tx = g.x + g.vx * left + hc * lx + dx * travel;
-        const tz = g.z + g.vz * left - hs * lx + dz * travel;
+        const curve = this.bend.x * left * 0.5;
+        const tx = g.x + (g.vx - g.vz * curve) * left + hc * lx + dx * travel;
+        const tz = g.z + (g.vz + g.vx * curve) * left - hs * lx + dz * travel;
         const fast = q.air && !q.snap ? 24 : 1e4;
         const bx = q.bx.step(tx, fast, dt);
         const bz = q.bz.step(tz, fast, dt);

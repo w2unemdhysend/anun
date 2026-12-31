@@ -154,7 +154,9 @@ void main() {
   vec3 G = turn * normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(t.z) < abs(b.z) ? t : b));
   if (G.y < 0.88) return;
   vec3 w = uEye + turn * p;
-  ZONE = uAir.z > 0.5 ? texture2D(uPlace, w.xz * uField.xy).b : 0.0;
+  vec4 P = uAir.z > 0.5 ? texture2D(uPlace, w.xz * uField.xy) : vec4(0.0, 0.0, 0.0, 1.0);
+  ZONE = P.b;
+  BARE = P.a;
   vec4 d = damp(w, vec3(0.0, 1.0, 0.0));
   float gloss = max(mix(uPolish.x, uPolish.y, ZONE), max(d.y, d.x * 0.42));
   if (gloss < 0.04) return;
@@ -224,12 +226,61 @@ void main() {
 };
 
 /** Everything comes together: corners get darker, light spills over, film, the edge of the eye. */
+/**
+ * The finished picture onto the screen. With SOFT its jagged edges are found by how bright they are and smoothed along their own way
+ * (after T. Lottes, "FXAA", 2009): the ends of an edge are looked for on both sides, and the dot is moved over it by as much as it lies off its middle.
+ */
+export const COPY = {
+  vertex: SCREEN,
+  fragment: /* glsl */ `
+varying vec2 vUv;
+uniform sampler2D uMap;
+#ifdef SOFT
+vec3 at(vec2 uv) { return textureLod(uMap, uv, 0.0).rgb; }
+float y(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+void main() {
+  vec2 dot_ = 1.0 / vec2(textureSize(uMap, 0));
+  vec3 c = at(vUv);
+  float m = y(c), n = y(at(vUv + vec2(0.0, dot_.y))), s = y(at(vUv - vec2(0.0, dot_.y))), e = y(at(vUv + vec2(dot_.x, 0.0))), w = y(at(vUv - vec2(dot_.x, 0.0)));
+  float high = max(m, max(max(n, s), max(e, w))), low = min(m, min(min(n, s), min(e, w))), range = high - low;
+  if (range < max(0.03, high * 0.12)) {
+    gl_FragColor = vec4(c, 1.0);
+    return;
+  }
+  float ne = y(at(vUv + dot_)), sw = y(at(vUv - dot_)), nw = y(at(vUv + vec2(-dot_.x, dot_.y))), se = y(at(vUv + vec2(dot_.x, -dot_.y)));
+  bool flat_ = abs(n + s - 2.0 * m) * 2.0 + abs(ne + se - 2.0 * e) + abs(nw + sw - 2.0 * w) >= abs(e + w - 2.0 * m) * 2.0 + abs(ne + nw - 2.0 * n) + abs(se + sw - 2.0 * s);
+  // The two on the other side of the edge, and which of them is the farther one.
+  float a = flat_ ? s : w, b = flat_ ? n : e, step_ = flat_ ? dot_.y : dot_.x;
+  bool back = abs(a - m) >= abs(b - m);
+  float mean = 0.5 * ((back ? a : b) + m), steep = 0.25 * max(abs(a - m), abs(b - m));
+  if (back) step_ = -step_;
+  vec2 over = flat_ ? vec2(0.0, step_) : vec2(step_, 0.0), along = flat_ ? vec2(dot_.x, 0.0) : vec2(0.0, dot_.y);
+  vec2 p = vUv + over * 0.5, q = p;
+  float dp = 0.0, dq = 0.0, go = 1.0;
+  bool ep = false, eq = false;
+  for (int i = 0; i < 9 && !(ep && eq); i++) {
+    if (!ep) { p -= along * go; dp = y(at(p)) - mean; ep = abs(dp) >= steep; }
+    if (!eq) { q += along * go; dq = y(at(q)) - mean; eq = abs(dq) >= steep; }
+    go = i < 3 ? 1.0 : i < 6 ? 2.0 : 5.0;
+  }
+  float left = flat_ ? vUv.x - p.x : vUv.y - p.y, right = flat_ ? q.x - vUv.x : q.y - vUv.y;
+  bool right_ = ((left < right ? dp : dq) < 0.0) != (m - mean < 0.0);
+  float off = right_ ? 0.5 - min(left, right) / (left + right) : 0.0;
+  // Single dots that stick out of everything around them.
+  float lone = smoothstep(0.0, 1.0, clamp(abs((2.0 * (n + s + e + w) + ne + nw + se + sw) / 12.0 - m) / range, 0.0, 1.0));
+  gl_FragColor = vec4(at(vUv + over * max(off, lone * lone * 0.7)), 1.0);
+}
+#else
+void main() { gl_FragColor = vec4(textureLod(uMap, vUv, 0.0).rgb, 1.0); }
+#endif`,
+};
+
 export const LAST = {
   vertex: SCREEN,
   fragment: (tone: string) => /* glsl */ `
 varying vec2 vUv;
 uniform sampler2D uMap, uBloom, uOpen, uAirMap, uBend, uMirror;
-uniform float uGlow, uWound, uTime, uOpenK, uAirK, uBendK, uGrainy;
+uniform float uGlow, uWound, uTime, uOpenK, uAirK, uBendK, uGrainy, uEdges;
 /** A heavy blow: how strong it still is, and how wide the picture is by its height. */
 uniform vec2 uBlow;
 ${LENS}
@@ -273,7 +324,7 @@ void main() {
   #endif
   c += texture2D(uBloom, uv).rgb * uGlow;
   c *= 1.0 + uBlow.x * 0.16;
-  c *= 1.0 - smoothstep(0.12, 0.66, v) * 0.5;
+  c *= 1.0 - smoothstep(0.12, 0.66, v) * uEdges;
   c = mix(c, c * vec3(1.0, 0.22, 0.14) + vec3(0.05, 0.0, 0.0) * smoothstep(0.1, 0.5, v), uWound * smoothstep(0.06, 0.42, v));
   c = tone(c);
   // Shadows lean to the cold side, lights to the warm one, both very little.

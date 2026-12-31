@@ -11,7 +11,7 @@ import traceback
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import kits_core
 
-SETS = ('kits_crypt', 'kits_statues', 'kits_hall', 'kits_city', 'kits_lands', 'kits_coast', 'kits_items')
+SETS = ('kits_crypt', 'kits_statues', 'kits_hall', 'kits_city', 'kits_lands', 'kits_coast', 'kits_items', 'kits_works')
 
 
 def everything():

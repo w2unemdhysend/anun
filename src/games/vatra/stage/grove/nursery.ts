@@ -4,6 +4,7 @@ import { BASE, type Store } from '../../rendering/store';
 import type { Grade } from '../../rendering/tiers';
 import baked from './baked.json';
 import { crown, joined, type Corners, type CrownInfo, type Cut } from './crown';
+import { FEET, footing, strands } from './roots';
 
 /** What scripts/vatra/grove.mjs has grown. */
 export type Sort = keyof typeof baked;
@@ -63,6 +64,8 @@ export function nurseryOf(store: Store): Nursery {
   if (!n) all.set(store, (n = new Nursery()));
   return n;
 }
+/** Stems whose picture is a quarter of a sheet. */
+const FUNGI: ReadonlySet<Sort> = new Set<Sort>(['giant', 'parasol', 'funnel', 'spire']);
 /** Pictures live as long as a place stands on them. */
 export class Nursery {
   private readonly sheets = new Map<string, { job: Promise<void>; users: number; own: WebGLArrayRenderTarget[]; done: Sheets | null }>();
@@ -110,6 +113,9 @@ export class Nursery {
       const parts: Corners[] = [];
       const wood = l < from ? null : cornersOf(scene.getObjectByName(`lod${l}`));
       if (wood) parts.push(wood);
+      const foot = wood && FEET[name] && footing(wood, FEET[name], l, FUNGI.has(name));
+      if (foot) parts.push(foot);
+      if (name === 'vine' && wood) parts.push(strands(l));
       if (leaves && info && l >= from) {
         const cut: Cut = l === 2 ? 'flat' : l === 1 || spray ? 'bow' : 'fold';
         parts.push(crown(leaves, info, l, cut));

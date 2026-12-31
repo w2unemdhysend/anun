@@ -17,11 +17,33 @@ export interface Door {
   dir: number;
   wide: number;
 }
+/** A place one does not get to on foot. Cells as objects, so that they move along when a place grows. */
+export interface High {
+  room: number;
+  /** Levels over the floor of the room. 0 for an island behind a pit. */
+  levels: number;
+  top: Cell[];
+  /** Between its side and the next wall, for kicks. */
+  shaft: Cell[];
+  /** The ground in front of it, and the way from there to it. */
+  foot: Cell & { dir: number };
+  /** What one jumps over to get there: no rails at either side. */
+  gap?: Cell[];
+  /** A pad in front of it throws one up there. */
+  pad?: boolean;
+}
+export interface Cell {
+  i: number;
+  k: number;
+}
 export interface Site {
   p: Place;
   rnd: Rnd;
   o: Order;
   doors: Map<number, Door[]>;
+  highs: High[];
+  /** Cells where nothing may stand, once they are known. */
+  keep?: ReadonlySet<number>;
   /** The land a room belongs to. */
   land(r: RoomPlan): BiomePlan;
 }
@@ -62,10 +84,11 @@ export const byDoor = (s: Site, r: RoomPlan, x: number, z: number, far: number):
 export const crowded = (p: Place, x: number, z: number, far: number): boolean => p.posts.some((q) => Math.hypot(q.x - x, q.z - z) < far + q.r - 0.5) || p.barrels.some((q) => Math.hypot(q.x - x, q.z - z) < far) || p.pads.some((q) => Math.hypot(q.x - x, q.z - z) < far + 1);
 
 /** A free place on the ground floor of a room, `inset` cells from its walls. */
-export function spotIn({ p, rnd }: Site, r: RoomPlan, inset: number, fat = 0.7): { x: number; z: number } | null {
+export function spotIn({ p, rnd, keep }: Site, r: RoomPlan, inset: number, fat = 0.7): { x: number; z: number } | null {
   for (let go = 0; go < 24; go++) {
     const x = (r.x + inset + 0.3 + rnd() * (r.w - 2 * inset - 0.6)) * CELL;
     const z = (r.z + inset + 0.3 + rnd() * (r.d - 2 * inset - 0.6)) * CELL;
+    if (keep?.has(Math.floor(z / CELL) * p.w + Math.floor(x / CELL))) continue;
     if (flatAt(p, r, x, z) && openAt(p, x, r.level * RISE + fat + 0.3, z, fat) && !p.posts.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + fat)) return { x, z };
   }
   return null;

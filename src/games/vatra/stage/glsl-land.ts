@@ -64,7 +64,7 @@ void main() {
   vec4 t = texture2D(uC, vUv);
   #ifdef SOFT
   float a = clamp((t.a - 0.42) / max(fwidth(t.a), 0.0001) + 0.5, 0.0, 1.0);
-  if (a < 0.02) discard;
+  if (a < uCrisp) discard;
   #else
   float a = 1.0;
   if (t.a < 0.42) discard;
@@ -262,6 +262,7 @@ uniform vec4 uWind;
 uniform sampler2D uPlace, uLight;
 uniform vec4 uField;
 uniform vec4 uAirHue;
+uniform vec2 uRoofless;
 ${DIM}
 varying vec2 vAt;
 varying vec3 vC;
@@ -278,7 +279,7 @@ void main() {
   p = mod(p - mid, size) - size * 0.5 + mid;
   // Under a roof none of it falls.
   vec4 P = texture2D(uPlace, p.xz * uField.xy);
-  float open = k == 0 || k == 2 || k == 3 ? 1.0 : smoothstep(0.35, 0.8, P.a);
+  float open = k == 0 || k == 2 || k == 3 ? 1.0 : smoothstep(0.35, 0.8, P.a) * (k == 6 ? mix(uRoofless.x, uRoofless.y, P.b) : 1.0);
   vec3 off = abs(p - mid) / (size * 0.5);
   float a = open * smoothstep(1.0, 0.75, max(off.x, max(off.y, off.z))) * smoothstep(0.5, 1.6, length(p - uEye));
   vec2 q = position.xy;

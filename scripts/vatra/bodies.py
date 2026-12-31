@@ -1,5 +1,8 @@
 """The heroes, built plate by plate.
 
+`f.slot` says to which place of the gear what follows belongs: it can be left out in the game when something else is worn there
+(plates.SLOTS). What belongs to none is always there: sleeves, trousers. A face goes with the head: whoever puts on a hood gets it back from gear/wear.py.
+
 python scripts/vatra/bodies.py OUT_DIR NAME ...
 """
 import sys
@@ -8,6 +11,7 @@ import numpy as np
 
 import armoury as A
 import garb as G
+import heads
 import plates as P
 from armoury import CHEST, HIPS, chain, hide, plate, shining, wool
 from plates import PI, Figure, Loft, at, curve, lerp, on, placed, ribbon, soft, spun, step, swept, unit
@@ -81,26 +85,34 @@ def warrior():
     mail = chain(0.0105, 0.27, 0.30)
     A.trousers(f, wool((0.040, 0.034, 0.030), fade=0.4), 0.004)
     A.sleeve(f, mail, off=0.010, folds=0.0025, end=-0.50)
+    f.slot = 'chest'
     A.skirt(f, wool(SOOT, rag=0.07, dirty=0.8, low=0.35), long=0.66, off=0.004, folds=0.024, waves=7, seed=4, spread=0.05, share=0.75)
     A.skirt(f, chain(0.0105, 0.27, 0.35, dags=0.034), long=0.38, off=0.017, folds=0.010, waves=8, seed=2, spread=0.018, share=1.0, top=-0.02)
     cuirass(f, chest, belly)
     f.add('hips', on(HIPS, 0, 2 * PI, 0.20, 0.05, 0.010), mail, closed=True, second=('waist', lambda p: step(0.02, 0.18, p[..., 2])), share=0.7)
     faulds(f, edge, 3)
     tassets(f, trimmed, 2, z=-0.055, drop=0.105)
+    f.slot = 'belt'
     A.belt(f, 'hips', HIPS, 0.045, 0.036, 0.042, tilt=0.012, plates=7)
     A.belt(f, 'hips', HIPS, -0.012, 0.044, 0.030, tilt=-0.040, sag=-0.010, buckled=False)
     A.pouch(f, 'hips', at(-0.165, 0.115, -0.070, spun(0, 0, -125)), 1.05)
     A.pouch(f, 'hips', at(0.150, 0.135, -0.055, spun(0, 0, 140)), 0.85)
+    f.slot = 'chest'
     gorget(f, plate(**tone, trim='gold', wide=0.007, sides='T'))
+    f.slot = 'shoulders'
     A.pauldron(f, trimmed, 3, 1.10, lame=edge, tall=0.052)
+    f.slot = 'chest'
     A.couter(f, trimmed, 1.02)
+    f.slot = 'hands'
     A.vambrace(f, plate(**tone, trim='gold', wide=0.008, rivet=(0.016, 0.03, 0.003, 'steel')), 0.013, -0.050, -0.215)
     A.gauntlet(f, plate(**tone, trim='gold', wide=0.010, sides='T', rivet=(0.018, 0.03, 0.003, 'steel')), small)
+    f.slot = 'feet'
     A.cuisse(f, bare)
     A.poleyn(f, trimmed, 1.02)
     A.greave(f, plate(**tone, trim='gold', wide=0.010, rivet=(0.018, 0.035, 0.003, 'steel')))
     A.boot(f, hide((0.030, 0.018, 0.012), sew=False))
     A.sabaton(f, small)
+    f.slot = 'cloak'
     # The cloak lies over the shoulders in a thick roll, and falls from there.
     red = wool(RED, rag=0.085, dirty=1.0, low=0.62, fade=0.8)
     A.cloak(f, red, half=1.30, long=1.20, waves=8, seed=5, folds=0.046, spread=0.09, top=0.002)
@@ -108,6 +120,7 @@ def warrior():
     f.add('chest', swept(roll, lambda t: 0.020 + 0.012 * np.sin(np.clip(t, 0, 1) * PI) + 0.003 * np.sin(t * 40), flat=0.8, up=(0, 0, 1), twist=lambda t: 9 * t, tips=(0.04, 0.04)), wool(RED, fade=0.5, low=0, creases=2.2), closed=True, share=0.9)
     for s in (-1, 1):
         f.add('chest', placed(P.dome((0.026, 0.026, 0.012), (0, PI / 2)), at(s * 0.150, -0.088, 0.252, spun(78, 0, s * 22))), lambda d: (d.lay('gold'), P.groove(d, d.long - d.t - 0.007, 0.0016, 0.0014), setattr(d, 'h', d.h + np.sin(d.u * 2 * PI * 8) * 0.0012 * step(0.2, 0.5, d.v) * step(0.85, 0.7, d.v))), closed=True, fine=1.5)
+    f.slot = 'head'
     helm(f, tone)
     return f
 
@@ -174,6 +187,7 @@ NIGHT = (0.013, 0.025, 0.078)
 
 def legs(f, cloth=(0.034, 0.030, 0.028), leather=UMBER, cuff=None, high=-0.10, off=0.004, wide=0.004):
     A.trousers(f, wool(cloth, fade=0.4), off)
+    f.slot = 'feet'
     A.boot(f, hide(leather, sew=False), shaft=hide(leather), high=high, wide=wide, cuff=cuff)
 
 
@@ -182,6 +196,7 @@ def warlock():
     purple, black = wool(PURPLE, fade=0.6), wool((0.017, 0.016, 0.017), fade=0.5)
     ember = lambda d: (d.lay('gold', tone=0.9), P.border(d, 0.0, 0.0, '', 'gold'))
     legs(f, leather=(0.032, 0.020, 0.015))
+    f.slot = 'chest'
     # Under the robe burns the lining, and the hem has been too near to the fire.
     def coal(d):
         d.lay('light', step(0.03, 0.0, d.b + 0.02 * P.noise(d.at, 0.03, 5)) * step(-0.1, 0.3, P.noise(d.at, 0.05, 8)), colour=(1.0, 0.24, 0.03), power=0.8)
@@ -192,6 +207,7 @@ def warlock():
     trim = lambda d: (wool((0.020, 0.012, 0.020), fade=0.3)(d), P.border(d, 0.006, 0.0012, 'LR', 'gold'), d.lay('gold', step(0.45, 0.60, P.PATTERNS['leaves'](d.t, d.s - d.wide / 2, 0.034)) * step(0.008, 0.011, d.edge('LR')), tone=0.8), setattr(d, 'h', d.h + P.PATTERNS['leaves'](d.t, d.s - d.wide / 2, 0.034) * 0.0010))
     for s in (-1, 1):
         G.strip(f, trim, x=s * 0.075, wide=0.050, long=0.72, out=0.176, z=0.03, seed=2 + s, lean=s * 0.045)
+    f.slot = 'belt'
     A.belt(f, 'hips', HIPS, 0.045, 0.030, 0.046, tilt=0.012, plates=5)
     A.belt(f, 'hips', HIPS, -0.005, 0.036, 0.024, tilt=0.045, sag=-0.008, buckled=False)
     G.tome(f, at(-0.205, -0.030, -0.075, spun(4, 10, -72)), size=1.05)
@@ -199,16 +215,23 @@ def warlock():
     for k, a in enumerate((0.55, 0.80, 1.05)):
         q = HIPS(np.array([a]), np.array([0.0]), 0.052)[0]
         G.flask(f, 'hips', at(q[0], q[1], -0.045 - 0.008 * k, spun(0, 0, np.degrees(a))), ((1.0, 0.30, 0.05), (0.45, 0.85, 0.12), (0.62, 0.20, 1.0))[k], 1.05, 0.28)
+    f.slot = ''
     A.sleeve(f, purple, off=0.013, folds=0.0045, end=-0.42)
+    f.slot = 'hands'
     G.bell_sleeve(f, wool(PURPLE, band=None, fade=0.6, dirty=0.6, low=0.10, more=lambda d: P.border(d, 0.014, 0.0012, 'B', 'gold', 'waves', tone=0.8)), seed=3)
+    f.slot = ''
     A.sleeve(f, black, off=0.003, folds=0.003, end=-0.545, top=-0.26, share=0.6)
+    f.slot = 'hands'
     G.wraps(f, 'fore_r', A.FORE, -0.175, -0.285, wool((0.045, 0.036, 0.028)), 0.006, 6, 'fore_l')
     A.hand(f, hide((0.034, 0.022, 0.017), sew=False), big=0.98)
+    f.slot = 'shoulders'
     # Torn cloth over the shoulders, and the bones of small things on a cord.
     rag = lambda th: 0.135 - 0.030 * np.cos(th * 5 + 1) - 0.020 * np.sin(th * 9)
-    A.mantle(f, wool((0.020, 0.019, 0.020), rag=0.05, dirty=0.4, fade=0.7), z0=0.385, off=0.036, folds=0.008, seed=3, low=rag, spread=0.022, waves=9)
-    A.mantle(f, wool((0.026, 0.012, 0.030), rag=0.035, dirty=0.3, fade=0.6), z0=0.400, off=0.046, folds=0.008, seed=7, low=lambda th: 0.215 - 0.020 * np.cos(th * 4), spread=0.014, waves=11)
-    G.scarf(f, wool((0.022, 0.020, 0.021), fade=0.6), z=0.362, r=-0.006, fat=0.033, turns=2, seed=2)
+    A.mantle(f, wool((0.020, 0.019, 0.020), rag=0.05, dirty=0.4, fade=0.7), z0=0.350, off=0.036, folds=0.008, seed=3, low=rag, spread=0.022, waves=9)
+    A.mantle(f, wool((0.026, 0.012, 0.030), rag=0.035, dirty=0.3, fade=0.6), z0=0.362, off=0.046, folds=0.008, seed=7, low=lambda th: 0.215 - 0.020 * np.cos(th * 4), spread=0.014, waves=11)
+    f.slot = 'head'
+    G.scarf(f, wool((0.022, 0.020, 0.021), fade=0.6), z=0.318, r=0.004, fat=0.026, turns=2, seed=2)
+    f.slot = 'shoulders'
     th = np.linspace(-1.25, 1.25, 9)
     neck = CHEST(th, 0.225 - 0.070 * np.cos(th) ** 2, 0.075)
     f.add('chest', swept(neck, 0.0030), hide((0.05, 0.03, 0.02), sew=False), closed=True, fine=0.6)
@@ -216,15 +239,16 @@ def warlock():
         q = neck[k]
         f.add('chest', placed(P.dome((0.008, 0.007, 0.022 if k % 2 else 0.014), (0, PI), power=2.3), at(q[0], q[1] - 0.004, q[2] - 0.018, spun(-12, 0, np.degrees(th[k])))), G.bony(), closed=True, fine=0.6, small=k % 2 == 0)
     G.skull(f, m=at(0, -0.268, 0.095, spun(10, 0, 0), 0.32), joint='chest', eyes=(1.0, 0.3, 0.05), jaw=False, share=1.4)
-    # A thin old face in the shade of the hat.
-    G.face(f, (0.215, 0.125, 0.090), thin=1.0, brows=(0.13, 0.12, 0.11), glow=(1.0, 0.34, 0.06), nose=1.05)
-    G.strands(f, [(0, -0.078, 0.044), (0, -0.128, 0.006), (0, -0.172, -0.060), (0, -0.182, -0.150), (0, -0.168, -0.240)], 9, G.locks((0.120, 0.110, 0.098)), 0.040, 0.0155, seed=4, spread=0.35, long=(0.72, 1.0), small=0.3)
-    G.mane(f, (0.085, 0.078, 0.070), z1=-0.120, half=2.25, seed=6)
+    f.slot = 'head'
+    # An old face in the shade of the hat.
+    heads.face(f, 'warlock')
+    heads.beard(f, (0.330, 0.315, 0.290))
+    G.mane(f, (0.200, 0.188, 0.168), z1=-0.120, half=2.15, seed=6)
     felt = wool((0.032, 0.012, 0.042), fade=0.8, dirty=0.4, low=0.0, creases=1.7)
-    G.cone_hat(f, felt, wool((0.032, 0.012, 0.042), fade=0.8, dirty=0.3, low=0.0, creases=1.3, more=lambda d: (P.border(d, 0.007, 0.0012, 'B', 'gold', tone=0.7), P.torn(d, 0.012, 0.03))), lambda d: (d.lay('leather', colour=(0.050, 0.026, 0.016)), P.grain(d), P.border(d, 0.005, 0.0012, 'TB', 'gold'), P.rivets(d, 0.019, 0.045, 0.0045, 'T', 'gold')))
-    A.buckle(f, 'head', at(-0.080, -0.098, 0.190, spun(-14, 0, -40)), 1.3)
+    G.cone_hat(f, felt, wool((0.032, 0.012, 0.042), fade=0.8, dirty=0.3, low=0.0, creases=1.3, more=lambda d: (P.border(d, 0.007, 0.0012, 'B', 'gold', tone=0.7), P.torn(d, 0.012, 0.03))), lambda d: (d.lay('leather', colour=(0.050, 0.026, 0.016)), P.grain(d), P.border(d, 0.005, 0.0012, 'TB', 'gold'), P.rivets(d, 0.019, 0.045, 0.0045, 'T', 'gold')), lift=0.120, back=0.20)
+    A.buckle(f, 'head', at(-0.080, -0.098, 0.210, spun(-25, 0, -40)), 1.3)
     # A feather that was black once.
-    f.add('head', ribbon([(0.098, -0.062, 0.185), (0.135, -0.020, 0.260), (0.160, 0.060, 0.310), (0.165, 0.150, 0.300)], lambda t: 0.004 + 0.042 * np.sin(np.clip(t * 1.05 + 0.05, 0, 1) * PI) ** 0.7, (1, -0.2, 0.3)), lambda d: (d.lay('hair', colour=(0.030, 0.022, 0.040)), P.ridge(d, d.s - d.wide / 2, 0.003, 0.002), setattr(d, 'h', d.h + np.sin((d.t + np.abs(d.s - d.wide / 2) * 1.3) * 900) * 0.0004), P.torn(d, 0.012, 0.02, sides='LR')), face=(1, -0.2, 0.3), share=1.3, fine=1.2)
+    f.add('head', ribbon([(0.098, -0.062, 0.197), (0.135, -0.020, 0.264), (0.160, 0.060, 0.310), (0.165, 0.150, 0.300)], lambda t: 0.004 + 0.042 * np.sin(np.clip(t * 1.05 + 0.05, 0, 1) * PI) ** 0.7, (1, -0.2, 0.3)), lambda d: (d.lay('hair', colour=(0.030, 0.022, 0.040)), P.ridge(d, d.s - d.wide / 2, 0.003, 0.002), setattr(d, 'h', d.h + np.sin((d.t + np.abs(d.s - d.wide / 2) * 1.3) * 900) * 0.0004), P.torn(d, 0.012, 0.02, sides='LR')), face=(1, -0.2, 0.3), share=1.3, fine=1.2)
     return f
 
 
@@ -239,6 +263,7 @@ def ranger():
         A.strap(f, 'shin_r', p, 0.018, lambda q, t, nk=nk: nk(t), (0.032, 0.018, 0.012), buckle_at=0.25, size=0.65, mirror='shin_l', holes=False, stuff='steel')
     A.cuisse(f, hide((0.052, 0.028, 0.016), more=lambda d: P.border(d, 0.010, 0.0014, '', 'leather', 'waves', colour=(0.075, 0.042, 0.024))), 0.013, -0.110, -0.360, 1.5)
     A.poleyn(f, hide((0.060, 0.032, 0.018)), 0.90, wing=False)
+    f.slot = 'chest'
     G.shirt(f, green, 0.012, 0.004, seed=2)
     # A jerkin of leather in scales, laced in front.
     def scales(d):
@@ -264,6 +289,7 @@ def ranger():
         f.add('hips', on(HIPS, mid - 0.60, mid + 0.60, 0.030, lambda u, s=s: -0.215 - 0.050 * np.sin(PI * u), lambda u, v: 0.030 + 0.030 * v), scales, free='LRB', thick=0.005, share=1.0, second=('robe_r' if s < 0 else 'robe_l', lambda p: 0.75 * step(0.0, -0.22, p[..., 2])))
     f.add('hips', on(HIPS, PI - 1.15, PI + 1.15, 0.030, -0.235, lambda u, v: 0.028 + 0.028 * v), brown, free='LRB', thick=0.005, share=0.8)
     A.skirt(f, wool(GREEN, rag=0.06, dirty=0.8, low=0.25, fade=0.7), long=0.42, off=0.012, folds=0.014, waves=8, seed=6, spread=0.040, share=0.75)
+    f.slot = 'belt'
     A.belt(f, 'hips', HIPS, 0.050, 0.036, 0.044, tilt=0.010, plates=4)
     A.belt(f, 'hips', HIPS, 0.000, 0.048, 0.026, tilt=-0.050, sag=-0.006, buckled=False)
     A.pouch(f, 'hips', at(-0.130, -0.150, -0.045, spun(0, 0, -38)), 0.95)
@@ -271,23 +297,30 @@ def ranger():
     A.pouch(f, 'hips', at(-0.120, 0.165, -0.035, spun(0, 0, -146)), 0.90)
     # A long knife at the left hip.
     knife(f, at(0.205, 0.015, 0.00, spun(-24, -6, 8)))
+    f.slot = 'chest'
     G.bandolier(f, off=0.032, side=1, wide=0.044)
+    f.slot = ''
     A.sleeve(f, green, off=0.010, folds=0.0045, end=-0.50)
+    f.slot = 'hands'
     A.vambrace(f, hide((0.066, 0.034, 0.018), more=lambda d: (P.border(d, 0.010, 0.0014, 'TB', 'leather', 'waves', colour=(0.034, 0.019, 0.012)), [P.groove(d, (np.mod(d.t / 0.030 + s * d.s / 0.030, 1) - 0.5) * 0.030, 0.0014, 0.0008) for s in (-1, 1)])), 0.014, -0.045, -0.240)
     for z in (-0.080, -0.145, -0.210):
         p, n = A.around(A.FORE, z, 0.020, 0, 2 * PI, 15)
         nk = curve(n)
         A.strap(f, 'fore_r', p, 0.014, lambda q, t, nk=nk: nk(t), (0.032, 0.018, 0.012), buckle_at=0.75, size=0.55, mirror='fore_l', holes=False, stuff='steel')
     A.hand(f, black, big=1.0)
+    f.slot = 'shoulders'
     A.pad(f, scales, share=0.9)
+    f.slot = 'cloak'
     A.cloak(f, wool(GREEN, rag=0.085, dirty=0.9, low=0.40, fade=0.8), half=1.42, long=0.98, waves=9, seed=8, folds=0.036, spread=0.07, top=0.004)
-    A.mantle(f, wool(GREEN, rag=0.040, dirty=0.4, low=0.05, fade=0.8), z0=0.400, off=0.046, folds=0.010, seed=4, low=lambda th: 0.140 - 0.035 * np.cos(th) + 0.018 * np.sin(5 * th), spread=0.028, waves=10)
+    f.slot = 'shoulders'
+    A.mantle(f, wool(GREEN, rag=0.040, dirty=0.4, low=0.05, fade=0.8), z0=0.376, off=0.046, folds=0.010, seed=4, low=lambda th: 0.140 - 0.035 * np.cos(th) + 0.018 * np.sin(5 * th), spread=0.028, waves=10)
     f.add('chest', placed(P.dome((0.024, 0.024, 0.010), (0, PI / 2)), at(0, -0.196, 0.275, spun(68, 0, 0))), lambda d: (d.lay('gold'), P.groove(d, d.long - d.t - 0.006, 0.0016, 0.0014), setattr(d, 'h', d.h + np.sin(d.u * 2 * PI * 5) * 0.0016 * step(0.15, 0.5, d.v) * step(0.85, 0.7, d.v))), closed=True, fine=1.4)
+    f.slot = ''
     quiver(f)
-    G.face(f, (0.27, 0.145, 0.092), brows=(0.030, 0.019, 0.013), eyes=(0.05, 0.13, 0.06))
-    # Leather over nose and mouth.
-    f.add('head', on(Loft([(-0.05, 0.060, 0.066, 0.05), (0.0, 0.066, 0.094, 0.06), (0.045, 0.070, 0.106, 0.07), (0.080, 0.076, 0.117, 0.08), (0.112, 0.081, 0.106, 0.09)]), -1.35, 1.35, lambda u: 0.104 + 0.004 * np.cos((2 * u - 1) * 6), -0.045, lambda u, v: 0.002 + 0.006 * np.exp(-((2 * u - 1) / 0.13) ** 2) * step(0.8, 0.2, v)), hide((0.040, 0.022, 0.014), more=lambda d: (P.ridge(d, d.s - d.wide / 2, 0.003, 0.0016), P.stitches(d, 0.007, 0.007, 'T'))), free='LRTB', thick=0.004, share=1.3, fine=1.2)
-    G.hood(f, wool(GREEN, fade=0.8, dirty=0.2, low=0.0, creases=1.5, more=lambda d: P.stitches(d, 0.008, 0.010, 'LR', (0.10, 0.11, 0.05))), 1.0, 0.030, 0.72, seed=2)
+    f.slot = 'head'
+    heads.face(f, 'ranger')
+    heads.fringe(f, 'ranger')
+    G.hood(f, wool(GREEN, fade=0.8, dirty=0.2, low=0.0, creases=1.5, more=lambda d: P.stitches(d, 0.008, 0.010, 'LR', (0.10, 0.11, 0.05))), 1.0, 0.018, 0.86, seed=2)
     return f
 
 
@@ -323,6 +356,7 @@ def cleric():
     tone = dict(tone=0.40, polish=0.72, rust=0.12, tint=(1.0, 0.97, 0.90))
     legs(f, (0.075, 0.058, 0.040), (0.066, 0.036, 0.021))
     A.greave(f, plate(**tone, trim='gold', wide=0.010))
+    f.slot = 'chest'
     A.skirt(f, wool((0.090, 0.012, 0.011), rag=0.045, dirty=0.8, low=0.30, fade=0.5), long=0.94, off=0.008, folds=0.018, waves=8, seed=11, spread=0.055, share=0.7)
     A.skirt(f, wool(LINEN, dirty=1.0, low=0.42, fade=0.6, rag=0.028, more=lambda d: (None)), long=0.90, off=0.024, folds=0.030, waves=8, seed=11, spread=0.085, share=1.0, open_=0.34)
     G.shirt(f, linen, 0.012, 0.004, seed=5)
@@ -340,7 +374,9 @@ def cleric():
         d.h += k * 0.0018
         d.lay('gold', k, tone=1.05)
     cuirass(f, plate(**tone, trim='gold', wide=0.016, sides='LRT', pattern='leaves', more=sun), plate(**tone, trim='gold', wide=0.012, sides='T'), keel=0.008, off=0.024)
+    f.slot = 'belt'
     A.belt(f, 'hips', HIPS, 0.045, 0.034, 0.046, colour=(0.080, 0.040, 0.022), tilt=0.010, plates=6)
+    f.slot = 'chest'
     # The stole: two bands from the neck to the knees.
     red = lambda d: (wool((0.120, 0.012, 0.012), fade=0.4)(d), P.border(d, 0.008, 0.0012, '', 'gold', None), d.lay('gold', step(0.50, 0.62, P.PATTERNS['leaves'](d.t, d.s - d.wide / 2, 0.050)) * step(0.012, 0.014, d.edge()) * step(d.long - 0.17, d.long - 0.15, d.t), tone=0.95), P.rivets(d, 0.004, 0.012, 0.0024, 'B', 'gold'))
     for s in (-1, 1):
@@ -352,20 +388,25 @@ def cleric():
         q[:3, 2] += 0.05
         nk = curve(unit(q - p))
         f.add('chest', ribbon(p, 0.066, lambda a, t, nk=nk: nk(t)), red, free='LR', thick=0.004, share=1.1, fine=1.1)
+    f.slot = 'belt'
     G.tome(f, at(-0.215, 0.020, -0.090, spun(2, 8, -88)), (0.060, 0.012, 0.012), size=1.1)
     G.flask(f, 'hips', at(0.200, -0.060, -0.055, spun(0, 0, 70)), (1.0, 0.72, 0.28), 1.3, 0.6)
     A.pouch(f, 'hips', at(0.180, 0.080, -0.045, spun(0, 0, 118)), 0.95)
+    f.slot = ''
     A.sleeve(f, chain(0.0105, 0.36, 0.15, (1.0, 0.93, 0.78)), off=0.010, folds=0.002, end=-0.40)
+    f.slot = 'hands'
     G.bell_sleeve(f, wool(LINEN, fade=0.6, dirty=0.6, low=0.10, more=lambda d: P.border(d, 0.020, 0.0012, 'B', 'gold', 'leaves', tone=0.9)), b=0.105, seed=6)
     A.vambrace(f, plate(**tone, trim='gold', wide=0.009), 0.008, -0.10, -0.250)
     A.hand(f, hide((0.075, 0.042, 0.026), sew=False), big=0.98)
+    f.slot = 'shoulders'
     A.pauldron(f, plate(**tone, trim='gold', wide=0.017, pattern='leaves', rivet=(0.027, 0.05, 0.0036, 'gold')), 2, 1.02, lame=plate(**tone, trim='gold', wide=0.008, sides='B'))
-    A.mantle(f, wool(LINEN, fade=0.6, dirty=0.4, low=0.03, more=lambda d: P.border(d, 0.012, 0.0012, 'B', 'gold', 'braid', tone=0.95)), z0=0.402, off=0.044, folds=0.009, seed=8, low=lambda th: 0.190 - 0.060 * np.cos(th) ** 4 * (np.cos(th) > 0) + 0.012 * np.sin(6 * th), spread=0.022, waves=10)
+    A.mantle(f, wool(LINEN, fade=0.6, dirty=0.4, low=0.03, more=lambda d: P.border(d, 0.012, 0.0012, 'B', 'gold', 'braid', tone=0.95)), z0=0.372, off=0.044, folds=0.009, seed=8, low=lambda th: 0.190 - 0.060 * np.cos(th) ** 4 * (np.cos(th) > 0) + 0.012 * np.sin(6 * th), spread=0.022, waves=10)
+    f.slot = 'cloak'
     A.cloak(f, wool((0.095, 0.012, 0.011), rag=0.040, dirty=0.95, low=0.50, fade=0.6, hem=None, more=lambda d: P.border(d, 0.014, 0.0012, 'LR', 'gold', 'braid', tone=0.8)), half=1.12, long=1.18, waves=8, seed=15, folds=0.036, spread=0.07, top=0.004)
-    # A veil of gold hides the eyes: they see without them.
-    G.face(f, (0.33, 0.185, 0.125), brows=(0.07, 0.045, 0.025), thin=0.3)
-    veil = Loft([(0.080, 0.082, 0.112, 0.09), (0.110, 0.083, 0.107, 0.09), (0.140, 0.082, 0.105, 0.09), (0.170, 0.078, 0.092, 0.09)])
-    f.add('head', on(veil, -1.45, 1.45, 0.158, lambda u: 0.102 - 0.020 * np.exp(-((2 * u - 1) / 0.12) ** 2), 0.003), lambda d: (d.lay('gold', tone=1.05), P.border(d, 0.004, 0.0010, '', 'gold'), setattr(d, 'h', d.h + P.PATTERNS['leaves'](d.s, d.t - d.long / 2, 0.034) * 0.0014)), free='LRTB', thick=0.003, share=1.6, fine=1.2)
+    f.slot = 'head'
+    heads.face(f, 'cleric')
+    heads.fringe(f, 'cleric', 6, 0.120)
+    heads.tresses(f, 'cleric')
     G.hood(f, wool(LINEN, fade=0.6, dirty=0.3, low=0.0, creases=1.4, more=lambda d: P.border(d, 0.012, 0.0012, 'LR', 'gold', 'braid', tone=0.95)), 1.0, 0.010, 0.80, seed=5)
     G.circlet(f, 0.196, gemmed=(0.45, 0.03, 0.02))
     # A small halo: a ring that stands behind the head.
@@ -390,6 +431,7 @@ def gravimancer():
     small = plate(**tone, roll=0.0016, dent=0.4)
     blue = wool(NIGHT, fade=0.5)
     A.trousers(f, wool((0.020, 0.021, 0.028), fade=0.4), 0.004)
+    f.slot = 'chest'
     A.skirt(f, chain(0.0105, 0.16, 0.10, (0.92, 0.95, 1.06), dags=0.030), long=0.46, off=0.010, folds=0.010, waves=7, seed=24, spread=0.026, share=0.9)
     A.skirt(f, wool(NIGHT, rag=0.05, dirty=0.8, low=0.32, fade=0.6), long=0.86, off=0.027, folds=0.024, waves=7, seed=24, spread=0.070, share=0.85, open_=0.95)
     def pull(d):
@@ -409,24 +451,35 @@ def gravimancer():
     f.add('hips', on(HIPS, 0, 2 * PI, 0.20, 0.05, 0.010), chain(0.0105, 0.16, 0.10), closed=True, second=('waist', lambda p: step(0.02, 0.18, p[..., 2])), share=0.7)
     faulds(f, edge, 4)
     tassets(f, trimmed, 3, z=-0.060, drop=0.095, half=0.95)
+    f.slot = 'belt'
     A.belt(f, 'hips', HIPS, 0.045, 0.038, 0.044, colour=(0.030, 0.022, 0.024), tilt=0.006, plates=9)
+    f.slot = 'chest'
     G.strip(f, lambda d: (blue(d), P.border(d, 0.012, 0.0014, 'LRB', 'gold', 'teeth', tone=0.9), (lambda r: (d.lay('gold', np.maximum(step(0.003, 0.002, np.abs(r - 0.034)), step(0.0025, 0.0015, np.abs(r - 0.046))) * 0.95), d.lay('light', step(0.012, 0.009, r), colour=violet, power=0.7)))(np.hypot(d.s - d.wide / 2, d.t - 0.28))), wide=0.165, long=0.74, out=0.212, z=0.0, end=lambda x: 0.09 * (1 - np.abs(x)), share=1.15)
     gorget(f, plate(**tone, trim='gold', wide=0.007, sides='T'), 3)
+    f.slot = 'cloak'
     # A high collar that opens like a shell.
     collar = lambda u, v: (lambda a: np.stack([(0.135 + 0.070 * (1 - v)) * np.sin(a), 0.030 - (0.120 + 0.075 * (1 - v)) * np.cos(a), lerp(0.560 - 0.10 * np.abs(2 * u - 1) ** 2.2 + 0.008 * np.abs(np.sin(u * PI * 6)), 0.300, v)], -1))(lerp(PI - 1.75, PI + 1.75, u))
     f.add('chest', collar, plate(**tone, trim='gold', wide=0.013, sides='LRT', pattern='teeth', more=lambda d: P.flutes(d, d.u, 1 / 14, 0.0026, step(0.02, 0.06, d.t))), free='LRT', thick=0.005, share=1.1, fine=1.2, face=(0, 1, 0))
+    f.slot = 'shoulders'
     A.pauldron(f, trimmed, 4, 1.16, lame=edge, tall=0.040)
+    f.slot = ''
     A.sleeve(f, chain(0.0105, 0.16, 0.10), off=0.010, folds=0.002, end=-0.50)
+    f.slot = 'chest'
     A.couter(f, trimmed, 1.04)
+    f.slot = 'hands'
     A.vambrace(f, plate(**tone, trim='gold', wide=0.008), 0.013, -0.050, -0.215)
     A.gauntlet(f, plate(**tone, trim='gold', wide=0.010, sides='T'), small, cuff=0.115, flare=0.036)
+    f.slot = 'feet'
     A.cuisse(f, plate(**tone, rivet=(0.010, 0.040, 0.0034, 'gold')))
     A.poleyn(f, trimmed, 1.02)
     A.greave(f, plate(**tone, trim='gold', wide=0.010))
     A.boot(f, hide((0.022, 0.016, 0.016), sew=False))
     A.sabaton(f, small)
+    f.slot = 'cloak'
     A.cloak(f, wool(NIGHT, rag=0.055, dirty=0.9, low=0.50, fade=0.6, more=lambda d: P.border(d, 0.016, 0.0014, 'LR', 'gold', 'teeth', tone=0.75)), half=1.42, long=1.24, waves=9, seed=25, folds=0.042, spread=0.13, top=0.006)
+    f.slot = 'head'
     crown_helm(f, tone, violet)
+    f.slot = ''
     # Three stones go around him.
     import arms
     for i, (q, r) in enumerate((((0.44, 0.20, 0.30), 0.060), ((-0.40, 0.30, 0.10), 0.048), ((0.05, 0.47, 0.44), 0.040))):
@@ -481,6 +534,7 @@ def reaper():
         nk = curve(n)
         A.strap(f, 'shin_r', p, 0.017, lambda q, t, nk=nk: nk(t), (0.045, 0.026, 0.018), buckle_at=0.28, size=0.62, mirror='shin_l', holes=False, stuff='steel')
     A.poleyn(f, plate(**tone, rivet=(0.012, 0.03, 0.003, 'steel')), 0.92)
+    f.slot = 'chest'
     A.skirt(f, wool(blood, rag=0.095, dirty=0.95, low=0.45, fade=0.7), long=0.92, off=0.012, folds=0.026, waves=8, seed=31, spread=0.075, share=0.85, open_=0.30)
     A.skirt(f, hide(black, sew=True, sides='', more=lambda d: P.torn(d, 0.11, 0.05)), long=0.74, off=0.036, folds=0.022, waves=8, seed=31, spread=0.060, share=0.85, open_=0.62)
     G.shirt(f, wool((0.024, 0.019, 0.019), fade=0.5), 0.010, 0.003, seed=7)
@@ -499,6 +553,7 @@ def reaper():
         z = 0.200 - 0.085 * k
         q = CHEST(np.array([0.0]), np.array([z]), 0.032)[0]
         f.add('chest', swept([(-0.040, q[1] + 0.006, z), (-0.032, q[1], z), (0, q[1] - 0.001, z), (0.032, q[1], z), (0.040, q[1] + 0.006, z)], lambda t: 0.0050 + 0.0045 * np.abs(2 * t - 1) ** 2.5), G.bony(), closed=True, share=1.0, fine=0.8)
+    f.slot = 'belt'
     A.belt(f, 'hips', HIPS, 0.045, 0.036, 0.048, colour=(0.034, 0.020, 0.015), stuff='steel', tilt=0.008, plates=0)
     A.belt(f, 'hips', HIPS, -0.008, 0.044, 0.028, colour=(0.045, 0.026, 0.018), stuff='steel', tilt=0.050, sag=-0.004, buckled=False)
     G.skull(f, m=at(-0.118, -0.176, -0.105, spun(6, 0, -34), 0.40), joint='hips', jaw=False, share=1.3)
@@ -508,7 +563,9 @@ def reaper():
         G.charm(f, 'hips', (q[0], q[1], -0.012), 0.055 + 0.012 * (k % 3), size=(0.0085, 0.0075, 0.026))
     A.pouch(f, 'hips', at(0.130, 0.165, -0.045, spun(0, 0, 145)), 0.95, (0.034, 0.021, 0.016))
     knife(f, at(-0.200, 0.060, 0.0, spun(-28, 8, -10)), 0.30)
+    f.slot = ''
     A.sleeve(f, dark(sew=False), off=0.010, folds=0.0040, end=-0.50)
+    f.slot = 'hands'
     G.wraps(f, 'fore_r', A.FORE, -0.040, -0.270, wool((0.050, 0.038, 0.030), dirty=0.8), 0.010, 9, 'fore_l')
     for k in range(3):
         f.add('fore_r', swept([(-0.004 + 0.018 * (k - 1), 0.052, -0.050), (-0.004 + 0.018 * (k - 1), 0.066, -0.12), (0.018 * (k - 1), 0.050, -0.235)], lambda t: 0.0068 + 0.0035 * np.abs(2 * t - 1) ** 3), G.bony(), closed=True, mirror='fore_l', fine=0.7, small=k != 1)
@@ -517,19 +574,24 @@ def reaper():
         nk = curve(n)
         A.strap(f, 'fore_r', p, 0.015, lambda q, t, nk=nk: nk(t), (0.034, 0.020, 0.015), buckle_at=0.72, size=0.55, mirror='fore_l', holes=False, stuff='steel')
     A.hand(f, dark(sew=False), big=1.0)
+    f.slot = 'shoulders'
     bare = lambda d: (dark()(d), P.rivets(d, 0.010, 0.026, 0.0036, '', 'steel'))
     A.pauldron(f, plate(**tone, rivet=(0.012, 0.034, 0.0036, 'steel'), more=lambda d: P.ridge(d, d.s - d.wide / 2, 0.005, 0.003)), 3, 1.02, lame=bare)
     for k, (x, z, l) in enumerate(((-0.062, 0.092, 0.085), (-0.020, 0.112, 0.110), (-0.100, 0.055, 0.070))):
         d_ = unit(np.array([x * 0.8 - 0.02, 0.0, z]))
         o = np.array([x, 0.004, z])
         f.add('pad_r', swept([o, o + d_ * l * 0.55 + (0, 0.004, 0), o + d_ * l + (0.016, 0.006, 0.010)], lambda t: 0.0165 * (1 - t) ** 0.8 + 0.0006), A.horn((0.20, 0.155, 0.10), (0.40, 0.33, 0.22)), closed=True, mirror='pad_l')
+    f.slot = 'cloak'
     A.cloak(f, wool(blood, rag=0.13, dirty=0.95, low=0.60, fade=0.8), half=1.20, long=1.22, waves=9, seed=35, folds=0.040, spread=0.07, top=0.004)
     # A collar that stands.
     f.add('chest', lambda u, v: (lambda a: np.stack([(0.118 + 0.040 * (1 - v)) * np.sin(a), 0.018 - (0.108 + 0.034 * (1 - v)) * np.cos(a), lerp(0.500 - 0.075 * np.abs(2 * u - 1) ** 2, 0.318, v)], -1))(lerp(PI - 2.35, PI + 2.35, u)), hide((0.026, 0.018, 0.016), more=lambda d: P.border(d, 0.008, 0.0014, 'LRT', 'steel', None, tone=0.2)), free='LRT', thick=0.006, share=1.0, face=(0, 1, 0))
+    f.slot = 'shoulders'
     A.mantle(f, hide((0.024, 0.017, 0.015), more=lambda d: P.torn(d, 0.05, 0.035)), z0=0.350, off=0.040, folds=0.008, seed=9, low=lambda th: 0.165 - 0.030 * np.cos(th) + 0.020 * np.sin(5 * th), spread=0.024, waves=9)
-    # Behind the mask of bone nobody has looked.
-    G.dark(f, (0.066, 0.086, 0.110), 0.115, 0.004)
-    maske(f)
+    f.slot = 'head'
+    # The mask of bone is pushed up onto the hair. Under it is somebody.
+    f.slot = 'head'
+    heads.face(f, 'reaper')
+    maske(f, at(0, 0.000, 0.168, spun(-76, 0, 0), 1.10))
     hair = G.locks((0.0085, 0.0075, 0.0080))
     cap = Loft([(0.02, 0.086, 0.030, 0.104), (0.10, 0.090, 0.060, 0.112), (0.17, 0.088, 0.088, 0.108), (0.215, 0.068, 0.076, 0.084), (0.242, 0.034, 0.040, 0.042), (0.252, 0.0005, 0.0005, 0.0005)])
     f.add('head', on(cap, lambda v: 1.25 * step(0.10, 0.5, v), lambda v: 2 * PI - 1.25 * step(0.10, 0.5, v), 0.2519, 0.02, 0.006), (lambda d: (hair(d), setattr(d, 'h', d.h + np.sin(d.u * 2 * PI * 26 + 2 * np.sin(d.v * 5)) * 0.0022))), share=1.1, free='LR', thick=0.004)
@@ -539,20 +601,22 @@ def reaper():
     return f
 
 
-def maske(f):
-    """A face of bone: brows, cheeks, a nose that is not there, a line of sewn teeth."""
-    base = P.cast(lambda p: P.join(G.skull_field(p), P.box(np.stack([np.abs(p[..., 0]), p[..., 1], p[..., 2]], -1), (0, -0.066, 0.040), (0.034, 0.020, 0.034), None, 0.02), 0.02), (0, 0.004, 0.115), far=0.22, fine=(260, 220))
+def maske(f, m):
+    """A mask of bone: brows, cheeks, a nose that is not there, a line of sewn teeth. m: where the middle of a head goes that wears it."""
+    middle = np.array([0, 0.004, 0.115])
+    base = P.cast(lambda p: P.join(G.skull_field(p), P.box(np.stack([np.abs(p[..., 0]), p[..., 1], p[..., 2]], -1), (0, -0.066, 0.040), (0.034, 0.020, 0.034), None, 0.02), 0.02), middle, far=0.22, fine=(260, 220))
+    back = np.linalg.inv(m)
 
     def front(u, v):
         # Only what looks ahead.
-        return base(np.mod(lerp(-0.285, 0.285, u), 1.0), lerp(0.13, 0.86, v)) * (1.03, 1.0, 1.0) + np.array([0, -0.006, 0])
+        return base(np.mod(lerp(-0.285, 0.285, u), 1.0), lerp(0.13, 0.86, v)) * (1.03, 1.0, 1.0) - middle
 
     def dress(d):
         G.bony((0.46, 0.385, 0.27), 0.6)(d)
-        x, z = np.abs(d.at[..., 0]), d.at[..., 2]
+        q = d.at @ back[:3, :3].T + back[:3, 3] + middle
+        x, z = np.abs(q[..., 0]), q[..., 2]
         eye = np.sqrt(((x - 0.032) / 0.0205) ** 2 + ((z - 0.121 - 0.20 * (x - 0.032)) / 0.0145) ** 2)
         d.lay('void', step(1.12, 0.86, eye))
-        d.lay('light', step(0.0085, 0.0030, np.hypot(x - 0.032, z - 0.121)), colour=(1.0, 0.10, 0.05), power=1.2)
         d.lay('void', step(1.0, 0.8, np.sqrt((x / 0.0095) ** 2 + ((z - 0.095) / 0.0140) ** 2)) * 0.95)
         # Sewn shut.
         P.groove(d, z - 0.052, 0.0024, 0.0020)
@@ -562,7 +626,8 @@ def maske(f):
         for q in (0.034, 0.046):
             r = np.maximum(np.abs(x - q) - 0.0014 - 0.02 * np.clip(0.10 - z, 0, 1) * 0.2, np.abs(z - 0.078) - 0.022)
             d.lay('leather', step(0.0012, 0.0, r) * 0.85, colour=(0.10, 0.010, 0.008))
-    f.add('head', front, dress, free='LRTB', thick=0.005, share=1.6, fine=1.6, face=(0, -1, 0))
+    f.add('head', placed(front, m), dress, free='LRTB', thick=0.005, share=1.2, fine=1.4, face=m[:3, :3] @ np.array([0, -1.0, 0]))
+    A.strap(f, 'head', [(-0.088, -0.060, 0.188), (-0.096, 0.010, 0.165), (-0.074, 0.084, 0.140), (0.0, 0.122, 0.130), (0.074, 0.084, 0.140), (0.096, 0.010, 0.165), (0.088, -0.060, 0.188)], 0.014, lambda p, t: unit(p * (1, 1, 0)), (0.050, 0.028, 0.019), holes=False)
 
 
 def weaver():
@@ -570,6 +635,7 @@ def weaver():
     ochre, teal = wool(OCHRE, fade=0.7), wool(TEAL, fade=0.5)
     legs(f, TEAL, (0.075, 0.040, 0.022), high=-0.20)
     G.wraps(f, 'shin_r', A.SHIN, -0.045, -0.330, wool((0.16, 0.125, 0.080), dirty=0.9, low=0.2), 0.008, 10, 'shin_l')
+    f.slot = 'chest'
     wave = lambda d: P.border(d, 0.022, 0.0012, 'B', 'gold', 'waves', tone=0.7)
     A.skirt(f, wool(TEAL, rag=0.055, dirty=0.95, low=0.40, fade=0.6), long=0.93, off=0.008, folds=0.020, waves=8, seed=42, spread=0.062, share=0.9)
     A.skirt(f, wool(OCHRE, rag=0.10, dirty=0.95, low=0.40, fade=0.8, more=lambda d: (d.lay('cloth', step(0.020, 0.018, np.abs(d.b - 0.17)), colour=TEAL, fade=0.4), d.lay('cloth', step(0.004, 0.003, np.abs(d.b - 0.205)), colour=TEAL, fade=0.4))), long=0.80, off=0.024, folds=0.028, waves=8, seed=42, spread=0.080, share=1.0, open_=0.30)
@@ -580,6 +646,7 @@ def weaver():
     f.add('chest', lambda u, v: lap(-1)(1 - u, v), edge('RT'), free='RTB', thick=0.005, share=1.0)
     f.add('chest', lap(1), edge('LT'), free='LTB', thick=0.005, share=1.0)
     f.add('chest', on(CHEST, PI - 1.40, PI + 1.40, 0.356, -0.200, lambda u, v: 0.020 + 0.003 * v), ochre, share=0.85)
+    f.slot = 'belt'
     G.sash(f, wool((0.110, 0.022, 0.014), fade=0.5), 0.055, 0.115, 0.034, knot=(-0.075, -0.205))
     for k, (x, l) in enumerate(((-0.092, 0.42), (-0.060, 0.34))):
         G.strip(f, wool((0.110, 0.022, 0.014), rag=0.025, fade=0.5), x=x, wide=0.050, long=l, out=0.192 + 0.006 * k, z=0.02, seed=12 + k, lean=-0.012)
@@ -591,26 +658,36 @@ def weaver():
         G.charm(f, 'hips', (q[0], q[1], 0.045), 0.085 + 0.018 * (k % 2), size=(0.0125, 0.0125, 0.020), dress=lambda d, c=c: (d.lay('gem', colour=np.array(c) * 0.5, power=0.2), d.lay('light', step(0.2, 0.7, P.noise(d.at, 0.018, 3)), colour=c, power=0.7)))
     A.pouch(f, 'hips', at(-0.185, 0.050, -0.045, spun(0, 0, -108)), 1.05, (0.085, 0.045, 0.024))
     scrolls(f)
+    f.slot = ''
     A.sleeve(f, ochre, off=0.013, folds=0.0050, end=-0.42)
+    f.slot = 'hands'
     G.bell_sleeve(f, wool(OCHRE, fade=0.7, dirty=0.6, low=0.10, more=lambda d: (d.lay('cloth', step(0.030, 0.028, d.b), colour=TEAL, fade=0.4), P.stitches(d, 0.024, 0.009, 'B', (0.30, 0.22, 0.10)))), b=0.128, long=0.275, seed=11)
     G.wraps(f, 'fore_r', A.FORE, -0.060, -0.285, wool((0.16, 0.125, 0.080)), 0.005, 9, 'fore_l')
     A.hand(f, lambda d: (d.lay('skin', colour=(0.27, 0.145, 0.092)), setattr(d, 'h', d.h + P.noise(d.p, 0.008, 5, 2) * 0.0003)), big=0.95)
+    f.slot = 'shoulders'
     A.mantle(f, wool(OCHRE, rag=0.030, fade=0.8, dirty=0.4, low=0.03), z0=0.388, off=0.040, folds=0.010, seed=13, low=lambda th: 0.200 - 0.040 * np.cos(th) + 0.016 * np.sin(6 * th), spread=0.030, waves=11)
+    f.slot = 'cloak'
     A.cloak(f, wool(TEAL, rag=0.12, dirty=0.9, low=0.40, fade=0.7, more=lambda d: d.lay('cloth', step(0.014, 0.012, np.abs(np.minimum(d.l, d.r) - 0.030)), colour=OCHRE, fade=0.4)), half=0.82, long=1.02, waves=9, seed=45, folds=0.030, spread=0.05, top=0.004)
+    f.slot = 'head'
     G.scarf(f, teal, z=0.352, fat=0.033, turns=2, seed=5)
     G.strands(f, [(0, 0.020, -0.06), (0, 0.045, -0.14), (0, 0.040, -0.24), (0, 0.020, -0.33)], 2, (lambda d: (teal(d), P.torn(d, 0.02, 0.02))), 0.040, 0.030, seed=9, joint='tail', second=('tail1', lambda p: step(-0.12, -0.26, p[..., 2])), flat=0.22, small=0, fine=0.9)
-    G.face(f, (0.27, 0.145, 0.092), brows=(0.020, 0.015, 0.012), eyes=(0.03, 0.10, 0.12), thin=0.4)
-    f.add('head', on(Loft([(-0.06, 0.074, 0.080, 0.080), (0.0, 0.078, 0.104, 0.095), (0.05, 0.081, 0.115, 0.105), (0.085, 0.086, 0.123, 0.110), (0.108, 0.088, 0.112, 0.112)]), PI, 3 * PI, lambda u: 0.103 - 0.012 * np.abs(np.abs(2 * u - 1) - 1) * 0, -0.055, lambda u, v: 0.002 + 0.003 * np.sin(v * 15 + 1.4 * np.cos(2 * PI * u))), wool(TEAL, fade=0.5, creases=1.6), closed=True, free='T', thick=0.005, share=1.2, fine=1.1)
+    f.slot = 'head'
+    heads.face(f, 'weaver')
+    heads.crop(f, 'weaver')
+    heads.fringe(f, 'weaver', 4, 0.120)
     G.strands(f, [(0, 0.080, 0.190), (0, 0.112, 0.120), (0, 0.116, 0.040), (0, 0.120, -0.03)], 5, G.locks((0.012, 0.010, 0.010)), 0.055, 0.020, seed=21, small=0.2)
-    G.straw_hat(f, G.straw(band=TEAL))
+    # Pushed back a little: one sees who is under it.
+    lean = 0.24
+    G.straw_hat(f, G.straw(band=TEAL), back=lean)
     f.add('head', placed(P.dome((0.024, 0.024, 0.020), (0, PI / 2 + 0.3)), at(0, 0, 0.306)), lambda d: (d.lay('gold', tone=0.9), P.flutes(d, d.u, 1 / 10, 0.0016)), closed=True)
     # Cords with beads and slips of paper hang from the brim.
     for k, a in enumerate((0.9, 2.2, 3.7, 5.2)):
         x, y = 0.335 * np.sin(a), -0.335 * np.cos(a)
-        f.add('head', swept([(x, y, 0.166), (x, y, 0.110), (x, y, 0.060)], 0.0032), hide((0.10, 0.02, 0.015), sew=False), closed=True, fine=0.4, small=True, share=0.5)
+        up = -lean * y
+        f.add('head', swept([(x, y, 0.166 + up), (x, y, 0.110 + up), (x, y, 0.060 + up)], 0.0032), hide((0.10, 0.02, 0.015), sew=False), closed=True, fine=0.4, small=True, share=0.5)
         for z, r in ((0.120, 0.0075), (0.103, 0.0060)):
-            f.add('head', placed(P.dome((r, r, r), (0, PI)), at(x, y, z)), lambda d: d.lay('gold', tone=0.9), closed=True, fine=0.5, small=True)
-        f.add('head', lambda u, v, x=x, y=y, a=a: np.stack([x + (u - 0.5) * 0.026 * np.cos(a), y + (u - 0.5) * 0.026 * np.sin(a), 0.066 - 0.085 * v], -1), lambda d: (d.lay('cloth', colour=(0.42, 0.35, 0.22)), d.lay('cloth', step(0.10, 0.25, P.noise(np.stack([d.s * 3, d.t, d.s * 0], -1), 0.012, 61, 2)) * step(0.004, 0.006, d.edge()), colour=(0.10, 0.012, 0.010))), face=(np.sin(a), -np.cos(a), 0), share=1.2, small=True)
+            f.add('head', placed(P.dome((r, r, r), (0, PI)), at(x, y, z + up)), lambda d: d.lay('gold', tone=0.9), closed=True, fine=0.5, small=True)
+        f.add('head', lambda u, v, x=x, y=y, a=a, up=up: np.stack([x + (u - 0.5) * 0.026 * np.cos(a), y + (u - 0.5) * 0.026 * np.sin(a), 0.066 + up - 0.085 * v], -1), lambda d: (d.lay('cloth', colour=(0.42, 0.35, 0.22)), d.lay('cloth', step(0.10, 0.25, P.noise(np.stack([d.s * 3, d.t, d.s * 0], -1), 0.012, 61, 2)) * step(0.004, 0.006, d.edge()), colour=(0.10, 0.012, 0.010))), face=(np.sin(a), -np.cos(a), 0), share=1.2, small=True)
     return f
 
 
@@ -632,6 +709,7 @@ def artificer():
         p, n = A.around(A.SHIN, z, 0.013, 0, 2 * PI, 17)
         nk = curve(n)
         A.strap(f, 'shin_r', p, 0.020, lambda q, t, nk=nk: nk(t), (0.034, 0.020, 0.013), buckle_at=0.25, size=0.7, mirror='shin_l', holes=False)
+    f.slot = 'chest'
     G.shirt(f, linen, 0.012, 0.0045, seed=15)
     # An apron of thick leather with burns on it, and a bib that is held by straps.
     def burnt(d):
@@ -649,6 +727,7 @@ def artificer():
         q[2:3, 2] += 0.06
         nk = curve(unit(q - p))
         A.strap(f, 'chest', p, 0.034, lambda a, t, nk=nk: nk(t), (0.045, 0.024, 0.015), buckle_at=0.16)
+    f.slot = 'belt'
     A.belt(f, 'hips', HIPS, 0.045, 0.044, 0.054, tilt=0.006, plates=0)
     A.belt(f, 'hips', HIPS, -0.015, 0.056, 0.032, tilt=-0.030, sag=-0.004, buckled=False)
     A.pouch(f, 'hips', at(-0.150, -0.165, -0.060, spun(0, 0, -44)), 1.15)
@@ -657,7 +736,9 @@ def artificer():
         q = HIPS(np.array([a]), np.array([0.0]), 0.068)[0]
         G.flask(f, 'hips', at(q[0], q[1], -0.055, spun(0, 0, np.degrees(a))), (1.0, 0.44, 0.08), 1.15, 0.75)
     tools(f)
+    f.slot = ''
     A.sleeve(f, linen, off=0.013, folds=0.0060, end=-0.36)
+    f.slot = 'hands'
     # Gauntlets up to the elbow; the right one has a gauge.
     A.vambrace(f, hide(tan, more=lambda d: (P.border(d, 0.012, 0.0016, 'TB', 'gold', None, tone=0.85), P.rivets(d, 0.018, 0.030, 0.0034, 'TB', 'gold'))), 0.016, 0.000, -0.245)
     for z in (-0.070, -0.150):
@@ -666,13 +747,17 @@ def artificer():
         A.strap(f, 'fore_r', p, 0.018, lambda q, t, nk=nk: nk(t), (0.034, 0.020, 0.013), buckle_at=0.75, size=0.65, mirror='fore_l', holes=False)
     f.add('fore_l', placed(P.turned([(0.001, 0.010), (0.021, 0.010), (0.024, 0.013), (0.029, 0.008), (0.030, -0.006)]), at(0.066, 0.004, -0.110, spun(0, 90, 0))), brass(lambda d: (d.lay('bone', step(0.62, 0.60, d.v), colour=(0.45, 0.38, 0.26), old=0.3), d.lay('void', step(0.0009, 0.0004, np.abs(np.mod(d.u * 10, 1) - 0.5) * d.wide / 10) * step(0.36, 0.38, d.v) * step(0.56, 0.54, d.v)), d.lay('skin', step(0.0012, 0.0006, np.abs(d.u - 0.17) * d.wide * d.v) * step(0.5, 0.48, d.v), colour=(0.3, 0.02, 0.01)))), closed=True, share=1.4)
     A.hand(f, hide((0.036, 0.021, 0.014), sew=False), big=1.05)
+    f.slot = 'shoulders'
     # On the left a pauldron of brass with a spring under it, on the right only leather.
     None
     shoulder(f, brass, tan)
+    f.slot = 'cloak'
     pack(f, brass)
-    # A cap, goggles, and a beak full of herbs.
-    G.dark(f, (0.076, 0.090, 0.112), 0.112, 0.004)
-    beak(f, brass)
+    f.slot = 'head'
+    heads.face(f, 'artificer')
+    heads.fringe(f, 'artificer')
+    heads.tresses(f, 'artificer', low=-0.080, much=5)
+    cap(f, brass)
     G.scarf(f, wool((0.115, 0.022, 0.014), fade=0.6), z=0.340, fat=0.029, turns=2, seed=8)
     return f
 
@@ -694,24 +779,26 @@ def shoulder(f, brass, tan):
         k.mirror = None
 
 
-def beak(f, brass):
-    cap = Loft([(-0.03, 0.082, 0.092, 0.100), (0.03, 0.088, 0.100, 0.108), (0.10, 0.092, 0.108, 0.114), (0.16, 0.091, 0.106, 0.114), (0.21, 0.076, 0.088, 0.096), (0.243, 0.044, 0.050, 0.056), (0.256, 0.0005, 0.0005, 0.0005)])
-    seam = lambda d: (P.groove(d, np.minimum(np.abs(d.u - 0.25), np.abs(d.u - 0.75)) * d.wide, 0.0024, 0.0014), P.ridge(d, np.abs(d.u - 0.5) * d.wide, 0.004, 0.0016), P.stitches(d, 0.008, 0.008, 'B'))
-    f.add('head', on(cap, PI, 3 * PI, 0.2559, -0.03, 0.003), hide((0.066, 0.033, 0.018), more=seam), closed=True, free='B', thick=0.005, share=1.3, fine=1.3)
-    # The beak: a tube that bends down, with a ring where it begins and small holes at its side.
-    line = curve([(0, -0.085, 0.082), (0, -0.140, 0.080), (0, -0.195, 0.060), (0, -0.238, 0.022), (0, -0.252, -0.010)])
-    f.add('head', swept(line, soft((0, 0.044), (0.2, 0.041), (0.5, 0.030), (0.8, 0.016), (0.97, 0.005), (1, 0.0006)), flat=1.08, up=(1, 0, 0)), hide((0.074, 0.037, 0.020), more=lambda d: ([P.groove(d, (np.abs(np.mod(d.u + q, 1) - 0.5)) * d.wide, 0.0018, 0.0010) for q in (0.0, 0.5)], None, d.lay('gold', step(0.86, 0.87, d.v), tone=0.85), d.lay('void', step(0.0036, 0.0028, np.hypot((np.mod(d.t, 0.013) - 0.0065), np.minimum(np.abs(np.mod(d.u + 0.25, 1) - 0.62), np.abs(np.mod(d.u + 0.25, 1) - 0.88)) * d.wide)) * step(0.20, 0.22, d.v) * step(0.55, 0.53, d.v)))), closed=True, share=1.3, fine=1.2)
-    f.add('head', placed(P.turned([(0.043, 0.010), (0.049, 0.008), (0.049, -0.008), (0.043, -0.010)]), at(0, -0.100, 0.082, spun(90, 0, 0))), brass(lambda d: P.rivets(d, 0.008, 0.026, 0.0028, 'T', 'steel')), closed=True)
+def cap(f, brass):
+    """A cap of leather with the goggles pushed up on it. The mask with the beak hangs at the neck: whoever is in a workshop full of smoke puts it on, here one sees a face."""
+    skull = Loft([(-0.03, 0.082, 0.092, 0.100), (0.03, 0.088, 0.100, 0.108), (0.10, 0.092, 0.108, 0.114), (0.16, 0.091, 0.106, 0.114), (0.21, 0.076, 0.090, 0.096), (0.243, 0.044, 0.052, 0.056), (0.256, 0.0005, 0.0005, 0.0005)])
+    line = lambda v: 1.12 * step(0.150, 0.330, v) + 0.10 * step(0.4, 1.0, v)
+    seam = lambda d: (P.ridge(d, np.abs(d.u - 0.5) * d.wide, 0.004, 0.0016), P.stitches(d, 0.008, 0.008, 'LRB'))
+    f.add('head', on(skull, lambda v: line(v), lambda v: 2 * PI - line(v), 0.2559, -0.015, 0.003), hide((0.066, 0.033, 0.018), more=seam), free='LRB', thick=0.005, share=1.2, fine=1.3)
     for s in (-1, 1):
-        m = at(s * 0.042, -0.094, 0.138, spun(80, 0, s * 20))
-        f.add('head', placed(P.turned([(0.021, 0.022), (0.027, 0.024), (0.030, 0.016), (0.030, 0.002), (0.034, -0.008)]), m), brass(lambda d: (P.groove(d, d.t - 0.018, 0.002, 0.0016), P.rivets(d, 0.006, 0.026, 0.0028, 'B', 'steel'))), closed=True, share=1.2)
-        f.add('head', placed(P.dome((0.0225, 0.0225, 0.009), (0, PI / 2)), m @ at(0, 0, 0.012)), lambda d: (d.lay('gem', colour=(0.30, 0.12, 0.02), power=0.25), d.lay('light', step(0.95, 0.35, d.v) * 0.8, colour=(1.0, 0.50, 0.10), power=0.9), d.lay('light', step(0.006, 0.003, np.hypot(d.at[..., 0] - s * 0.050, d.at[..., 2] - 0.147)), colour=(1.0, 0.86, 0.6), power=0.8)), closed=True, share=1.2)
-    p, n = A.around(cap, 0.150, 0.008, 0.62, 2 * PI - 0.62, 19)
+        m = at(s * 0.036, -0.082, 0.213, spun(52, 0, s * 16))
+        f.add('head', placed(P.turned([(0.019, 0.020), (0.025, 0.022), (0.028, 0.015), (0.028, 0.002), (0.031, -0.008)]), m), brass(lambda d: (P.groove(d, d.t - 0.018, 0.002, 0.0016), P.rivets(d, 0.006, 0.026, 0.0028, 'B', 'steel'))), closed=True, share=1.0)
+        f.add('head', placed(P.dome((0.0205, 0.0205, 0.008), (0, PI / 2)), m @ at(0, 0, 0.011)), lambda d: (d.lay('gem', colour=(0.30, 0.13, 0.025), power=0.10), d.lay('light', step(0.006, 0.003, np.hypot(d.u - 0.30, (d.v - 0.55) * 0.4) * 0.05) * 0.5, colour=(1.0, 0.86, 0.6), power=0.3)), closed=True, share=0.9)
+    p, n = A.around(skull, 0.198, 0.007, 0.70, 2 * PI - 0.70, 19)
     nk = curve(n)
-    A.strap(f, 'head', p, 0.024, lambda q, t: nk(t), (0.034, 0.020, 0.013), buckle_at=0.5, size=0.8, holes=False)
-    # More glasses on an arm that can be turned down.
-    f.add('head', placed(P.turned([(0.016, 0.005), (0.022, 0.004), (0.022, -0.004), (0.016, -0.005)]), at(-0.052, -0.106, 0.205, spun(62, 0, -22))), brass(), closed=True, fine=0.9)
-    f.add('head', swept([(-0.092, -0.030, 0.165), (-0.088, -0.078, 0.190), (-0.070, -0.100, 0.200)], 0.0042), brass(), closed=True, fine=0.6)
+    A.strap(f, 'head', p, 0.022, lambda q, t: nk(t), (0.034, 0.020, 0.013), buckle_at=0.5, size=0.8, holes=False)
+    # One more glass on an arm at the side, that can be turned down.
+    f.add('head', placed(P.turned([(0.016, 0.005), (0.022, 0.004), (0.022, -0.004), (0.016, -0.005)]), at(-0.106, -0.030, 0.196, spun(90, 0, -72))), brass(), closed=True, fine=0.9)
+    f.add('head', swept([(-0.096, 0.030, 0.158), (-0.104, 0.004, 0.174), (-0.107, -0.012, 0.184)], 0.0042), brass(), closed=True, fine=0.6)
+    # The beak: a tube that bends down, with a ring where it begins and small holes at its side.
+    m = at(0, -0.178, 0.262, spun(-34, 0, 0), 0.80)
+    f.add('chest', placed(swept(curve([(0, 0.0, 0.0), (0, -0.055, -0.002), (0, -0.110, -0.022), (0, -0.153, -0.060), (0, -0.167, -0.092)]), soft((0, 0.044), (0.2, 0.041), (0.5, 0.030), (0.8, 0.016), (0.97, 0.005), (1, 0.0006)), flat=1.08, up=(1, 0, 0)), m), hide((0.074, 0.037, 0.020), more=lambda d: ([P.groove(d, (np.abs(np.mod(d.u + q, 1) - 0.5)) * d.wide, 0.0018, 0.0010) for q in (0.0, 0.5)], None, d.lay('gold', step(0.86, 0.87, d.v), tone=0.85), d.lay('void', step(0.0036, 0.0028, np.hypot((np.mod(d.t, 0.013) - 0.0065), np.minimum(np.abs(np.mod(d.u + 0.25, 1) - 0.62), np.abs(np.mod(d.u + 0.25, 1) - 0.88)) * d.wide)) * step(0.20, 0.22, d.v) * step(0.55, 0.53, d.v)))), closed=True, share=1.3, fine=1.2)
+    f.add('chest', placed(P.turned([(0.0005, 0.004), (0.043, 0.010), (0.049, 0.008), (0.049, -0.008), (0.043, -0.010)]), m @ at(0, -0.015, 0, spun(90, 0, 0))), brass(lambda d: P.rivets(d, 0.008, 0.026, 0.0028, 'T', 'steel')), closed=True)
 
 
 def tools(f):

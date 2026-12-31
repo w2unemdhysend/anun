@@ -2,11 +2,13 @@ import { ground } from '../alchemy/surfaces';
 import { wall } from '../combat/works';
 import { WAY } from '../items/cards';
 import { throwAt, timeOf } from '../physics/flight';
+import { pierced } from '../realm/masonry';
 import type { Harm, Realm } from '../realm/realm';
 import type { Foe, Hero } from '../realm/types';
 import { floorAt, openAt, sees } from '../world/ground';
 import type { Spot } from '../world/plan';
 import type { Skill } from './classes';
+import { aloft } from './parkourCombat';
 import type { Slot } from './moves';
 import type { Brew } from './weave';
 
@@ -43,10 +45,12 @@ export function way(h: Hero): Spot {
 }
 
 /** The blow itself. In the browser of a guest it only looks like one: `harm` and `blast` leave everybody alone there. */
-export function act(r: Realm, h: Hero, s: Skill, slot: Slot, b: Brew | null): void {
+export function act(r: Realm, h: Hero, skill: Skill, slot: Slot, b: Brew | null): void {
+  // Out of the air a primer spreads on its way down.
+  const { s, deep } = aloft(r, h, skill);
   const heavy = slot !== 'primary';
   const how = b?.how ?? s.how ?? 'slam';
-  const more: Harm = { burn: b?.burn ?? 0, chill: b?.chill ?? 0, wet: b?.wet ?? 0, oil: b?.oil ?? 0, stun: Math.max(b?.stun ?? 0, s.stun ?? 0), heavy, ail: s.ail, lasts: s.lasts, det: s.det };
+  const more: Harm = { burn: b?.burn ?? 0, chill: b?.chill ?? 0, wet: b?.wet ?? 0, oil: b?.oil ?? 0, stun: Math.max(b?.stun ?? 0, s.stun ?? 0), heavy, ail: s.ail, lasts: s.lasts, det: s.det, el: how === 'storm' ? 'storm' : how === 'cold' ? 'frost' : how === 'fire' ? 'fire' : undefined };
   const dmg = s.dmg * (b?.dmg ?? 1);
   // A scythe that has grown throws farther as well.
   const long = r.reach(h);
@@ -66,7 +70,7 @@ export function act(r: Realm, h: Hero, s: Skill, slot: Slot, b: Brew | null): vo
         const [dx, dz] = [f.x - h.x, f.z - h.z];
         const d = Math.hypot(dx, dz) || 0.01;
         const off = Math.atan2(dz, dx) - h.yaw;
-        if (f.y > h.y + 2.4 || f.y + f.h < h.y - 0.8) continue;
+        if (f.y > h.y + 2.4 || f.y + f.h < h.y - 0.8 - deep) continue;
         if (d > f.r + 0.6 && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > half + Math.asin(Math.min(1, f.r / d))) continue;
         if (!sees(r.place, h.x, h.y + 1.1, h.z, f.x, f.y + 1, f.z)) continue;
         // Straight blows push where they are aimed, wide ones away from the hero.
@@ -195,6 +199,7 @@ export function act(r: Realm, h: Hero, s: Skill, slot: Slot, b: Brew | null): vo
         for (const c of r.barrels) if (r.auth && Math.hypot(c.x - end.x, c.z - end.z) < 1.4) r.light(c, 0.1, h.id);
       }
       r.tell({ e: 'chain', pts, by: h.id });
+      for (let i = 1; i < pts.length; i++) pierced(r, pts[i - 1]!.x, pts[i - 1]!.y, pts[i - 1]!.z, pts[i]!.x, pts[i]!.y, pts[i]!.z, h.id);
       break;
     }
     case 'dash': {
@@ -252,6 +257,7 @@ export function act(r: Realm, h: Hero, s: Skill, slot: Slot, b: Brew | null): vo
       while (t < s.reach && openAt(r.place, m.x + w.x * t, m.y + w.y * t, m.z + w.z * t)) t += 0.3;
       const end = { x: m.x + w.x * t, y: m.y + w.y * t, z: m.z + w.z * t };
       r.tell({ e: 'rail', by: h.id, ...m, tx: end.x, ty: end.y, tz: end.z, how });
+      pierced(r, m.x, m.y, m.z, end.x, end.y, end.z, h.id);
       const flat = Math.hypot(w.x, w.z) || 1;
       const touches = (q: { x: number; y: number; z: number; r: number; h: number }): boolean => {
         const u = Math.max(0, Math.min(t, ((q.x - m.x) * w.x + (q.z - m.z) * w.z) / (flat * flat)));
@@ -277,7 +283,7 @@ export function act(r: Realm, h: Hero, s: Skill, slot: Slot, b: Brew | null): vo
         .near(h.x, h.z, s.reach)
         .filter((f) => {
           const off = Math.atan2(f.z - h.z, f.x - h.x) - yaw;
-          return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < s.half! + 0.1 && Math.abs(f.y - h.y) < 3.5 && sees(r.place, h.x, h.y + 1.2, h.z, f.x, f.y + f.h * 0.6, f.z);
+          return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < s.half! + 0.1 && Math.abs(f.y - h.y) < 3.5 + deep && sees(r.place, h.x, h.y + 1.2, h.z, f.x, f.y + f.h * 0.6, f.z);
         })
         .sort((p, q) => (p.x - h.x) ** 2 + (p.z - h.z) ** 2 - (q.x - h.x) ** 2 - (q.z - h.z) ** 2)
         .slice(0, s.count);

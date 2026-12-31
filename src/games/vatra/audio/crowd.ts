@@ -65,23 +65,41 @@ export function soulStep(n: number): number {
   return RUN[Math.max(0, i)]!;
 }
 
-/** So many voices at once and no more. A voice is only the second at which it ends. */
-export class Few {
-  private readonly ends: number[] = [];
+export interface Voice {
+  /** The second at which it is over. */
+  end: number;
+  /** 0 the feet and throats of others, 1 the fight, 2 what must be heard, 3 what is about oneself. */
+  rank: number;
+  /** Takes it away softly. */
+  cut(now: number): void;
+}
+/** So many voices and never one more. When it is full, whatever matters takes the place of what matters least, the oldest of that first: its beginning has been heard. */
+export class Pool {
+  private on: Voice[] = [];
 
-  constructor(private readonly most: number) {}
+  constructor(readonly most: number) {}
 
-  /** May one begin that lasts so long? Whoever must be heard comes in however full it is. */
-  enter(now: number, long: number, must = false): boolean {
-    let free = -1;
-    let left = 0;
-    for (let i = 0; i < this.ends.length; i++) {
-      if (this.ends[i]! > now) left++;
-      else free = i;
-    }
-    if (left >= this.most && !must) return false;
-    if (free < 0) this.ends.push(now + long);
-    else this.ends[free] = now + long;
+  get size(): number {
+    return this.on.length;
+  }
+
+  /** Is there room for one of this rank? It is made if it has to be. */
+  room(now: number, rank: number): boolean {
+    let n = 0;
+    for (const v of this.on) if (v.end > now) this.on[n++] = v;
+    this.on.length = n;
+    if (n < this.most) return true;
+    let least = 0;
+    for (let i = 1; i < n; i++) if (this.on[i]!.rank < this.on[least]!.rank) least = i;
+    const v = this.on[least]!;
+    // Two of the same weight: only what must be heard may push another one out.
+    if (v.rank > rank || (v.rank === rank && rank < 2)) return false;
+    v.cut(now);
+    this.on.splice(least, 1);
     return true;
+  }
+
+  add(v: Voice): void {
+    this.on.push(v);
   }
 }

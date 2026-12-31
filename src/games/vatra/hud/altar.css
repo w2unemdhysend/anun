@@ -1,0 +1,567 @@
+/*
+ * The altar. Its page is only what stands around the living altar: a dark left side, a dark right side, and nothing in the middle.
+ * Plates, letters, medals and sliders come from ./iron.css.
+ */
+.va .ia-page {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / 304px minmax(0, 1fr) 344px;
+  grid-template-areas: 'left top right' 'left . right' 'left foot right';
+  gap: 0 30px;
+  /* `--bi-nav`: how high the bar with the names of the pages is, when there is one. */
+  padding: calc((var(--t) + var(--bi-nav, 0px)) / var(--ir-zoom)) calc(var(--r) / var(--ir-zoom)) calc(var(--b) / var(--ir-zoom)) calc(var(--l) / var(--ir-zoom));
+  background: linear-gradient(90deg, rgb(7 8 10 / 0.93), rgb(7 8 10 / 0.86) 300px, transparent 460px), linear-gradient(270deg, rgb(7 8 10 / 0.94), rgb(7 8 10 / 0.88) 350px, transparent 520px), linear-gradient(180deg, rgb(7 8 10 / 0.84), rgb(7 8 10 / 0.6) 130px, transparent 230px), linear-gradient(0deg, rgb(7 8 10 / 0.86), rgb(7 8 10 / 0.6) 110px, transparent 240px);
+  color: #d3ccbe;
+  font: 400 14.5px/1.38 var(--ir-sans);
+  animation: hx-comes 0.3s ease-out;
+}
+.va .ia-page .ir-title {
+  font-size: 27px;
+}
+
+/* ------------------------------------------------------------ at the left: what one plays */
+
+.va .ia-left {
+  grid-area: left;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-height: 0;
+}
+.va .ia-left > .ir-rule {
+  flex: none;
+  background: linear-gradient(90deg, var(--ir-gold), transparent) 0 50% / 100% 1px no-repeat;
+}
+.va .ia-left > .ir-rule::after {
+  left: 0;
+}
+.va .ia-modules {
+  display: grid;
+  gap: 8px;
+  overflow: hidden auto;
+  margin-left: -8px;
+  padding: 2px 2px 2px 8px;
+  scrollbar-width: none;
+}
+.va .ia-module {
+  grid-template-columns: 34px 1fr;
+  gap: 8px;
+  align-items: center;
+  min-height: 54px;
+  padding: 7px 14px;
+}
+.va .ia-module > i {
+  color: var(--ir-brass);
+  font: 400 19px/1 var(--ir-serif);
+  font-style: normal;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.va .ia-module .ir-head {
+  font-size: 15.5px;
+}
+.va .ia-module small {
+  display: block;
+  color: #bdb4a3;
+  font: 400 13px/1.25 var(--ir-sans);
+}
+.va .ia-module[aria-pressed='true'] :is(i, small) {
+  color: #ffd592;
+}
+.va .ia-say {
+  margin-top: 3px;
+  color: #d3ccbe;
+  font-size: 15px;
+  text-wrap: pretty;
+}
+
+/* ------------------------------------------------------------ above the altar: the stone */
+
+.va .ia-top {
+  grid-area: top;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  text-align: center;
+}
+.va .ia-stone {
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  width: 100%;
+  max-width: 480px;
+}
+.va .ia-top .ir-title {
+  font-size: 30px;
+}
+.va .ia-stone .ir-rule {
+  width: 300px;
+}
+.va .ia-kind {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 13px;
+  align-items: baseline;
+  justify-content: center;
+  color: var(--ir-shine, #d6cebf);
+  font-size: 15px;
+}
+.va .ia-kind b {
+  color: var(--ir-brass);
+  font: 400 17px/1.2 var(--ir-serif);
+  font-variant-numeric: lining-nums;
+}
+.va .ia-kind small {
+  color: var(--ir-dim);
+  font-size: 13px;
+}
+.va .ia-stone ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  justify-content: center;
+}
+.va .ia-stone .gain {
+  color: var(--ir-amber);
+}
+.va [data-stone='marked'] {
+  --ir-shine: #a5c6e4;
+}
+.va [data-stone='rare'] {
+  --ir-shine: #ffbf6b;
+}
+.va .ia-guest {
+  max-width: 420px;
+  color: #e8dcc2;
+  text-wrap: balance;
+}
+
+/* ------------------------------------------------------------ at the right: ash, seals, rules, weather, deck */
+
+.va .ia-right {
+  grid-area: right;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.va .ia-tools {
+  display: flex;
+  flex: none;
+  gap: 14px;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 12px;
+}
+.va .ia-tools > .ir-btn {
+  min-height: 38px;
+  margin-right: auto;
+  padding: 0 14px;
+  font-size: 14.5px;
+}
+.va .ia-tools .va-back {
+  position: relative;
+  inset: auto;
+  flex: none;
+  font-size: 14px;
+}
+.va .ia-page .ve {
+  width: 21px;
+  height: 21px;
+}
+.va .ia-ash {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  color: var(--ir-bone);
+  font: 400 17px/1 var(--ir-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.va .ia-ash .ve {
+  color: var(--ir-brass);
+}
+.va .ia-rolls {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  overflow: hidden auto;
+  margin-right: -8px;
+  padding: 2px 8px 2px 2px;
+  scrollbar-width: thin;
+  scrollbar-color: #4a4132 transparent;
+  overscroll-behavior: contain;
+}
+.va .ia-right section {
+  display: grid;
+  gap: 8px;
+}
+.va .ia-right .ir-head {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--ir-faint);
+  font-size: 14.5px;
+}
+.va .ia-right .ir-head b {
+  color: #ffc77f;
+  font: 400 14px/1.2 var(--ir-sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.va .ia-right p {
+  text-wrap: pretty;
+}
+.va .ia-seals > [role='group'] {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.va .ia-seal {
+  --ir-size: 54px;
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: #c3baa9;
+  font: 400 13.5px/1.15 var(--ir-sans);
+  cursor: pointer;
+}
+.va .ia-seal .ir-medal .ve {
+  width: 31px;
+  height: 31px;
+}
+.va .ia-seal:is(:hover, :focus):not(:disabled),
+.va .ia-seal[aria-pressed='true'] {
+  color: #ffe2b4;
+}
+.va .ia-seal:is(:hover, :focus):not(:disabled) .ir-medal {
+  color: #ffe2b4;
+}
+.va .ia-seal:focus-visible {
+  outline: 0;
+}
+.va .ia-seal:focus-visible .ir-medal {
+  outline: 1px solid #ffe6b8;
+  outline-offset: 2px;
+}
+.va .ia-seal:disabled {
+  cursor: default;
+}
+.va .ia-told {
+  min-height: 40px;
+}
+.va .ia-told b {
+  color: var(--ir-bone);
+  font-weight: 400;
+}
+/* Four that belong together stand in one row. A long name takes two lines. */
+.va .ia-page .ir-few {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+.va .ia-page .ir-few > .ir-btn {
+  min-height: 38px;
+  padding: 3px 4px;
+  font: 400 13px/1.12 var(--ir-sans);
+  text-align: center;
+  text-wrap: balance;
+}
+.va .ia-sky .ir-few > .ir-btn {
+  flex-direction: column;
+  gap: 3px;
+  justify-content: center;
+  min-height: 50px;
+}
+.va .ia-sky .ir-btn .va-icon {
+  font-size: 17px;
+}
+.va .ia-turn {
+  display: grid;
+  grid-template-columns: 96px 1fr 42px;
+  gap: 12px;
+  align-items: center;
+  margin-block: -3px;
+}
+.va .ia-turn b {
+  color: var(--ir-bone);
+  font: 400 15px/1 var(--ir-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: right;
+}
+.va .ia-hot {
+  color: #ffc77f;
+}
+.va .ia-deck > .ir-btn {
+  justify-self: start;
+  min-height: 34px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+/* ------------------------------------------------------------ below the altar: the stones and the fire */
+
+.va .ia-foot {
+  grid-area: foot;
+  display: grid;
+  gap: 15px;
+  justify-items: center;
+}
+.va .ia-stones {
+  display: grid;
+  gap: 11px;
+  justify-items: center;
+}
+.va .ia-stones > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  justify-content: center;
+  max-width: 480px;
+  max-height: 122px;
+  overflow: hidden auto;
+  padding: 2px;
+  scrollbar-width: thin;
+}
+.va .ia-stones > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+.va .ia-stones .ir-btn {
+  min-height: 36px;
+  padding: 0 15px;
+  font-size: 14.5px;
+}
+/* A slab of dressed stone with its tier cut in. Marked and rare ones have one and two more lines, so the colour only says it again. */
+.va .ia-slab {
+  --ir-shine: #d6cebf;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  clip-path: polygon(50% 0, 100% 18%, 100% 82%, 50% 100%, 0 82%, 0 18%);
+  background: #6d5a35;
+  color: var(--ir-shine);
+  cursor: pointer;
+}
+.va .ia-slab[data-stone='marked'] {
+  --ir-shine: #a5c6e4;
+}
+.va .ia-slab[data-stone='rare'] {
+  --ir-shine: #ffbf6b;
+}
+.va .ia-slab::before {
+  content: '';
+  position: absolute;
+  inset: 1.5px;
+  clip-path: inherit;
+  background: linear-gradient(165deg, #26282d, #0d0e11);
+}
+.va .ia-slab b {
+  position: relative;
+  font: 400 19px/1 var(--ir-serif);
+  font-variant-numeric: lining-nums;
+}
+.va .ia-slab::after {
+  content: '';
+  position: absolute;
+  bottom: 9px;
+  width: 12px;
+  height: 0;
+  border: solid var(--ir-shine);
+  border-width: 0;
+}
+.va .ia-slab[data-stone='marked']::after {
+  border-width: 1.5px 0 0;
+}
+.va .ia-slab[data-stone='rare']::after {
+  height: 4px;
+  border-width: 1.5px 0;
+}
+.va .ia-slab:is(:hover, :focus) {
+  background: #ffe2b4;
+}
+.va .ia-slab[aria-pressed='true'] {
+  background: var(--ir-amber);
+}
+.va .ia-slab[aria-pressed='true']::before {
+  background: radial-gradient(ellipse 80% 60% at 50% 74%, #8a4a14, #24170d 80%);
+}
+.va .ia-light {
+  min-width: 300px;
+}
+.va .ia-light[aria-pressed='true'] {
+  color: #ffd592;
+}
+.va .ia-wait {
+  color: #c9c0b0;
+  font: 400 20px/1.2 var(--ir-serif);
+}
+.va .ia-wait[data-lit] {
+  color: #ffd592;
+}
+
+/* ------------------------------------------------------------ smaller screens */
+
+@media (max-width: 1100px) {
+  .va .ia-page {
+    grid-template-columns: 236px minmax(0, 1fr) 300px;
+    gap: 0 18px;
+  }
+  .va .ia-module {
+    grid-template-columns: 26px 1fr;
+    padding: 6px 10px;
+  }
+  .va .ia-module .ir-head {
+    font-size: 14.5px;
+  }
+  .va .ia-turn {
+    grid-template-columns: 84px 1fr 38px;
+    gap: 9px;
+  }
+  .va .ia-seal {
+    --ir-size: 48px;
+  }
+  .va .ia-top .ir-title {
+    font-size: 24px;
+  }
+  .va .ia-light {
+    min-width: 0;
+  }
+}
+/* A phone that lies, and one that stands: everything rolls, only the fire stays under the thumb. */
+@media (max-height: 520px), (max-width: 760px) {
+  .va .ia-page {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow: hidden auto;
+    background: linear-gradient(180deg, rgb(7 8 10 / 0.72), rgb(7 8 10 / 0.93) 210px);
+    scrollbar-width: none;
+    overscroll-behavior: contain;
+  }
+  .va .ia-page > * {
+    flex: none;
+  }
+  .va .ia-top {
+    order: -2;
+    text-shadow: 0 0 4px #000;
+  }
+  .va .ia-left {
+    order: 1;
+  }
+  .va .ia-left > :is(.ir-title, .ir-rule) {
+    display: none;
+  }
+  .va .ia-modules {
+    overflow: visible;
+  }
+  .va .ia-right {
+    display: contents;
+  }
+  .va .ia-tools {
+    order: -3;
+    padding: 0;
+  }
+  .va .ia-rolls {
+    order: 2;
+    gap: 24px;
+    overflow: visible;
+  }
+  .va .ia-page .ir-few > .ir-btn {
+    min-height: 46px;
+    font-size: 14px;
+  }
+  .va .ia-turn {
+    margin-block: 0;
+  }
+  .va .ia-foot {
+    display: contents;
+  }
+  .va .ia-stones {
+    order: -1;
+  }
+  .va .ia-stones > ul {
+    max-height: none;
+    overflow: visible;
+  }
+  .va .ia-slab {
+    width: 46px;
+    height: 57px;
+  }
+  .va .ia-stones .ir-btn {
+    min-height: 44px;
+  }
+  .va .ia-page > .ia-foot > :is(.ia-light, .ia-wait) {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    order: 9;
+    align-self: center;
+    width: min(340px, 100%);
+    text-align: center;
+    box-shadow: 0 20px 26px 22px rgb(7 8 10 / 0.9);
+  }
+  .va .ia-page > .ia-foot > .ia-wait {
+    padding: 10px 14px;
+    background: rgb(7 8 10 / 0.94);
+    border-top: 1px solid var(--ir-line);
+    box-shadow: none;
+  }
+  .va .ia-page > .ia-foot > .ia-light::before {
+    background: linear-gradient(180deg, #1d1710, #0f0d0b);
+    background-origin: border-box;
+  }
+}
+/* Lying, there is room for two beside each other. */
+@media (max-height: 520px) and (min-width: 620px) {
+  .va .ia-page {
+    display: grid;
+    grid-template: auto auto auto 1fr auto / minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: 'top tools' 'top right' 'stones right' 'left right' 'foot foot';
+    gap: 12px 26px;
+    align-items: start;
+  }
+  .va .ia-stones {
+    grid-area: stones;
+  }
+  .va .ia-tools {
+    grid-area: tools;
+  }
+  .va .ia-rolls {
+    grid-area: right;
+  }
+  .va .ia-top .ir-title {
+    font-size: 21px;
+  }
+  .va .ia-page > .ia-foot > :is(.ia-light, .ia-wait) {
+    grid-area: foot;
+    justify-self: center;
+  }
+}
+@media (max-width: 350px) {
+  .va .ia-top .ir-title {
+    font-size: 21px;
+  }
+  .va .ia-light {
+    font-size: 15.5px;
+  }
+  .va .ia-tools > .ir-btn {
+    padding: 0 9px;
+    font-size: 13.5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .va .ia-page {
+    animation: none;
+  }
+}

@@ -2,6 +2,11 @@ import { signal, type Signal } from '@preact/signals';
 import { idbShelf } from '../../../app/idb';
 import { credit, progress } from '../../../app/profile';
 import { textStore } from '../../../app/storage';
+import { FREEING, keep, put, putEmber, salvage, salvageOf, socket, sorted, strip, swapRings, unsocket, wear, wornBy, type Order, type Stash } from '../equipment/stash';
+import { lookOf, packLook } from '../equipment/look';
+import { cleanGear, isEmber } from '../equipment/roll';
+import type { EmberId, GearRarity, GearSlot, Loot, Worn } from '../equipment/types';
+import type { ClassId } from '../player/classes';
 import { load, type Satchel } from '../maps/satchel';
 import { buy, dayOf, ledgerOf, merge, setOpen, type Ledger, type PassiveId } from './forge';
 import { bringHome, cleanHaul, type Fresh, type Haul } from './haul';
@@ -14,6 +19,8 @@ const vault = new Vault(textStore('localStorage'), idbShelf('anun-vatra'));
 export const ledger = signal<Ledger>(ledgerOf(null, load()));
 /** false until it has been read from disk. Before that there is only the satchel in it. */
 export const ready = signal(false);
+/** The same for whoever has to wait for it. */
+export const read = new Promise<void>((go) => void ready.subscribe((on) => on && go()));
 
 let bag: Signal<Satchel> | null = null;
 
@@ -67,6 +74,45 @@ export function buyPassive(id: PassiveId): boolean {
   return true;
 }
 export const unlockAll = (on: boolean): void => set(setOpen(ledger.peek(), on));
+
+/* ------------------------------------------------------------ gear */
+
+/** Every button of the bag goes this way. false: nothing has come of it. */
+function gears(next: Stash, ash = 0): boolean {
+  const was = ledger.peek();
+  if (next === was.gear || was.bag.ash + ash < 0) return false;
+  set({ ...was, gear: next, bag: ash ? { ...was.bag, ash: was.bag.ash + ash } : was.bag });
+  return true;
+}
+const gear = (): Stash => ledger.peek().gear;
+/** Out of the bag onto the hero of a class. Without a place it goes where it fits best. */
+export const wearGear = (cls: ClassId, id: number, slot?: GearSlot): boolean => gears(wear(gear(), cls, id, slot));
+export const stripGear = (cls: ClassId, slot: GearSlot): boolean => gears(strip(gear(), cls, slot));
+export const turnRings = (cls: ClassId): boolean => gears(swapRings(gear(), cls));
+/** Sets a stone into a thing, wherever that is. One that was there breaks. */
+export const setEmber = (id: number, hole: number, ember: EmberId): boolean => gears(socket(gear(), id, hole, ember));
+/** Takes it out whole, for FREEING ash. */
+export const freeEmber = (id: number, hole: number): boolean => gears(unsocket(gear(), id, hole), -FREEING);
+/** Breaks things up. Gives back the ash that came of it, 0 for nothing. */
+export function salvageGear(ids: readonly number[]): number {
+  const { stash, ash } = salvage(gear(), ids);
+  return gears(stash, ash) ? ash : 0;
+}
+export const salvageAll = (rarity: GearRarity): number => salvageGear(salvageOf(gear(), rarity));
+export const sortGear = (by: Order): boolean => gears(sorted(gear(), by));
+export const keepGear = (id: number, on: boolean): boolean => gears(keep(gear(), id, on));
+/** Something was picked up in a run. It is kept at once, whatever comes of the run. */
+export function takeLoot(what: Loot['what']): boolean {
+  if (!('gear' in what)) return isEmber(what.ember) && gears(putEmber(gear(), what.ember));
+  // Whoever leads may play another version, or something of their own.
+  const g = cleanGear(what.gear);
+  return !!g && gears(put(gear(), g));
+}
+/** What the hero of a class wears, and the short word for how that looks: for link/party.ts. */
+export function clothesOf(cls: ClassId): { dress: string; worn: Worn } {
+  const worn = wornBy(gear(), cls);
+  return Object.keys(worn).length ? { dress: packLook(lookOf(worn, cls)), worn } : { dress: '', worn };
+}
 
 /** A run is over, whichever way. What comes back is new and belongs on the page at the end. */
 export function takeHome(haul: Haul): Fresh[] {

@@ -28,24 +28,24 @@ float behind() { return 99.0; }
 #endif
 `;
 
-/** iFrom, iTo: both ends and how wide it is there. iOwn: a number of its own, which land, 1 when leaves break it. */
+/** iFrom, iTo: both ends and how wide it is there. iOwn: a number of its own, 1 when leaves break it, 1 when it comes through glass. iHue: its light. RAYS: how fine it is, see Grade.rays. */
 export const SHAFT = {
   vertex: /* glsl */ `
 attribute vec4 iFrom, iTo;
-attribute vec3 iOwn;
-uniform vec3 uEye, uHero, uHues[2];
+attribute vec3 iOwn, iHue;
+uniform vec3 uEye, uHero, uBeams;
 uniform float uIso;
 ${DIM}
 varying vec2 vAt;
 varying vec3 vC, vPos;
 flat varying vec3 vOwn;
-varying float vA;
+varying float vA, vWide;
 ${GROUND}
 void main() {
   vec3 A = iTo.xyz - iFrom.xyz, way = normalize(A);
-  vOwn = vec3(iOwn.x, iOwn.z, 0.0);
+  vOwn = iOwn;
   vAt = position.xy;
-  vC = uHues[int(iOwn.y + 0.5)];
+  vC = iHue * uBeams;
   float w = mix(iFrom.w, iTo.w, position.y);
   vPos = iFrom.xyz + A * position.y;
   vec3 to = uEye - vPos, side = cross(way, to);
@@ -54,6 +54,7 @@ void main() {
   // Whoever looks along it sees none of it, and it is no wall before the eye. From above only its patch on the ground is left.
   vA = smoothstep(0.10, 0.5, s / l) * smoothstep(1.2, 5.0, l) * mix(1.0, 0.10, uIso) * smoothstep(0.92, 0.55, abs(to.y) / l);
   vPos += side * position.x * w * 1.35;
+  vWide = w * 1.35;
   dimBehind(vPos);
   vA *= vDim;
   gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
@@ -62,7 +63,8 @@ void main() {
 varying vec2 vAt;
 varying vec3 vC, vPos;
 flat varying vec3 vOwn;
-varying float vA;
+varying float vA, vWide;
+uniform vec3 uEye;
 uniform float uTime, uGlowing;
 ${NOISE}
 ${SOFT}
@@ -77,9 +79,23 @@ void main() {
   float rays = noise(vec3(x * 5.0 + vOwn.x * 40.0, y * 0.5, t * 0.07)) * 0.6 + noise(vec3(x * 13.0 + vOwn.x * 17.0, y * 0.4, t * 0.11)) * 0.4;
   a *= mix(0.75 + 0.5 * rays, smoothstep(0.30, 0.72, rays) * 1.5, vOwn.y);
   // Dust that drifts through it.
+  #if RAYS > 1
+  // Looked for in three places on the way through it: so it has depth, and turns as one walks by.
+  vec3 look = normalize(vPos - uEye) * vWide * 0.6 * sqrt(max(1.0 - x * x, 0.0));
+  float dust = 0.0;
+  for (int i = -1; i < 2; i++) {
+    vec3 m = vPos + look * float(i);
+    dust += noise(vec3(m.xz * 0.7 - t * 0.09, m.y * 0.5 - t * 0.05)) * 0.62 + noise(vec3(m.xz * 2.1 + t * 0.12, m.y * 1.3 - t * 0.07)) * 0.38;
+  }
+  dust /= 3.0;
+  a *= 0.4 + 1.2 * smoothstep(0.22, 0.78, dust);
+  #else
   float dust = noise(vec3(vPos.xz * 0.7 - t * 0.09, vPos.y * 0.5 - t * 0.05));
   a *= 0.55 + 0.9 * dust;
-  #if DETAIL > 1
+  #endif
+  // Lead and stone divide what comes through a window.
+  a *= mix(1.0, 0.45 + 0.55 * smoothstep(0.10, 0.32, abs(fract(x * 1.5 + 0.5) - 0.5)), vOwn.z);
+  #if RAYS > 1
   vec3 q = vec3(vPos.xz, vPos.y) * 5.5 + vec3(t * 0.21, -t * 0.12, t * 0.10);
   float h = hash(floor(q)), r = length(fract(q) - 0.5 - (vec3(h, fract(h * 37.0), fract(h * 91.0)) - 0.5) * 0.6);
   a += step(0.9, h) * smoothstep(0.17, 0.02, r) * (0.5 + 0.5 * sin(t * (1.0 + h * 2.0) + h * 60.0)) * 1.6 * exp(-x * x * 4.0);
@@ -95,28 +111,54 @@ void main() {
 }`,
 };
 
-/** The sky over a hole in a vault, for whoever looks up through it. Halls have no other. */
+/**
+ * The sky at the upper end of a shaft, for whoever looks up through it: halls have no other. It is painted by the direction in which one looks
+ * and not by where the disc is, so it stays where it is while the rim of the shaft goes by. aZone: which land.
+ */
 export const HEAVEN = {
   vertex: /* glsl */ `
-attribute vec2 aLit;
-uniform vec3 uHues[2];
-varying vec3 vC, vPos;
+attribute float aZone;
+varying vec3 vPos;
+flat varying int vZone;
 void main() {
   vPos = position;
-  vC = uHues[int(aLit.y + 0.5)];
+  vZone = int(aZone + 0.5);
   gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
 }`,
   fragment: (tone: string): string => /* glsl */ `
-varying vec3 vC, vPos;
-uniform float uTime;
+varying vec3 vPos;
+flat varying int vZone;
+uniform float uTime, uFlash;
+/** Straight above, round about, and the clouds (w: how much they cover). z of uCast: how far a storm has driven them. */
+uniform vec3 uHigh[2], uLow[2], uEye, uCast;
+uniform vec4 uCloudy[2];
+uniform float uStarry[2];
 ${NOISE}
 #ifdef DIRECT
 ${tone}
 #endif
 void main() {
-  vec2 q = vPos.xz * 0.42 + uTime * vec2(0.021, 0.008);
-  float cloud = noise(vec3(q, 3.0)) * 0.6 + noise(vec3(q * 2.7, 9.0)) * 0.28 + noise(vec3(q * 6.1, 5.0)) * 0.12;
-  vec3 c = vC * mix(0.55, 1.5, smoothstep(0.28, 0.72, cloud));
+  vec3 d = normalize(vPos - uEye);
+  float up = max(d.y, 0.02);
+  vec2 q = d.xz / (up + 0.12);
+  vec3 c = mix(uLow[vZone], uHigh[vZone], smoothstep(0.3, 1.0, up));
+  #if DETAIL > 0
+  if (uStarry[vZone] > 0.0) {
+    // One star in some of the squares of a net.
+    vec2 s = q * 24.0, i = floor(s);
+    float h = hash(vec3(i, 7.0)), beat = 0.75 + 0.25 * sin(uTime * (0.7 + h * 1.6) + h * 90.0);
+    vec2 o = fract(s) - 0.5 - (vec2(fract(h * 57.3), fract(h * 91.7)) - 0.5) * 0.7;
+    c += vec3(0.75, 0.85, 1.0) * step(0.72, h) * exp(-dot(o, o) * mix(520.0, 170.0, fract(h * 13.7))) * beat * uStarry[vZone] * (0.4 + 2.2 * fract(h * 31.3));
+  }
+  #endif
+  vec2 go = uTime * vec2(0.011, 0.005) + vec2(0.9, 0.42) * uCast.z;
+  float a = noise(vec3(q * 1.5 + go, 3.0)) * 0.58 + noise(vec3(q * 3.7 + go * 1.7, 9.0)) * 0.28 + noise(vec3(q * 8.3 + go * 2.3, 5.0)) * 0.14, k = uCloudy[vZone].w;
+  // Lower clouds go faster than those above them.
+  float b = noise(vec3(q * 0.8 + go * 2.6 + 11.0, 1.0)) * 0.65 + noise(vec3(q * 2.6 + go * 3.4, 4.0)) * 0.35;
+  float over = smoothstep(0.74 - 0.42 * k, 0.98 - 0.3 * k, a + 0.12), under = smoothstep(0.9 - 0.45 * k, 1.06 - 0.36 * k, b + 0.16);
+  c = mix(c, uCloudy[vZone].rgb * mix(0.55, 1.25, smoothstep(0.3, 0.75, a)), over * 0.85);
+  c = mix(c, uCloudy[vZone].rgb * mix(0.35, 0.8, smoothstep(0.35, 0.8, b)), under * 0.7);
+  c += vec3(0.42, 0.5, 0.62) * uFlash * (0.4 + over);
   #ifdef DIRECT
   c = tone(c);
   #endif
@@ -131,7 +173,7 @@ void main() {
 export const LITTEN = {
   vertex: /* glsl */ `
 attribute vec2 aLit;
-uniform vec3 uHues[2], uEye, uHero;
+uniform vec3 uHues[2], uEye, uHero, uBeams;
 ${DIM}
 varying vec3 vC, vPos;
 varying float vA;
@@ -143,7 +185,7 @@ void main() {
   // Nothing of it hangs over a hole.
   if (abs(g - position.y) > 0.9) vA = -1.0;
   dim(vPos);
-  vC = uHues[int(aLit.y + 0.5)] * vDim;
+  vC = uHues[int(aLit.y + 0.5)] * vDim * uBeams;
   vec4 p = viewMatrix * vec4(vPos, 1.0);
   p.xyz *= 0.997;
   gl_Position = projectionMatrix * p;
@@ -159,6 +201,60 @@ void main() {
   gl_FragColor = vec4(min(vC * a * 0.9, vec3(1.0)), 0.0);
   #else
   gl_FragColor = vec4(vC * a * 3.4, 0.0);
+  #endif
+}`,
+};
+
+/**
+ * What a window throws onto the floor before it: its own shape, drawn out, with the colours of its panes. iAt: the middle of it, and a number of
+ * its own. iWay: which way it is thrown, half its width and half its length.
+ */
+export const POOL = {
+  vertex: /* glsl */ `
+attribute vec4 iAt, iWay;
+attribute vec3 iHue;
+uniform vec3 uEye, uHero, uBeams;
+${DIM}
+varying vec2 vAt;
+varying vec3 vC;
+varying float vA, vOwn;
+${GROUND}
+void main() {
+  vAt = position.xy * 1.2;
+  vec2 xz = iAt.xz + vec2(-iWay.y, iWay.x) * vAt.x * iWay.z + iWay.xy * vAt.y * iWay.w;
+  vec4 r = relief(xz);
+  vec3 p = vec3(xz.x, r.r + 0.03, xz.y);
+  // Nothing of it hangs over an edge or lies in a wall.
+  vA = abs(r.r - iAt.y) > 0.9 || r.g < 0.0 ? -1.0 : 1.0;
+  vOwn = iAt.w;
+  dim(p);
+  vC = iHue * vDim * uBeams;
+  vec4 q = viewMatrix * vec4(p, 1.0);
+  q.xyz *= 0.997;
+  gl_Position = projectionMatrix * q;
+}`,
+  fragment: /* glsl */ `
+varying vec2 vAt;
+varying vec3 vC;
+varying float vA, vOwn;
+uniform float uTime;
+${NOISE}
+void main() {
+  if (vA <= 0.0) discard;
+  float x = vAt.x, y = vAt.y;
+  // A pointed window: straight sides, and above them two arcs. What comes from higher up has gone farther and is softer.
+  float soft = mix(0.10, 0.26, y * 0.5 + 0.5), side = y < 0.25 ? 1.0 : sqrt(max(1.0 - pow((y - 0.25) / 0.75, 1.7), 0.0));
+  float a = smoothstep(side + soft * 0.3, side - soft, abs(x)) * smoothstep(-1.05, -1.05 + soft * 1.6, y) * step(y, 1.0);
+  a *= 0.35 + 0.65 * smoothstep(0.03, 0.03 + soft * 0.6, abs(fract(x + 0.5) - 0.5));
+  if (a < 0.01) discard;
+  vec2 pane = floor(vec2(x * 3.0 + y * 1.5, y * 4.0 - x * 1.5) + vOwn * 9.0);
+  float h = hash(vec3(pane, vOwn * 31.0));
+  vec3 c = vC * mix(vec3(1.0), h < 0.4 ? vec3(1.35, 0.7, 0.55) : h < 0.7 ? vec3(0.6, 0.85, 1.4) : vec3(1.1, 1.05, 0.7), 0.55);
+  a *= 0.7 + 0.5 * noise(vec3(vAt * 2.0, uTime * 0.13 + vOwn * 7.0));
+  #ifdef DIRECT
+  gl_FragColor = vec4(min(c * a * 0.8, vec3(1.0)), 0.0);
+  #else
+  gl_FragColor = vec4(c * a * 2.6, 0.0);
   #endif
 }`,
 };

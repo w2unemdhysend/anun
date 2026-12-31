@@ -1,8 +1,6 @@
 import { useState } from 'preact/hooks';
-import { pathsOf } from '../classes/paths';
-import { calm, lang, patch } from '../../../app/settings';
+import { calm, lang, patch, settings } from '../../../app/settings';
 import { ITEMS } from '../items/items';
-import { FEEL, type Feel } from '../maps/feel';
 import type { ModuleId } from '../modes/modules';
 import { Button, Panel } from '../ui/bits';
 import { Sign } from '../ui/icons';
@@ -10,80 +8,104 @@ import { clockOf } from '../ui/pen';
 import { forgeWords } from '../words/forge';
 import { freshLine } from '../words/fresh';
 import { itemName } from '../words/items';
-import { hall, modes, screen, things } from '../words/now';
-import { Portrait, Slider, Switch, Volume } from './bits';
+import { bags, hall, modes, screen, things } from '../words/now';
+import { keysOf } from '../player/keys';
+import type { ActionId } from '../player/binds';
+import { options } from '../words/options';
+import { Portrait } from './bits';
+import { Flip, Range } from '../ui/settings/rows';
 import { Emblem, Token } from './emblems/Emblem';
-import { PathIcon } from './icons';
 import { Trouble } from './Menu';
 import type { Play } from './play';
 import { Prize } from './Prize';
 import { carried } from './satchel';
 
-const FEELS = Object.keys(FEEL) as (keyof Feel)[];
 /** So many lines of news can be read at a glance. */
 const NEWS = 7;
 
-/** The pause: what one can do, how it is played, how it looks and sounds. */
+/** What a hand has to know at once. Everything else is on the page of the keys. */
+const KEYS: readonly (readonly [readonly ActionId[], ActionId])[] = [[['ahead', 'left', 'back', 'right'], 'ahead'], [['jump'], 'jump'], [['roll'], 'roll'], [['sprint'], 'sprint'], [['primary'], 'primary'], [['heavy'], 'heavy'], [['special'], 'special'], [['gift'], 'gift'], [['heal'], 'heal'], [['swift'], 'swift'], [['use'], 'use'], [['bag'], 'bag'], [['camera'], 'camera'], [['shoulder'], 'shoulder'], [['auto'], 'auto']];
+
+const Volume = ({ of, name }: { of: 'music' | 'sfx'; name: string }) => {
+  const s = settings.value;
+  const v = (of === 'music' ? s.musicOff : s.sfxOff) ? 0 : s[of];
+  return <Range name={name} value={v} low={0} high={1} step={0.05} set={(now) => patch(of === 'music' ? { music: now, musicOff: now === 0 } : { sfx: now, sfxOff: now === 0 })} />;
+};
+
+/** The pause: what one can do, and what one changes most often. The two large pages of settings are one step farther. */
 export const Pause = ({ g }: { g: Play }) => {
   const w = hall.value;
+  const x = options.value;
   const [sure, ask] = useState(false);
   const deep = g.phase.value !== 'haven';
   const bag = g.bag.value;
+  const item = (name: string, go: () => void, cls = '') => (
+    <button type="button" class={`ir-row ir-head quiet ${cls}`} onClick={go}>
+      {name}
+    </button>
+  );
   return (
-    <Panel over class="vh-pause" label={w.pause.title}>
+    <Panel over class="vh-pause vo-pause ir-grow" label={w.pause.title}>
       <nav>
-        <h2>{w.pause.title}</h2>
-        {g.state.value.role !== 'solo' && <p>{w.pause.runs}</p>}
-        <Button first onClick={() => g.close()}>
+        <h2 class="ir-title">{w.pause.title}</h2>
+        {g.state.value.role !== 'solo' && <p class="ir-dim">{w.pause.runs}</p>}
+        <button type="button" class="ir-row ir-head quiet" data-first onClick={() => g.close()}>
           {w.pause.on}
-        </Button>
-        {deep && <Button onClick={() => g.open('bag')}>{screen.value.bag.title}</Button>}
-        <Button onClick={() => g.open('book')}>{screen.value.book.title}</Button>
-        <Button onClick={() => g.open('friends')}>{w.pause.friends}</Button>
-        {deep && g.leads && (
-          <Button class={sure ? 'va-sure' : ''} onClick={() => (sure ? g.home() : ask(true))}>
-            {sure ? w.pause.sure : w.pause.home}
-          </Button>
-        )}
-        <Button onClick={() => g.leave()}>{w.pause.leave}</Button>
+        </button>
+        {item(bags.value.pages.bag, () => g.open('bag'))}
+        {item(screen.value.book.title, () => g.open('book'))}
+        {item(x.graphics, () => g.open('graphics'))}
+        {item(x.controls, () => g.open('controls'))}
+        {item(w.pause.friends, () => g.open('friends'))}
+        {deep && g.leads && item(sure ? w.pause.sure : w.pause.home, () => (sure ? g.home() : ask(true)), sure ? 'vo-sure' : '')}
+        {item(w.pause.leave, () => g.leave())}
       </nav>
       <section>
-        <h3>{w.pause.options}</h3>
+        <h3 class="ir-sub">{w.pause.options}</h3>
         <Volume of="music" name={w.settings.music} />
         <Volume of="sfx" name={w.settings.sfx} />
-        <Switch name={w.settings.auto} on={bag.auto} set={(on) => g.auto(on)} />
-        <Switch name={w.settings.shake} on={bag.shake} set={(shake) => g.set({ shake })} />
-        <Switch name={w.settings.numbers} on={bag.numbers} set={(numbers) => g.set({ numbers })} />
-        <Switch name={w.settings.comfort} on={calm.value} set={(comfort) => patch({ comfort })} />
-        <div class="va-row">
+        <Flip name={w.settings.auto} on={bag.auto} set={(on) => g.auto(on)} />
+        <Flip name={w.settings.numbers} on={bag.numbers} set={(numbers) => g.set({ numbers })} />
+        <Flip name={w.settings.comfort} on={calm.value} set={(comfort) => patch({ comfort })} />
+        <div class="vo-row" role="group" aria-label={w.settings.language}>
           <span>{w.settings.language}</span>
-          <span class="va-langs">
+          <span class="ir-few">
             {(['uk', 'en'] as const).map((one) => (
-              <Button key={one} pressed={lang.value === one} onClick={() => patch({ lang: one })}>
-                <span lang={one}>{one === 'uk' ? 'Українська' : 'English'}</span>
-              </Button>
+              <button key={one} type="button" class="ir-btn quiet" lang={one} aria-pressed={lang.value === one} onClick={() => patch({ lang: one })}>
+                {one === 'uk' ? 'Українська' : 'English'}
+              </button>
             ))}
           </span>
         </div>
       </section>
-      <section class="vh-feel">
-        <h3>{w.settings.moves}</h3>
-        {FEELS.map((id) => {
-          // Eye-Comfort holds the camera still, whatever is chosen here.
-          const off = id === 'bob' && calm.value;
-          return <Slider key={id} name={w.settings[id]} value={off ? 0 : bag.feel[id]} low={0} high={1} step={0.05} off={off} onInput={(v) => g.set({ feel: { ...g.bag.peek().feel, [id]: v } })} />;
-        })}
-        <Button onClick={() => g.set({ feel: { ...FEEL } })}>{w.settings.reset}</Button>
-      </section>
       <section>
-        <h3>{w.pause.keys}</h3>
-        <dl class="vh-keys">
-          {(g.touch.value ? w.thumbs : w.keys).map(([key, does]) => (
-            <div key={key}>
-              <dt>{key}</dt>
-              <dd>{does}</dd>
-            </div>
-          ))}
+        <h3 class="ir-sub">{w.pause.keys}</h3>
+        <dl class="vo-list-keys">
+          {g.touch.value
+            ? w.thumbs.map(([key, does]) => (
+                <div key={key} class="wide">
+                  <dt>{key}</dt>
+                  <dd>{does}</dd>
+                </div>
+              ))
+            : KEYS.map(([of, name]) => {
+                // The four ways to walk stand in one line.
+                const caps = of.length > 1 ? of.flatMap((a) => keysOf(a).slice(0, 1)) : [...new Set(keysOf(of[0]!))];
+                return (
+                  caps.length > 0 && (
+                    <div key={name}>
+                      <dt>
+                        {caps.map((cap, i) => (
+                          <kbd key={i} class="ir-key">
+                            {cap}
+                          </kbd>
+                        ))}
+                      </dt>
+                      <dd>{of.length > 1 ? x.keys.walk : x.keys.actions[name]}</dd>
+                    </div>
+                  )
+                );
+              })}
         </dl>
       </section>
     </Panel>
@@ -138,29 +160,6 @@ export const Friends = ({ g }: { g: Play }) => {
         })}
       </ol>
       <Button onClick={() => g.close()}>{hall.value.pause.on}</Button>
-    </Panel>
-  );
-};
-
-/** The stone of the two ways: one of them for the rest of the run. In the sanctuary they can be tried in turn. */
-export const Ways = ({ g }: { g: Play }) => {
-  const w = hall.value;
-  const own = g.path.value;
-  return (
-    <Panel over class="vh-ways" label={w.way.title}>
-      <h2>{w.way.title}</h2>
-      {g.phase.value !== 'haven' && <p>{w.way.text}</p>}
-      <div>
-        {pathsOf(g.cls.value).map((id, i) => (
-          <button key={id} type="button" class="vh-path quiet" data-first={(own ? own === id : !i) || undefined} aria-pressed={own === id} onClick={() => g.choose(id)}>
-            <PathIcon id={id} />
-            <b>{w.paths[id][0]}</b>
-            <span>{w.paths[id][1]}</span>
-            <em>{own === id ? w.way.now : w.way.take}</em>
-          </button>
-        ))}
-      </div>
-      <Button onClick={() => g.close()}>{w.way.later}</Button>
     </Panel>
   );
 };
@@ -283,7 +282,7 @@ export const End = ({ g }: { g: Play }) => {
       </div>
       <footer>
         {home || g.leads ? (
-          <Button first class="va-big" onClick={() => g.done()}>
+          <Button first class="ir-btn ir-deed ir-plate" onClick={() => g.done()}>
             {home ? hall.value.pause.on : w.go}
           </Button>
         ) : (

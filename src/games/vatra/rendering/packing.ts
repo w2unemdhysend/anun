@@ -48,7 +48,8 @@ export class Packer {
   constructor(
     private readonly renderer: WebGLRenderer,
     quad: BufferGeometry,
-    private readonly sharp: number,
+    /** How sharp what is packed from now on stays at a flat angle. */
+    public sharp: number,
   ) {
     this.material = new RawShaderMaterial({
       glslVersion: GLSL3, vertexShader: `precision highp float;\nin vec3 position;\n${SCREEN}`, fragmentShader: PACK, depthTest: false, depthWrite: false, blending: NoBlending,

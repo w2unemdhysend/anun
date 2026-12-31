@@ -6,7 +6,7 @@ import { SEEN } from './glsl-seen';
 export const MARK = {
   blob: 0, arc: 1, ring: 2, lane: 3, aim: 4, landing: 5, fire: 6, light: 7, cold: 8, wave: 9, vent: 10, slash: 11, scorch: 12, own: 13, rift: 14, spark: 15,
   oil: 16, pool: 17, spore: 18, well: 19, stasis: 20, aura: 21, affix: 22, curse: 23, sigil: 24, slick: 25, broken: 26, cascade: 27, charge: 28,
-  revive: 29, haven: 30, reach: 31, beacon: 32, web: 33,
+  revive: 29, haven: 30, reach: 31, beacon: 32, web: 33, strike: 34,
 } as const;
 export const SPRITE = { glow: 0, blaze: 1, lick: 2, smoke: 3, star: 4, orb: 5, digit: 6, wisp: 7, flask: 8, rift: 9, ember: 10, sign: 11, gauge: 12, puff: 13, hole: 14, glyph: 15, skull: 16, tongue: 17, fume: 18, soul: 19 } as const;
 export const BEAM = { line: 0, bolt: 1, arrow: 2, dash: 3, tether: 4, trail: 5, slug: 6, shine: 7 } as const;
@@ -440,35 +440,35 @@ flat varying vec4 vHue;
 void main() {
   // How near the closest edge is: 1 on it.
   vec3 b = abs(vBox);
-  float edge = b.x + b.y + b.z - max(b.x, max(b.y, b.z)) - min(b.x, min(b.y, b.z)), wide = fwidth(edge);
-  if (vHue.w > 2.5 && vHue.w < 3.5) {
-    // Ice: flat faces, dark inside, bright where one looks along it. Fine cracks run through it.
-    vec3 N = normalize(cross(dFdx(vPos), dFdy(vPos))), V = normalize(uEye - vPos);
-    if (dot(N, V) < 0.0) N = -N;
+  float edge = b.x + b.y + b.z - max(b.x, max(b.y, b.z)) - min(b.x, min(b.y, b.z)), wide = fwidth(edge), d = min((1.0 - b.x) * 0.62, 1.0 - b.y), px = fwidth(d) + 0.004;
+  bool ice = vHue.w > 2.5 && vHue.w < 3.5, flat_ = ice || vHue.w < 1.5;
+  float iron = step(3.5, vHue.w) * step(vHue.w, 4.5), rough = mix(0.85, 0.42, iron), metal = iron * 0.9, soft = 0.1;
+  vec3 V = normalize(uEye - vPos), N = flat_ ? normalize(cross(dFdx(vPos), dFdy(vPos))) : normalize(vNor), alb, own = vec3(0.0);
+  if (flat_ && dot(N, V) < 0.0) N = -N;
+  // Each kind only says what it is made of. Light and air come once for all of them, or this would take three times as long to translate.
+  if (ice) {
+    // Flat faces, dark inside, bright where one looks along it. Fine cracks run through it.
     float rim = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.5), cloud = noise(vSelf * 2.1) * 0.65 + noise(vSelf * 6.0) * 0.35, up = vBox.y * 0.5 + 0.5;
     // Flat breaks deep inside, seen through the face: the eye goes on for a while behind it.
     vec3 deep = vSelf - (V - N * dot(N, V)) * 0.16;
     float a1 = abs(fract(dot(deep, vec3(1.7, 0.9, 1.2)) + cloud * 0.22) - 0.5), a2 = abs(fract(dot(deep, vec3(-1.1, 1.5, 1.6)) + cloud * 0.18 + 0.3) - 0.5);
     float vein = smoothstep(0.024, 0.0, a1) * smoothstep(0.45, 0.62, cloud) + smoothstep(0.02, 0.0, a2) * smoothstep(0.58, 0.42, cloud);
-    vec3 c = lit(vPos, N, vHue.rgb * vec3(0.20, 0.27, 0.34) * (0.35 + 0.7 * cloud), 0.12, 0.0, 1.0, 0.25);
-    c += vHue.rgb * vec3(0.7, 0.92, 1.1) * (rim * 0.26 + vein * 0.17 + 0.02 + smoothstep(0.90 - wide, 1.0, edge) * 0.26 + up * up * 0.05);
+    alb = vHue.rgb * vec3(0.20, 0.27, 0.34) * (0.35 + 0.7 * cloud);
+    rough = 0.12;
+    soft = 0.25;
+    own = vHue.rgb * vec3(0.7, 0.92, 1.1) * (rim * 0.26 + vein * 0.17 + 0.02 + smoothstep(0.90 - wide, 1.0, edge) * 0.26 + up * up * 0.05);
     // Snow lies where it stands.
-    c += vec3(0.16, 0.18, 0.2) * smoothstep(0.22, 0.0, up + (cloud - 0.5) * 0.2);
-    gl_FragColor = done(fogged(c, vPos));
-    return;
-  }
-  float iron = step(3.5, vHue.w) * step(vHue.w, 4.5);
-  if (vHue.w > 1.5 && vHue.w < 2.5 && b.z > 0.99) {
+    own += vec3(0.16, 0.18, 0.2) * smoothstep(0.22, 0.0, up + (cloud - 0.5) * 0.2);
+  } else if (vHue.w > 1.5 && vHue.w < 2.5 && b.z > 0.99) {
     // A tablet: hewn stone in a narrow frame of old gold.
-    float d = min((1.0 - b.x) * 0.62, 1.0 - b.y), px = fwidth(d) + 0.004, gold = smoothstep(px, 0.0, abs(d - 0.075) - 0.014), n = noise(vSelf * 9.0) * 0.6 + noise(vSelf * 27.0) * 0.4;
-    vec3 N = normalize(vNor + 0.35 * (vec3(noise(vSelf * 14.0), noise(vSelf * 14.0 + 7.0), noise(vSelf * 14.0 + 13.0)) - 0.5));
+    float gold = smoothstep(px, 0.0, abs(d - 0.075) - 0.014), n = noise(vSelf * 9.0) * 0.6 + noise(vSelf * 27.0) * 0.4;
+    N = normalize(vNor + 0.35 * (vec3(noise(vSelf * 14.0), noise(vSelf * 14.0 + 7.0), noise(vSelf * 14.0 + 13.0)) - 0.5));
     vec3 stone = vHue.rgb * (0.28 + 0.5 * n) * mix(0.55, 1.0, smoothstep(0.0, 0.05, d)) * mix(1.0, 0.7, step(0.09, d));
-    gl_FragColor = done(fogged(lit(vPos, N, mix(stone, vec3(0.62, 0.43, 0.18), gold), mix(0.85, 0.36, gold), gold * 0.9, 1.0, 0.1), vPos));
-    return;
-  }
-  vec3 N = vHue.w < 1.5 ? normalize(cross(dFdx(vPos), dFdy(vPos))) : normalize(vNor);
-  if (vHue.w < 1.5 && dot(N, uEye - vPos) < 0.0) N = -N;
-  gl_FragColor = done(fogged(lit(vPos, N, vHue.rgb * mix(1.0, 0.55, step(vHue.w, 1.5)) * (0.6 + 0.7 * noise(vSelf * 14.0)), mix(0.85, 0.42, iron), iron * 0.9, 1.0, 0.1), vPos));
+    alb = mix(stone, vec3(0.62, 0.43, 0.18), gold);
+    rough = mix(0.85, 0.36, gold);
+    metal = gold * 0.9;
+  } else alb = vHue.rgb * mix(1.0, 0.55, step(vHue.w, 1.5)) * (0.6 + 0.7 * noise(vSelf * 14.0));
+  gl_FragColor = done(fogged(lit(vPos, N, alb, rough, metal, 1.0, soft) + own, vPos));
 }`,
 };
 

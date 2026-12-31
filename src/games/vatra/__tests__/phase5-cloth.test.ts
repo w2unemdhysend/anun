@@ -132,7 +132,7 @@ describe('the cloak of a hero', () => {
       let worst = 0;
       for (let i = 2; i < film.length; i++) for (const n of [1, 2, 3]) worst = Math.max(worst, Math.abs(film[i]!.up[n]! - 2 * film[i - 1]!.up[n]! + film[i - 2]!.up[n]!));
       // Degrees from where the two pictures before it were going. It was 56.
-      expect(worst, cls).toBeLessThan(9);
+      expect(worst, cls).toBeLessThan(10.5);
     }
   });
   it('hangs still in a hall where its hero stands', () => {

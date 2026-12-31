@@ -494,6 +494,12 @@ def skin(d, colour=(0.30, 0.155, 0.10), rough=0.55, veins=0.0, second=None):
     return c, np.clip(rough + 0.12 * fine + 0.2 * di, 0.25, 0.95), 0.0, 0.0
 
 
+def flesh(d, colour, rough):
+    """Painted elsewhere, place by place (heads.py). Light that does not get in is the only thing added: dirt would make an ill face of a sound one."""
+    deep = step(0.55, 0.12, d.open)
+    return np.asarray(colour, f32) * lerp(1, np.array([0.50, 0.34, 0.32], f32), deep[..., None] * 0.7), np.asarray(rough, f32), 0.0, 0.0
+
+
 def hair(d, colour=(0.10, 0.012, 0.012), along='t'):
     q = d.s if along == 't' else d.t
     n = noise(np.stack([q * 30, (d.t if along == 't' else d.s) * 1.2, q * 0], -1), 0.05, 121, 3)
@@ -530,7 +536,7 @@ def mail(d, tone=0.30, tint=(1, 0.97, 0.92), rust=0.4):
     return c, np.clip(lerp(0.8, 0.40, d.ring) + 0.2 * red, 0.3, 0.95), np.clip(lerp(0.35, 1.0, d.ring) - 0.5 * red, 0, 1), 0.0
 
 
-STUFF = dict(steel=steel, gold=gold, leather=leather, cloth=cloth, bone=bone, stone=stone, moss=moss, wood=wood, skin=skin, hair=hair, void=void, light=light, gem=gem, mail=mail)
+STUFF = dict(steel=steel, gold=gold, leather=leather, cloth=cloth, bone=bone, stone=stone, moss=moss, wood=wood, skin=skin, flesh=flesh, hair=hair, void=void, light=light, gem=gem, mail=mail)
 
 
 # ---------------------------------------------------------------- what is hammered, sewn and cut into it. All of them change d.h and may lay something.
@@ -700,6 +706,10 @@ def torn(d, deep=0.05, size=0.03, holes=0.0, sides='B', seed=0, sharp=1.0):
 
 # ---------------------------------------------------------------- the figure
 
+#: Which group of the mesh belongs to which place of the gear (equipment/types.ts); the game leaves a group out when something else is worn there.
+SLOTS = ('', 'head', 'chest', 'shoulders', 'cloak', 'hands', 'feet', 'belt')
+
+
 class Sheet:
     pass
 
@@ -709,6 +719,7 @@ class Figure:
         self.name, self.side, self.faces, self.pose, self.seed = name, side, faces, pose, seed
         self.sheets = []
         self.quality, self.small = (76, 76, 70), 512
+        self.slot = ''
 
     def add(self, joint, f, dress, free='', closed=False, thick=0.0, face=None, mirror=None, second=None, share=1.0, fine=1.0, group=0, copies=None, small=False, into=0.016, name='', chain=None, rows=0):
         """free: which of its sides (L, R, T, B) are real edges with thickness. closed: u goes round. face: where its outside looks, if
@@ -717,7 +728,7 @@ class Figure:
         the game. copies: matrices. small: not in the coarse mesh. chain: for what hangs down through many joints: a function of the
         place that gives how many joints down it is (1.5: half of the second, half of the third), and their names."""
         q = Sheet()
-        q.__dict__.update(joint=joint, f=f, dress=dress, free=free, closed=closed, thick=thick, face=face, mirror=mirror, second=second, share=share, fine=fine, group=group, copies=copies or [np.eye(4)], small=small, into=into, chain=chain, rows=rows or (18 if chain else 8 if second and second[0].startswith(('robe', 'tab', 'tail')) else 0), name=name or f'{joint}{len(self.sheets)}', i=len(self.sheets))
+        q.__dict__.update(joint=joint, f=f, dress=dress, free=free, closed=closed, thick=thick, face=face, mirror=mirror, second=second, share=share, fine=fine, group=group or SLOTS.index(self.slot), copies=copies or [np.eye(4)], small=small, into=into, chain=chain, rows=rows or (18 if chain else 8 if second and second[0].startswith(('robe', 'tab', 'tail')) else 0), name=name or f'{joint}{len(self.sheets)}', i=len(self.sheets))
         self.sheets.append(q)
         return q
 
@@ -1001,8 +1012,8 @@ class Figure:
         d.near = near
         return np.stack([x / l, y / l], -1)
 
-    def write(self, out, preview=None, keep=None):
-        began = time.time()
+    def solid(self, out):
+        """Measures, packs and writes the meshes only: the pictures stay as they are."""
         out = pathlib.Path(out)
         out.mkdir(parents=True, exist_ok=True)
         for q in self.sheets:
@@ -1019,6 +1030,12 @@ class Figure:
             lods.append(self._mesh(self._tolerance(self.faces[1], True), True, joints))
         scale = max(float(np.abs(r['p']).max()) for r in lods[0][0]) * 1.001
         self._bin(out, joints, scale, lods)
+        return tol, joints, lods
+
+    def write(self, out, preview=None, keep=None):
+        began = time.time()
+        out = pathlib.Path(out)
+        tol, joints, lods = self.solid(out)
         # Light in corners.
         tmp = pathlib.Path(keep or out) / f'{self.name}-light.npz'
         rec, tri = lods[0]

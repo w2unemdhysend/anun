@@ -32,10 +32,10 @@ describe('what the player wants', () => {
 
   it('keeps a short press until somebody has read it, and gives it out once', () => {
     const c = new Controls();
-    c.key('Space', true);
-    c.key('Space', false);
+    c.key('ShiftLeft', true);
+    c.key('ShiftLeft', false);
     c.weaves = true;
-    c.key('KeyF', true);
+    c.key('Space', true);
     c.key('Digit3', true);
     const w = c.read();
     expect([w.roll, w.jump, w.element]).toEqual([true, true, 'frost']);
@@ -45,12 +45,12 @@ describe('what the player wants', () => {
 
   it('does not roll again and again while the key is held', () => {
     const c = new Controls();
-    c.key('Space', true);
+    c.key('ShiftLeft', true);
     c.read();
-    c.key('Space', true);
+    c.key('ShiftLeft', true);
     expect(c.read().roll).toBe(false);
-    c.key('Space', false);
-    c.key('Space', true);
+    c.key('ShiftLeft', false);
+    c.key('ShiftLeft', true);
     expect(c.read().roll).toBe(true);
   });
 

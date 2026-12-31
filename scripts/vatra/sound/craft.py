@@ -7,6 +7,8 @@ from scipy import signal
 
 SR = 44100
 RAW = os.environ.get("VATRA_SOUND_RAW", "G:/ANUN-assets/phase4/sound")
+# Recordings that came later lie in a folder of their own. fetch.py brings all of them into the first one.
+MORE = os.environ.get("VATRA_SOUND_MORE", "G:/ANUN-assets/phase6/sound")
 
 
 def db(v):
@@ -26,7 +28,7 @@ def load(key):
         return _kept[key]
     wave = f"{RAW}/wave/{key}.npy"
     if not os.path.exists(wave):
-        path = next(p for p in (f"{RAW}/raw/{key}{e}" for e in (".flac", ".ogg", ".wav")) if os.path.exists(p))
+        path = next(p for p in (f"{r}/raw/{key}{e}" for r in (RAW, MORE) for e in (".flac", ".ogg", ".wav")) if os.path.exists(p))
         said = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=channels", "-of", "csv=p=0", path], capture_output=True, text=True, check=True).stdout
         ch = int(said.strip().split(",")[0])
         raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout

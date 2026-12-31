@@ -1,6 +1,6 @@
 import type { Grade } from '../../items/items';
 import { artOf, cellOf, SHEET, type EmblemId } from './art';
-import { layer, TONES, type Layer } from './tones';
+import { layer, TONES, type Layer, type Tone } from './tones';
 
 const painted = Object.keys(import.meta.glob('/public/textures/vatra/icons/items.webp')).length > 0;
 const SHEET_URL = `${import.meta.env.BASE_URL}textures/vatra/icons/items.webp`;
@@ -60,6 +60,25 @@ export const Emblem = ({ id, label, class: cls = '' }: { id: EmblemId; label?: s
     </svg>
   );
 };
+
+/** How bright each metal is when all of them are cut into one, in percent of the colour of the letters around. */
+const CUT: Record<Tone, number> = { l: 100, s: 84, e: 78, b: 74, c: 64, g: 56, v: 50, i: 42, m: 38, r: 36, w: 29, d: 5 };
+const tone = (t: Tone): string => `color-mix(in srgb, currentColor ${CUT[t]}%, #08090b)`;
+/** The same picture in one tone, as if it were engraved: its colour is the `color` of whatever it stands in. */
+export const Engraved = ({ id, label, class: cls = '' }: { id: EmblemId; label?: string; class?: string }) => (
+  <svg class={`ve ve-cut ${cls}`} viewBox="0 0 48 48" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+    {layersOf(id).map((l, i) =>
+      l.line ? (
+        <g key={i} fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d={l.d} stroke="#08090b" stroke-width={l.line + 1.6} />
+          <path d={l.d} style={{ stroke: tone(l.tone) }} stroke-width={l.line} />
+        </g>
+      ) : (
+        <path key={i} d={l.d} style={{ fill: tone(l.tone) }} fill-rule="evenodd" stroke="#08090b" stroke-width="1.3" stroke-linejoin="round" paint-order="stroke" />
+      ),
+    )}
+  </svg>
+);
 
 /**
  * The frame says how rare a thing is by its outline, and the colour only says it again: a plain plate, one with the

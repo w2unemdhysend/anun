@@ -1,3 +1,4 @@
+import { cleanSparks, sparksOf } from '../games/vatra/progression/hubRelics';
 import { due, isMedal, isTier, PRIZE, type Award, type Shelf } from './medals';
 import { cleanStats, freshStats, type CountId, type Deeds, type PeakId, type Stats } from './stats';
 
@@ -7,6 +8,8 @@ export interface Progress {
   coins: number;
   stats: Stats;
   medals: Shelf;
+  /** Table Sparks: every finished match leaves some, and VATRA burns them at its altar. */
+  sparks: number;
 }
 
 /** The table a match was played at. */
@@ -37,14 +40,14 @@ const PAY = {
   friends: { xp: 20, coins: 5 },
 };
 
-export const freshProgress = (): Progress => ({ xp: 0, coins: 0, stats: freshStats(), medals: {} });
+export const freshProgress = (): Progress => ({ xp: 0, coins: 0, stats: freshStats(), medals: {}, sparks: 0 });
 
 const amount = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(1e9, Math.floor(v)) : 0);
 
 export function cleanProgress(raw: unknown): Progress {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Progress>;
   const medals = Object.entries(r.medals && typeof r.medals === 'object' ? r.medals : {}).filter(([id, tier]) => isMedal(id) && isTier(tier));
-  return { xp: amount(r.xp), coins: amount(r.coins), stats: cleanStats(r.stats), medals: Object.fromEntries(medals) };
+  return { xp: amount(r.xp), coins: amount(r.coins), stats: cleanStats(r.stats), medals: Object.fromEntries(medals), sparks: cleanSparks(r.sparks) };
 }
 
 /** Adds a report to a profile: totals, personal bests, pay for rounds and matches, then any medal that is due. */
@@ -87,5 +90,5 @@ export function earn(p: Progress, d: Deeds, room: Room): { next: Progress; haul:
     medals[id] = tier;
     pay(PRIZE[tier]);
   }
-  return { next: { xp: p.xp + haul.xp, coins: p.coins + haul.coins, stats, medals }, haul };
+  return { next: { xp: p.xp + haul.xp, coins: p.coins + haul.coins, stats, medals, sparks: cleanSparks(p.sparks + (d.match ? sparksOf(room.game) : 0)) }, haul };
 }

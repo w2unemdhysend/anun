@@ -1,10 +1,12 @@
 import { cleanCode, CODE_LENGTH, NetError, newRoomCode, type HostPort, type Link, type NetErrorCode, type NetworkAdapter } from '../../../net/adapter';
 import { haven } from '../hideout/haven';
+import { BARE as NEW, grow, type Grown } from '../hideout/sanctuaryGrowth';
 import { terms, type Waystone } from '../maps/waystones';
 import { Drift } from '../modes/drift';
 import { haulOf, type Ending } from '../modes/haul';
 import { banks, type ModuleId, type WayKind } from '../modes/modules';
 import { farther, ground, onward, stoneAt } from '../modes/onward';
+import { freshFate } from '../modes/fateRun';
 import { copyRun, freshRun, seatOf, setOut, type Run } from '../modes/run';
 import type { SealId } from '../modes/seals';
 import { crossOver, shiftNews } from '../modes/seam';
@@ -15,11 +17,15 @@ import { give } from '../classes/deeds';
 import { PATHS, type PathId } from '../classes/paths';
 import { picks } from '../items/economy';
 import type { ClassId } from '../player/classes';
+import { does, heard, setDown } from '../network/coopParkour';
+import { doomed } from '../player/parkourCombat';
+import type { Worn } from '../equipment/types';
 import type { Levels } from '../progression/forge';
 import type { Haul } from '../progression/haul';
 import { FORESEEN, Realm, type Seat } from '../realm/realm';
 import { IDLE, type Input, type News } from '../realm/types';
 import type { Place, Spot } from '../world/plan';
+import { weatherAt } from '../world/weather';
 import { adopt, Mirror, Puppet, wholeOf } from './mirror';
 import { packMe, packNow, readMe, readNow } from './pack';
 import { PLAYERS, readGuest, readHost, VERSION, type Desk, type Doing, type FromGuest, type FromHost, type Mate, type Refusal, type Setting } from './talk';
@@ -86,6 +92,12 @@ interface Guest {
   n: number;
   puppet: Puppet;
 }
+
+export interface Clothes {
+  dress: string;
+  worn: Worn;
+}
+const BARE: Clothes = { dress: '', worn: {} };
 
 /** What a run begins with. Whatever is left out lies in the altar. */
 export interface Start {
@@ -163,6 +175,10 @@ export class Party {
       home?(haul: Haul, how: Ending): void;
       /** What was bought at home. */
       levels?(): Levels;
+      /** What has grown in the own sanctuary. Whoever comes to visit sees the same. */
+      grown?(): Grown;
+      /** What the own hero wears, and the short word for how it looks. */
+      dress?(cls: ClassId): Clothes;
       /** How many of the dead this machine can take on their feet. */
       most?(): number;
       changed(s: State): void;
@@ -172,6 +188,9 @@ export class Party {
     this.desk = o.desk;
   }
 
+  private get clothes(): Clothes {
+    return this.o.dress?.(this.o.cls) ?? BARE;
+  }
   get state(): State {
     const { role, joining, code, mates, seat, away, desk } = this;
     return { role, joining, code, mates: mates.map((m) => ({ ...m })), seat, away, desk };
@@ -186,7 +205,7 @@ export class Party {
   solo(): void {
     this.quit();
     this.role = 'solo';
-    this.mates = [{ seat: 0, name: this.o.me.name, cls: this.o.cls, here: true, way: 'self', levels: this.o.levels?.() ?? {} }];
+    this.mates = [{ seat: 0, name: this.o.me.name, cls: this.o.cls, here: true, way: 'self', levels: this.o.levels?.() ?? {}, ...this.clothes }];
     this.travel(null);
     this.tell();
   }
@@ -270,8 +289,10 @@ export class Party {
   launch(o: Start | Run = {}): void {
     if (this.role === 'guest') return;
     const { desk, mates } = this;
-    if (mates[0]) mates[0].levels = this.o.levels?.() ?? mates[0].levels;
-    this.go('seats' in o ? copyRun(o) : setOut(freshRun(o.module ?? desk.module, o.stone ?? desk.stone, o.seals ?? desk.seals, o.seed), mates));
+    if (mates[0]) Object.assign(mates[0], { levels: this.o.levels?.() ?? mates[0].levels, ...this.clothes });
+    if ('seats' in o) return this.go(copyRun(o));
+    const run = setOut(freshRun(o.module ?? desk.module, o.stone ?? desk.stone, o.seals ?? desk.seals, o.seed), mates);
+    this.go({ ...run, fate: freshFate(desk.weather, desk.sparks) });
   }
   /** Everybody goes where this stone leads, in the way that is chosen at the altar, or home when there is none. */
   travel(stone: Waystone | null): void {
@@ -286,10 +307,18 @@ export class Party {
     else this.go(onward(r.carry(), kind as 'on' | 'loop'));
   }
   private homeward(how: Ending): void {
-    this.depart({ round: this.round + 1, stone: null, config: this.desk.config, seed: seedNow(), run: null, crew: this.mates.length, how: this.realm?.mode === 'depths' ? how : null, dealt: [0, 1, 2, 3].map((seat) => Math.round(this.realm?.hero(seat)?.dealt ?? 0)) });
+    // What the run has brought stands there already when they come in.
+    this.bank(how);
+    this.depart({ round: this.round + 1, stone: null, config: this.desk.config, seed: seedNow(), run: null, crew: this.mates.length, how: this.realm?.mode === 'depths' ? how : null, weather: 'clear', sparks: false, grown: this.o.grown?.(), dealt: [0, 1, 2, 3].map((seat) => Math.round(this.realm?.hero(seat)?.dealt ?? 0)) });
   }
   private go(run: Run): void {
-    this.depart({ round: this.round + 1, stone: stoneAt(run), config: this.desk.config, seed: seedNow(), run, crew: this.mates.length, how: null });
+    this.depart(this.setting(run, this.desk.config));
+  }
+  /** A dungeon of this run. */
+  private setting(run: Run, config: Setting['config']): Setting {
+    const seed = seedNow();
+    const stone = stoneAt(run);
+    return { round: this.round + 1, stone, config, seed, run, crew: this.mates.length, how: null, weather: weatherAt(stone.biome, run.seed, run.time, run.fate.sky), sparks: run.fate.deck };
   }
   private depart(at: Setting): void {
     if (this.role === 'guest') return;
@@ -308,7 +337,7 @@ export class Party {
     const h = r?.mode === 'depths' && r.hero(seat);
     if (!r || !h || this.counted === r) return;
     this.counted = r;
-    this.o.home?.(haulOf(r.carry(), seat, h.cls, how), how);
+    this.o.home?.(haulOf(r.carry(), seat, h.cls, how, h.worn), how);
   }
   /** Everybody has a seat in the run, those who came later too. */
   private seated(run: Run): void {
@@ -317,8 +346,8 @@ export class Party {
   /** The rules of a place. The same words make the same place on both ends. */
   private make(at: Setting, auth: boolean, place?: Place): Realm {
     if (at.run) this.seated(at.run);
-    const heroes: Seat[] = this.mates.map(({ seat, cls, name }) => ({ id: seat, cls, name, local: seat === this.seat }));
-    const realm = new Realm({ ...(at.stone && at.run ? { stone: at.stone, run: at.run, place } : { place: haven() }), config: at.config, heroes, crew: at.crew, seed: at.seed, mode: at.stone ? 'depths' : 'haven', auth, most: this.o.most?.() });
+    const heroes: Seat[] = this.mates.map(({ seat, cls, name, dress, worn }) => ({ id: seat, cls, name, local: seat === this.seat, dress, worn }));
+    const realm = new Realm({ ...(at.stone && at.run ? { stone: at.stone, run: at.run, place } : { place: grow(haven(), at.grown ?? NEW) }), config: at.config, heroes, crew: at.crew, seed: at.seed, weather: at.weather, sparks: at.sparks, mode: at.stone ? 'depths' : 'haven', auth, most: this.o.most?.() });
     for (const h of realm.heroes) h.gone = !h.local;
     realm.patient = this.patient;
     return realm;
@@ -358,14 +387,26 @@ export class Party {
       if (this.next !== next) return;
     }
     next.realm = this.make(at, auth, place);
-    await this.o.prepare?.(next.realm);
+    await this.stands(next);
+  }
+  /** The picture of the next place is made. Only then may anybody go there. */
+  private async stands(next: Next): Promise<void> {
+    await this.o.prepare?.(next.realm!);
     if (this.next !== next) return;
     next.ready = true;
-    if (!auth) this.say({ t: 'ready', round: at.round });
+    if (this.role === 'guest') this.say({ t: 'ready', round: next.at.round });
+  }
+  /** Its picture is gone, because the player wants all of it to look different. Everybody waits in the tunnel until there is another one. */
+  async again(): Promise<void> {
+    const { next } = this;
+    if (!next?.realm) return;
+    next.ready = false;
+    if (this.role === 'guest') this.say({ t: 'ready', round: next.at.round, not: true });
+    await this.stands(next);
   }
   private plan(r: Realm): void {
     const run = farther(r.carry());
-    const at: Setting = { round: this.round + 1, stone: stoneAt(run), config: r.config, seed: seedNow(), run, crew: this.mates.length, how: null };
+    const at = this.setting(run, r.config);
     for (const g of this.guests) this.send(g, { t: 'next', at });
     void this.foresee(at, true);
   }
@@ -411,8 +452,11 @@ export class Party {
     for (const h of [...realm.heroes]) if (!this.mates.some((m) => m.seat === h.id)) realm.leave(h.id);
     for (const m of this.mates) {
       const h = realm.hero(m.seat);
-      if (!h) realm.enter({ id: m.seat, cls: m.cls, name: m.name, local: m.seat === this.seat }).gone = m.seat !== this.seat;
-      else if (h.cls !== m.cls) realm.swap(m.seat, m.cls);
+      if (!h) realm.enter({ id: m.seat, cls: m.cls, name: m.name, local: m.seat === this.seat, dress: m.dress, worn: m.worn }).gone = m.seat !== this.seat;
+      else if (h.cls !== m.cls) {
+        realm.swap(m.seat, m.cls);
+        realm.wears(h, m.dress, m.worn);
+      }
     }
   }
 
@@ -429,9 +473,28 @@ export class Party {
     this.o.cls = cls;
     if (this.realm?.mode === 'depths') return;
     const levels = this.o.levels?.() ?? {};
-    if (this.role === 'guest') this.line?.send({ t: 'swap', cls, levels } satisfies FromGuest);
-    else this.another(0, cls, levels);
+    const { clothes } = this;
+    if (this.role === 'guest') this.line?.send({ t: 'swap', cls, levels, ...clothes } satisfies FromGuest);
+    else this.another(0, cls, levels, clothes);
     this.realm?.swap(this.seat, cls);
+    this.wear();
+  }
+  /** The own hero has put something on or taken it off: at once, here and for everybody. */
+  wear(): void {
+    const { dress, worn } = this.clothes;
+    const own = this.mates.find((m) => m.seat === this.seat);
+    if (own) Object.assign(own, { dress, worn });
+    const h = this.realm?.hero(this.seat);
+    if (h) this.realm!.wears(h, dress, worn);
+    if (this.role === 'guest' && this.live) this.doings.push({ k: 'dress', look: dress, worn });
+  }
+  /** Takes up what lies there and shines. True when it is on its way. */
+  takes(id: number): boolean {
+    const h = this.realm?.hero(this.seat);
+    if (!h || !this.live) return false;
+    if (this.role !== 'guest') return this.realm!.takes(h, id);
+    this.doings.push({ k: 'take', id });
+    return true;
   }
   /** Something was bought at home. */
   refit(): void {
@@ -453,10 +516,11 @@ export class Party {
     this.doings.push({ k: 'pick', id, n });
     return true;
   }
-  private another(seat: number, cls: ClassId, levels: Levels): void {
+  private another(seat: number, cls: ClassId, levels: Levels, clothes: Clothes): void {
     const m = this.mates.find((q) => q.seat === seat);
     if (!m || this.realm?.mode === 'depths') return;
     m.levels = levels;
+    this.dresses(m, clothes.dress, clothes.worn);
     if (m.cls === cls) return;
     m.cls = cls;
     this.seats();
@@ -512,24 +576,32 @@ export class Party {
     const h = this.realm?.hero(this.seat);
     if (!h) return;
     for (const n of list) {
-      if (n.e === 'act' && n.by === h.id) this.doings.push({ k: 'act', slot: n.slot, aim: { ...h.aim }, yaw: n.yaw, weave: [...h.weave] });
+      if (n.e === 'act' && n.by === h.id) this.doings.push({ k: 'act', slot: n.slot, aim: { ...h.aim }, yaw: n.yaw, weave: [...h.weave], flow: list.some((q) => q.e === 'flow' && q.by === h.id) });
       else if (n.e === 'land' && n.by === h.id) this.doings.push({ k: 'land', at: { x: n.x, y: n.y, z: n.z } });
       else if (n.e === 'flask' && n.by === h.id) this.doings.push({ k: 'flask', which: n.which });
       else if (n.e === 'pit') this.doings.push({ k: 'fell' });
+      else {
+        const d = heard(n, h);
+        if (d) this.doings.push(d);
+      }
     }
   }
   /** The host tells everybody what has happened, but nobody what they have done themselves. */
   private share(list: readonly News[]): void {
     const r = this.realm!;
     for (const g of this.guests) {
-      if (!g.live) continue;
       const { seat } = g.mate;
+      if (g.live) for (const p of r.pushes) if (p.id === seat) g.push.push({ x: p.jx, y: p.jy, z: p.jz });
+      // Whoever is still on the way in hears of that one thing later: else it would stand at the start, far from all others.
+      for (const b of r.brought) if (b.id === seat) {
+        setDown(r, r.hero(seat)!, b);
+        Object.assign(g, { put: { x: b.x, y: b.y, z: b.z }, warp: g.warp + 1, push: [] });
+      }
+      if (!g.live) continue;
       for (const n of list) {
         const own = n.e === 'shot' ? n.s.by === seat : 'by' in n && n.by === seat;
         if (!own || !FORESEEN.has(n.e)) g.news.push(n);
       }
-      for (const p of r.pushes) if (p.id === seat) g.push.push({ x: p.jx, y: p.jy, z: p.jz });
-      for (const b of r.brought) if (b.id === seat) Object.assign(g, { put: { x: b.x, y: b.y, z: b.z }, warp: g.warp + 1, push: [] });
     }
     r.pushes.length = r.brought.length = 0;
   }
@@ -636,7 +708,7 @@ export class Party {
     } else {
       const seat = [1, 2, 3].find((n) => !this.mates.some((q) => q.seat === n));
       if (this.mates.length >= PLAYERS || seat === undefined) return this.refuse(link, 'full');
-      const mate: Mate = { seat, name: m.name, cls: m.cls, here: true, way, levels: m.levels };
+      const mate: Mate = { seat, name: m.name, cls: m.cls, here: true, way, levels: m.levels, dress: m.dress, worn: m.worn };
       g = { token: m.token, mate, link, quick: false, heard: at, sent: at, due: 0, lost: 0, ready: 0, live: 0, next: 0, warp: 0, news: [], push: [], put: null, n: 0, puppet: new Puppet() };
       this.guests.push(g);
       this.mates.push(mate);
@@ -645,11 +717,14 @@ export class Party {
       if (realm?.mode === 'depths') for (let n = Math.min(CATCH_UP, realm.level - 1); n > 0; n--) realm.due.push({ seat, level: realm.level });
     }
     const back = g.live === this.round;
-    Object.assign(g, { link, quick: m.quick && !!link.quick, heard: at, live: 0, ready: 0, next: 0, news: [], push: [], put: null });
+    Object.assign(g, { link, quick: m.quick && !!link.quick, heard: at, live: 0, ready: 0, next: 0, news: [], push: [] });
     this.seats();
     const h = this.realm?.hero(g.mate.seat);
     // Whoever comes back finds the hero where it was.
-    if (h && back) Object.assign(g, { put: { x: h.x, y: h.y, z: h.z }, warp: g.warp + 1 });
+    if (h && back) {
+      setDown(this.realm!, h, h);
+      Object.assign(g, { put: { x: h.x, y: h.y, z: h.z }, warp: g.warp + 1 });
+    }
     this.send(g, { t: 'welcome', seat: g.mate.seat, quick: g.quick });
     this.room();
     if (this.at) this.send(g, { t: 'place', at: { ...this.at, how: null } });
@@ -671,11 +746,12 @@ export class Party {
     const r = this.realm;
     switch (m.t) {
       case 'ready':
+        if (m.not) return void (g.next === m.round && (g.next = 0));
         if (m.round === this.next?.at.round) return void (g.next = m.round);
         g.ready = m.round;
         return this.admit(g);
       case 'swap':
-        return this.another(g.mate.seat, m.cls, m.levels);
+        return this.another(g.mate.seat, m.cls, m.levels, m);
       case 'do': {
         if (m.round !== this.round || !g.live || !r) return;
         for (const d of m.d) this.does(r, g.mate.seat, d);
@@ -689,6 +765,12 @@ export class Party {
         return;
     }
   }
+  /** A friend has put something on. Whoever comes later hears of it with the room. */
+  private dresses(m: Mate, dress: string, worn: Worn): void {
+    Object.assign(m, { dress, worn });
+    const h = this.realm?.hero(m.seat);
+    if (h) this.realm!.wears(h, dress, worn);
+  }
   private does(r: Realm, seat: number, d: Doing): void {
     const h = r.hero(seat);
     if (!h || h.gone) return;
@@ -701,23 +783,32 @@ export class Party {
         // A little early is fine: the way here is never equally long.
         if (d.slot !== 'primary' && h.cool[d.slot] > 0.5) return;
         Object.assign(h, { aim: d.aim, yaw: d.yaw, weave: d.weave });
-        return r.begin(h, d.slot);
+        return r.begin(h, d.slot, d.flow);
       case 'land':
         Object.assign(h, d.at);
         return r.alight(h);
+      case 'fell':
+        return r.fell(h);
+      case 'take':
+        return void r.takes(h, d.id);
+      case 'dress': {
+        const m = this.mates.find((q) => q.seat === seat);
+        return m && this.dresses(m, d.look, d.worn);
+      }
       case 'flask':
         if (h.flasks[d.which] > 0.5) r.drink(h, d.which);
         return;
       case 'gift':
         return void give(r, h);
       case 'use':
-        return void r.touch(h);
+        // Beside somebody broken the same key was meant for them, and that comes with a word of its own.
+        return void (!h.m.finish && !doomed(r, h) && r.touch(h));
       case 'pick':
         return void picks(r, seat, d.id, d.n);
       case 'path':
         return void r.choosePath(h, d.path);
       default:
-        return r.fell(h);
+        return does(r, h, d);
     }
   }
   private place(g: Guest, bytes: ArrayBuffer): void {
@@ -782,7 +873,7 @@ export class Party {
     });
     link.onClose(() => on() && this.lose());
     const { token, name } = this.o.me;
-    this.say({ t: 'hello', v: VERSION, token, name, cls: this.o.cls, quick: !!link.quick, levels: this.o.levels?.() ?? {} });
+    this.say({ t: 'hello', v: VERSION, token, name, cls: this.o.cls, quick: !!link.quick, levels: this.o.levels?.() ?? {}, ...this.clothes });
   }
   private look(bytes: ArrayBuffer): void {
     const m = readNow(bytes);

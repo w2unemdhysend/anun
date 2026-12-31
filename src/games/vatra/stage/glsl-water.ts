@@ -16,6 +16,14 @@ vec3 swell(vec2 q, float shore) {
 }
 `;
 
+/** How the sea leans where nobody can tell its waves apart any more. The near sea goes over into it, and stage/glsl-afar.ts goes on with it. */
+export const ROLLING = /* glsl */ `
+vec2 rolling(vec2 q) {
+  float a = noise(vec3(q * vec2(0.11, 0.035), uTime * 0.21)), b = noise(vec3(q.yx * vec2(0.23, 0.31) + 5.0, uTime * 0.33));
+  return vec2((a - 0.5) * 0.34 + (b - 0.5) * 0.16, (b - 0.5) * 0.3);
+}
+`;
+
 /** What has been drawn already, and how far away it is: the ground one sees through the water, and what is mirrored in it. */
 const BEHIND = /* glsl */ `
 #ifdef DEPTHS
@@ -83,9 +91,13 @@ void main() {
   #ifdef SEA
   vec3 s = swell(vPos.xz, L.z);
   float dh = (swell(vPos.xz, L.z + 0.4).x - s.x) / 0.4;
-  vWave = vec4(dh * g, s.y, s.z);
+  // Where the open sea takes over the waves have gone flat.
+  float flat_ = 1.0 - clamp(L.w - 1.0, 0.0, 1.0);
+  s.x *= flat_;
+  vWave = vec4(dh * g * flat_, s.y, s.z);
   // Where the sand begins it lies on it as a skin.
-  float ground = relief(vPos.xz).r;
+  // Behind a wall the picture of the ground says 99: no water climbs up there.
+  float ground = min(relief(vPos.xz).r, vPos.y + 1.5);
   float thin = smoothstep(2.6, -0.2, L.z);
   vPos.y = mix(vPos.y + s.x, max(ground, vPos.y - 0.15) + 0.018 + 0.03 * smoothstep(-0.2, 1.6, L.z), thin);
   #endif
@@ -113,6 +125,7 @@ ${LIQUID}
 ${RIPPLES}
 ${BEHIND}
 #ifdef SEA
+${ROLLING}
 /** How far up the sand the last wave has run just now, in metres, and whether it is still running. */
 vec2 wash(vec2 q) {
   float along = dot(q, vec2(-uShore.y, uShore.x)), crook = 1.5 * sin(along * 0.061 + 1.0) + 0.9 * sin(along * 0.137 + uTime * 0.05);
@@ -139,6 +152,8 @@ void main() {
   float depth = max(clamp(vPos.y - ground, 0.0, 4.0), min(max(edge, 0.0) * 0.26, vOpen < 0.3 ? 0.55 : 0.3));
   #ifdef SEA
   s += vWave.xy;
+  float away = clamp(L.w - 1.0, 0.0, 1.0), wide = max(smoothstep(40.0, 88.0, l), away);
+  if (wide > 0.0) s = mix(s, -rolling(vPos.xz), wide);
   float inland = -L.z + crook * 0.5;
   vec2 run = wash(vPos.xz);
   // The skin of water that has run up, and the sand it leaves behind.
@@ -155,6 +170,8 @@ void main() {
   foam = max(front, back * 0.5) + crest * (0.30 + 0.75 * shelf) * smoothstep(0.5, 3.0, L.z) + tail * shelf * 0.36;
   foam += smoothstep(0.9, 0.05, L.x) * step(L.x + 0.3, L.z) * (0.55 + 0.35 * sin(vWave.w));
   lace0 += uShore * (run.x * 0.1 + t * 0.02);
+  foam *= 1.0 - wide * smoothstep(8.0, 20.0, L.z);
+  wet *= 1.0 - smoothstep(0.55, 1.0, away);
   #else
   water = smoothstep(-0.04, 0.07, edge);
   wet = smoothstep(-0.55, -0.12, edge);
@@ -189,6 +206,10 @@ void main() {
   float under = metres(at + aside) - own;
   if (under < 0.0) { aside = vec2(0.0); under = below; }
   path = mix(path, max(under, 0.0) * l / own, water);
+  #endif
+  #ifdef SEA
+  // Out there is no ground below: towards it the sea gets so deep that nobody sees where that is.
+  path += 9.0 * smoothstep(0.0, 0.6, away);
   #endif
   vec3 left = exp(-vec3(1.9, 0.86, 0.70) * path * (1.75 - uClear));
   float through = dot(left, vec3(0.3, 0.5, 0.2));

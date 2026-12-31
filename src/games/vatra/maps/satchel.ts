@@ -4,6 +4,7 @@ import { PRESETS, sandbox, type Sandbox } from '../config/sandbox';
 import { isClass, type ClassId } from '../player/classes';
 import { moduleOf, type ModuleId } from '../modes/modules';
 import { seals, type SealId } from '../modes/seals';
+import { isWeather, type WeatherId } from '../world/weather';
 import { plainStone, reroll, rerollCost, stone, waystone, type Waystone } from './waystones';
 
 /** What a player owns and how they like it, kept in this browser. Nothing here changes: every step gives back a new one. */
@@ -16,6 +17,9 @@ export interface Satchel {
   module: ModuleId;
   /** The seals that lie beside the stone. */
   seals: SealId[];
+  /** The weather that is asked for, null: it comes as it likes. And whether sparks lie in the altar for the Deck of Chaos. */
+  weather: WeatherId | null;
+  sparks: boolean;
   cls: ClassId;
   tps: boolean;
   side: 1 | -1;
@@ -45,6 +49,8 @@ export function satchel(raw: unknown): Satchel {
     config: r.config ? sandbox(r.config) : { ...PRESETS.standard },
     module: moduleOf(r.module),
     seals: seals(r.seals),
+    weather: isWeather(r.weather) ? r.weather : null,
+    sparks: r.sparks === true,
     cls: isClass(r.cls) ? r.cls : 'warrior',
     tps: r.tps === true,
     side: r.side === -1 ? -1 : 1,

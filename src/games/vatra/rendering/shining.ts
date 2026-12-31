@@ -30,8 +30,8 @@ export class Shining {
     for (const b of [fx.marks, fx.wide]) this.root.add(plain(b.geometry, signs, 4));
     put(fx.slashes.geometry, cuts(NOISE, TONE), 7);
     put(fx.beams.geometry, beams(NOISE, TONE), 6);
-    this.root.add(plain(fx.sprites.geometry, paint.bare(sprites(NOISE, TONE), this.pictures, { ...over }, { LAMPS: lamps }), 5));
-    put(fx.numbers.geometry, sprites(NOISE, TONE), 9, { depthTest: false }, this.pictures);
+    // Numbers do not care for lamps, but so they share the shader of everything else that flies about.
+    for (const [b, order, depthTest] of [[fx.sprites, 5, true], [fx.numbers, 9, false]] as const) this.root.add(plain(b.geometry, paint.bare(sprites(NOISE, TONE), this.pictures, { ...over, depthTest }, { LAMPS: lamps }), order));
     // Splinters: one small box for all of them.
     const box = new BoxGeometry(1, 1, 1);
     for (const name of ['position', 'normal']) fx.chips.geometry.setAttribute(name, box.getAttribute(name));
@@ -44,15 +44,16 @@ export class Shining {
   }
 
   /** The pictures of flames. */
-  load(small: boolean): Promise<void> {
+  async load(small: boolean): Promise<void> {
     const { store } = this;
-    return store.once('fire', async () => {
+    const [blaze, lick] = await store.once('fire', async () => {
       const s = small ? '-s' : '';
-      const [blaze, lick] = await Promise.all([store.picture(`${BASE}vatra/blaze${s}.webp`, false), store.picture(`${BASE}vatra/lick${s}.webp`, false)]);
-      for (const m of [blaze, lick]) m.minFilter = LinearFilter;
-      this.pictures.uBlaze!.value = blaze;
-      this.pictures.uLick!.value = lick;
+      const both = await Promise.all([store.picture(`${BASE}vatra/blaze${s}.webp`, false), store.picture(`${BASE}vatra/lick${s}.webp`, false)]);
+      for (const m of both) m.minFilter = LinearFilter;
+      return both;
     });
+    this.pictures.uBlaze!.value = blaze;
+    this.pictures.uLick!.value = lick;
   }
   /** Another place: its ice, its soot, and nothing of the last one is in the air. */
   enter(ice: Maps | null, stain: Texture | null, hue: Rgb): void {

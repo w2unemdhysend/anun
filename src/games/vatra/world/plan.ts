@@ -10,7 +10,7 @@ export type BiomeId = (typeof BIOMES)[number];
 
 /** Metres. */
 export const CELL = 4;
-export const RISE = 1.5;
+export const RISE = 1.9;
 
 /** What a cell can be. A ramp climbs one level towards `dir`. */
 export const VOID = 0;
@@ -106,7 +106,11 @@ export interface Disc {
   r: number;
 }
 /** A place where something belongs: exactly on the outline of the room. */
-export type BayKind = 'wall' | 'niche' | 'window' | 'torch' | 'tapestry' | 'corner-in' | 'corner-out' | 'opening' | 'drop' | 'step' | 'stair' | 'landmark' | 'mount';
+export type BayKind = 'wall' | 'niche' | 'window' | 'torch' | 'tapestry' | 'corner-in' | 'corner-out' | 'opening' | 'drop' | 'step' | 'stair' | 'landmark' | 'mount'
+  /** The front of a pier in a narrow way. */
+  | 'pier'
+  /** A rim that is meant for climbing or jumping: nothing stands on it. */
+  | 'edge';
 export interface Bay extends Spot {
   kind: BayKind;
   /** atan2(nx, nz) of the way out of the wall, into the room. */
@@ -127,6 +131,31 @@ export interface Bay extends Spot {
 /** A hole in a vault, and the vault around it. */
 export interface Breach extends Spot {
   r: number;
+}
+/** A half-broken wall with something behind it. Whoever is thrown into it, or a heavy blow, opens it. */
+export interface Secret extends Spot {
+  /** The way out of the wall, into the room: atan2(nx, nz), as for bays. */
+  turn: number;
+  /** The cells that are stone until then, and the ones behind them. */
+  shut: number[];
+  cells: number[];
+  /** What waits there. */
+  holds: 'chest' | 'printer';
+}
+/** A bowl of fire on a chain under a vault. Shot down, it burns whoever stands below. `y` is the bowl, `top` where the chain hangs. */
+export interface Hanging extends Spot {
+  top: number;
+  r: number;
+}
+/** What tells without a word where one can climb: chipped pale stone on an edge, vines down a wall, a light above. */
+export interface Cue extends Spot {
+  kind: 'chip' | 'vine' | 'light';
+  turn: number;
+  wide: number;
+}
+/** A chain with a weight: whoever takes hold of it is pulled up, and everybody can use it then. */
+export interface Lift extends Spot {
+  to: Spot;
 }
 /** Shuts a room while its master lives. Cells, and the side on which it stands. */
 export interface Gate {
@@ -166,9 +195,11 @@ export interface Place {
   kind: Uint8Array;
   level: Int8Array;
   dir: Uint8Array;
+  /** 1 where nobody gets on foot, and is not meant to: high spots, and islands behind a gap. */
+  loft: Uint8Array;
   /** Where the vault is, above zero and not above the floor. */
   high: Float32Array;
-  /** The number of the room, -1 in corridors. */
+  /** The number of the room, -1 in corridors, -2 behind a secret wall. */
   room: Int16Array;
   rooms: RoomPlan[];
   pads: Pad[];
@@ -199,6 +230,8 @@ export interface Place {
   /** How far the bottom of a pit lies below its rim. */
   deep: number;
   bays: Bay[];
+  /** The same for the upper half of high walls: `y` is where it begins. See ORDERS in world/architecturalPlans.ts. */
+  upper: Bay[];
   /** Carved things: columns, arches, statues, rails. See art/plan.ts. */
   pieces?: Piece[];
   /** Trees in the way of whoever walks, see world/thicket.ts. */
@@ -214,6 +247,10 @@ export interface Place {
   ends?: Joint[];
   /** What stands in the middle of an arena or of a gauntlet and is woken by a hand. */
   device?: Spot;
+  secrets: Secret[];
+  hangings: Hanging[];
+  cues: Cue[];
+  lifts: Lift[];
 }
 
 export const middle = (r: RoomPlan): { x: number; z: number } => ({ x: (r.x + r.w / 2) * CELL, z: (r.z + r.d / 2) * CELL });
@@ -223,8 +260,8 @@ export function blank(biome: BiomeId, w: number, d: number): Place {
   const n = w * d;
   return {
     biome, seed: 0, from: null, zone: new Uint8Array(n), tier: 1, w, d,
-    kind: new Uint8Array(n), level: new Int8Array(n), dir: new Uint8Array(n), high: new Float32Array(n), room: new Int16Array(n).fill(-1),
+    kind: new Uint8Array(n), level: new Int8Array(n), dir: new Uint8Array(n), loft: new Uint8Array(n), high: new Float32Array(n), room: new Int16Array(n).fill(-1),
     rooms: [], pads: [], posts: [], urns: [], barrels: [], spikes: [], ice: [], water: [], sea: -1, brush: [], pods: [], low: [], gears: [], steams: [], shrine: null, keeper: null,
-    lamps: [], decor: [], packs: [], gates: [], pass: [], deep: 3, bays: [], breaches: [], fixtures: [], start: { x: 0, y: 0, z: 0 }, boss: null,
+    lamps: [], decor: [], packs: [], gates: [], pass: [], deep: 3, bays: [], upper: [], breaches: [], fixtures: [], secrets: [], hangings: [], cues: [], lifts: [], start: { x: 0, y: 0, z: 0 }, boss: null,
   };
 }

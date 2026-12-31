@@ -1,0 +1,412 @@
+/*
+ * Shared pieces of every page and of the HUD: matte black iron, hairlines of old gold, bone white letters, much empty space.
+ * Whoever makes a page takes these classes and adds only where things stand. Nothing shines here without a reason:
+ * amber is for what is chosen, pointed at or alive.
+ */
+.va {
+  --ir-black: #0c0d10;
+  --ir-gold: #9e824c;
+  --ir-bone: #ece6da;
+  /* Letters: gold that can be read small, and the quiet grey of what stands beside. Both hold 4.5 on a plate, over snow too. */
+  --ir-brass: #c9ae74;
+  --ir-dim: #b3aa99;
+  --ir-amber: #ffb657;
+  --ir-blood: #b3261e;
+  --ir-line: rgb(158 130 76 / 0.5);
+  --ir-faint: rgb(158 130 76 / 0.24);
+  --ir-plate: linear-gradient(180deg, rgb(19 20 24 / 0.86), rgb(12 13 16 / 0.9));
+  --ir-warm: radial-gradient(ellipse 90% 60% at 50% 104%, rgb(255 160 64 / 0.26), transparent 72%), linear-gradient(180deg, rgb(36 28 18 / 0.94), rgb(17 14 12 / 0.95));
+  /* The same face for both alphabets: a Latin word and a Cyrillic one stand side by side in almost every line. */
+  --ir-serif: 'Palatino Linotype', 'Book Antiqua', Palatino, 'Noto Serif', Georgia, serif;
+  --ir-sans: var(--sans);
+  /* How far a corner is cut. */
+  --ir-cut: 6px;
+  --ir-chamfer: polygon(var(--ir-cut) 0, calc(100% - var(--ir-cut)) 0, 100% var(--ir-cut), 100% calc(100% - var(--ir-cut)), calc(100% - var(--ir-cut)) 100%, var(--ir-cut) 100%, 0 calc(100% - var(--ir-cut)), 0 var(--ir-cut));
+  /* Two hairlines, the inner one stepped at the corners. Nine-sliced, so the corners never stretch. */
+  --ir-frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' fill='none' stroke='%239e824c'%3E%3Cpath d='M6.500 .5H73.500L79.500 6.500V73.500L73.500 79.500H6.500L.5 73.500V6.500Z' stroke-opacity='.85'/%3E%3Cpath d='M18.500 5.500H61.500V10L70 18.500H74.500V61.500H70L61.500 70V74.500H18.500V70L10 61.500H5.500V18.500H10L18.500 10Z' stroke-opacity='.5'/%3E%3Cpath d='M12.500 5.500H15M5.500 12.500V15M67.500 5.500H65M74.500 12.500V15M12.500 74.500H15M5.500 67.500V65M67.500 74.500H65M74.500 67.500V65' stroke-opacity='.5'/%3E%3C/svg%3E");
+  --ir-frame-lit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' fill='none' stroke='%23e9ae5c'%3E%3Cpath d='M6.500 .5H73.500L79.500 6.500V73.500L73.500 79.500H6.500L.5 73.500V6.500Z'/%3E%3Cpath d='M18.500 5.500H61.500V10L70 18.500H74.500V61.500H70L61.500 70V74.500H18.500V70L10 61.500H5.500V18.500H10L18.500 10Z' stroke-opacity='.62'/%3E%3Cpath d='M12.500 5.500H15M5.500 12.500V15M67.500 5.500H65M74.500 12.500V15M12.500 74.500H15M5.500 67.500V65M67.500 74.500H65M74.500 67.500V65' stroke-opacity='.62'/%3E%3C/svg%3E");
+  /* The small point in the middle of an edge. */
+  --ir-tip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='12' fill='none' stroke='%239e824c'%3E%3Cpath d='M2 .5H10L18 8.500 26 .5H34' stroke-opacity='.85'/%3E%3Cpath d='M18 .5L20.500 3 18 5.500 15.500 3Z' fill='%239e824c' stroke='none'/%3E%3C/svg%3E");
+  --ir-toe: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='12' fill='none' stroke='%239e824c'%3E%3Cpath d='M2 11.500H10L18 3.500 26 11.500H34' stroke-opacity='.85'/%3E%3Cpath d='M18 11.500L20.500 9 18 6.500 15.500 9Z' fill='%239e824c' stroke='none'/%3E%3C/svg%3E");
+  --ir-tip-lit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='12' fill='none' stroke='%23e9ae5c'%3E%3Cpath d='M2 .5H10L18 8.500 26 .5H34' stroke-opacity='1'/%3E%3Cpath d='M18 .5L20.500 3 18 5.500 15.500 3Z' fill='%23ffb657' stroke='none'/%3E%3C/svg%3E");
+  --ir-toe-lit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='12' fill='none' stroke='%23e9ae5c'%3E%3Cpath d='M2 11.500H10L18 3.500 26 11.500H34' stroke-opacity='1'/%3E%3Cpath d='M18 11.500L20.500 9 18 6.500 15.500 9Z' fill='%23ffb657' stroke='none'/%3E%3C/svg%3E");
+  /* Letters grow with the screen. Put `ir-grow` on whatever stands by itself: a page, a corner of the HUD. */
+  --ir-zoom: 1;
+}
+@media (min-width: 1500px) and (min-height: 800px) {
+  .va {
+    --ir-zoom: 1.12;
+  }
+}
+@media (min-width: 1850px) and (min-height: 940px) {
+  .va {
+    --ir-zoom: 1.28;
+  }
+}
+@media (min-width: 2400px) and (min-height: 1250px) {
+  .va {
+    --ir-zoom: 1.65;
+  }
+}
+@media (min-width: 3300px) and (min-height: 1800px) {
+  .va {
+    --ir-zoom: 2.3;
+  }
+}
+.va .ir-grow {
+  zoom: var(--ir-zoom);
+}
+
+/* ------------------------------------------------------------ letters */
+
+.va :is(.ir-title, .ir-head) {
+  display: block;
+  color: var(--ir-bone);
+  font: 400 34px/1.08 var(--ir-serif);
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+/* The name of a thing: a row, a card, a piece of gear. */
+.va .ir-head {
+  font-size: 17px;
+  line-height: 1.18;
+  letter-spacing: 0.045em;
+}
+/* What kind it is, under its name. */
+.va .ir-sub {
+  display: block;
+  color: var(--ir-brass);
+  font: 400 13px/1.3 var(--ir-sans);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.va .ir-text {
+  color: #d3ccbe;
+  font: 400 15.5px/1.42 var(--ir-sans);
+  text-wrap: pretty;
+}
+.va .ir-dim {
+  color: var(--ir-dim);
+}
+.va .ir-num {
+  font-family: var(--ir-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+/* Straight on the picture there has to be something dark behind a letter. */
+.va .ir-over {
+  text-shadow: 0 0 2px rgb(0 0 0 / 0.95), 0 0 5px rgb(0 0 0 / 0.9), 0 1px 10px rgb(0 0 0 / 0.75);
+}
+
+/* ------------------------------------------------------------ lines */
+
+/* A hairline that runs out at both ends, with a small stone in its middle. */
+.va .ir-rule {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 9px;
+  border: 0;
+  background: linear-gradient(90deg, transparent, var(--ir-gold) 24%, var(--ir-gold) calc(50% - 9px), transparent calc(50% - 9px) calc(50% + 9px), var(--ir-gold) calc(50% + 9px), var(--ir-gold) 76%, transparent) 50% / 100% 1px no-repeat;
+  opacity: 0.85;
+}
+.va .ir-rule::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  background: var(--ir-gold);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+/* ------------------------------------------------------------ plates */
+
+/* A see-through plate with two hairlines. It takes no room of its own: give it padding of 18 px or more. */
+.va .ir-plate {
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  background: none;
+  color: var(--ir-bone);
+}
+.va .ir-plate::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 24px solid transparent;
+  border-image: var(--ir-frame) 24 / 24px stretch;
+  background: var(--ir-plate);
+  background-origin: border-box;
+  clip-path: var(--ir-chamfer);
+  pointer-events: none;
+}
+/* With a small point in the middle of its upper and its lower edge. */
+.va .ir-tips::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ir-tip) 50% 0 / 36px 12px no-repeat, var(--ir-toe) 50% 100% / 36px 12px no-repeat;
+  pointer-events: none;
+}
+.va .ir-plate:is([data-on], [aria-pressed='true'], [aria-checked='true'])::before {
+  border-image-source: var(--ir-frame-lit);
+  background: var(--ir-warm);
+  background-origin: border-box;
+}
+.va .ir-tips:is([data-on], [aria-pressed='true'])::after {
+  background-image: var(--ir-tip-lit), var(--ir-toe-lit);
+}
+
+/* A plain box with one hairline: rows of a list, places for gear, fields. */
+.va :is(.ir-row, .ir-slot, .ir-btn, .ir-key) {
+  position: relative;
+  border: 1px solid var(--ir-line);
+  border-radius: 0;
+  background: rgb(12 13 16 / 0.72);
+  color: var(--ir-bone);
+}
+.va button:is(.ir-row, .ir-slot, .ir-btn, .ir-plate, .ir-medal) {
+  cursor: pointer;
+}
+.va button:is(.ir-row, .ir-slot, .ir-btn, .ir-plate, .ir-medal):disabled {
+  cursor: default;
+}
+.va .ir-row {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 16px;
+  border-color: var(--ir-faint);
+  text-align: left;
+  transition: border-color 0.14s, background-color 0.14s;
+}
+.va .ir-row:is(:hover, :focus):not(:disabled) {
+  border-color: var(--ir-gold);
+  background: rgb(30 26 20 / 0.82);
+}
+.va .ir-row:is([aria-pressed='true'], [aria-selected='true'], [data-on]) {
+  border-color: #d9a558;
+  background: linear-gradient(0deg, rgb(255 166 72 / 0.2), rgb(40 30 18 / 0.5) 70%), rgb(12 13 16 / 0.8);
+}
+/* The one that is chosen carries a small stone on its edge. */
+.va .ir-row:is([aria-pressed='true'], [aria-selected='true'], [data-on])::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -4px;
+  width: 7px;
+  height: 7px;
+  background: var(--ir-amber);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+/* A place for one thing: a skill, a piece of gear. Its size is `--ir-size`. */
+.va .ir-slot {
+  display: grid;
+  place-items: center;
+  width: var(--ir-size, 52px);
+  height: var(--ir-size, 52px);
+  padding: 0;
+  box-shadow: inset 0 0 0 2px rgb(8 9 11 / 0.7), inset 0 0 0 3px var(--ir-faint);
+}
+.va button.ir-slot:is(:hover, :focus):not(:disabled),
+.va .ir-slot:is([data-on], [aria-pressed='true']) {
+  border-color: #d9a558;
+  background: rgb(46 34 20 / 0.86);
+}
+
+/* ------------------------------------------------------------ buttons and keys */
+
+.va .ir-btn {
+  display: inline-flex;
+  gap: 11px;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 20px;
+  font: 400 15px/1.15 var(--ir-sans);
+  letter-spacing: 0.04em;
+  text-align: center;
+  transition: border-color 0.14s, background-color 0.14s, color 0.14s;
+}
+.va .ir-btn:is(:hover, :focus):not(:disabled),
+.va .ir-btn:is([data-on], [aria-pressed='true']) {
+  border-color: #d9a558;
+  background: rgb(58 42 22 / 0.86);
+  color: #fff4dd;
+}
+.va .ir-btn:disabled {
+  border-color: #38352f;
+  color: #8f8878;
+}
+/* The one deed of a page: larger, in serif capitals, with a warm floor. */
+.va .ir-deed {
+  min-width: 232px;
+  min-height: 54px;
+  border: 0;
+  background: none;
+  font: 400 18px/1.15 var(--ir-serif);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.va .ir-deed:is(:hover, :focus):not(:disabled)::before {
+  border-image-source: var(--ir-frame-lit);
+  background: var(--ir-warm);
+  background-origin: border-box;
+}
+.va .ir-deed:is(:hover, :focus):not(:disabled) {
+  background: none;
+}
+/* The name of a key. */
+.va .ir-key {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 5px;
+  border-radius: 3px;
+  border-color: rgb(201 174 116 / 0.62);
+  background: rgb(10 11 13 / 0.78);
+  color: #ddd4c2;
+  font: 400 12px/1 var(--ir-sans);
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+/* Whoever walks with keys or a gamepad has to see where they are, on every piece. */
+.va :is(.ir-row, .ir-slot, .ir-btn, .ir-plate, .ir-medal, .ir-range):focus-visible {
+  outline: 1px solid #ffe6b8;
+  outline-offset: 3px;
+}
+
+/* ------------------------------------------------------------ medals, bars, sliders */
+
+/* A round engraved medal: two rings with fine ticks. What is in it lies in one tone (hud/emblems: `Engraved`). Its size is `--ir-size`. */
+.va .ir-medal {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--ir-size, 64px);
+  height: var(--ir-size, 64px);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%239e824c'%3E%3Ccircle cx='50' cy='50' r='48.500' stroke-width='1.700'/%3E%3Ccircle cx='50' cy='50' r='44.500' stroke-width='3' stroke-opacity='.36' stroke-dasharray='1 2.495'/%3E%3Ccircle cx='50' cy='50' r='40.500' stroke-width='1.200' stroke-opacity='.8'/%3E%3C/svg%3E") 50% / 100% no-repeat, radial-gradient(circle at 50% 38%, #24252a, #0c0d10 72%);
+  color: #a9a294;
+  transition: color 0.16s;
+}
+.va .ir-medal:is([aria-pressed='true'], [data-on]) {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%23e9ae5c'%3E%3Ccircle cx='50' cy='50' r='48.500' stroke-width='1.700'/%3E%3Ccircle cx='50' cy='50' r='44.500' stroke-width='3' stroke-opacity='.5' stroke-dasharray='1 2.495'/%3E%3Ccircle cx='50' cy='50' r='40.500' stroke-width='1.200'/%3E%3C/svg%3E") 50% / 100% no-repeat, radial-gradient(circle at 50% 66%, #8a4a14, #2a180b 58%, #120c08 78%);
+  color: #ffc987;
+}
+.va button.ir-medal:is(:hover, :focus):not(:disabled) {
+  color: #ffe2b4;
+}
+/* A slim bar. `--v` from 0 to 1 says how full, `--ir-fill` in what colour. */
+.va .ir-bar {
+  display: block;
+  height: 5px;
+  border: 1px solid rgb(158 130 76 / 0.6);
+  background: var(--ir-fill, linear-gradient(90deg, #8d6f38, #d9b56c)) 0 0 / calc(clamp(0, var(--v, 1), 1) * 100%) 100% no-repeat rgb(8 9 11 / 0.74);
+}
+/* A thin slider of bronze. `--v` from 0 to 1 comes from whoever draws it. */
+.va input[type='range'].ir-range {
+  appearance: none;
+  width: 100%;
+  height: 26px;
+  margin: 0;
+  background: linear-gradient(90deg, #7c6335, #d9b56c) 0 50% / calc(var(--v, 0) * 100%) 3px no-repeat, linear-gradient(rgb(12 13 16 / 0.9), rgb(12 13 16 / 0.9)) 50% / calc(100% - 2px) 3px no-repeat, linear-gradient(rgb(158 130 76 / 0.75), rgb(158 130 76 / 0.75)) 50% / 100% 5px no-repeat;
+  cursor: pointer;
+}
+.va input[type='range'].ir-range:disabled {
+  cursor: default;
+}
+.va input[type='range'].ir-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border: 1px solid #6d5426;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #f3dcae, #a98544 70%);
+  transform: none;
+}
+.va input[type='range'].ir-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 1px solid #6d5426;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #f3dcae, #a98544 70%);
+  transform: none;
+}
+.va input[type='range'].ir-range:is(:hover, :focus)::-webkit-slider-thumb {
+  background: #ffd592;
+}
+/* Yes or no: a small stone that lies left or right. On an element inside of [role=switch]. */
+.va .ir-switch {
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 16px;
+  border: 1px solid var(--ir-line);
+  background: conic-gradient(#8f8878 0 0) 4px 50% / 12px 6px no-repeat rgb(8 9 11 / 0.7);
+}
+.va [aria-checked='true'] > .ir-switch {
+  border-color: #d9a558;
+  background: conic-gradient(var(--ir-amber) 0 0) calc(100% - 4px) 50% / 20px 6px no-repeat rgb(60 40 18 / 0.7);
+}
+/* One word out of a few that belong together: a row of them in `ir-few`. */
+.va .ir-few {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.va .ir-few > .ir-btn {
+  flex: 1 1 auto;
+  min-height: 34px;
+  padding: 0 12px;
+  border-color: var(--ir-faint);
+  color: #cfc7b8;
+  font-size: 14px;
+}
+.va .ir-few > .ir-btn:is([data-on], [aria-pressed='true']) {
+  border-color: #d9a558;
+  color: #ffe9c6;
+}
+
+/* ------------------------------------------------------------ colours of what is found (equipment/types.ts: RARITIES) */
+
+.va [data-rarity='common'] {
+  --ir-rare: #c4beb0;
+}
+.va [data-rarity='magic'] {
+  --ir-rare: #93b8dc;
+}
+.va [data-rarity='rare'] {
+  --ir-rare: #e6c46a;
+}
+.va [data-rarity='legendary'] {
+  --ir-rare: #f0915a;
+}
+.va .ir-rarity {
+  color: var(--ir-rare, var(--ir-bone));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .va :is(.ir-row, .ir-btn, .ir-medal) {
+    transition: none;
+  }
+}
+@media (pointer: coarse) {
+  .va .ir-btn {
+    min-height: 44px;
+  }
+  .va input[type='range'].ir-range {
+    height: 40px;
+  }
+}

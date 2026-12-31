@@ -642,3 +642,33 @@ kr_metallatch	lavender	kenney_rpgaudio/Audio/metalLatch.ogg
 kr_metalpot1	lavender	kenney_rpgaudio/Audio/metalPot1.ogg
 kr_metalpot2	lavender	kenney_rpgaudio/Audio/metalPot2.ogg
 kr_metalpot3	lavender	kenney_rpgaudio/Audio/metalPot3.ogg
+rainhard	Red_Library_Nature_Rain	R22-16-Rain on Hard Surface.flac
+rainhard2	Red_Library_Nature_Rain	R22-21-Rain on Hard Surface.flac
+raincement	Red_Library_Nature_Rain	R22-23-Rain Falls Hard on Cement.flac
+rainground	Red_Library_Nature_Rain	R23-34-Raining on Ground.flac
+raindown	Red_Library_Nature_Rain	R23-32-Rain Downpour.flac
+rainroof	Red_Library_Nature_Rain	R22-26-Interior with Rain on Roof.flac
+rainflat	SSE_Library_RAIN	INTERIOR/RAINInt_Rain on a flat roof_CS_USC.flac
+rainsteady	Red_Library_Nature_Rain	R30-25a-Steady Heavy Rain.flac
+rainwet	Red_Library_Nature_Rain	R22-22-Rain Falls on Wet Surface.flac
+thunderroll	SSE_Library_WEATHER	THUNDER/THUN_Rolling thunder rumble_CS_USC.flac
+thunderlong	SSE_Library_WEATHER	THUNDER/THUN_Thunder; long distant rolling sound_CS_USC.flac
+thunderdull	SSE_Library_WEATHER	THUNDER/THUN_Thunderclap; strong but dull; could be explo_CS_USC.flac
+thunderdist	SSE_Library_WEATHER	THUNDER/THUN_Thunderclap; strong; distant; could be explo_CS_USC.flac
+rocksfall	SSE_Library_NATURAL_DISASTER	AVALANCHE/NATDAval_Rocks falling_CS_USC.flac
+boulders	SSE_Library_NATURAL_DISASTER	AVALANCHE/NATDAval_Boulders crashing down mountain [two speeds]_CS_USC.flac
+cowhorn	Red_Library_Bells_Horns_Whistles	R12-46-Blowing Note on Cow Horn.flac
+smallbell	Red_Library_Bells_Horns_Whistles	R04-36-Small Bell.flac
+shopbell	Red_Library_Bells_Horns_Whistles	R04-62-Shop Bell.flac
+brassbell	Red_Library_Bells_Horns_Whistles	R04-35-Brass Bell.flac
+deepbell	Red_Library_Bells_Horns_Whistles	R04-42-Deep Bell.flac
+kc_cardslide1	lavender	kenney_casinoaudio/Audio/cardSlide1.ogg
+kc_cardslide3	lavender	kenney_casinoaudio/Audio/cardSlide3.ogg
+kc_cardslide5	lavender	kenney_casinoaudio/Audio/cardSlide5.ogg
+kc_cardslide7	lavender	kenney_casinoaudio/Audio/cardSlide7.ogg
+kc_cardplace1	lavender	kenney_casinoaudio/Audio/cardPlace1.ogg
+kc_cardplace2	lavender	kenney_casinoaudio/Audio/cardPlace2.ogg
+kc_cardplace3	lavender	kenney_casinoaudio/Audio/cardPlace3.ogg
+kc_cardplace4	lavender	kenney_casinoaudio/Audio/cardPlace4.ogg
+kc_cardfan1	lavender	kenney_casinoaudio/Audio/cardFan1.ogg
+kc_cardshove1	lavender	kenney_casinoaudio/Audio/cardShove1.ogg

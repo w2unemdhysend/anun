@@ -241,6 +241,10 @@ export class Fx {
   get layers(): readonly Layer[] {
     return [this.veils, this.rays, this.stamps, this.spills, this.domes, this.gates, this.blades];
   }
+  /** What is drawn into pictures of its own and hangs in no scene. */
+  get passes(): readonly Object3D[] {
+    return [this.bends, this.trod.root, ...this.grass.passes];
+  }
   /** What bends the air, for the stage: it hangs this into a picture of its own as long as `bending` says so. */
   get bends(): Object3D {
     return this.air.root;

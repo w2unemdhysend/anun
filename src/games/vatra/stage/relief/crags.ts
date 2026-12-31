@@ -27,8 +27,16 @@ export interface Crag {
   high?: boolean;
   /** The cap of moss and earth begins so far below its top. */
   mossy?: number;
+  /** Whether one can see its stones from behind: over the mouth of a cave they hang lower than what is behind them. */
+  back?: boolean;
+  /** The ground goes on level over it. */
+  flush?: boolean;
+  /** How far the dark behind it goes on where it ends. */
+  lap?: number;
 }
 
+/** Metres that the dark behind a run goes on behind the next one. */
+const LAP = 0.6;
 /**
  * Bare rock along a run: columns of broken blocks, every one a little forward or back, as rock looks that has split along its layers.
  * Two columns share the crack between them, so nothing shines through. Behind them it is dark.
@@ -84,10 +92,14 @@ export function* crag(y: Yard, run: Run, o: Crag): Slices {
       // The face leans around the middle of the block and not around the foot of the wall.
       cut.out -= cut.tv * my + cut.tu * len * 0.5;
       cut.bevel = lerp(0.04, 0.16, own * own) * size * craft.crag.round;
-      cut.sink = (o.deep ?? 0.7) - o.out(my, mid) * 0.5;
+      // The ground of a terrace goes down again behind its rim: what lies right under it is not so deep that it would come through there.
+      cut.sink = o.flush && !q ? (fine < 2 ? 0.3 : 0.55) : (o.deep ?? 0.7) - o.out(my, mid) * 0.5;
       cut.low = fine < 2;
+      cut.back = o.back;
       const slip = (w: number): number => (luck(n * 8 + w, q + 170, seed) - 0.5) * 0.09 * size * craft.crag.wild;
       const tip = (luck(n, q + 230, seed) - 0.5) * 0.16 * Math.min(1, len) * craft.crag.wild;
+      // Nor do they stand on end.
+      const lid = (by: number): number => top + (o.flush && !q ? Math.min(0.02, by) : by);
       // Where the wall bends around the room, what lies further back has to reach further to meet its neighbour.
       const back = Math.max(0, 0.1 + craft.crag.out * 0.8 - o.out(my, mid));
       const [xl, xr] = [back * from.reach, back * to.reach];
@@ -103,13 +115,13 @@ export function* crag(y: Yard, run: Run, o: Crag): Slices {
       if (own > 0.62 && q) {
         const w = 0.08 + 0.16 * luck(n, q + 200, seed);
         put(len + r1 + over, top - Math.min(h * 0.4, w));
-        put(len + r1 + over - Math.min(len * 0.4, w), top + slip(5));
-      } else put(len + r1 + over, top + slip(6) + tip * 0.5);
+        put(len + r1 + over - Math.min(len * 0.4, w), lid(slip(5)));
+      } else put(len + r1 + over, lid(slip(6) + tip * 0.5));
       if (own < 0.3 && q) {
         const w = 0.08 + 0.16 * luck(n, q + 210, seed);
-        put(l1 - over + Math.min(len * 0.4, w), top + slip(7));
+        put(l1 - over + Math.min(len * 0.4, w), lid(slip(7)));
         put(l1 - over, top - Math.min(h * 0.4, w));
-      } else put(l1 - over, top + slip(8) - tip * 0.5);
+      } else put(l1 - over, lid(slip(8) - tip * 0.5));
       if (h > 1.3 && fine > 1) put(crack(s, my) - xl - over, my);
       m.built = o.built ?? 0;
       m.rock = 1 - m.built;
@@ -127,10 +139,15 @@ export function* crag(y: Yard, run: Run, o: Crag): Slices {
     m.tint = 0.17;
     const far = craft.crag.out * 1.1 + 0.12;
     const mean = o.mean ?? (() => -0.15);
-    const [d0, d1, d2, d3] = [mean(lo, s) - far, mean(lo, e) - far, mean(hi, e) - far, mean(hi, s) - far];
+    // At an outer corner the end goes inwards aslant: farther than the column is wide and it would cross the other one. A slight bend is no danger, and there both sides have to meet.
+    const least = (bend: number): number => (bend < -0.6 ? (-0.42 * len) / Math.tan(-bend / 2) : -Infinity);
+    const deep = (yy: number, q: number): number => Math.max(q < 0.01 ? least(run.bend0) : q > run.long - 0.01 ? least(run.bend1) : -Infinity, mean(yy, q) - far);
+    const [d0, d1, d2, d3] = [deep(lo, s), deep(lo, e), deep(hi, e), deep(hi, s)];
+    // Where the run ends another one goes on at a slightly different angle: it reaches behind that one, or there would be a slit between them.
+    const [g0, g1] = [s < 0.01 && !run.closed && run.bend0 >= 0 ? -(o.lap ?? LAP) : 0, e > run.long - 0.01 && !run.closed && run.bend1 >= 0 ? (o.lap ?? LAP) : 0];
     m.q(
-      m.v(x0 + from.nx * d0, lo, z0 + from.nz * d0, nx, 0, nz, 0.1), m.v(x1 + to.nx * d1, lo, z1 + to.nz * d1, nx, 0, nz, 0.1),
-      m.v(x1 + to.nx * d2, hi - 0.1, z1 + to.nz * d2, nx, 0, nz, 0.15), m.v(x0 + from.nx * d3, hi - 0.1, z0 + from.nz * d3, nx, 0, nz, 0.15),
+      m.v(x0 + from.nx * d0 + ux * g0, lo, z0 + from.nz * d0 + uz * g0, nx, 0, nz, 0.1), m.v(x1 + to.nx * d1 + ux * g1, lo, z1 + to.nz * d1 + uz * g1, nx, 0, nz, 0.1),
+      m.v(x1 + to.nx * d2 + ux * g1, hi - 0.1, z1 + to.nz * d2 + uz * g1, nx, 0, nz, 0.15), m.v(x0 + from.nx * d3 + ux * g0, hi - 0.1, z0 + from.nz * d3 + uz * g0, nx, 0, nz, 0.15),
     );
     if (n % 5 === 4) yield;
   }
@@ -221,6 +238,8 @@ export function* pits(y: Yard, first: number): Slices {
         ao: (yy, s) => lerp(1, 0.35, ease(0.3, Math.min(deep, 7), hi(s) - yy)),
         // Nobody comes near to the lower half of an abyss.
         size: deep > 10 ? 1.5 : 1.05, deep: 0.9,
+        // Its rim ends where a wall begins, and the two do not know of each other. What reaches too far lies under the ground there.
+        lap: 2,
       });
       if (++work % 2 === 0) yield;
     }

@@ -19,7 +19,10 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from craft import RAW, SR, amp, db, fade, highpass, limit, loud  # noqa: E402
+from deeds import DEEDS  # noqa: E402
 from recipes import SHEETS, alike  # noqa: E402
+
+SHEETS = {**SHEETS, **DEEDS}
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../.."))
 OUT = f"{ROOT}/public/vatra/sound"

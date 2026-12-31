@@ -1,3 +1,4 @@
+import { joined, stash, type Stash } from '../equipment/stash';
 import { satchel, MOST, type Satchel } from '../maps/satchel';
 import { TOP, type Waystone } from '../maps/waystones';
 import { CLASSES, type ClassId } from '../player/classes';
@@ -43,6 +44,8 @@ export interface Ledger {
   masters: Partial<Record<FoeKind, number>>;
   items: Partial<Record<string, number>>;
   levels: Levels;
+  /** What every class wears, the sixty places and the stones. Records from before there was any gear have none, and stay as they are. */
+  gear: Stash;
   /** Rewards that were announced already. */
   won: RewardId[];
   /** Everything is unlocked. While it is on, nothing counts towards a best, a mastery or a reward. */
@@ -210,6 +213,7 @@ export function forge(raw: unknown): Ledger {
     masters: cleanMasters(r.masters),
     items: cleanItems(r.items),
     levels: cleanLevels(r.levels),
+    gear: stash(r.gear),
     won: REWARD_IDS.filter((id) => Array.isArray(r.won) && r.won.includes(id)),
     open,
   };
@@ -228,7 +232,7 @@ const more = (a: number, b: number): number => Math.max(a, b);
 const early = (a: string, b: string): string => (a && b ? (a < b ? a : b) : a || b);
 const quick = (a: number, b: number): number => (a && b ? Math.min(a, b) : a || b);
 
-/** Mine, with everything that was once reached in the other one. Ash, stones and settings stay as they are. */
+/** Mine, with everything that was once reached in the other one. Ash, stones, gear and settings stay as they are. */
 export function raise(mine: Ledger, other: Ledger): Ledger {
   return {
     ...mine,
@@ -251,5 +255,5 @@ export function merge(mine: Ledger, other: Ledger): Ledger {
   stones.sort((a, b) => b.tier - a.tier || b.affixes.length - a.affixes.length || a.id - b.id);
   const kept = stones.slice(0, MOST);
   const chosen = kept.some((s) => s.id === mine.bag.chosen) ? mine.bag.chosen : kept[0]!.id;
-  return { ...both, bag: { ...mine.bag, ash: more(mine.bag.ash, other.bag.ash), stones: kept, chosen, deep: mine.open ? mine.bag.deep : both.tier } };
+  return { ...both, gear: joined(mine.gear, other.gear), bag: { ...mine.bag, ash: more(mine.bag.ash, other.bag.ash), stones: kept, chosen, deep: mine.open ? mine.bag.deep : both.tier } };
 }

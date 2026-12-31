@@ -1,0 +1,1981 @@
+/*
+ * What stands on the screen while one plays. Iron, hairlines and letters come from ./iron.css. Nothing in here moves by its place or its
+ * size: bars are pictures of `--v`, numbers lie in boxes that keep their size, so a fight costs no layout.
+ */
+.va .vh-hud[data-hush] {
+  opacity: 0;
+}
+.va .vh-hud {
+  /* How far the middle of the lower edge is lifted where the two corners need all of the width. */
+  --lift: 0px;
+  text-shadow: none;
+}
+@media (max-width: 1270px) {
+  .va .vh-hud:not([data-touch]) {
+    --lift: 92px;
+  }
+}
+.va .vh-hud :is(button, li[title], .hx-sky) {
+  pointer-events: auto;
+}
+.va .vh-hud button {
+  cursor: pointer;
+}
+.va .vh-hud[data-touch] .ir-key {
+  display: none;
+}
+/* Over snow the letters in the corners need the evening behind them. It lies still, and costs one picture. */
+.va .hx-dusk {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 46% 40% at 0 100%, rgb(5 6 8 / 0.66), rgb(5 6 8 / 0.42) 50%, transparent), radial-gradient(ellipse 50% 34% at 100% 100%, rgb(5 6 8 / 0.62), rgb(5 6 8 / 0.38) 50%, transparent),
+    radial-gradient(ellipse 30% 52% at 100% 0, rgb(5 6 8 / 0.62), rgb(5 6 8 / 0.4) 52%, transparent), radial-gradient(ellipse 36% 34% at 0 0, rgb(5 6 8 / 0.6), rgb(5 6 8 / 0.36) 52%, transparent), radial-gradient(ellipse 30% 17% at 50% 100%, rgb(5 6 8 / 0.55), transparent);
+}
+.va .vh-hud[data-down] {
+  background: radial-gradient(ellipse at 50% 50%, transparent 40%, rgb(60 6 2 / 0.5));
+}
+.va :is(.hx-left, .hx-corner, .hx-core, .hx-arms, .hx-top) {
+  /* What changes in one corner is no business of the others. */
+  contain: layout style;
+  text-shadow: 0 0 2px rgb(0 0 0 / 0.9), 0 0 5px rgb(0 0 0 / 0.75);
+}
+.va :is(.hx-left, .hx-corner) .ve {
+  width: 18px;
+  height: 18px;
+}
+
+/* ------------------------------------------------------------ the left side: the run above, the heroes below */
+
+.va .hx-left {
+  position: absolute;
+  inset: var(--t) auto var(--b) var(--l);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.va .hx-party {
+  display: grid;
+  gap: 11px;
+  /* At the bottom, whatever stands above it. */
+  margin-top: auto;
+}
+.va .hx-party li {
+  display: grid;
+  grid-template-columns: 40px 132px;
+  gap: 11px;
+  align-items: center;
+}
+.va .hx-party .mine {
+  order: 9;
+  grid-template-columns: 92px 268px;
+  gap: 15px;
+  margin-top: 5px;
+}
+/* Over snow and over the sky each of them has a strip of the evening behind it. */
+.va .vh-hud:not([data-touch]) .hx-party li {
+  background: linear-gradient(90deg, transparent 18px, rgb(9 10 13 / 0.56) 44px 58%, transparent);
+}
+.va .vh-hud:not([data-touch]) .hx-party .mine {
+  margin-right: -30px;
+  padding-right: 30px;
+  background: linear-gradient(90deg, transparent 44px, rgb(9 10 13 / 0.64) 96px calc(100% - 30px), transparent);
+}
+/* The ring of life around the face: `--v` of it is red. */
+.va .hx-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, transparent 93%, rgb(158 130 76 / 0.85) 94% 97%, transparent 99%), radial-gradient(circle closest-side, #0c0d10 80%, transparent 81%), conic-gradient(#c22e22 calc(var(--v, 1) * 1turn), rgb(28 14 13 / 0.94) 0);
+  clip-path: circle(50%);
+}
+.va .hx-face .va-face {
+  width: 76%;
+  border-radius: 50%;
+}
+.va .mine .hx-face .va-face {
+  width: 78%;
+}
+.va .hx-party p {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.va .hx-party b {
+  overflow: hidden;
+  font: 400 14px/1.2 var(--ir-serif);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.va .hx-party .mine b {
+  font-size: 18px;
+}
+/* A number that changes in the middle of a fight, in a box of its own inside the one that has its place in the row: only so the browser lays out
+   nothing but the number. What stands in a row itself can never be laid out alone. */
+.va .hx-still {
+  display: block;
+  height: 100%;
+  contain: strict;
+}
+.va .hx-n {
+  flex: none;
+  width: 116px;
+  height: 19px;
+  contain: strict;
+  color: #ddd5c6;
+  font: 400 15px/19px var(--ir-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.va :is(.hx-hp, .hx-xp) {
+  position: relative;
+  display: block;
+}
+.va .hx-hp {
+  height: 4px;
+  margin-top: 4px;
+  background: linear-gradient(180deg, #d63a2a, #931c14) 0 0 / calc(var(--v, 1) * 100%) 100% no-repeat rgb(9 7 8 / 0.8);
+  outline: 1px solid rgb(158 130 76 / 0.4);
+}
+/* The own bar runs out into points at both ends, and so does its edge of gold. */
+.va .mine .hx-hp {
+  height: 11px;
+  margin-top: 5px;
+  padding: 0;
+  outline: 0;
+  background: linear-gradient(rgb(158 130 76 / 0.9), rgb(158 130 76 / 0.9));
+  clip-path: polygon(0 50%, 6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%);
+}
+.va .mine .hx-hp::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  clip-path: polygon(0 50%, 6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%);
+  background: linear-gradient(180deg, #e04a36, #a3221a 55%, #7a140f) 0 0 / calc(var(--v, 1) * 100%) 100% no-repeat #120b0b;
+}
+.va .hx-hp > i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#f4dfae, #c99a4c) 0 0 / calc(var(--v, 0) * 100%) 100% no-repeat;
+  opacity: 0.8;
+}
+.va .mine .hx-hp > i {
+  inset: 1px 5px 7px;
+}
+.va .hx-xp {
+  height: 2px;
+  margin: 5px 7px 0;
+  background: linear-gradient(90deg, #8d6f38, #ecd090) 0 0 / calc(var(--v, 0) * 100%) 100% no-repeat rgb(158 130 76 / 0.26);
+}
+.va .hx-party .hx-rank {
+  justify-content: flex-start;
+  align-items: center;
+  margin-top: 6px;
+  color: var(--ir-brass);
+  font-size: 14px;
+  line-height: 1.2;
+}
+/* A weight of the scales with its letter on it. No key looks like that. */
+.va .hx-heft {
+  flex: none;
+  width: 24px;
+  height: 21px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 21' fill='none' stroke='%23c9ae74' stroke-linejoin='round'%3E%3Cpath d='M9.300 5.500A3.200 3.200 0 1 1 14.700 5.500' stroke-width='1.300'/%3E%3Cpath d='M6 5.700H18L22.300 20.300H1.700Z' fill='%230c0d10' fill-opacity='.8' stroke-width='1.100'/%3E%3C/svg%3E") 50% / 100% no-repeat;
+  color: #ece6da;
+  font: 400 12px/27px var(--ir-sans);
+  font-style: normal;
+  text-align: center;
+}
+.va .hx-way:not(:empty)::before {
+  content: '·';
+  margin-right: 10px;
+}
+.va .hx-party [data-is='down'] {
+  opacity: 0.5;
+}
+.va .hx-party [data-is='weak'] .hx-n {
+  color: #ff9d86;
+}
+
+/* ------------------------------------------------------------ the state of the run */
+
+.va .vr-board {
+  position: relative;
+  max-width: 310px;
+  padding: 3px 38px 5px 14px;
+  background: linear-gradient(90deg, rgb(9 10 13 / 0.76), rgb(9 10 13 / 0.68) calc(100% - 44px), transparent);
+  color: #d6cebf;
+  font-size: 15px;
+  line-height: 1.32;
+}
+.va .vr-board::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 1px;
+  background: linear-gradient(transparent, var(--ir-gold) 14% 86%, transparent);
+}
+.va .vr-board header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px 10px;
+  align-items: baseline;
+}
+.va .vr-board header span {
+  color: var(--ir-brass);
+}
+.va .vr-board .loop {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.va .vr-board > p {
+  margin-top: 4px;
+}
+.va .vr-board .vr-count {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  margin-top: 3px;
+  color: #c3baa9;
+  font-variant-numeric: tabular-nums;
+}
+.va .vr-board .ve {
+  color: var(--ir-brass);
+}
+.va .vr-board footer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 20px;
+  margin-top: 6px;
+}
+.va .vr-lit {
+  color: var(--ir-dim);
+}
+.va [data-lit] .vr-lit,
+.va .vr-board .gain,
+.va .vr-board p b {
+  color: var(--ir-amber);
+  font-weight: 400;
+}
+/* Five embers. As many burn as the dead have grown stronger. */
+.va .vr-heat {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+.va .vr-heat i {
+  width: 7px;
+  height: 11px;
+  clip-path: polygon(52% 0, 74% 30%, 88% 22%, 100% 62%, 80% 100%, 20% 100%, 0 62%, 22% 26%, 36% 44%);
+  background: #5a5448;
+}
+.va .vr-heat:is([data-is='1'], [data-is='2'], [data-is='3'], [data-is='4'], [data-is='5']) i:nth-of-type(1),
+.va .vr-heat:is([data-is='2'], [data-is='3'], [data-is='4'], [data-is='5']) i:nth-of-type(2),
+.va .vr-heat:is([data-is='3'], [data-is='4'], [data-is='5']) i:nth-of-type(3),
+.va .vr-heat:is([data-is='4'], [data-is='5']) i:nth-of-type(4),
+.va .vr-heat[data-is='5'] i:nth-of-type(5) {
+  background: linear-gradient(#ffc872, #e8792b);
+}
+.va .vr-heat b {
+  min-width: 2.6em;
+  margin-left: 5px;
+  color: #d6cebf;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.va .vr-charge {
+  display: grid;
+  grid-template-columns: 1fr 3em;
+  gap: 2px 10px;
+  align-items: center;
+  margin-top: 7px;
+}
+.va .vr-charge i {
+  height: 5px;
+  outline: 1px solid rgb(158 130 76 / 0.6);
+  background: linear-gradient(90deg, #a8682a, var(--ir-amber)) 0 0 / calc(var(--v, 0) * 100%) 100% no-repeat rgb(9 9 11 / 0.8);
+}
+.va .vr-charge[data-out] i {
+  background-image: linear-gradient(90deg, #6d675b, #a79f8c);
+}
+.va .vr-charge b {
+  font: 400 16px/1 var(--ir-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.va .vr-charge span {
+  grid-column: 1 / -1;
+  color: #c3baa9;
+}
+
+/* ------------------------------------------------------------ the upper right corner */
+
+.va .hx-corner {
+  position: absolute;
+  top: var(--t);
+  right: var(--r);
+  display: grid;
+  gap: 9px;
+  justify-items: end;
+  color: #d6cebf;
+  font-size: 14.5px;
+  line-height: 1.25;
+}
+.va .hx-map {
+  position: relative;
+  width: 158px;
+  height: 158px;
+  border-radius: 50%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 158 158' fill='none' stroke='%239e824c'%3E%3Ccircle cx='79' cy='79' r='77.500' stroke-width='1.100'/%3E%3Ccircle cx='79' cy='79' r='73' stroke-width='3.400' stroke-opacity='.5' stroke-dasharray='.9 6.745'/%3E%3Ccircle cx='79' cy='79' r='69.500' stroke-width='.8' stroke-opacity='.5'/%3E%3Cpath d='M79 0L82.500 5.500 79 11 75.500 5.500Z' fill='%23d9b56c' stroke='none'/%3E%3C/svg%3E") 50% / 100% no-repeat, radial-gradient(circle closest-side, rgb(9 10 13 / 0.5) 88%, rgb(9 10 13 / 0.34) 98%, transparent);
+}
+.va .hx-map canvas {
+  position: absolute;
+  inset: 9px;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  /* What lies far away runs out into nothing. */
+  mask-image: radial-gradient(circle closest-side, #000 74%, transparent 98%);
+}
+.va .hx-where b,
+.va .hx-loot b {
+  font-weight: 400;
+}
+.va .hx-where b {
+  margin-left: 6px;
+  color: var(--ir-brass);
+}
+/* Behind small letters lies a strip of the evening, whatever burns or snows there. */
+.va :is(.hx-where, .hx-loot, .hx-room) {
+  padding: 3px 0 3px 40px;
+  background: linear-gradient(270deg, rgb(9 10 13 / 0.72), rgb(9 10 13 / 0.6) calc(100% - 44px), transparent);
+}
+.va .hx-loot,
+.va .vr-wallet {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.va .hx-loot :is(.ve, .va-icon) {
+  width: 16px;
+  height: 16px;
+  margin-left: 8px;
+  color: var(--ir-brass);
+}
+.va .hx-loot b {
+  font: 400 15px/1.2 var(--ir-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+/* What runs up and down keeps its room, five digits wide: another number moves nothing beside it. */
+.va .hx-loot .vr-wallet b:first-of-type {
+  width: 2.8em;
+  height: 18px;
+  contain: layout size;
+  line-height: 18px;
+}
+.va .hx-lives {
+  display: flex;
+  gap: 4px;
+}
+.va .hx-lives i {
+  width: 6px;
+  height: 12px;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  background: #4a463d;
+}
+.va .hx-lives .on {
+  background: linear-gradient(#ffd08a, #e07a2c);
+}
+.va .hx-room {
+  margin-top: -4px;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  min-height: 22px;
+  border: 0;
+  color: #cfc7b8;
+  font: 400 12.5px/1 var(--ir-sans);
+  letter-spacing: 0.08em;
+}
+.va .hx-room:is(:hover, :focus) {
+  color: #fff2d8;
+}
+.va .hx-room b {
+  color: var(--ir-amber);
+  font-weight: 400;
+}
+
+/* Relics as small engraved signs, five in a row. */
+.va .vr-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: flex-end;
+  max-width: 175px;
+}
+.va .vr-strip li {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  background: rgb(10 11 14 / 0.62);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--grade) 46%, transparent);
+  color: color-mix(in srgb, var(--grade) 60%, #efe6d2);
+}
+.va .vr-strip li .ve {
+  width: 22px;
+  height: 22px;
+}
+.va .vr-strip li > b {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  min-width: 13px;
+  padding: 0 2px;
+  background: #0b0c0f;
+  color: var(--ir-bone);
+  font: 400 12px/13px var(--ir-sans);
+  text-align: center;
+  text-shadow: none;
+}
+.va .vr-strip .bag {
+  box-shadow: none;
+  background: none;
+}
+.va .vr-more {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--ir-faint);
+  background: rgb(10 11 14 / 0.62);
+  color: #ffe2b4;
+  font: 400 13px/1 var(--ir-sans);
+}
+.va .vr-more:is(:hover, :focus) {
+  border-color: #d9a558;
+  color: #fff2d8;
+}
+.va .vr-more .ir-key {
+  position: absolute;
+  top: calc(100% - 9px);
+  right: -7px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  font-size: 12px;
+}
+.va .vr-more[data-better] {
+  border-color: #d9a558;
+}
+/* Something better lies in the bag. */
+.va .vr-more[data-better]::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  background: var(--ir-amber);
+  rotate: 45deg;
+}
+
+/* ------------------------------------------------------------ above, in the middle */
+
+.va .hx-top {
+  position: absolute;
+  top: var(--t);
+  left: 50%;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  width: min(560px, 46vw);
+  transform: translateX(-50%);
+}
+.va .hx-foe {
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  width: 100%;
+  margin-top: -6px;
+  padding: 6px 0 4px;
+  background: linear-gradient(90deg, transparent 8%, rgb(9 10 13 / 0.7) 30% 70%, transparent 92%);
+}
+.va .hx-foe b {
+  font: 400 21px/1.1 var(--ir-serif);
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+}
+.va .hx-foe small {
+  margin-top: -3px;
+  color: #d6cebf;
+  font: 400 14px/1.1 var(--ir-sans);
+}
+.va .hx-foe > i {
+  display: block;
+  width: 100%;
+  height: 7px;
+  clip-path: polygon(0 50%, 5px 0, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, 5px 100%);
+  background: linear-gradient(180deg, #d8432f, #8a1912) 0 0 / calc(var(--v, 1) * 100%) 100% no-repeat #1a1010;
+}
+.va .hx-foe > .jar {
+  width: 82%;
+  height: 3px;
+  margin-top: -2px;
+  background: linear-gradient(#d8d0be, #d8d0be) 50% 0 / calc(var(--v, 0) * 100%) 100% no-repeat rgb(9 9 11 / 0.75);
+}
+.va .hx-foe > .jar[data-is='broken'] {
+  background-image: linear-gradient(var(--ir-amber), var(--ir-amber));
+}
+.va .hx-foe[data-big] b {
+  font-size: 26px;
+  letter-spacing: 0.2em;
+}
+.va .hx-foe[data-big] > i:not(.jar) {
+  height: 9px;
+}
+.va .vh-line {
+  max-width: 100%;
+  margin-top: 4px;
+  padding: 4px 44px;
+  background: linear-gradient(90deg, transparent, rgb(9 10 13 / 0.6) 22% 78%, transparent);
+  color: var(--ir-bone);
+  font: 400 19px/1.25 var(--ir-serif);
+  letter-spacing: 0.02em;
+  text-align: center;
+  text-wrap: balance;
+}
+.va .vh-line:empty {
+  display: none;
+}
+.va .hx-event {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 4px 44px;
+  background: linear-gradient(90deg, transparent, rgb(9 10 13 / 0.68) 12% 88%, transparent);
+  color: #ead9b8;
+  font: 400 17px/1.25 var(--ir-serif);
+  text-align: center;
+  text-wrap: balance;
+}
+.va .hx-event .va-icon {
+  color: #d9523a;
+  font-size: 20px;
+}
+.va .hx-event b {
+  min-width: 1.6em;
+  color: var(--ir-amber);
+  font-weight: 400;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+/* A card of obsidian, as large as a coin of the table: it turns over once. */
+.va .hx-flip {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 5px 56px 5px 44px;
+  background: linear-gradient(90deg, transparent, rgb(9 10 13 / 0.68) 18% 80%, transparent);
+  animation: hx-comes 0.4s ease-out;
+}
+.va .hx-chaos {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 62px;
+  color: #ffcf8f;
+  --ir-cut: 4px;
+  animation: hx-turns 0.62s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.va .hx-chaos.ir-plate::before {
+  border-width: 14px;
+  border-image: var(--ir-frame-lit) 24 / 14px stretch;
+  background: linear-gradient(180deg, #2b2116, #100d0c);
+  background-origin: border-box;
+}
+.va .hx-chaos .va-icon {
+  width: 26px;
+  height: 26px;
+}
+.va .hx-two {
+  font: 400 23px/1 var(--ir-serif);
+  font-variant-numeric: lining-nums;
+}
+.va .hx-flip > div {
+  display: grid;
+  gap: 3px;
+}
+.va .hx-flip p {
+  text-wrap: pretty;
+  max-width: 260px;
+  color: #d6cebf;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.va .hx-flip i {
+  width: 132px;
+  height: 2px;
+  margin-top: 3px;
+  background: linear-gradient(90deg, #a8682a, var(--ir-amber)) 0 0 / calc(var(--v, 1) * 100%) 100% no-repeat rgb(158 130 76 / 0.3);
+}
+@keyframes hx-turns {
+  from {
+    transform: rotateY(-180deg);
+  }
+}
+@keyframes hx-comes {
+  from {
+    opacity: 0;
+  }
+}
+.va .vh-call {
+  position: absolute;
+  top: 31%;
+  left: 50%;
+  color: #f3e7c9;
+  font: 400 calc(22px * var(--ir-zoom)) / 1 var(--ir-serif);
+  letter-spacing: 0.06em;
+  text-shadow: 0 0 3px #000, 0 1px 8px #000;
+  transform: translateX(-50%);
+  animation: vh-call 1.3s ease-out both;
+}
+.va .vh-call:is(.burst, .blaze) {
+  color: #ffb06a;
+}
+.va .vh-call.slick {
+  color: #bfe2ff;
+}
+.va .vh-call.cascade {
+  color: #ffe99a;
+}
+.va .vh-call.cross {
+  color: #dcc0ff;
+}
+@keyframes vh-call {
+  0% {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  12%,
+  62% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 -10px;
+  }
+}
+
+/* ------------------------------------------------------------ below, in the middle */
+
+.va .hx-core {
+  position: absolute;
+  bottom: calc(var(--b) + var(--lift));
+  left: 50%;
+  display: grid;
+  gap: 11px;
+  justify-items: center;
+  transform: translateX(-50%);
+}
+/* A dodge is a small tongue of amber. An empty one keeps its outline. */
+.va .hx-rolls {
+  display: flex;
+  gap: 9px;
+}
+.va .hx-rolls i {
+  position: relative;
+  width: 31px;
+  height: 9px;
+  clip-path: polygon(0 50%, 8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%);
+  background: rgb(158 130 76 / 0.85);
+}
+.va .hx-rolls i::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  clip-path: polygon(0 50%, 8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%);
+  background: linear-gradient(180deg, #ffdc9a, #f59d38 60%, #c96a1c) 0 0 / calc(clamp(0, var(--v, 1), 1) * 100%) 100% no-repeat #14110d;
+}
+.va .hx-weave {
+  display: flex;
+  gap: 10px;
+}
+.va .hx-weave > i {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgb(158 130 76 / 0.75);
+  border-radius: 50%;
+  background: rgb(12 13 16 / 0.66);
+  box-shadow: inset 0 0 0 2px rgb(8 9 11 / 0.8), inset 0 0 0 3px var(--ir-faint);
+  font-size: 17px;
+}
+.va .hx-weave .va-icon {
+  display: none;
+}
+.va .hx-weave [data-is='fire'] .va-icon:nth-child(1),
+.va .hx-weave [data-is='water'] .va-icon:nth-child(2),
+.va .hx-weave [data-is='frost'] .va-icon:nth-child(3),
+.va .hx-weave [data-is='storm'] .va-icon:nth-child(4),
+.va .hx-weave [data-is='force'] .va-icon:nth-child(5) {
+  display: block;
+}
+.va .vh-hud :is(.fire, [data-is='fire']) {
+  color: #ff9a55;
+}
+.va .vh-hud :is(.water, [data-is='water']) {
+  color: #6cb9e6;
+}
+.va .vh-hud :is(.force, [data-is='force']) {
+  color: #cfadf3;
+}
+.va .vh-hud :is(.frost, [data-is='frost']) {
+  color: #b0dcff;
+}
+.va .vh-hud :is(.storm, [data-is='storm']) {
+  color: #ffe58a;
+}
+.va .hx-gauge {
+  margin: 0 -22px;
+  padding: 2px 22px;
+  background: linear-gradient(90deg, transparent, rgb(9 10 13 / 0.62) 22px calc(100% - 22px), transparent);
+  display: grid;
+  grid-template-columns: 46px 214px 46px;
+  gap: 12px;
+  align-items: center;
+}
+.va .hx-gauge > i {
+  grid-column: 2;
+  height: 7px;
+  clip-path: polygon(0 50%, 5px 0, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, 5px 100%);
+  background: linear-gradient(180deg, #a98d55, #6f5a30) 0 0 / calc(var(--v, 0) * 100%) 100% no-repeat #1b1813;
+}
+.va .hx-gauge > i[data-is='ready'] {
+  background-image: linear-gradient(180deg, #ffe0a3, #d99b43);
+}
+.va .hx-gauge > i[data-is='on'] {
+  background-image: linear-gradient(180deg, #fff0cf, #ffb657);
+}
+.va .hx-gauge b {
+  height: 18px;
+  contain: strict;
+  color: #ddd5c6;
+  font: 400 16px/18px var(--ir-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.va .hx-sky {
+  justify-self: end;
+  color: #cfc7b7;
+  font-size: 19px;
+}
+.va .hx-sky[data-sky='storm'] {
+  color: #a9cbe6;
+}
+.va .hx-sky[data-sky='ash'] {
+  color: #e2a878;
+}
+
+/* ------------------------------------------------------------ the lower right corner */
+
+.va .hx-arms {
+  position: absolute;
+  right: var(--r);
+  bottom: var(--b);
+  display: grid;
+  gap: 12px;
+  justify-items: end;
+}
+.va .hx-slots {
+  display: flex;
+  gap: 9px;
+  align-items: flex-end;
+}
+.va .hx-slots li {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+}
+.va .hx-skill {
+  --ir-size: 54px;
+  overflow: hidden;
+  color: #e4dccb;
+  font-size: 27px;
+}
+.va .hx-flask {
+  --ir-size: 42px;
+  font-size: 23px;
+}
+.va .hx-flask.health {
+  color: #e3604a;
+}
+.va .hx-flask.speed {
+  color: #b4cfe4;
+}
+.va :is(.hx-flask, .hx-thumb)[data-is='wait'] > .va-icon {
+  opacity: 0.4;
+}
+.va :is(.hx-flask, .hx-thumb) .n {
+  position: absolute;
+  right: 5px;
+  bottom: 3px;
+  color: var(--ir-bone);
+  font: 400 14px/1 var(--ir-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+/* A shade turns away while a skill comes back. */
+.va :is(.hx-skill, .hx-thumb):is(.heavy, .special, .t-heavy, .t-special)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: conic-gradient(rgb(6 7 9 / 0.76) calc(var(--v, 0) * 1turn), transparent 0);
+  pointer-events: none;
+}
+.va :is(.hx-skill, .hx-thumb):is(.heavy, .special, .t-heavy, .t-special) b {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  contain: strict;
+  font: 400 21px/1 var(--ir-serif);
+  font-variant-numeric: lining-nums;
+}
+/* The gift fills from below. */
+.va :is(.hx-skill.gift, .t-gift)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(0deg, transparent calc(var(--v, 0) * 100%), rgb(6 7 9 / 0.7) 0);
+  pointer-events: none;
+}
+.va :is(.hx-skill.gift, .t-gift)[data-is='wait'] {
+  color: #b7995f;
+}
+.va :is(.hx-skill.gift, .t-gift)[data-is='ready'] {
+  border-color: #d9a558;
+  color: #ffd592;
+}
+.va :is(.hx-skill.gift, .t-gift)[data-is='on'] {
+  border-color: #ffd08a;
+  background: radial-gradient(circle at 50% 80%, #8a4c17, #2c1a0c 75%);
+  color: #fff0cc;
+}
+/* A quiet mark of gold: the next blow is a sure one. */
+.va .hx-flow {
+  position: absolute;
+  inset: 3px;
+  border: 1px solid #ffd592;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.va .hx-flow[data-is='on'] {
+  opacity: 1;
+}
+/* Strikes by itself: a small stone in the corner. */
+.va .hx-auto {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  background: var(--ir-amber);
+  rotate: 45deg;
+}
+.va .hx-elements {
+  display: flex;
+  gap: 8px;
+}
+.va .hx-elements li {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgb(158 130 76 / 0.5);
+  border-radius: 50%;
+  background: rgb(12 13 16 / 0.66);
+  font-size: 17px;
+}
+.va .hx-elements .ir-key {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 2px;
+  font-size: 12px;
+}
+.va .hx-elements [data-is='wait'] .va-icon {
+  opacity: 0.36;
+}
+.va .hx-view {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 26px;
+  margin: 0 0 14px 4px;
+  padding: 2px;
+  border: 1px solid var(--ir-line);
+  border-radius: 13px;
+  background: rgb(12 13 16 / 0.7);
+}
+.va .hx-view span {
+  padding: 0 9px;
+  border-radius: 11px;
+  color: var(--ir-dim);
+  font: 400 12px/20px var(--ir-sans);
+  letter-spacing: 0.06em;
+}
+.va .hx-view [data-on] {
+  background: #7d602f;
+  color: #fff6e4;
+}
+.va .hx-view:is(:hover, :focus) {
+  border-color: #d9a558;
+}
+
+/* ------------------------------------------------------------ the mark in the middle */
+
+.va .hx-reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(280px * var(--ir-zoom));
+  height: calc(280px * var(--ir-zoom));
+  opacity: var(--v, 0);
+  transform: translate(-50%, -50%);
+}
+.va .hx-reticle canvas {
+  width: 100%;
+  height: 100%;
+}
+.va .hx-ticks,
+.va .hx-sure {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+}
+.va .hx-ticks::before {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
+  border-radius: 50%;
+  background: #fff6e4;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.55);
+}
+.va .hx-ticks > i {
+  position: absolute;
+  top: -1px;
+  left: 9px;
+  width: 7px;
+  height: 1.5px;
+  background: #f1e8d6;
+  box-shadow: 0 0 0 0.7px rgb(0 0 0 / 0.5);
+  transition: translate 0.1s;
+}
+.va .hx-ticks > i:nth-child(1) {
+  rotate: 0deg;
+  transform-origin: -9px 50%;
+}
+.va .hx-ticks > i:nth-child(2) {
+  transform-origin: -9px 50%;
+  transform: rotate(90deg);
+}
+.va .hx-ticks > i:nth-child(3) {
+  transform-origin: -9px 50%;
+  transform: rotate(180deg);
+}
+.va .hx-ticks > i:nth-child(4) {
+  transform-origin: -9px 50%;
+  transform: rotate(270deg);
+}
+.va .hx-ticks[data-is='on'] {
+  scale: 0.72;
+}
+.va .hx-ticks[data-is='on'] > i,
+.va .hx-ticks[data-is='on']::before {
+  background: var(--ir-amber);
+}
+/* The sure blow: two thin brackets of gold around the dot. */
+.va .hx-sure::before,
+.va .hx-sure::after {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  width: 14px;
+  height: 14px;
+  border: solid #ffd592;
+  border-width: 1.5px 0 0 1.5px;
+  rotate: 45deg;
+  translate: 0 -15px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.va .hx-sure::after {
+  rotate: 225deg;
+  translate: 0 15px;
+}
+.va .hx-sure[data-is='on']::before,
+.va .hx-sure[data-is='on']::after {
+  opacity: 0.95;
+}
+.va .hx-fall {
+  position: absolute;
+  top: calc(50% + 34px);
+  left: 50%;
+  width: 44px;
+  height: 20px;
+  margin-left: -22px;
+  contain: strict;
+  color: #ffd592;
+  font: 400 15px/20px var(--ir-serif);
+  font-variant-numeric: lining-nums;
+  text-align: center;
+  text-shadow: 0 0 3px #000, 0 0 3px #000;
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.va .hx-fall::after {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 0 2px 5px;
+  border: solid #ffd592;
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+}
+.va .hx-fall b {
+  font-weight: 400;
+}
+.va .hx-fall:is([data-is='on'], [data-is='goes']) {
+  opacity: 1;
+}
+
+/* ------------------------------------------------------------ in front of something */
+
+.va .vh-near {
+  position: relative;
+  display: inline-flex;
+  gap: 11px;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  background: linear-gradient(90deg, transparent, rgb(9 10 13 / 0.84) 16% 84%, transparent), linear-gradient(90deg, transparent, var(--ir-gold) 22% 78%, transparent) 0 0 / 100% 1px no-repeat, linear-gradient(90deg, transparent, var(--ir-gold) 22% 78%, transparent) 0 100% / 100% 1px no-repeat;
+  color: var(--ir-bone);
+  font: 400 17px/1.15 var(--ir-serif);
+}
+.va .vh-near:hover {
+  color: #ffe2b0;
+}
+.va .vh-near :is(.ve, .va-icon) {
+  width: 21px;
+  height: 21px;
+}
+.va .vh-hud:not([data-touch]) .vh-near > .va-icon {
+  display: none;
+}
+.va .vh-near[data-poor] {
+  color: #d2bfb3;
+}
+.va .vh-hud > .vh-near {
+  position: absolute;
+  bottom: calc(23% / var(--ir-zoom));
+  left: 50%;
+  zoom: var(--ir-zoom);
+  transform: translateX(-50%);
+}
+.va .vh-about {
+  position: absolute;
+  /* At the left, between the state of the run and the hero: the statue stays in sight. */
+  top: calc(var(--t) + 92px);
+  left: var(--l);
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  width: 344px;
+  padding: 24px 26px 20px;
+}
+.va .vh-about h3 {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  font-size: 21px;
+}
+.va .vh-about h3 .va-icon {
+  color: var(--ir-brass);
+}
+.va .vh-about ul {
+  display: grid;
+  gap: 11px;
+}
+.va .vh-about li {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  gap: 13px;
+  align-items: start;
+  color: #cfc7b8;
+  font-size: 15px;
+  line-height: 1.32;
+}
+.va .vh-about li .va-icon {
+  margin-top: 3px;
+  color: var(--ir-brass);
+  font-size: 27px;
+}
+.va .vh-about li em {
+  display: block;
+  color: var(--ir-brass);
+  font-style: normal;
+}
+.va .vh-about li b {
+  display: block;
+  color: var(--ir-bone);
+  font: 400 16.5px/1.25 var(--ir-serif);
+}
+.va .vr-before {
+  position: absolute;
+  bottom: calc(var(--b) + 96px + var(--lift) * 0.8);
+  left: 50%;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  width: 440px;
+  max-width: 92vw;
+  zoom: var(--ir-zoom);
+  transform: translateX(-50%);
+  animation: hx-comes 0.16s ease-out;
+}
+.va .vr-ware {
+  --s: 58px;
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  gap: 17px;
+  align-items: center;
+  width: 100%;
+  padding: 14px 40px;
+  background: linear-gradient(90deg, transparent, rgb(9 10 13 / 0.86) 9% 91%, transparent);
+  color: #d6cebf;
+  font-size: 15.5px;
+  line-height: 1.32;
+}
+.va .vr-ware > .ve {
+  width: 58px;
+  height: 58px;
+}
+.va .vr-ware h3 {
+  display: inline;
+  margin-right: 9px;
+  color: var(--ir-bone);
+  font: 400 18px/1.25 var(--ir-serif);
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.va .vr-ware p {
+  text-wrap: pretty;
+}
+.va .dim {
+  color: var(--ir-dim);
+}
+.va .poor {
+  color: #ff9c80;
+}
+.va .vr-souls {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: #c0dcf5;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.va .vr-souls .ve {
+  width: 1.15em;
+  height: 1.15em;
+}
+/* What one cannot pay is struck through as well, not only red. */
+.va .vr-souls[data-poor] {
+  color: #ff9c80;
+  text-decoration: line-through;
+}
+.va .vh-tally {
+  position: absolute;
+  top: calc(16% / var(--ir-zoom));
+  left: 50%;
+  color: #c9c0b0;
+  font-size: 15px;
+  text-align: center;
+  text-shadow: 0 0 4px #000;
+  transform: translateX(-50%);
+}
+.va .vh-tally b {
+  display: block;
+  color: var(--ir-bone);
+  font: 400 40px/1 var(--ir-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.va .vh-hud[data-hand] .vh-tip {
+  display: none;
+}
+.va .vh-tip {
+  position: absolute;
+  bottom: calc(var(--b) + 92px + var(--lift) * 0.8);
+  left: 50%;
+  padding: 4px 30px;
+  background: linear-gradient(90deg, transparent, rgb(9 10 13 / 0.7) 14% 86%, transparent);
+  color: #d6cebf;
+  font-size: 15px;
+  text-shadow: 0 0 4px #000;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* ------------------------------------------------------------ what has just come */
+
+.va .vr-notes {
+  position: absolute;
+  right: var(--r);
+  bottom: calc(var(--b) + 104px);
+  display: grid;
+  gap: 7px;
+  justify-items: end;
+  width: 330px;
+  max-width: 44vw;
+}
+.va .vr-notes li {
+  --s: 38px;
+  display: grid;
+  grid-template-columns: 1fr 38px;
+  gap: 12px;
+  align-items: center;
+  padding: 5px 0 5px 34px;
+  background: linear-gradient(270deg, rgb(9 10 13 / 0.82), rgb(9 10 13 / 0.7) 78%, transparent);
+  color: #cfc7b8;
+  font-size: 14.5px;
+  line-height: 1.28;
+  text-align: right;
+  text-wrap: pretty;
+  animation: vr-note 0.3s ease-out;
+}
+.va .vr-notes .ve-token {
+  order: 2;
+}
+.va .vr-notes b:not(.ve-token b) {
+  display: block;
+  color: var(--ir-bone);
+  font: 400 16px/1.2 var(--ir-serif);
+}
+.va .vr-notes li b.ir-rarity.ir-rarity {
+  color: var(--ir-rare);
+}
+.va .vr-notes small {
+  display: block;
+  color: #c3baa9;
+  font-size: 13px;
+}
+.va .vr-notes [data-of='foes'] small {
+  color: #ff9c80;
+}
+.va .hx-gem {
+  justify-self: center;
+  width: 11px;
+  height: 11px;
+  background: var(--ir-rare, var(--ir-amber));
+  rotate: 45deg;
+  box-shadow: 0 0 0 3px #0c0d10, 0 0 0 4px var(--ir-rare, var(--ir-amber));
+}
+@keyframes vr-note {
+  from {
+    opacity: 0;
+    translate: 18px 0;
+  }
+}
+
+/* ------------------------------------------------------------ who has fallen */
+
+.va .vr-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--s, 84px);
+  height: var(--s, 84px);
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, #0c0d10 86%, transparent 88%), conic-gradient(var(--ir-amber) calc(var(--v, 0) * 1turn), rgb(120 108 84 / 0.5) 0);
+}
+.va .vr-ring .ve {
+  width: 60%;
+  height: 60%;
+}
+.va .vr-ring .va-face {
+  width: 82%;
+  border-radius: 50%;
+}
+.va .vr-down {
+  position: absolute;
+  bottom: calc(24% / var(--ir-zoom));
+  left: 50%;
+  display: grid;
+  gap: 7px;
+  justify-items: center;
+  width: 420px;
+  max-width: 90vw;
+  padding: 14px 20px 18px;
+  zoom: var(--ir-zoom);
+  background: radial-gradient(closest-side, rgb(8 6 6 / 0.76), rgb(8 6 6 / 0.54) 60%, transparent);
+  font-size: 17px;
+  text-align: center;
+  text-shadow: 0 0 5px #000;
+  transform: translateX(-50%);
+  animation: hx-comes 0.4s 0.3s ease-out backwards;
+}
+.va .vr-down h2 {
+  margin-top: 6px;
+  color: #ffd2c2;
+  font: 400 25px/1.1 var(--ir-serif);
+}
+.va .vr-down .vh-near {
+  margin-top: 8px;
+}
+
+/* ------------------------------------------------------------ signs in the world */
+
+.va .vr-mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+.va .vr-mark > div {
+  position: absolute;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  width: max-content;
+  padding: 3px 10px;
+  zoom: var(--ir-zoom);
+  background: linear-gradient(90deg, transparent, rgb(9 10 13 / 0.74) 12% 88%, transparent);
+  font-size: 15px;
+  line-height: 1.15;
+  translate: -50% -100%;
+}
+.va .vr-mark[data-is='out'] > div {
+  translate: -50% -50%;
+}
+.va .vr-mark small {
+  display: block;
+  color: #c9c0b0;
+  font-size: 13px;
+}
+.va .vr-mark b {
+  font: 400 16px/1.15 var(--ir-serif);
+}
+.va .vr-mark.price > div {
+  --s: 32px;
+}
+.va .vr-mark.price > div > .ve {
+  width: 22px;
+  height: 22px;
+}
+.va .vr-mark.price .vr-souls .ve {
+  width: 17px;
+  height: 17px;
+}
+.va .vr-mark.way > div {
+  padding: 5px 16px;
+}
+.va .vr-mark:is(.way, .goal, .event) .ve {
+  width: 30px;
+  height: 30px;
+}
+.va .vr-mark.way[data-is='out'] :is(span, em) {
+  display: none;
+}
+.va .vr-mark em {
+  color: var(--ir-dim);
+  font: 400 17px/1 var(--ir-serif);
+  font-style: normal;
+}
+.va .vr-mark em[data-full] {
+  color: var(--ir-amber);
+}
+.va .vr-mark:is(.goal, .event) > div {
+  padding: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, rgb(9 10 13 / 0.8) 70%, transparent);
+  color: #ffd592;
+}
+.va .vr-mark.deed > div {
+  padding: 6px 18px;
+}
+.va .vr-mark.deed b {
+  color: #ffe2b0;
+  font-size: 17px;
+}
+.va .vr-mark.fallen > div {
+  --s: 50px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 28px;
+  background: rgb(24 10 8 / 0.8);
+}
+.va .vr-mark.fallen small {
+  color: #ffc3ae;
+}
+.va .vr-mark.fallen em {
+  color: var(--ir-amber);
+}
+.va .vr-arrow {
+  position: absolute;
+  width: 0;
+  height: 0;
+  zoom: var(--ir-zoom);
+}
+.va .vr-arrow::after {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 34px;
+  width: 11px;
+  height: 16px;
+  clip-path: polygon(0 0, 100% 50%, 0 100%, 34% 50%);
+  background: var(--ir-amber);
+}
+.va .vr-mark.fallen .vr-arrow::after {
+  left: 40px;
+  background: #ff8d70;
+}
+/* At the rim there is room for the face and the seconds only. */
+.va .vr-mark.fallen[data-is='out'] > div {
+  padding: 4px;
+}
+.va .vr-mark.fallen[data-is='out'] span:not(.vr-ring, .va-face) {
+  display: none;
+}
+.va .vr-mark.fallen[data-is='out'] em {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  translate: -50% 2px;
+  text-shadow: 0 0 4px #000;
+}
+
+/* ------------------------------------------------------------ with thumbs */
+
+/*
+ * Around the thumb that strikes lie two rings: dodge, heavy blow and jump on the inner one, everything else on the outer one. `--own` is
+ * how large the player wants them, and `--u` never lets them grow into the map.
+ */
+.va .hx-thumbs {
+  --u: min(clamp(44px, 13.4vmin, 60px) * var(--own, 1), (100vh - 96px) / 5);
+  position: absolute;
+  right: calc(var(--r) - 6px);
+  bottom: calc(var(--b) - 6px);
+  width: 0;
+  height: 0;
+}
+.va .vh-hud .hx-thumb {
+  --d: 1;
+  position: absolute;
+  right: calc(var(--u) * (0.8 - var(--d) / 2 + var(--x, 0)));
+  bottom: calc(var(--u) * (0.8 - var(--d) / 2 + var(--y, 0)));
+  display: grid;
+  place-items: center;
+  width: calc(var(--u) * var(--d));
+  height: calc(var(--u) * var(--d));
+  padding: 0;
+  border: 1px solid rgb(158 130 76 / 0.85);
+  border-radius: 50%;
+  background: rgb(12 13 16 / 0.6);
+  box-shadow: inset 0 0 0 2px rgb(8 9 11 / 0.5), inset 0 0 0 3px var(--ir-faint);
+  color: #e4dccb;
+  font-size: calc(var(--u) * var(--d) * 0.47);
+  touch-action: none;
+}
+.va .vh-hud .hx-thumb:is(:active, [data-on]) {
+  border-color: #ffd08a;
+  background: rgb(84 54 22 / 0.86);
+  color: #fff2d8;
+}
+.va .vh-hud .hx-thumb.t-primary {
+  --d: 1.6;
+}
+.va .vh-hud .hx-thumb.t-roll {
+  --d: 1.14;
+  --x: 1.6;
+  --y: -0.12;
+}
+.va .vh-hud .hx-thumb.t-heavy {
+  --d: 1.02;
+  --x: 1.18;
+  --y: 1.1;
+}
+.va .vh-hud .hx-thumb.t-jump {
+  --d: 1.14;
+  --x: -0.12;
+  --y: 1.6;
+}
+.va .vh-hud .hx-thumb.t-use {
+  --d: 1.06;
+  --x: 2.86;
+  --y: -0.16;
+}
+.va .vh-hud .hx-thumb.t-special {
+  --d: 0.96;
+  --x: 2.52;
+  --y: 1.02;
+}
+.va .vh-hud .hx-thumb.t-gift {
+  --d: 0.96;
+  --x: 1.92;
+  --y: 2.02;
+}
+.va .vh-hud .hx-thumb.t-heal {
+  --d: 0.96;
+  --x: 0.92;
+  --y: 2.52;
+}
+.va .vh-hud .hx-thumb.t-swift {
+  --d: 0.9;
+  --x: -0.2;
+  --y: 2.76;
+}
+.va .vh-hud .hx-thumb.t-heal > .va-icon {
+  color: #e3604a;
+}
+.va .vh-hud .hx-thumb.t-swift > .va-icon {
+  color: #b4cfe4;
+}
+.va .vh-hud .hx-thumb .n {
+  right: 14%;
+  bottom: 10%;
+}
+.va .hx-thumb .hx-flow {
+  inset: 4px;
+  border-radius: 50%;
+}
+.va .vh-hud .hx-thumb.t-el {
+  --d: 0.8;
+}
+.va .vh-hud .hx-thumb.t-el.fire {
+  --x: 3.56;
+  --y: 0.72;
+}
+.va .vh-hud .hx-thumb.t-el.water {
+  --x: 3.36;
+  --y: 1.62;
+}
+.va .vh-hud .hx-thumb.t-el.frost {
+  --x: 2.88;
+  --y: 2.4;
+}
+.va .vh-hud .hx-thumb.t-el.storm {
+  --x: 2.2;
+  --y: 3.04;
+}
+.va .vh-hud .hx-thumb.t-el.force {
+  --x: 1.34;
+  --y: 3.46;
+}
+.va .vh-hud .t-el[data-is='wait'] {
+  opacity: 0.5;
+}
+.va .hx-side {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 9px);
+  display: grid;
+  gap: 8px;
+}
+.va .hx-side .ir-slot {
+  --ir-size: 42px;
+  font-size: 19px;
+}
+
+.va .vh-hud[data-touch] .hx-left {
+  bottom: auto;
+  flex-direction: column-reverse;
+  justify-content: flex-start;
+  gap: 10px;
+}
+/* Up there it may be the sky: the names get a strip of the evening as well. */
+.va .vh-hud[data-touch] .hx-party {
+  gap: 7px;
+  margin: -4px 0 0 calc(var(--l) * -1);
+  padding: 4px 24px 5px var(--l);
+  background: linear-gradient(90deg, rgb(9 10 13 / 0.74), rgb(9 10 13 / 0.69) calc(100% - 22px), transparent);
+}
+.va .vh-hud[data-touch] .hx-party .mine {
+  order: -1;
+  grid-template-columns: 58px 158px;
+  gap: 10px;
+  margin: 0;
+}
+.va .vh-hud[data-touch] .hx-party li {
+  grid-template-columns: 30px 104px;
+}
+.va .vh-hud[data-touch] .hx-party .mine b {
+  font-size: 15px;
+}
+/* The name has the line to itself, and the number stands below the bar. */
+.va .vh-hud[data-touch] .hx-party .mine > div {
+  position: relative;
+}
+.va .vh-hud[data-touch] .hx-n {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 84px;
+  font-size: 13px;
+}
+.va .vh-hud[data-touch] .hx-way {
+  display: none;
+}
+.va .vh-hud[data-touch] .mine .hx-hp {
+  height: 9px;
+  margin-top: 2px;
+}
+.va .vh-hud[data-touch] .mine .hx-hp > i {
+  inset: 1px 5px 5px;
+}
+.va .vh-hud[data-touch] .hx-rank {
+  margin-top: 3px;
+  font-size: 13px;
+}
+.va .vh-hud[data-touch] .hx-heft {
+  scale: 0.86;
+}
+.va .vh-hud[data-touch] .vr-board {
+  max-width: 212px;
+  padding-left: 10px;
+  font-size: 13.5px;
+}
+.va .vh-hud[data-touch] .vr-board .ir-head {
+  font-size: 14px;
+}
+.va .vh-hud[data-touch] .hx-map {
+  width: 106px;
+  height: 106px;
+}
+.va .vh-hud[data-touch] .hx-map canvas {
+  inset: 6px;
+  width: 94px;
+  height: 94px;
+}
+.va .vh-hud[data-touch] .hx-corner {
+  gap: 6px;
+  font-size: 13px;
+}
+.va .vh-hud[data-touch] .hx-where {
+  max-width: 128px;
+  text-align: right;
+}
+.va .vh-hud[data-touch] .vr-strip li,
+.va .vh-hud[data-touch] .vr-more {
+  width: 25px;
+  height: 25px;
+}
+.va .vh-hud[data-touch] .vr-strip {
+  max-width: 150px;
+}
+.va .vh-hud[data-touch] .vr-strip .ve {
+  width: 18px;
+  height: 18px;
+}
+.va .vh-hud[data-touch] .hx-room {
+  display: none;
+}
+.va .vh-hud[data-touch] .hx-gauge {
+  grid-template-columns: 22px 104px 42px;
+  gap: 8px;
+}
+.va .vh-hud[data-touch] .hx-rolls i {
+  width: 26px;
+}
+.va .vh-hud[data-touch] .hx-core {
+  gap: 7px;
+}
+.va .vh-hud[data-touch] .vr-notes {
+  top: calc(var(--t) + 218px);
+  bottom: auto;
+  width: 250px;
+  max-width: 62vw;
+}
+/* Only what it is called: the middle belongs to the fight, and the bag says what it does. */
+.va .vh-hud[data-touch] .vr-notes li {
+  --s: 32px;
+  grid-template-columns: 1fr 32px;
+  padding-left: 22px;
+  font-size: 0;
+}
+.va .vh-hud[data-touch] .vr-notes b:not(.ve-token b) {
+  font-size: 14.5px;
+}
+.va .vh-hud[data-touch] .vr-notes li:not([data-of='foes']) small {
+  display: none;
+}
+.va .vh-hud[data-touch] .vr-notes li:not(:last-child, .got) {
+  display: none;
+}
+
+/* The stick grows with the buttons, as far as the thumb has to go for it. */
+.va .va-stick {
+  top: calc(-54px * var(--thumb, 1));
+  left: calc(-54px * var(--thumb, 1));
+  width: calc(108px * var(--thumb, 1));
+  height: calc(108px * var(--thumb, 1));
+}
+
+@media (max-width: 720px) and (orientation: portrait) {
+  .va .hx-side {
+    position: static;
+    display: flex;
+  }
+  .va .hx-top {
+    top: calc(var(--t) + 262px);
+    width: min(340px, 84vw);
+  }
+  .va .hx-foe b {
+    font-size: 17px;
+  }
+  .va .hx-foe[data-big] b {
+    font-size: 19px;
+    letter-spacing: 0.12em;
+  }
+  .va .vh-line {
+    font-size: 17px;
+  }
+  .va .vh-hud[data-touch] .hx-core {
+    right: auto;
+    left: var(--l);
+    justify-items: start;
+    transform: none;
+  }
+  .va .vh-hud[data-touch] .hx-gauge {
+    grid-template-columns: 20px 66px;
+  }
+  /* Beside them lie the buttons of the elements. */
+  .va .vh-hud[data-touch] .hx-weave {
+    gap: 6px;
+  }
+  .va .vh-hud[data-touch] .hx-weave > i {
+    width: 24px;
+    height: 24px;
+    font-size: 14px;
+  }
+  .va .vh-hud[data-touch] .hx-gauge > i {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+  .va .vh-hud[data-touch] .vr-notes {
+    top: calc(var(--t) + 362px);
+    width: auto;
+    max-width: 46vw;
+  }
+  .va .vh-hud[data-hand='about'] .vr-board {
+    visibility: hidden;
+  }
+  .va .vh-about {
+    top: auto;
+    bottom: calc(var(--b) + 262px);
+    left: 50%;
+    width: min(346px, 90vw);
+    padding: 18px 20px 14px;
+    transform: translateX(-50%);
+  }
+  .va .vh-hud > .vh-near {
+    bottom: calc(var(--b) + 268px);
+  }
+  /* What it is stands over the hero, and the button lies near the thumb. */
+  .va .vr-before {
+    top: calc(var(--t) + 212px);
+    bottom: calc(var(--b) + 244px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .va .vr-before > :only-child {
+    margin-top: auto;
+  }
+  .va .vh-hud:is([data-hand='stall'], [data-hand='about']) .hx-top {
+    opacity: 0;
+  }
+  .va .vr-ware {
+    padding: 10px 22px;
+  }
+  .va .vr-down {
+    bottom: calc(var(--b) + 300px);
+  }
+}
+/* A short phone: what has come lies between the reticle and the thumbs, and stays on one line; three friends leave the reticle free. */
+@media (max-width: 720px) and (max-height: 640px) and (orientation: portrait) {
+  .va .vh-hud[data-touch] .hx-party {
+    gap: 3px;
+  }
+  .va .vh-hud[data-touch] .hx-party li:not(.mine) {
+    grid-template-columns: 25px 98px;
+  }
+  .va .vh-hud[data-touch] .vr-notes {
+    --s: 24px;
+    top: calc(var(--t) + 308px);
+    gap: 3px;
+    max-width: 60vw;
+  }
+  .va .vh-hud[data-touch] .vr-notes li {
+    --s: 26px;
+    grid-template-columns: 1fr 26px;
+    gap: 9px;
+    padding-block: 3px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 350px) {
+  .va .vh-hud[data-touch] .hx-party .mine {
+    grid-template-columns: 46px 128px;
+  }
+  .va .vh-hud[data-touch] .hx-map {
+    width: 90px;
+    height: 90px;
+  }
+  .va .vh-hud[data-touch] .hx-map canvas {
+    width: 78px;
+    height: 78px;
+  }
+  .va .vh-hud[data-touch] .vr-board {
+    max-width: 150px;
+  }
+}
+@media (max-height: 500px) {
+  .va .hx-top {
+    width: min(308px, 36vw);
+  }
+  .va .hx-foe b,
+  .va .hx-foe[data-big] b {
+    font-size: 16px;
+    letter-spacing: 0.1em;
+  }
+  .va .vh-line {
+    margin-top: 0;
+    font-size: 16px;
+  }
+  .va .hx-chaos {
+    width: 34px;
+    height: 46px;
+  }
+  .va .vh-hud[data-touch] :is(.hx-where, .vr-strip) {
+    display: none;
+  }
+  /* The elements lie further round to the left, there is more room to the side than above. */
+  .va .vh-hud .hx-thumb.t-el.fire {
+    --x: 3.83;
+    --y: -0.1;
+  }
+  .va .vh-hud .hx-thumb.t-el.water {
+    --x: 3.7;
+    --y: 0.86;
+  }
+  .va .vh-hud .hx-thumb.t-el.frost {
+    --x: 3.32;
+    --y: 1.72;
+  }
+  .va .vh-hud .hx-thumb.t-el.storm {
+    --x: 2.74;
+    --y: 2.44;
+  }
+  .va .vh-hud .hx-thumb.t-el.force {
+    --x: 2;
+    --y: 3;
+  }
+  /* Both thumbs lie at the right: what has come stands at the left. */
+  .va .vh-hud[data-touch] .vr-notes {
+    top: auto;
+    right: auto;
+    bottom: calc(var(--b) + 78px);
+    left: var(--l);
+    justify-items: start;
+  }
+  .va .vh-hud[data-touch] .vr-notes li {
+    grid-template-columns: 32px 1fr;
+    padding: 5px 34px 5px 5px;
+    background: linear-gradient(90deg, rgb(9 10 13 / 0.82), rgb(9 10 13 / 0.7) 78%, transparent);
+    text-align: left;
+  }
+  .va .vr-notes li > :is(.ve-token, .hx-gem) {
+    order: -1;
+  }
+  .va .vh-hud[data-hand='about'] .hx-left {
+    visibility: hidden;
+  }
+  .va .vh-about {
+    top: var(--t);
+    gap: 6px;
+    width: 316px;
+    padding: 14px 18px 10px;
+  }
+  .va .vh-about h3 {
+    font-size: 17px;
+  }
+  .va .vh-about ul {
+    gap: 5px;
+  }
+  .va .vh-about li {
+    font-size: 13.5px;
+    line-height: 1.24;
+  }
+  .va .vh-about li b {
+    font-size: 14.5px;
+  }
+  .va .vh-about li .va-icon {
+    font-size: 22px;
+  }
+  .va .vr-before {
+    bottom: calc(var(--b) + 48px);
+    width: 350px;
+  }
+  .va .vr-ware {
+    --s: 44px;
+    grid-template-columns: 44px 1fr;
+    padding: 8px 28px;
+    font-size: 14px;
+  }
+  .va .vr-ware > .ve {
+    width: 44px;
+    height: 44px;
+  }
+  .va .vr-down {
+    bottom: 14%;
+    gap: 3px;
+  }
+  .va .vr-down .vr-ring {
+    --s: 56px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .va :is(.vr-notes li, .vr-down, .vr-before, .hx-flip, .hx-chaos) {
+    animation: none;
+  }
+  .va :is(.hx-ticks > i, .hx-flow, .hx-fall) {
+    transition: none;
+  }
+}
+/* Eye-Comfort: things are there or not there, and nothing turns on its way. */
+.va [data-calm] :is(.vr-notes li, .hx-flip, .hx-chaos, .vh-call) {
+  animation: none;
+}

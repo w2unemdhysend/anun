@@ -2,21 +2,32 @@ import { signal } from '@preact/signals';
 import type { FunctionComponent } from 'preact';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { Altar } from './hud/Altar';
-import { Bag } from './hud/Bag';
 import { Book } from './hud/Book';
+import { Choose, Ways } from './hud/Cards';
 import { Metals } from './hud/emblems/Emblem';
 import { Hud } from './hud/Hud';
 import { landPicture } from './hud/lands';
 import { Join, Menu } from './hud/Menu';
 import { biomeName } from './hud/names';
-import { End, Friends, Pause, Ways } from './hud/Pages';
+import { End, Friends, Pause } from './hud/Pages';
 import { Play } from './hud/play';
-import { Choose } from './hud/RunHud';
 import { Button, Word } from './ui/bits';
+import { pageOf } from './ui/inventory/desk';
+import { Inventory } from './ui/inventory/Inventory';
+import { Nav } from './ui/inventory/Nav';
+import { Ascendancy, Home, Skills, Stones } from './ui/inventory/Pages';
+import { Controls } from './ui/settings/Controls';
+import { Graphics } from './ui/settings/Graphics';
+import { MeterPlate } from './ui/settings/meter';
 import './ui/vatra.css';
+import './hud/iron.css';
 import './hud/hall.css';
 import './hud/run.css';
+import './hud/fight.css';
+import './hud/cards.css';
+import './hud/altar.css';
 import './hud/pages.css';
+import './ui/inventory/inventory.css';
 import { forgeWords } from './words/forge';
 import { hall } from './words/now';
 
@@ -45,7 +56,7 @@ export const Vatra = () => {
 };
 
 const Choice = ({ g }: { g: Play }) => <Choose g={g} over />;
-const OVER = { altar: Altar, pause: Pause, friends: Friends, end: End, path: Ways, choice: Choice, bag: Bag, book: Book };
+const OVER = { altar: Altar, pause: Pause, friends: Friends, end: End, path: Ways, choice: Choice, bag: Inventory, skills: Skills, ways: Ascendancy, stones: Stones, home: Home, book: Book, graphics: Graphics, controls: Controls };
 
 const Hall = () => {
   const g = useMemo(() => new Play({ night: dusk, home: been.peek() }), []);
@@ -92,9 +103,11 @@ const Hall = () => {
       ) : (
         <>
           <Hud g={g} />
+          {pageOf(g.over.value) && <Nav g={g} />}
           {Over && <Over g={g} />}
         </>
       )}
+      <MeterPlate meter={g.gauge} />
     </main>
   );
 };

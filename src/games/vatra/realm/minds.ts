@@ -2,6 +2,7 @@ import { leave, omen } from '../enemies/omens';
 import { locals, summon } from '../enemies/shrine';
 import { floorAt, openAt, pitAt, sees } from '../world/ground';
 import type { Spot } from '../world/plan';
+import { chasing, follows, throwsRock } from './chase';
 import { change, plain, turnTo } from './habits/common';
 import { HABITS } from './habits';
 import { FOES, flies, isBoss, type Blow, type Deed } from './kinds';
@@ -35,6 +36,7 @@ export function think(r: Realm, f: Foe, dt: number): void {
     f.k -= dt;
     if (habit.always?.(r, f, h, d, dt)) return;
   }
+  if (chasing(r, f, h)) return;
 
   switch (f.act) {
     case 'rise':
@@ -42,10 +44,12 @@ export function think(r: Realm, f: Foe, dt: number): void {
       if (f.t >= f.long) change(f, 'walk');
       return;
     case 'walk':
+      if (throwsRock(r, f, h, d, dt)) return;
       if (f.rest <= 0 && (!habit || (r.beat + f.id) % LOOKS === 0)) {
         const mode = habit ? allowed(r, f, h, habit.picks(r, f, h, d)) : choose(r, f, h, d);
         if (mode >= 0) return begin(r, f, h, mode, fury);
       }
+      if (follows(r, f, h, dt)) return;
       if (habit) {
         if (!habit.goes?.(r, f, h, d, dt)) walk(r, f, h, d, dt);
         else if (habit.steers) return;
@@ -122,6 +126,8 @@ function choose(r: Realm, f: Foe, h: Hero, d: number): number {
     blows.forEach((b, i) => {
       if (LATER[f.kind]?.includes(i) && phase < 1) return;
       if (d > b.near) return;
+      // Up there only what comes from above or runs along the ground gets to anybody.
+      if (high > 2.4 && b.near <= 10) return;
       // Near ones when somebody is near, the far ones otherwise. Not the same one twice, if there is another.
       const far = b.near > 10;
       let n = far ? (d > 7 ? 3 : 1) : 3;
@@ -131,7 +137,7 @@ function choose(r: Realm, f: Foe, h: Hero, d: number): number {
       if (phase === 2 && far) n++;
       for (; n > 0; n--) list.push(i);
     });
-    return list[Math.floor(r.rnd() * list.length)] ?? (d < blows[0]!.near ? 0 : -1);
+    return list[Math.floor(r.rnd() * list.length)] ?? (d < blows[0]!.near && high <= 2.4 ? 0 : -1);
   }
   if (high > 1.6) return -1;
   if (r.crowding(h.id) >= CROWD) return -1;
@@ -208,7 +214,7 @@ const HUE: Partial<Record<FoeKind, Omen['hue']>> = {
   puff: 'spore', thorn: 'spore', serpent: 'spore', drowned: 'water', ogre: 'force', ringer: 'force', stag: 'force', scarab: 'force', censer: 'fire',
 };
 export const hueOf = (kind: FoeKind): Omen['hue'] => HUE[kind] ?? 'cold';
-const HOW = { cold: 'cold', fire: 'fire', spore: 'spore', arcane: 'arcane', force: 'force', water: 'water' } as const;
+const HOW = { cold: 'cold', fire: 'fire', spore: 'spore', arcane: 'arcane', force: 'force', water: 'water', storm: 'storm' } as const;
 
 function strike(r: Realm, f: Foe, h: Hero, b: Blow): void {
   const dmg = f.dmg * b.dmg;
@@ -221,9 +227,10 @@ function strike(r: Realm, f: Foe, h: Hero, b: Blow): void {
       return shoot(r, f, h, b, dmg);
     case 'pounce': {
       const d = Math.hypot(f.tx - f.x, f.tz - f.z) || 1;
-      let v = Math.min(habit ? 15 : 11, d / 0.36);
+      // From higher up it is longer in the air, and must not be past the hero by then.
+      const air = (4 + Math.sqrt(16 + 2 * r.g * Math.max(0, f.y - f.ty))) / r.g;
+      let v = Math.min(habit ? 15 : 11, d / air);
       // Where it comes down there has to be ground, and a little of it behind that.
-      const air = 8 / r.g;
       const pit = (far: number): boolean => pitAt(r.place, f.x + ((f.tx - f.x) / d) * far, f.z + ((f.tz - f.z) / d) * far) < 0.5;
       for (let go = 0; go < 4 && (pit(v * air) || pit(v * air * 1.2 + 0.9)); go++) v *= go < 3 ? 0.7 : 0;
       Object.assign(f, { vx: ((f.tx - f.x) / d) * v, vz: ((f.tz - f.z) / d) * v, vy: 4, grounded: false });

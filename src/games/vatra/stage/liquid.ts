@@ -1,9 +1,12 @@
 import { dice } from '../audio/dice';
+import { LEAN } from '../rendering/skylightParallax';
 import type { Slices } from '../rendering/slices';
 import { BiomeRegistry } from '../world/biomes/registry';
+import { openSea } from '../world/beyond';
 import { cellAt, floorAt, pitAt, wallAt } from '../world/ground';
 import { CELL, DX, DZ, FLOOR, PIT, RAMP, RISE, VOID, type BiomeId, type Place, type Spot } from '../world/plan';
 import { LOOKS, sunWay } from './looks';
+import { crownAt } from './relief/bays';
 import { isOpen, landOf, pick, roofed, SEA, type Rims } from './rims';
 
 /**
@@ -45,6 +48,8 @@ export interface Shaft {
   zone: 0 | 1;
   /** Leaves above break it into thin ones. */
   leaves: boolean;
+  /** It comes down through a hole in a vault. */
+  hole?: true;
 }
 /** Where something rises: smoke and embers from fire, spray from water, fog from the ground. */
 export type Rises = 'smoke' | 'ember' | 'spray' | 'fog';
@@ -115,9 +120,29 @@ export function* liquidOf(p: Place, rims: Rims, o: { step?: number; much?: numbe
       const e = rims.at(i, k);
       if (e >= 0 && rims.style[e] === SEA && rims.ring[e]! > 0) [what[at(i, k)], high[at(i, k)], full[at(i, k)]] = [KIND.sea, rims.base[e]! + ANKLE, 1];
     }
+  // Farther out lies the open sea (stage/relief/afar.ts). It needs no tiles, but the picture has to know it, or the waves would take the end of the tiles for a beach.
+  const open = new Uint8Array(cw * cd);
+  const fades = new Float32Array(cw * cd);
+  if (shored(p)) {
+    let sea = NaN;
+    for (let q = 0; q < what.length; q++) if (what[q] === KIND.sea && !(high[q]! >= sea)) sea = high[q]!;
+    for (let k = -EDGE; k < p.d + EDGE; k++) {
+      for (let i = -EDGE; i < p.w + EDGE; i++) {
+        const [q, e] = [at(i, k), rims.at(i, k)];
+        const ring = e >= 0 && rims.style[e] === SEA ? rims.ring[e]! : 0;
+        const goes = !isOpen(p, i, k) && openSea(p, (i + 0.5) * CELL, (k + 0.5) * CELL, sea);
+        if (!full[q] && goes && !(e >= 0 && rims.ring[e]! > 0)) [what[q], high[q], full[q], open[q]] = [KIND.sea, sea, 1, 1];
+        const rim = 3 - min(i + EDGE, k + EDGE, p.w + EDGE - 1 - i, p.d + EDGE - 1 - k);
+        // Only where it does go on with it.
+        if (what[q] === KIND.sea && goes) fades[q] = open[q] ? 1 : max(0, min(1, max((ring - 6) / 4, ring ? rim / 3 : 0)));
+      }
+      if (k % 6 === 5) yield;
+    }
+  }
   // Water in a canal that meets shallow water is one with it, and so is the sea.
   for (let again = true; again; ) {
     again = false;
+    yield;
     for (let k = -EDGE; k < p.d + EDGE; k++)
       for (let i = -EDGE; i < p.w + EDGE; i++) {
         const q = at(i, k);
@@ -145,7 +170,9 @@ export function* liquidOf(p: Place, rims: Rims, o: { step?: number; much?: numbe
   const lay = (list: number[], i: number, k: number, y: number, kind: number): void => void list.push((i + 0.5) * CELL, (k + 0.5) * CELL, y, zoneAt(i, k), kind);
   for (let k = -EDGE; k < p.d + EDGE; k++)
     for (let i = -EDGE; i < p.w + EDGE; i++) {
+      if (i === -EDGE && (k & 7) === 7) yield;
       const q = at(i, k);
+      if (open[q]) continue;
       let [kind, y] = [what[q]!, high[q]!];
       if (!full[q]) {
         // One cell more: beneath the ragged foot of a wall, and up the beach as far as waves run.
@@ -153,7 +180,7 @@ export function* liquidOf(p: Place, rims: Rims, o: { step?: number; much?: numbe
         for (let b = -1; b <= 1; b++)
           for (let a = -1; a <= 1; a++) {
             const [m, n] = [i + a, k + b];
-            if (m < -EDGE || n < -EDGE || m >= p.w + EDGE || n >= p.d + EDGE || !full[at(m, n)]) continue;
+            if (m < -EDGE || n < -EDGE || m >= p.w + EDGE || n >= p.d + EDGE || !full[at(m, n)] || open[at(m, n)]) continue;
             const t = what[at(m, n)]!;
             // A lower floor beside it would lie under it.
             if (isOpen(p, i, k) && p.level[k * p.w + i]! * RISE < high[at(m, n)]! - (t === KIND.sea ? 0.2 : -0.1)) continue;
@@ -195,11 +222,12 @@ export function* liquidOf(p: Place, rims: Rims, o: { step?: number; much?: numbe
       // Where the ground rises out of the water it is dry.
       inside[k * w + i] = c < 0 ? (isOpen(p, floor(x / CELL), floor(z / CELL)) ? 0 : full[q]!) : full[q] && (p.kind[c] === PIT || floorAt(p, x, z) < high[q]! - 0.01) ? 1 : 0;
     }
-    if (k % 24 === 0) yield;
+    if (k % 5 === 4) yield;
   }
   const data = new Float32Array(w * d * 4);
   const [out, within] = [yield* far(inside, 1, w, d), yield* far(inside, 0, w, d)];
   const way = new Float32Array(w * d);
+  yield;
   for (let c = 0; c < way.length; c++) way[c] = max(-FAR, min(FAR, inside[c] ? sqrt(within[c]!) * step - step / 2 : step / 2 - sqrt(out[c]!) * step));
   yield* soften(way, w);
   // What the next wet cell is like, for everybody who stands beside it.
@@ -218,9 +246,9 @@ export function* liquidOf(p: Place, rims: Rims, o: { step?: number; much?: numbe
       }
       data[c * 4] = data[c * 4 + 2] = s;
       data[c * 4 + 1] = high[q]! === high[q]! ? high[q]! : 0;
-      data[c * 4 + 3] = what[q]!;
+      data[c * 4 + 3] = what[q]! + fades[q]!;
     }
-    if (k % 24 === 0) yield;
+    if (k % 5 === 4) yield;
   }
   const each = (x: number, z: number, r: number, f: (c: number, x: number, z: number) => void): void => {
     for (let k = max(0, floor((z - r - z0) / step)); k <= min(d - 1, floor((z + r - z0) / step)); k++)
@@ -241,6 +269,7 @@ export function* liquidOf(p: Place, rims: Rims, o: { step?: number; much?: numbe
       if (data[c * 4 + 3]! < KIND.flood) data[c * 4 + 3] = KIND.pool;
     });
   }
+  yield;
   // Whatever stands in it.
   for (const q of p.posts)
     each(q.x, q.z, q.r + 3, (c, x, z) => {
@@ -256,6 +285,9 @@ export function* liquidOf(p: Place, rims: Rims, o: { step?: number; much?: numbe
 
 /** Far below the foundry it is not fog that glows. */
 const molten = (id: BiomeId): boolean => id === 'foundry';
+
+/** Whether one of its lands lies at the sea. */
+const shored = (p: Place): boolean => p.sea >= 0 && (!!BiomeRegistry[p.biome].nature.shore || (!!p.from && !!BiomeRegistry[p.from].nature.shore));
 
 /** Which way the land lies, seen from the sea. */
 function shoreOf(p: Place): { x: number; z: number } {
@@ -293,11 +325,11 @@ function* far(mark: Uint8Array, want: 0 | 1, w: number, d: number): Slices<Float
   };
   for (let i = 0; i < w; i++) {
     line(i, w, d);
-    if (i % 64 === 0) yield;
+    if (i % 24 === 23) yield;
   }
   for (let k = 0; k < d; k++) {
     line(k * w, 1, w);
-    if (k % 64 === 0) yield;
+    if (k % 24 === 23) yield;
   }
   return f;
 }
@@ -308,7 +340,9 @@ function* soften(f: Float32Array, w: number): Slices {
   for (let n = 0; n < 2; n++)
     for (const [from, to, by] of [[f, g, 1], [g, f, w]] as const) {
       for (let c = 0; c < f.length; c++) {
-        const [a, b] = [c - by, c + by];
+        if (c % 20000 === 19999) yield;
+        const a = c - by;
+        const b = c + by;
         to[c] = a < 0 || b >= f.length || (by === 1 && (c % w === 0 || c % w === w - 1)) ? from[c]! : from[c]! * 0.5 + (from[a]! + from[b]!) * 0.25;
       }
       yield;
@@ -319,6 +353,7 @@ function* soften(f: Float32Array, w: number): Slices {
 function* spread(what: Float32Array, high: Float32Array, w: number, d: number): Slices {
   for (let n = 0; n < 7; n++) {
     const [a, b] = [what.slice(), high.slice()];
+    yield;
     for (let k = 0; k < d; k++)
       for (let i = 0; i < w; i++) {
         const c = k * w + i;
@@ -383,9 +418,10 @@ function shaftsOf(p: Place, rnd: () => number, much: number): Shaft[] {
   for (const q of p.breaches) {
     const f = floorAt(p, q.x, q.z);
     if (!Number.isFinite(f)) continue;
-    // Halls lie under some sky, too: the light falls in at a slant, always from the same side.
-    const lean = (q.y - f) * 0.34;
-    out.push({ from: { x: q.x, y: q.y, z: q.z }, to: { x: q.x + lean, y: f, z: q.z + lean * 0.55 }, wide: q.r, open: q.r * 1.35, seed: rnd(), zone: zone(q.x, q.z), leaves: false });
+    // Halls lie under some sky, too: the light falls in at a slant, always from the same side, and it begins in the shaft above.
+    const y = crownAt(p, q);
+    const [up, down] = [5, y - f];
+    out.push({ from: { x: q.x - LEAN.x * up, y: y + up, z: q.z - LEAN.z * up }, to: { x: q.x + LEAN.x * down, y: f, z: q.z + LEAN.z * down }, wide: q.r * 0.86, open: q.r * 1.3, seed: rnd(), zone: zone(q.x, q.z), leaves: false, hole: true });
   }
   for (const r of p.rooms) {
     const c = (r.z + (r.d >> 1)) * p.w + r.x + (r.w >> 1);

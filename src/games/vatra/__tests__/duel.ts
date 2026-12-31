@@ -1,4 +1,5 @@
 import type { ClassId } from '../player/classes';
+import { doomed } from '../player/parkourCombat';
 import { FOES } from '../realm/kinds';
 import type { Realm } from '../realm/realm';
 import { IDLE, type Foe, type FoeKind, type Hero, type Input } from '../realm/types';
@@ -14,6 +15,8 @@ export class Bot {
     /** How much of what comes it answers, and how many seconds it takes for that. */
     readonly wit = 0.7,
     readonly slow = 0.22,
+    /** Whether it ends somebody who is broken with its hands. */
+    readonly ends = false,
   ) {}
   private rnd(): number {
     this.seed = (this.seed * 16807) % 2147483647;
@@ -36,6 +39,7 @@ export class Bot {
       inp.primary = on;
       inp.heavy = on;
       inp.special = on;
+      if (this.ends && doomed(r, h)) inp.use = true;
     }
     if (h.hp < h.max * 0.45 && h.flasks[0] >= 1 && h.heal <= 0) inp.flask = 0;
     this.away(r, h, inp);
@@ -57,7 +61,9 @@ export class Bot {
     let roll: [number, number] | null = null;
     for (const f of r.foes) {
       if (f.act !== 'wind' && f.act !== 'dash') continue;
-      const b = FOES[f.kind].blows[f.mode]!;
+      const b = FOES[f.kind].blows[f.mode];
+      // A rock on its way up: where it comes down is shown by its mark.
+      if (!b) continue;
       const d = Math.hypot(f.x - h.x, f.z - h.z) || 1;
       const reach = b.mark === 'lane' || b.does === 'pounce' ? b.near + 1 : b.reach + 0.8;
       if (!b.dmg || b.does === 'wave' || b.does === 'lob' || b.does === 'shoot' || d > reach || !notes(f.id)) continue;
@@ -104,14 +110,14 @@ export interface Duel {
 }
 const FAR: Partial<Record<ClassId, number>> = { warrior: 1.7, reaper: 1.7, ranger: 8, warlock: 8, gravimancer: 7, artificer: 8 };
 /** One pack against one hero, on even ground, until one of them is gone. The hero does not fall: what is taken from them is counted. */
-export function duel(kinds: readonly FoeKind[], cls: ClassId, seed: number, o: { long?: number; hp?: number; dmg?: number; wit?: number; still?: boolean } = {}): Duel {
+export function duel(kinds: readonly FoeKind[], cls: ClassId, seed: number, o: { long?: number; hp?: number; dmg?: number; wit?: number; still?: boolean; ends?: boolean } = {}): Duel {
   const long = o.long ?? 60;
   const place = hall(14, 14);
   place.start = { x: 32, y: 0, z: 32 };
   const r = make(cls, place, { seed });
   const h = r.heroes[0]!;
   const max = h.max;
-  const bot = new Bot(FAR[cls] ?? 2, o.wit ?? 0.7, 0.26);
+  const bot = new Bot(FAR[cls] ?? 2, o.wit ?? 0.7, 0.26, o.ends);
   kinds.forEach((kind, i) => {
     const a = seed * 1.7 + (i - kinds.length / 2) * 0.22;
     const f = Object.assign(r.spawn(kind, h.x + Math.cos(a) * (11 + (i % 2) * 1.2), 0, h.z + Math.sin(a) * (11 + (i % 2) * 1.2))!, { act: 'walk', rest: 0.3 + i * 0.1 });

@@ -4,8 +4,9 @@ import type { ClassId } from '../player/classes';
 import type { Element } from '../player/weave';
 import type { Hero } from '../realm/types';
 import type { Spot } from '../world/plan';
-import { armOf, type Arm } from './arms';
-import { PLAINLY, type Dress, type Joints } from './cast';
+import { gearOf, mainOf } from '../art/gearMeshes';
+import type { Arm } from './arms';
+import { etched, onlyOf, PLAINLY, type Dress, type Joints } from './cast';
 import { PLAIN, SELF, type How, type Hue } from './figures';
 import { CHIP, MARK, SPRITE } from './glsl-fx';
 import type { Scene } from './scene';
@@ -51,7 +52,7 @@ export class Heroes {
   /** What they hold. It is sent for as soon as somebody needs it. */
   private readonly asked = new Set<Arm>();
   arm(h: Hero, { r, stage }: Pick<Scene, 'r' | 'stage'>): Arm {
-    const arm = armOf(h.cls, h.path, r.level, r.run.loop);
+    const arm = mainOf(h.cls, h.dress, h.path, r.level, r.run.loop);
     if (!this.asked.has(arm)) {
       this.asked.add(arm);
       stage.need(arm, h.cls === 'weaver' ? 8 : 4).catch(() => {});
@@ -122,8 +123,9 @@ export class Heroes {
       const c = cloneAt({ x, y, z, yaw: h.yaw });
       const stand = n.cast.stands.get(h.id);
       const g = n.under(c.x, c.z);
-      if (stand && stage.put('weaver', stand.joints, c.x, c.y, c.z, stand.turn, GHOSTLY, GHOST)) {
-        n.cast.armed('weaver', this.arm(h, n), stand.joints, c.x, c.y, c.z, stand.turn, GHOSTLY, GHOST, (...a) => stage.put(...a));
+      if (stand && stage.put('weaver', stand.joints, c.x, c.y, c.z, stand.turn, GHOSTLY, GHOST, undefined, onlyOf(stage.wear(h.id, h.cls, h.dress)))) {
+        n.cast.armed('weaver', this.arm(h, n), stand.joints, c.x, c.y, c.z, stand.turn, GHOSTLY, GHOST, (...a) => stage.put(...a), etched(h));
+        stage.put(gearOf(h.id), n.cast.clothed(h.id) ?? stand.joints, c.x, c.y, c.z, stand.turn, GHOSTLY, GHOST);
         if (g < 90) fx.mark(MARK.sigil, c.x, g, c.z, 0.8, HUE.bone, 0.45, 0, -0.4, 1, 1, look.rune);
         if (tick && random() < 0.5) fx.mote({ x: c.x + (random() - 0.5) * 0.6, y: c.y + random() * 1.7, z: c.z + (random() - 0.5) * 0.6, vy: 0.5, size: 0.035, life: 0.9, hue: HUE.bone, drag: 0.3 });
       }
@@ -168,7 +170,7 @@ export class Heroes {
     if (!blade) return;
     const look = h.path ? PATH[h.path] : null;
     const woven = h.weave[h.weave.length - 1];
-    n.fx.blades.follow(h.id, blade, n.dt, woven ? SPARKS[woven] : (look?.hue ?? OWN[h.cls]), look ? 0.75 + look.trail * 0.06 : 0.8);
+    n.fx.blades.follow(h.id, blade, n.dt, h.m.act?.flow ? HUE.gold : woven ? SPARKS[woven] : (look?.hue ?? OWN[h.cls]), look ? 0.75 + look.trail * 0.06 : 0.8);
   }
 }
 const BURNS: Dress = { tint: BLAZING, how: [0, 0.95, 0, 0] };

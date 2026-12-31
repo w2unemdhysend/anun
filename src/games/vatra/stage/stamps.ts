@@ -8,7 +8,7 @@ import { STAIN_HUE, STAIN_UV, STAINS } from './stains';
 export const STAMP = { crack: 0, soot: 1, damp: 2, ash: 3, frost: 4 } as const;
 const PICKS: readonly (readonly number[])[] = [STAINS.crack, STAINS.soot, STAINS.puddle, STAINS.ash, STAINS.frost];
 
-const CODE = {
+export const CODE = {
   vertex: /* glsl */ `${STAIN_UV}
 attribute vec4 iAt, iForm, iHue, iMore;
 varying vec2 vUv, vAt;

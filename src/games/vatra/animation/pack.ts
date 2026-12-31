@@ -35,7 +35,10 @@ export const NOCKED = 55;
 export const HEELS = 56;
 /** How high over the feet the point is about which the whole figure turns: the belly in a roll, the ground in a fall. */
 export const MIDDLE = 58;
-export const LONG = 59;
+/** How flat a hand that holds nothing lies on what is under it (over an edge, on the ground), and how much what is held hangs on the back. */
+export const PALM = 59;
+export const BACK = 60;
+export const LONG = 61;
 export type Row = Float32Array;
 export const row = (): Row => new Float32Array(LONG);
 /** In a pose that is written down: the left hand is free. */
@@ -96,7 +99,9 @@ export function pack(p: Pose, out: Row = row()): Row {
   out[GRIP] = free ? SOMEWHERE : p.more[0];
   out[DRAWN] = p.more[1];
   out[NOCKED] = p.more[2];
-  out[MIDDLE] = p.up < 0 && p.tilt[0] !== 0 ? 0.9 : 0;
+  out[MIDDLE] = p.aux[2] || (p.up < 0 && p.tilt[0] !== 0 ? 0.9 : 0);
+  out[PALM] = p.aux[0];
+  out[BACK] = p.aux[1];
   return out;
 }
 
@@ -123,7 +128,11 @@ export function whole(a: Row): void {
     for (let i = 0; i < 4; i++) a[q + i] = a[q + i]! / l;
   }
 }
-/** a goes `t` of the way to b, channels from `from` up to `to`. */
+/**
+ * a goes `t` of the way to b, channels from `from` up to `to`. The turns in b may get the other sign (they stay the same turns): half way between
+ * two signs there is no turn at all, and the weapon tumbles.
+ */
 export function toward(a: Row, b: Row, t: number, from = 0, to = LONG): void {
+  if (from <= HELD && to > HELD) nearer(b, a);
   for (let i = from; i < to; i++) a[i] = a[i]! + (b[i]! - a[i]!) * t;
 }

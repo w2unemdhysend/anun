@@ -1,3 +1,5 @@
+import { Powers, POWERS } from '../equipment/powers';
+import { against, EMBER as STONES, powersOf, type Bane } from '../equipment/stats';
 import { gainOf, EMBER } from './cards';
 import { DODGE, DROP, DRUM, EVERY, foeGains, ITEM_IDS, LIMITS, ODDS, SPARE, type FoeGain, type Gain, type ItemId } from './items';
 import { isBoss } from '../realm/kinds';
@@ -30,8 +32,10 @@ const FADES = 0.5;
 export const BUDGET = { step: 220, show: 90 } as const;
 
 const FIRES = ['cinder', 'rime', 'thunderstone', 'wasplamp', 'sluicekey', 'coil', 'prism', 'icecore', 'backspring', 'lens', 'echoshell', 'pitchflask', 'starshard', 'soles', 'thorns', 'owl'] as const satisfies readonly ItemId[];
-type Firing = (typeof FIRES)[number];
-export const BIT = Object.fromEntries(FIRES.map((id, i) => [id, 1 << i])) as Record<Firing, number>;
+/** What comes out of gear and not out of the satchel. It follows the same rules. */
+const WORN = ['brand', 'slash', 'twinblow', 'stormcrown', 'answer'] as const;
+type Firing = (typeof FIRES)[number] | (typeof WORN)[number];
+export const BIT = Object.fromEntries([...FIRES, ...WORN].map((id, i) => [id, 1 << i])) as Record<Firing, number>;
 
 /** How much a blow counts for what lies in the satchel: all of it for a heavy one, a fifth for one tick of a beam. */
 export const weightOf = (o: Pick<Harm, 'k' | 'soft' | 'tool' | 'heavy'>): number => o.k ?? (o.soft ? 0.2 : o.tool ? 0.25 : o.heavy ? 1 : 0.7);
@@ -60,6 +64,7 @@ interface Pulse {
   gain: Gain;
   stamp: number;
   cards: unknown;
+  worn: unknown;
 }
 
 export class Chains {
@@ -78,24 +83,31 @@ export class Chains {
   /** For the tests and for measuring: how often each has fired. */
   readonly fired: Partial<Record<Firing, number>> = {};
   most = { row: 0, blows: 0, owed: 0 };
+  /** What the legendary pieces do. */
+  readonly powers: Powers;
 
-  constructor(private readonly r: Realm) {}
+  constructor(private readonly r: Realm) {
+    this.powers = new Powers(r);
+  }
 
   private of(h: Hero): Pulse {
     let p = this.pulses.get(h.id);
-    if (!p) this.pulses.set(h.id, (p = { hits: 0, kills: 0, drum: 0, drumLeft: 0, calm: 0, owl: EVERY.owl, dodge: 0, dodged: -1, rolling: false, back: -1, top: h.y, fell: 0, fellAt: -9, grit: false, gain: gainOf({}, {}, h.cls, h.path), stamp: -1, cards: null }));
+    if (!p) this.pulses.set(h.id, (p = { hits: 0, kills: 0, drum: 0, drumLeft: 0, calm: 0, owl: EVERY.owl, dodge: 0, dodged: -1, rolling: false, back: -1, top: h.y, fell: 0, fellAt: -9, grit: false, gain: gainOf({}, {}, h.cls, h.path), stamp: -1, cards: null, worn: null }));
     return p;
   }
 
   /* ------------------------------------------------------------ what everybody has */
 
-  /** Everything the satchel and the cards give to one hero. Worked out anew only when something has changed. */
+  /** Everything the satchel, the cards and the clothes give to one hero. Worked out anew only when something has changed. */
   gain(h: Hero): Gain {
     const { items } = this.r;
     const p = this.of(h);
     let stamp = (h.path?.length ?? 0) * 7 + h.cls.length;
     for (let i = 0; i < ITEM_IDS.length; i++) stamp = (Math.imul(stamp, 31) + (items[ITEM_IDS[i]!] ?? 0)) | 0;
-    if (stamp !== p.stamp || p.cards !== h.cards) Object.assign(p, { stamp, cards: h.cards, gain: gainOf(items, h.cards, h.cls, h.path) });
+    if (stamp !== p.stamp || p.cards !== h.cards || p.worn !== h.worn) {
+      Object.assign(p, { stamp, cards: h.cards, worn: h.worn, gain: gainOf(items, h.cards, h.cls, h.path, h.worn) });
+      this.powers.learn(h, powersOf(h.worn, h.cls));
+    }
     return p.gain;
   }
   /** At the beginning of a step. */
@@ -110,7 +122,7 @@ export class Chains {
   /** Times the speed of blows, with the drum in it. */
   haste(h: Hero): number {
     const p = this.pulses.get(h.id);
-    return Math.min(LIMITS.haste, h.boon.haste + (p && p.drumLeft > 0 ? p.drum * h.boon.drum : 0));
+    return Math.min(LIMITS.haste, h.boon.haste + (p && p.drumLeft > 0 ? p.drum * h.boon.drum : 0) + this.powers.haste(h));
   }
   /** Times the harm of a blow, for where and when it falls. */
   might(h: Hero): number {
@@ -126,13 +138,13 @@ export class Chains {
       }
     }
     if (boon.own && h.cls === 'reaper') k *= 1 + EMBER.debt * (1 - Math.max(0, h.hp / h.max));
-    return k;
+    return k * this.powers.might(h);
   }
 
   /** Times the harm of anything a hero does to this one. */
   against(f: Foe, by: Hero | null): number {
     if (!by) return 1;
-    return (1 - this.foe.plate) * (f.elite || f.keeper || isBoss(f.kind) ? by.boon.big : 1);
+    return (1 - this.foe.plate) * (f.elite || f.keeper || isBoss(f.kind) ? by.boon.big : 1) * this.powers.against(f, by);
   }
 
   /* ------------------------------------------------------------ the row */
@@ -221,7 +233,7 @@ export class Chains {
   /* ------------------------------------------------------------ hooks */
 
   /** A blow has met. `base` is what it does before anything multiplies it. */
-  struck(f: Foe, by: Hero, base: number, o: Harm, cold: boolean): void {
+  struck(f: Foe, by: Hero, base: number, o: Harm, cold: boolean, crit = false): void {
     const g = by.boon;
     const { r } = this;
     const c = o.chain ?? FRESH;
@@ -238,6 +250,15 @@ export class Chains {
     if (luck('cinder', g.burn)) this.fires('cinder', c, () => r.lays(f, 0, { burn: 8 }, g));
     if (luck('rime', g.chill)) this.fires('rime', c, () => r.lays(f, 0, { chill: 2 }, g));
     if (luck('thunderstone', g.arc)) this.fires('thunderstone', c, (n) => this.jumps(f, 2, 16, by, n));
+    if (luck('brand', g.brand)) this.fires('brand', c, () => r.lays(f, 0, { ail: 'marked', lasts: STONES.lasts }, g));
+    // It bleeds as much as from a blow of this strength.
+    if (luck('slash', g.slash)) this.fires('slash', c, () => r.lays(f, Math.max(base, 20), { ail: 'bleeding', lasts: STONES.lasts }, g));
+    const own = first ? this.powers.struck(by, base, o, crit) : null;
+    if (own?.twice)
+      this.fires('twinblow', c, (n) => {
+        r.after(0.12, () => this.row.push(() => this.deal(f, own.twice, by, n, { k: 0.5, dx: o.dx ?? 0, dz: o.dz ?? 0, push: (o.push ?? 0) * 0.5 })));
+      });
+    if (own?.storm) this.fires('stormcrown', c, (n) => this.jumps(f, POWERS.stormcrown.numbers[0], POWERS.stormcrown.numbers[1], by, n));
     if (g.wasp && luck('wasplamp', ODDS.wasp))
       this.fires('wasplamp', c, (n) => {
         const a = r.rnd() * 6.28;
@@ -301,6 +322,11 @@ export class Chains {
     this.r.leaps(f, many, dmg, by, { chain, k: 0.4, stun: 0.1 });
   }
 
+  /** Somebody was thrown into a wall by this hero. */
+  walled(f: Foe, by: Hero): void {
+    this.powers.walled(f, by);
+  }
+
   /** Somebody has fallen. `c` is the chain of the blow that did it. */
   fallen(f: Foe, by: Hero, c: Chain = FRESH): void {
     const g = by.boon;
@@ -342,13 +368,29 @@ export class Chains {
   }
 
   /** What is left of a blow for this hero, and what the one who struck gets back. */
-  guarded(h: Hero, n: number, from?: Foe): number {
+  guarded(h: Hero, n: number, from?: Foe, bane?: Bane): number {
     const g = h.boon;
     // A fifth of it always gets through.
-    n = Math.max(n * 0.2, n - g.plate) * g.hide;
+    n = Math.max(n * 0.2, n - g.plate) * g.hide * this.powers.guarded(h, this.of(h).calm);
+    if (g.mail) n *= 100 / (100 + g.mail);
+    if (bane) n *= 1 - against(g, bane);
+    if (from && from.hp > 0) this.answers(h, from, g);
     if (from && g.thorns && from.hp > 0) this.fires('thorns', FRESH, (c) => this.deal(from, g.thorns, h, c, { k: 0.3 }));
     if (from && this.foe.burn && this.r.rnd() < this.foe.burn) this.r.zone({ x: h.x, y: h.y, z: h.z }, 'fire', 1.2, 2, 8, 0, -1);
     return n;
+  }
+  /** Stones in what one wears answer whoever strikes. */
+  private answers(h: Hero, f: Foe, g: Gain): void {
+    const { r } = this;
+    const luck = (p: number): boolean => p > 0 && r.rnd() < p;
+    if (luck(g.scorch)) this.fires('answer', FRESH, () => r.lays(f, 0, { burn: 8 }, g));
+    if (luck(g.frost)) this.fires('answer', FRESH, () => r.lays(f, 0, { chill: 2.5 }, g));
+    if (luck(g.jolt)) this.fires('answer', FRESH, (c) => this.deal(f, 12, h, c, { stun: 0.6, k: 0.2 }));
+    if (luck(g.repel))
+      this.fires('answer', FRESH, (c) => {
+        const d = Math.hypot(f.x - h.x, f.z - h.z) || 1;
+        this.deal(f, 6, h, c, { dx: (f.x - h.x) / d, dz: (f.z - h.z) / d, push: 620, up: 160, k: 0.2 });
+      });
   }
   /** Any health that is lost begins the waiting anew. */
   bled(h: Hero): void {
@@ -381,6 +423,7 @@ export class Chains {
     const { r } = this;
     const p = this.of(h);
     p.calm += dt;
+    this.powers.keeps(h, dt, p.calm);
     p.dodge = Math.max(0, p.dodge - dt);
     if (p.drumLeft > 0 && (p.drumLeft -= dt) <= 0) p.drum = 0;
     if (h.m.roll > 0 && !p.rolling) {

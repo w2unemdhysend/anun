@@ -1,4 +1,5 @@
 import { mixer } from '../../../audio/mixer';
+import type { Outs } from './desk';
 import { breathe, LEAD, render } from './bank';
 import { dice } from './dice';
 import { CLEAR, dive } from './dive';
@@ -757,12 +758,13 @@ export class Beds {
   constructor(
     private readonly ctx: AudioContext,
     seed: number,
+    outs: Outs = mixer,
   ) {
     this.rnd = dice(seed);
     this.water = ctx.createBiquadFilter();
     this.water.type = 'lowpass';
     this.water.frequency.value = CLEAR;
-    this.water.connect(mixer.sfx);
+    this.water.connect(outs.sfx);
     this.timer = setInterval(() => this.tick(), TICK);
   }
 

@@ -13,6 +13,7 @@ The Complete Designer's Choice SFX Collection
 USC Optical Sound Effects Library: Red Library and Sunset Editorial (SSE) Library
   restored by Craig Smith, USC School of Cinematic Arts
   CC0 1.0
+  https://archive.org/details/Red_Library_Bells_Horns_Whistles
   https://archive.org/details/Red_Library_Creaks
   https://archive.org/details/Red_Library_Foley_Props_1
   https://archive.org/details/Red_Library_Footsteps_1
@@ -21,6 +22,7 @@ USC Optical Sound Effects Library: Red Library and Sunset Editorial (SSE) Librar
   https://archive.org/details/Red_Library_Footsteps_4
   https://archive.org/details/Red_Library_Impacts
   https://archive.org/details/Red_Library_Metal
+  https://archive.org/details/Red_Library_Nature_Rain
   https://archive.org/details/Red_Library_Weapons_Swords
   https://archive.org/details/SSE_Library_AIR
   https://archive.org/details/SSE_Library_ANIMALS
@@ -40,15 +42,18 @@ USC Optical Sound Effects Library: Red Library and Sunset Editorial (SSE) Librar
   https://archive.org/details/SSE_Library_ICE
   https://archive.org/details/SSE_Library_MACHINES
   https://archive.org/details/SSE_Library_METAL
+  https://archive.org/details/SSE_Library_NATURAL_DISASTER
+  https://archive.org/details/SSE_Library_RAIN
   https://archive.org/details/SSE_Library_ROCKS
   https://archive.org/details/SSE_Library_SNOW
   https://archive.org/details/SSE_Library_SWOOSHES
   https://archive.org/details/SSE_Library_WATER
   https://archive.org/details/SSE_Library_WEAPONS
+  https://archive.org/details/SSE_Library_WEATHER
   https://archive.org/details/SSE_Library_WIND
   https://archive.org/details/SSE_Library_WOOD
 
-Impact Sounds, RPG Audio
+Impact Sounds, RPG Audio, Casino Audio
   by Kenney
   https://www.kenney.nl
   CC0 1.0
@@ -62,4 +67,4 @@ Kenney's and Ben Burnes' packs were taken from the collection
   https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds
 
 Which file of which pack went into the work stands in scripts/vatra/sound/sources.tsv, and what each sound is made of in
-scripts/vatra/sound/recipes.py. Sounds that have no recording are drawn by the game itself (src/games/vatra/audio).
+scripts/vatra/sound/recipes.py and deeds.py. Sounds that have no recording are drawn by the game itself (src/games/vatra/audio).

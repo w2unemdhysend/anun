@@ -194,7 +194,7 @@ def listed(raw):
         wide = max(abs(v) for v in (l['lo'][0], l['lo'][2], l['hi'][0], l['hi'][2]))
         skin = h['skin']
         out[h['name']] = {'kind': h['kind'], 'low': round(l['lo'][1], 2), 'high': round(l['hi'][1], 2), 'wide': round(wide, 2), 'tris': [q['t'] for q in h['lods']],
-                          'crown': h.get('crown'), **({'bark': f'{h["bark"]}-bark'} if 'bark' in h['skins'] else {}), **({'leaf': f'{skin}-leaf'} if 'leaf' in h['skins'] else {}), **({'spray': f'{skin}-spray'} if 'spray' in h['skins'] else {})}
+                          'crown': h.get('crown'), **({'bark': f'{h["bark"]}-bark'} if 'bark' in h['skins'] or (h['kind'] == 'wall' and h['bark'] != skin) else {}), **({'leaf': f'{skin}-leaf'} if 'leaf' in h['skins'] else {}), **({'spray': f'{skin}-spray'} if 'spray' in h['skins'] else {})}
     LIST.write_text('{\n' + ',\n'.join(f'  {json.dumps(k)}: {json.dumps(v)}' for k, v in out.items()) + '\n}\n', encoding='utf8', newline='\n')
     print(f'{len(out)} plants, {sum(sum(v["tris"]) for v in out.values())} triangles')
 

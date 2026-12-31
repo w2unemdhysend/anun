@@ -25,7 +25,7 @@ import { Realm, type Seat } from '../realm/realm';
 import { IDLE, type Hero, type News } from '../realm/types';
 import { dig } from '../world/dig';
 import { floorAt, kindAt, openAt, wallAt } from '../world/ground';
-import { BIOMES, CELL, PIT, type Joint, type Place } from '../world/plan';
+import { BIOMES, CELL, PIT, RISE, type Joint, type Place } from '../world/plan';
 import { reach } from '../world/ways';
 import { APART, contrast, CONTRAST, GATES, WorldChunkStreamer } from '../world/streamer';
 
@@ -63,9 +63,11 @@ describe('the endless way', () => {
   });
 });
 
+/** Whatever is counted from far away has other last digits. */
+const near = (n: number): string => (n + 0.0021).toFixed(2);
 /** What of a list lies in the tunnel, away from both of its ends, counted from its corner. */
 const inside = <T extends { x: number; y: number; z: number }>(j: Joint, list: readonly T[], more: (q: T) => string | number = () => ''): string[] =>
-  list.filter((q) => along(j, q) > 1.6 && along(j, q) < LONG - 2.4).map((q) => `${(q.x - j.i * CELL).toFixed(2)} ${(q.y - j.level * 1.5).toFixed(2)} ${(q.z - j.k * CELL).toFixed(2)} ${more(q)}`).sort();
+  list.filter((q) => along(j, q) > 1.6 && along(j, q) < LONG - 2.4).map((q) => `${near(q.x - j.i * CELL)} ${near(q.y - j.level * RISE)} ${near(q.z - j.k * CELL)} ${more(q)}`).sort();
 
 describe('the tunnel between two lands', () => {
   const way = new WorldChunkStreamer(2024);
@@ -646,7 +648,7 @@ describe('what comes over the line', () => {
   });
   it('is a place only when module, seals and run make sense', () => {
     const run = freshRun('drift', stone(4, 3), ['glass']);
-    const at = { round: 2, stone: run.stone, config: PRESETS.standard, seed: 4, run, crew: 2, how: null };
+    const at = { round: 2, stone: run.stone, config: PRESETS.standard, seed: 4, run, crew: 2, how: null, weather: 'clear', sparks: false };
     expect(readHost({ t: 'next', at })).toEqual({ t: 'next', at });
     expect(readHost({ t: 'place', at: { ...at, run: { ...run, module: 'x' } } })).toBeNull();
     expect(readHost({ t: 'cross', round: 1, w: {} })).toBeNull();
@@ -662,10 +664,12 @@ class Friend {
   readonly crossed: { x: number; z: number }[] = [];
   readonly home: ReturnType<typeof haulOf>[] = [];
   readonly made: Realm[] = [];
+  /** How long the picture of the next land takes. */
+  slow = 0;
   constructor(name: string, web: Web, cls: 'warrior' | 'cleric' = 'warrior') {
     this.party = new Party({
       adapter: async () => web.adapter(), me: { token: `secret of ${name}`, name }, cls, desk: desk(), load: () => new Promise((r) => setTimeout(r, 100)),
-      prepare: async (r) => void this.made.push(r), crossed: (_a, _b, by) => void this.crossed.push(by), home: (h) => void this.home.push(h), levels: () => ({}), changed: () => {}, over: () => {},
+      prepare: async (r) => { this.made.push(r); if (this.slow) await new Promise((go) => setTimeout(go, this.slow)); }, crossed: (_a, _b, by) => void this.crossed.push(by), home: (h) => void this.home.push(h), levels: () => ({}), changed: () => {}, over: () => {},
     });
     setInterval(() => {
       const h = this.party.realm?.hero(this.party.seat);
@@ -678,9 +682,12 @@ class Friend {
   }
   /** Sets the own hero down somewhere, as its player would walk there. */
   to(q: { x: number; y: number; z: number }): void {
+    // The host believes no leap across the map: it has to be the one who sets a guest down.
+    if (Friend.host && Friend.host !== this) Friend.host.r.bring(Friend.host.r.hero(this.party.seat)!, q);
     const h = this.r.hero(this.party.seat)!;
     Object.assign(h, { x: q.x, y: q.y, z: q.z, ox: q.x, oy: q.y, oz: q.z, vx: 0, vy: 0, vz: 0, safe: { x: q.x, y: q.y, z: q.z } });
   }
+  static host: Friend | null = null;
 }
 /** The middle of the tunnel out of a place. */
 const middleOf = (p: Place, far = 6): { x: number; y: number; z: number } => {
@@ -696,6 +703,7 @@ describe('together', () => {
   const two = async () => {
     const web = new Web();
     const [a, b] = [new Friend('A', web), new Friend('B', web, 'cleric')];
+    Friend.host = a;
     a.party.solo();
     await pass(300);
     void a.party.open();
@@ -777,6 +785,26 @@ describe('together', () => {
       expect(f.home[0]!).toMatchObject({ module: 'drift', won: true, segments: 3 });
       expect(f.home[0]!.lands.length).toBe(4);
     }
+  });
+  it.each([0, 1])('wait in the tunnel while one of them builds the next land once more, because the look of it was changed', async (who) => {
+    const { a, b } = await two();
+    a.party.launch({ module: 'drift', seed: 11 });
+    await pass(5700);
+    const f = [a, b][who]!;
+    const [was, ra] = [f.made.length, a.r];
+    f.slow = 2500;
+    void f.party.again();
+    await pass(200);
+    expect(f.made.length).toBe(was + 1);
+    expect(f.made.at(-1)).toBe(f.made.at(-2));
+    a.to(middleOf(a.r.place));
+    b.to(middleOf(b.r.place, 7));
+    await pass(1200);
+    expect(a.r).toBe(ra);
+    await pass(1800);
+    expect(a.r).not.toBe(ra);
+    expect(a.crossed).toHaveLength(1);
+    expect(b.crossed).toEqual(a.crossed);
   });
   it('go through a crimson portal with everything they have', async () => {
     const { a, b } = await two();

@@ -5,17 +5,22 @@ import { CURSE } from '../enemies/shrine';
 import { withCard, type Cards } from '../items/cards';
 import { WARD, type Offer, type Stand } from '../items/economy';
 import { count, type Satchel } from '../items/items';
+import { ends, follows, moved, shown } from '../network/coopParkour';
 import { Aim, Follow, Turn } from '../network/interpolate';
-import { shove } from '../physics/body';
+import type { Loot } from '../equipment/types';
 import { moves, type Slot } from '../player/moves';
+import { onChain } from '../player/parkour';
+import { joined } from '../player/parkourCombat';
 import { SLOTS as SPARKS } from '../player/weave';
 import type { Now as CourseNow, Way } from '../modes/course';
+import type { FateNow } from '../modes/fate';
 import type { Run } from '../modes/run';
 import { FOES } from '../realm/kinds';
+import { isDown, toldOf, usedUp, useUp, type Used } from '../realm/masonry';
 import { OWN, type Realm } from '../realm/realm';
 import type { DropKind, News, Shrine, Work, Zone } from '../realm/types';
 import type { Spot } from '../world/plan';
-import type { FoeNow, HeroNow, Me, Now } from './pack';
+import { DOES, type FoeNow, type HeroNow, type Me, type Now } from './pack';
 
 /** What a guest has said about its hero, in the browser of the host. */
 export class Puppet {
@@ -29,6 +34,11 @@ export class Puppet {
     if (!h || m.n <= this.last) return false;
     this.last = m.n;
     if (h.down) return false;
+    // Nobody is suddenly somewhere else: then they stand again where they were last.
+    if (!h.gone && !follows(r, h, m)) {
+      r.brought.push({ id: seat, ...h.safe });
+      return false;
+    }
     if (h.gone) Object.assign(h, { gone: false, x: m.x, y: m.y, z: m.z, ox: m.x, oy: m.y, oz: m.z });
     if (m.roll > 0 && h.m.roll <= 0) r.tell({ e: 'roll', by: seat, x: m.x, y: m.y, z: m.z, dx: m.dx, dz: m.dz });
     this.follow.hear(m, { x: m.vx, y: m.vy, z: m.vz });
@@ -39,6 +49,7 @@ export class Puppet {
     if (!h.m.act || h.m.act.done) h.weave = m.weave;
     // The host counts down by itself between two packets.
     Object.assign(h.m, { roll: m.roll, dx: m.dx, dz: m.dz, safe: Math.max(m.safe, m.roll > 0 ? 0 : Math.min(h.m.safe, 0.05)) });
+    moved(h, m.does);
     if (m.grounded && r.place.kind.length) h.safe = { x: m.x, y: m.y, z: m.z };
     return true;
   }
@@ -46,6 +57,7 @@ export class Puppet {
     const h = r.hero(seat);
     if (!h || h.down || h.gone) return;
     this.follow.step(h, dt);
+    ends(r, h);
     if (!this.turn.heard) return;
     h.yaw = this.turn.step(dt);
     h.aim = this.aim.step(dt);
@@ -114,7 +126,8 @@ export class Mirror {
     let aim = this.aims.get(h.id);
     if (!aim) this.aims.set(h.id, (aim = new Aim()));
     aim.hear(q.aim);
-    Object.assign(h.m, { roll: q.roll, dx: q.dx, dz: q.dz });
+    Object.assign(h.m, { roll: q.roll, dx: q.dx, dz: q.dz, flow: q.does & DOES.flow ? 0.3 : 0 });
+    moved(h, q.does);
     this.of(this.heroes, h.id, 16).hear(q, { x: q.vx, y: q.vy, z: q.vz });
   }
   private foe(q: FoeNow): void {
@@ -150,6 +163,44 @@ export class Mirror {
           h.m.act = { slot: n.slot as Slot, t: 0, long: n.long, done: false };
           h.swing++;
           h.yaw = n.yaw;
+          return true;
+        }
+        case 'climb':
+        case 'kick':
+        case 'dash':
+        case 'slide':
+        case 'plunge':
+        case 'launch':
+        case 'finish': {
+          const h = r.hero(n.by);
+          if (h && !h.local) shown(h, n);
+          if (h && n.e === 'finish') joined(r, h, n);
+          return true;
+        }
+        case 'dress': {
+          // The own clothes are known here before anybody else knows them.
+          const h = r.hero(n.by);
+          if (h && !h.local) r.looks(h, n.look);
+          return true;
+        }
+        case 'secret':
+        case 'hanging':
+          toldOf(r, n);
+          return true;
+        case 'lift': {
+          // Whoever is pulled up here pulls themselves. For friends only hands and feet are shown.
+          const h = r.hero(n.by);
+          const to = isDown(r, n.i) ? r.place.lifts[n.i]?.to : undefined;
+          toldOf(r, n);
+          if (h && !h.local && to) onChain(h, to);
+          return true;
+        }
+        case 'loot':
+          r.loot.push({ ...n.l });
+          return true;
+        case 'taken': {
+          const i = r.loot.findIndex((l) => l.id === n.id);
+          if (i >= 0) r.loot.splice(i, 1);
           return true;
         }
         case 'shot':
@@ -305,6 +356,12 @@ export class Mirror {
         case 'mode':
           r.course.hear(n.now);
           return false;
+        case 'fate':
+          r.fate.hear(n.now);
+          return false;
+        case 'flip':
+          r.fate.flipped(n.card);
+          return true;
         case 'evolve':
           r.foeItems[n.id] = count(r.foeItems, n.id) + 1;
           return true;
@@ -338,7 +395,7 @@ export class Mirror {
   /** The host has pushed the own hero, or set it down somewhere. */
   push(j: Spot): void {
     const h = this.r.hero(this.me);
-    if (h && !h.down) shove(h, j.x, j.y, j.z);
+    if (h && !h.down) this.r.shoved(h, j.x, j.y, j.z);
   }
   put(at: Spot): void {
     const h = this.r.hero(this.me);
@@ -353,6 +410,7 @@ export class Mirror {
     for (const h of r.heroes) {
       if (h.local || h.down) continue;
       this.heroes.get(h.id)?.step(h, dt);
+      ends(r, h);
       const [turn, aim] = [this.turns.get(h.id), this.aims.get(h.id)];
       if (turn) h.yaw = turn.step(dt);
       if (aim) h.aim = aim.step(dt);
@@ -381,6 +439,7 @@ export interface Whole {
   /** The numbers of those who are still there. */
   foes: number[];
   kegs: { id: number; x: number; y: number; z: number }[];
+  loot: Loot[];
   /** The numbers of the broken ones. */
   urns: number[];
   drops: { id: number; kind: DropKind; n: number; x: number; y: number; z: number }[];
@@ -409,11 +468,15 @@ export interface Whole {
   toll: Realm['toll'];
   ways: Way[];
   now: CourseNow;
+  fate: FateNow;
+  /** Walls that have fallen, bowls that have come down, chains that hang. */
+  masonry: Used;
 }
 export const wholeOf = (r: Realm): Whole => ({
   time: r.time, level: r.level, phase: r.phase, portals: r.portals,
   foes: r.foes.filter((f) => f.hp > 0).map((f) => f.id),
   kegs: r.barrels.map(({ id, x, y, z }) => ({ id, x, y, z })),
+  loot: r.loot.map((l) => ({ ...l })),
   urns: r.urns.flatMap((whole, i) => (whole ? [] : [i])),
   drops: r.drops.map(({ id, kind, n, x, y, z }) => ({ id, kind, n, x, y, z })),
   pods: r.pods.flatMap((whole, i) => (whole ? [] : [i])),
@@ -427,7 +490,7 @@ export const wholeOf = (r: Realm): Whole => ({
   cards: r.heroes.map((h) => ({ seat: h.id, cards: { ...h.cards } })),
   works: r.works.map((w) => ({ ...w })),
   zones: r.zones.map((z) => ({ ...z })),
-  run: r.run, xp: r.xp, ash: r.ash, stones: [...r.stones], toll: { ...r.toll, masters: [...r.toll.masters] }, ways: r.ways.map((q) => ({ ...q })), now: { ...r.course.now },
+  run: r.run, xp: r.xp, ash: r.ash, stones: [...r.stones], toll: { ...r.toll, masters: [...r.toll.masters] }, ways: r.ways.map((q) => ({ ...q })), now: { ...r.course.now }, fate: r.fate.told(), masonry: usedUp(r),
 });
 export function adopt(r: Realm, w: Whole): void {
   r.resume(w.run);
@@ -442,6 +505,7 @@ export function adopt(r: Realm, w: Whole): void {
   }
   for (const i of w.urns) if (i in r.urns) r.urns[i] = false;
   for (const d of w.drops) r.drops.push({ ...d, ox: d.x, oy: d.y, oz: d.z, vy: 0, t: 1 });
+  r.loot.push(...w.loot.map((l) => ({ ...l })));
   for (const i of w.pods) if (i in r.pods) r.pods[i] = false;
   w.brush.forEach((s, i) => i in r.brush && (r.brush[i] = s));
   if (r.shrine && w.shrine) Object.assign(r.shrine, w.shrine);
@@ -462,4 +526,6 @@ export function adopt(r: Realm, w: Whole): void {
   Object.assign(r, { xp: w.xp, ash: w.ash, stones: [...w.stones], ways: w.ways.map((q) => ({ ...q })) });
   Object.assign(r.toll, w.toll);
   r.course.hear(w.now);
+  r.fate.hear(w.fate);
+  useUp(r, w.masonry);
 }

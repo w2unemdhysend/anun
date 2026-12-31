@@ -4,8 +4,10 @@ import { hills, luck } from '../../world/chance';
 import { beyondAt, breachAt, covered, roofedAt } from '../../world/beyond';
 import { liftAt } from '../../world/ground';
 import { gridHeight } from '../../world/outline';
-import { CELL, DX, DZ, VOID, type Place } from '../../world/plan';
+import { CELL, DX, DZ, VOID, type Place, type RoomPlan } from '../../world/plan';
 import { CAP } from '../../world/reliefCraft';
+import { shaft, wellsOf, face } from '../../rendering/skylightParallax';
+import { baysOf, groin, level, rocky, wild, type Bays } from './bays';
 import { crag } from './crags';
 import type { Craft } from './lands';
 import type { Mass } from './mass';
@@ -25,8 +27,12 @@ export class Ceiling {
   readonly d: number;
   /** Metres to the nearest wall, up to SPAN. Below zero: no ceiling. */
   readonly far: Float32Array;
+  readonly bays: (Bays | null)[];
+  private readonly rooms: (RoomPlan | undefined)[] = [];
 
   constructor(private readonly p: Place) {
+    this.bays = baysOf(p);
+    for (const r of p.rooms) this.rooms[r.id] = r;
     const per = CELL / GRID;
     [this.w, this.d] = [p.w * per + 1, p.d * per + 1];
     const { w, d } = this;
@@ -48,6 +54,15 @@ export class Ceiling {
       const c = r.own[Math.min(r.d - 2, k * skip) * (r.w - 1) + Math.min(r.w - 2, i * skip)]!;
       if (!under(q, o) && !(c >= 0 && roof[c]) && !(i % per === 0 && under(q - 1, o)) && !(k % per === 0 && (under(q, o - 1) || (i % per === 0 && under(q - 1, o - 1))))) continue;
       this.far[k * w + i] = Math.max(0, Math.min(wall, 2.9));
+      if (i === w - 1 && k % 24 === 23) yield;
+    }
+    yield;
+    // Where a wall runs aslant or in a curve its squares would end before it: one more point into the stone, or one would see out there.
+    const was = this.far.slice();
+    for (let k = 1; k < d - 1; k++) for (let i = 1; i < w - 1; i++) {
+      const c = k * w + i;
+      if (was[c]! >= 0 || r.wall[k * skip * r.w + i * skip]! >= 0) continue;
+      if (was[c - 1]! >= 0 || was[c + 1]! >= 0 || was[c - w]! >= 0 || was[c + w]! >= 0) this.far[c] = 0;
     }
     yield;
     // Beyond three metres the relief knows no distances: go on from there.
@@ -95,8 +110,35 @@ export class Ceiling {
   of(cell: number, far: number, x: number, z: number): number {
     const { p } = this;
     const h = p.high[cell]!;
-    if (cave(p, cell)) return h + 1.5 * ease(0, 5, far) + 2.6 * (hills(x * 0.13, z * 0.13, 511) - 0.35) * ease(0.3, 3, far) + 0.9 * (hills(x * 0.41, z * 0.41, 512) - 0.5);
-    return h + (p.room[cell]! >= 0 && !roofedAt(p, cell) ? rise(far, SPAN, 2.9) : rise(far, 2.7, 1.5));
+    const room = p.room[cell]!;
+    // Under a gallery or in a low hall it is the vault of the hall all the same. Only in open country is a low roof a tunnel.
+    const own = room >= 0 && !(roofedAt(p, cell) && BiomeRegistry[p.zone[cell] ? p.from! : p.biome].open);
+    const w = this.raw(cell, x, z);
+    const b = own ? this.bays[room] : null;
+    let v = w > 0 ? rocky(h, own ? this.rooms[room]!.high : 5.5, far, x, z) : 0;
+    if (w < 1) v = lerp(h + (b ? b.tall * groin(b, x, z) : own ? rise(far, SPAN, 2.9) : rise(far, 2.7, 1.5)), v, w);
+    const wells = p.breaches.length ? wellsOf(p) : [];
+    for (let i = 0; i < wells.length; i++) {
+      const k = level(p.breaches[i]!, x, z);
+      if (k > 0) v = lerp(v, wells[i]!.y, k);
+    }
+    return v;
+  }
+  /** Whether somewhere along the side between two cells the vault of the second, which lies in the direction nx, nz, is higher than that of the first. */
+  above(c: number, n: number, nx: number, nz: number): boolean {
+    const { p } = this;
+    const more = p.high[n]! - p.high[c]!;
+    if (Math.abs(more) > 4.5) return more > 0;
+    if (p.room[c] === p.room[n] && p.zone[c] === p.zone[n] && !more) return false;
+    const [x, z] = [((c % p.w) + 0.5 + nx * 0.5) * CELL, (Math.floor(c / p.w) + 0.5 + nz * 0.5) * CELL];
+    for (let s = -2; s <= 2; s++) if (this.over(n, x + nz * s, z - nx * s) > this.over(c, x + nz * s, z - nx * s) + 0.1) return true;
+    return false;
+  }
+  /** How much of the vault is bare rock, 0 to 1. */
+  raw(cell: number, x: number, z: number): number {
+    if (cave(this.p, cell)) return 1;
+    const room = this.p.room[cell]!;
+    return room >= 0 ? wild(this.rooms[room], x, z) : 0;
   }
 }
 /** Where the ceiling is nothing but rock. */
@@ -139,7 +181,8 @@ export function* vaults(y: Yard, first: number): Slices {
       };
       const hi: Edge = (q) => {
         const e = along(run, q);
-        return top.over(run.cell[e.j]!, e.x + e.nx * 0.2, e.z + e.nz * 0.2) + 0.25;
+        // Its stones end in straight lines and an arch does not: they go on behind it, where nobody looks.
+        return top.over(run.cell[e.j]!, e.x + e.nx * 0.2, e.z + e.nz * 0.2) + (top.bays[p.room[run.cell[e.j]!]!] ? 1.2 : 0.4);
       };
       if (bare(p, run)) yield* crag(y, run, { lo, hi, out: (yy, q) => -0.3 + 0.5 * hills(q * 0.4 + run.id, yy * 0.3, 421) + 0.1 * Math.max(0, yy - lo(q)), ao: () => 0.85, size: 1.5, deep: 0.8 });
       else yield* masonry(y, run, { lo, hi, steps: s, long: [craft.stone[1] * 0.9, craft.stone[1] * 1.7], craft, back: 0.05, stands: false });
@@ -167,7 +210,7 @@ export function* vaults(y: Yard, first: number): Slices {
     }
     return -1;
   };
-  let cell = -1;
+  let [cell, laid] = [-1, 0];
   let m!: Mass;
   let rock = false;
   const at = (q: number, a: number, b: number, h: number): number => (a < 0 || b < 0 || a >= w || b >= d ? h : top.of(cell, Math.max(0, far[q]!), a * GRID, b * GRID));
@@ -178,37 +221,216 @@ export function* vaults(y: Yard, first: number): Slices {
     const gx = (at(q + 1, a + 1, b, h) - at(q - 1, a - 1, b, h)) / 2;
     const gz = (at(q + w, a, b + 1, h) - at(q - w, a, b - 1, h)) / 2;
     const s = 1 / Math.sqrt(1 + gx * gx + gz * gz);
-    m.built = rock ? 0 : 1;
-    m.rock = rock ? 1 : 0;
+    const raw = top.raw(cell, a * GRID, b * GRID);
+    const bays = raw < 1 && p.room[cell]! >= 0 ? top.bays[p.room[cell]!] : null;
+    m.built = 1 - raw;
+    m.rock = raw;
     m.seed = 0;
     m.wet = 0.3 * hills(a * 0.3, b * 0.3, 502);
     m.moss = 0;
     m.tint = 0.4;
     whose[q] = m;
     high[q] = h;
-    return (ids[q] = m.v(a * GRID, h, b * GRID, gx * s, -s, gz * s, lerp(0.55, 0.85, ease(0, 3, far[q]!))));
+    return (ids[q] = m.v(a * GRID, h, b * GRID, gx * s, -s, gz * s, bays ? lerp(0.5, 0.95, (h - bays.low) / bays.tall) : lerp(0.55, 0.85, ease(0, 3, far[q]!))));
   };
   for (let k = 0; k < d - 1; k++) {
     for (let i = 0; i < w - 1; i++) {
       const c = k * w + i;
+      if (i === w - 2 && k % 6 === 5) yield;
       if (far[c]! < 0 || far[c + 1]! < 0 || far[c + w]! < 0 || far[c + w + 1]! < 0) continue;
+      if (++laid % 60 === 0) yield;
       cell = owner(i, k);
       if (cell < 0) continue;
       const x = (i + 0.5) * GRID;
       const z = (k + 0.5) * GRID;
       m = masses.at(x, z, zoneOf(p, cell), true);
-      rock = cave(p, cell);
+      rock = top.raw(cell, x, z) > 0.5;
       const hole = p.breaches.length ? breachAt(p, x, z) : 9;
       // Near a hole it is cut finer, along the line where it has broken.
       if (hole < 0.95) {
         torn(p, m, i * GRID, k * GRID, [top.of(cell, far[c]!, i * GRID, k * GRID), top.of(cell, far[c + 1]!, (i + 1) * GRID, k * GRID), top.of(cell, far[c + w]!, i * GRID, (k + 1) * GRID), top.of(cell, far[c + w + 1]!, (i + 1) * GRID, (k + 1) * GRID)], rock, y.fine > 1 ? 5 : 2);
         continue;
       }
-      m.q(corner(i, k), corner(i + 1, k), corner(i + 1, k + 1), corner(i, k + 1));
+      // Two triangles meet where two arches do, so that the edge between them is a line.
+      const bays = p.room[cell]! >= 0 ? top.bays[p.room[cell]!] : null;
+      if (bays && across(bays, x, z)) m.q(corner(i + 1, k), corner(i + 1, k + 1), corner(i, k + 1), corner(i, k));
+      else m.q(corner(i, k), corner(i + 1, k), corner(i + 1, k + 1), corner(i, k + 1));
     }
-    if (k % 6 === 5) yield;
   }
   yield* ribs(y, top);
+  yield* groins(y, top);
+  yield* arches(y, top);
+  // Over every hole a shaft goes up. Weak machines see a piece of sky there.
+  if (y.fine > 0) for (const [i, b] of p.breaches.entries()) {
+    const c = Math.floor(b.z / CELL) * p.w + Math.floor(b.x / CELL);
+    yield* shaft(p, b, wellsOf(p)[i]!, masses.at(b.x, b.z, zoneOf(p, c), true), top.raw(c, b.x, b.z) > 0.5, (x, z) => top.over(c, x, z), y.fine);
+    yield;
+  }
+}
+
+/** Whether the edge between two arches runs from one corner of a square to the other the second way. */
+const across = (b: Bays, x: number, z: number): boolean => {
+  const half = (list: readonly number[], u: number): boolean => {
+    let i = 0;
+    while (i < list.length - 2 && u >= list[i + 1]!) i++;
+    return u - list[i]! > (list[i + 1]! - list[i]!) / 2;
+  };
+  return half(b.x, x - b.x0) !== half(b.z, z - b.z0);
+};
+
+/** Ribs along the lines of a high vault and across each of its bays, a carved stone where they meet, and one that hangs where no column carries them. */
+function* groins(y: Yard, top: Ceiling): Slices {
+  const { p } = y;
+  for (const b of top.bays) {
+    if (!b) continue;
+    const wide = 0.14 + 0.011 * b.room.high;
+    const step = y.fine > 2 ? 0.45 : y.fine > 1 ? 0.62 : 1.15;
+    const id = b.room.id;
+    /** What of a straight way lies under this vault, and is whole. */
+    const draw = (ax: number, az: number, bx: number, bz: number, size: number, half = false): void => {
+      const n = Math.max(2, Math.round(Math.hypot(bx - ax, bz - az) / step));
+      let way: number[] = [];
+      const done = (): void => {
+        if (way.length > 5) rib(y, way, bx - ax, bz - az, size);
+        way = [];
+      };
+      for (let j = 0; j <= n; j++) {
+        // Steep where it springs, at both ends or at one: there its stones lie closer.
+        const t = half ? (j / n) ** 2 : 0.5 - 0.5 * Math.cos((j / n) * Math.PI);
+        const [x, z] = [b.x0 + lerp(ax, bx, t), b.z0 + lerp(az, bz, t)];
+        const c = Math.floor(clamp(z, b.z0 + 0.01, b.z0 + b.room.d * CELL - 0.01) / CELL) * p.w + Math.floor(clamp(x, b.x0 + 0.01, b.x0 + b.room.w * CELL - 0.01) / CELL);
+        const far = top.far[Math.round(z / GRID) * top.w + Math.round(x / GRID)] ?? -1;
+        if (p.room[c] !== id || far < 0 || top.raw(c, x, z) > 0.5 || (p.breaches.length && breachAt(p, x, z) < wide + 0.3)) done();
+        else way.push(x, top.of(c, far, x, z) - 0.01, z);
+      }
+      done();
+    };
+    const free = (u: number, v: number, r: number): boolean => {
+      const [x, z] = [b.x0 + u, b.z0 + v];
+      const c = Math.floor(z / CELL) * p.w + Math.floor(x / CELL);
+      return p.room[c] === id && top.reach(x, z) > r && top.raw(c, x, z) < 0.5 && !p.breaches.some((h) => Math.hypot(h.x - x, h.z - z) < h.r + 2.4);
+    };
+    for (let k = 0; k < b.z.length - 1; k++) {
+      for (let i = 0; i < b.x.length - 1; i++) {
+        const [x0, x1, z0, z1] = [b.x[i]!, b.x[i + 1]!, b.z[k]!, b.z[k + 1]!];
+        if (i) draw(x0, z0, x0, z1, wide * 1.12);
+        if (k) draw(x0, z0, x1, z0, wide * 1.12);
+        const [mx, mz] = [(x0 + x1) / 2, (z0 + z1) / 2];
+        for (const [u, v] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as const) draw(u, v, mx, mz, wide, true);
+        yield;
+        if (free(mx, mz, 0.6)) boss(y, b.x0 + mx, b.low + b.tall, b.z0 + mz, wide * 2.3, 0.42);
+        // A pendant: it hangs lower than the ribs that end in it.
+        if (i && k && !b.held[k * b.x.length + i] && free(x0, z0, 0.6)) boss(y, b.x0 + x0, b.low + b.tall * 0.36 + 0.1, b.z0 + z0, wide * 2.5, 1.15);
+        yield;
+      }
+    }
+  }
+}
+
+/** In a way an arch goes from every pier across to the other side, under its vault. */
+export function* arches(y: Yard, top: Ceiling): Slices<number> {
+  const { p } = y;
+  const STEP = y.fine > 1 ? 0.35 : 0.7;
+  const done: { x: number; z: number }[] = [];
+  let many = 0;
+  for (const b of p.bays) {
+    if (b.kind !== 'pier' || b.room >= 0) continue;
+    const [nx, nz] = [Math.sin(b.turn), Math.cos(b.turn)];
+    const c = Math.floor((b.z + nz) / CELL) * p.w + Math.floor((b.x + nx) / CELL);
+    if (p.kind[c] === undefined || p.kind[c] === VOID || !covered(p, c) || cave(p, c)) continue;
+    // From the pier on the other side it has been drawn already.
+    if (done.some((e) => Math.hypot(e.x - b.x, e.z - b.z) < 1.3)) continue;
+    const way: number[] = [];
+    let end = 0;
+    for (let s = 0; s < 10 && !end; s += STEP) {
+      const [x, z] = [b.x + nx * s, b.z + nz * s];
+      const e = Math.floor(z / CELL) * p.w + Math.floor(x / CELL);
+      const far = top.reach(x, z);
+      if (s > 1.6 && far < 0.12) end = s;
+      // Only where one vault goes from side to side.
+      else if (s > 0.5 && (p.kind[e] === VOID || p.room[e] !== p.room[c] || Math.abs(p.high[e]! - p.high[c]!) > 0.3)) break;
+      way.push(x, top.of(c, far, x, z) - 0.01, z);
+    }
+    yield;
+    if (!end) continue;
+    done.push({ x: b.x + nx * end, z: b.z + nz * end });
+    rib(y, way, nx, nz, 0.2);
+    many++;
+    yield;
+  }
+  return many;
+}
+
+/** Stones one behind the other along a way under a vault: x, y, z of every joint. hx, hz: where it goes. */
+function rib(y: Yard, way: readonly number[], hx: number, hz: number, wide: number): void {
+  const n = way.length / 3;
+  const long = Math.hypot(hx, hz);
+  const [dx, dz] = [hx / long, hz / long];
+  const deep = wide * 1.55;
+  const shape: readonly (readonly [number, number])[] = y.fine > 1 ? [[-wide, -0.12], [-wide, wide * 0.45], [-wide * 0.42, deep], [wide * 0.42, deep], [wide, wide * 0.45], [wide, -0.12]] : [[-wide, -0.12], [-wide * 0.7, deep], [wide * 0.7, deep], [wide, -0.12]];
+  /** A corner of the profile at a joint, and which way is out there. */
+  const at = (j: number, a: number, d: number): [number, number, number] => {
+    const [o, e] = [Math.max(0, j - 1) * 3, Math.min(n - 1, j + 1) * 3];
+    const [u, v] = [Math.hypot(way[e]! - way[o]!, way[e + 2]! - way[o + 2]!), way[e + 1]! - way[o + 1]!];
+    const l = Math.hypot(u, v) || 1;
+    const [c, s] = [u / l, v / l];
+    return [way[j * 3]! - dz * a + s * dx * d, way[j * 3 + 1]! - c * d, way[j * 3 + 2]! + dx * a + s * dz * d];
+  };
+  for (let j = 0; j < n - 1; j++) {
+    const [x, h, z] = [way[j * 3]!, way[j * 3 + 1]!, way[j * 3 + 2]!];
+    const cell = Math.floor(z / CELL) * y.p.w + Math.floor(x / CELL);
+    const m = y.masses.at(x, z, zoneOf(y.p, y.p.kind[cell] === undefined || y.p.kind[cell] === VOID ? Math.floor((z - 0.1) / CELL) * y.p.w + Math.floor((x - 0.1) / CELL) : cell), true);
+    const g = luck(Math.round(x * 6), Math.round(z * 6) + Math.round(h * 5) * 7, y.p.seed);
+    m.built = 1;
+    m.rock = m.moss = m.wet = 0;
+    m.seed = g * 0.98 + 0.01;
+    m.tint = 0.5 * lerp(0.98, 1.34, g);
+    const out = 1 + (g - 0.5) * 0.09;
+    for (let i = 0; i < shape.length - 1; i++) {
+      const [[a, d], [a2, d2]] = [shape[i]!, shape[i + 1]!];
+      const c = [at(j, a, d * out), at(j + 1, a, d * out), at(j + 1, a2, d2 * out), at(j, a2, d2 * out)] as const;
+      const mid = at(j, 0, 0);
+      const end = at(j + 1, 0, 0);
+      let nx = (c[1][1] - c[0][1]) * (c[3][2] - c[0][2]) - (c[1][2] - c[0][2]) * (c[3][1] - c[0][1]);
+      let ny = (c[1][2] - c[0][2]) * (c[3][0] - c[0][0]) - (c[1][0] - c[0][0]) * (c[3][2] - c[0][2]);
+      let nz = (c[1][0] - c[0][0]) * (c[3][1] - c[0][1]) - (c[1][1] - c[0][1]) * (c[3][0] - c[0][0]);
+      const l = Math.hypot(nx, ny, nz);
+      if (l < 1e-7) continue;
+      const [px, py, pz] = [0, 1, 2].map((k) => (c[0][k]! + c[1][k]! + c[2][k]! + c[3][k]!) / 4 - (mid[k]! + end[k]!) / 2) as [number, number, number];
+      const s = nx * px + ny * py + nz * pz < 0 ? -1 : 1;
+      [nx, ny, nz] = [(nx / l) * s, (ny / l) * s, (nz / l) * s];
+      face(m, c, nx, ny, nz, i === 0 || i === shape.length - 2 ? 0.72 : 0.97, 0.45);
+    }
+  }
+}
+
+/** A turned stone with leaves cut into it, whose lower end is `long` metres under y. */
+function boss(y: Yard, x: number, h: number, z: number, r: number, long: number): void {
+  const sides = y.fine > 1 ? 16 : 8;
+  const cell = Math.floor(z / CELL) * y.p.w + Math.floor(x / CELL);
+  const m = y.masses.at(x, z, zoneOf(y.p, cell), true);
+  const g = luck(Math.round(x), Math.round(z), y.p.seed + 5);
+  m.built = 1;
+  m.rock = m.moss = m.wet = 0;
+  m.seed = g * 0.98 + 0.01;
+  m.tint = 0.5 * lerp(1.05, 1.3, g);
+  const rings: readonly (readonly [number, number, number])[] = long > 0.8
+    ? [[-0.25, 0.95, 0], [-0.08, 1.05, 0.05], [0.08, 1.05, 0.05], [0.14, 0.82, 0], [0.42, 0.78, 0.1], [0.62, 0.92, 0.16], [0.8, 0.6, 0.12], [0.86, 0.36, 0], [0.95, 0.4, 0], [1, 0.05, 0]]
+    : [[-0.2, 0.9, 0], [0.35, 1.05, 0.12], [0.6, 1, 0.16], [0.72, 0.66, 0.05], [0.78, 0.42, 0], [1, 0.32, 0], [1.02, 0.02, 0]];
+  const at = (n: number, i: number): [number, number, number] => {
+    const [d, w, lobes] = rings[n]!;
+    const a = (i / sides) * Math.PI * 2;
+    const q = r * w * (1 + lobes * Math.cos(a * (sides / 2)));
+    return [x + Math.cos(a) * q, h + 0.12 - d * long, z + Math.sin(a) * q];
+  };
+  for (let n = 1; n < rings.length; n++) for (let i = 0; i < sides; i++) {
+    const c = [at(n - 1, i), at(n - 1, i + 1), at(n, i + 1), at(n, i)] as const;
+    const a = ((i + 0.5) / sides) * Math.PI * 2;
+    const [w0, w1] = [rings[n - 1]![1] * r, rings[n]![1] * r];
+    const drop = (rings[n]![0] - rings[n - 1]![0]) * long;
+    const l = Math.hypot(drop, w0 - w1) || 1;
+    face(m, c, (Math.cos(a) * drop) / l, -(w0 - w1) / l, (Math.sin(a) * drop) / l, n < 2 ? 0.6 : 0.95, 0.5);
+  }
 }
 
 /** How thick a vault is where one sees its edge. */
@@ -275,9 +497,10 @@ function* fronts(y: Yard, top: Ceiling, first: number): Slices {
   for (let dir = 0; dir < 4; dir++) {
     const [nx, nz] = [DX[dir]!, DZ[dir]!];
     // Seen from the low side the higher one lies in this direction.
-    const faces = (c: number, n: number): boolean => c >= 0 && n >= 0 && covered(p, c) && (!covered(p, n) || p.high[n]! > p.high[c]! + 0.25);
     const [tx, tz] = [nz, -nx];
+    const faces = (c: number, n: number): boolean => c >= 0 && n >= 0 && covered(p, c) && (!covered(p, n) || top.above(c, n, nx, nz));
     for (let k = 0; k < p.d; k++) for (let i = 0; i < p.w; i++) {
+      if (!i && k % 8 === 7) yield;
       const c = at(i, k);
       if (!faces(c, at(i + nx, k + nz)) || faces(at(i - Math.abs(tx), k - Math.abs(tz)), at(i - Math.abs(tx) + nx, k - Math.abs(tz) + nz))) continue;
       let many = 1;
@@ -309,7 +532,7 @@ function* fronts(y: Yard, top: Ceiling, first: number): Slices {
         if (!sky) {
           // Behind the higher vault, so that no light comes in between the two.
           const next = run.cell[e.j]! + nx + nz * p.w;
-          return Math.max(p.high[next]! + 1.4, top.over(next, e.x + nx * 0.4, e.z + nz * 0.4) + 0.3);
+          return Math.max(p.high[next]! + 1.4, top.over(next, e.x + nx * 0.4, e.z + nz * 0.4) + 1.3);
         }
         const h = beyondAt(p, e.x - nx * 1.5, e.z - nz * 1.5);
         return Math.max(p.high[c]! + 3.2, h === h ? h + 0.5 : 0);
@@ -326,7 +549,7 @@ function* ribs(y: Yard, top: Ceiling): Slices {
   const { p } = y;
   let work = 0;
   for (const b of p.bays) {
-    if ((b.kind !== 'corner-out' && b.kind !== 'corner-in') || b.room < 0) continue;
+    if ((b.kind !== 'corner-out' && b.kind !== 'corner-in') || b.room < 0 || top.bays[b.room]) continue;
     const craft = y.craft(b.zone);
     const cell = Math.floor(b.z / CELL + Math.cos(b.turn) * 0.1) * p.w + Math.floor(b.x / CELL + Math.sin(b.turn) * 0.1);
     if (p.kind[cell] === undefined || p.kind[cell] === VOID || !covered(p, cell) || cave(p, cell)) continue;

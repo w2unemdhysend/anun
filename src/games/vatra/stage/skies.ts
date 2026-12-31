@@ -28,8 +28,8 @@ export const VISTAS: Partial<Record<BiomeId, Vista>> = {
   glacier: { hue: [0.34, 0.42, 0.52], rows: [['ice', 120, 40, 0.22], ['ice', 205, 76, 0.42], ['ice', 340, 128, 0.62]], clouds: [1.2, 0.35, 1.0], scan: 'pale', wonder: [0, 0, 0.55, 0.3] },
   astral: { hue: [0.16, 0.13, 0.24], rows: [['islands', 105, 52, 0.20], ['islands', 190, 96, 0.42], ['none', 300, 1, 1]], clouds: [1, 0, 1], wonder: [1, 1, 0, 0] },
 };
-/** Scans of real clouds, public/textures/vatra/sky/<name>.webp: where the sun stood in them, as a part of the way around and in degrees. The same numbers are in art/assetManifest.ts. */
-const SCANS = { storm: [0.611, 54.5], dusk: [0.655, 3.5], low: [0.614, 19], pale: [0.618, 3.7], veil: [0.62, 23.7] } as const;
+/** Scans of real clouds, public/textures/vatra/sky/<name>.webp: where the sun stood in them, as a part of the way around and in degrees, and how bright they are low over the ground against the plain sky there. The first two are also in art/assetManifest.ts. */
+const SCANS = { storm: [0.611, 54.5, 0.46], dusk: [0.655, 3.5, 1.63], low: [0.614, 19, 1.75], pale: [0.618, 3.7, 0.94], veil: [0.62, 23.7, 1.16] } as const;
 type Scan = keyof typeof SCANS;
 /** So many scans of clouds are kept. One is 5 MB on the card. */
 const KEPT = 2;
@@ -96,7 +96,9 @@ export class Skies {
     u.uVault.value = map;
     u.uVaultK.value.w = this.there * part;
     if (!map || !name) return;
-    const { at, up } = { at: SCANS[name][0], up: SCANS[name][1] };
+    const [at, up, even] = SCANS[name];
+    // What fades into the air has the colour of the plain sky. Clouds much darker or brighter than that would show its outline.
+    u.uVaultC.value.z = v.clouds[2] * even ** (-0.6 * v.clouds[0]);
     const way = sunWay(LOOKS[want]);
     const here = Math.asin(way[1]);
     u.uVaultK.value.x = at - Math.atan2(way[2], way[0]) / (2 * Math.PI);

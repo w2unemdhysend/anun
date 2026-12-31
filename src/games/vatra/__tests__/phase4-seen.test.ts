@@ -8,7 +8,8 @@ import { dig } from '../world/dig';
 import { floorAt, sees } from '../world/ground';
 import { make, run } from './act';
 import { keepersOf } from '../world/biomes/registry';
-import { BIOMES } from '../world/plan';
+import { BIOMES, CELL } from '../world/plan';
+import { hall } from './hall';
 import { Row } from '../stage/figures';
 import { BufferAttribute, BufferGeometry } from 'three';
 import { KINDS } from '../realm/kinds';
@@ -75,27 +76,30 @@ describe('Nobody is lost', () => {
 });
 
 describe('The camera at a wall', () => {
-  /** A corridor: stone from x = 1 on. The hero stands right beside it and looks along it. */
-  const wall = { ...({} as object) } as never;
+  /** The hero stands in the middle of a hall, right beside something of stone, and looks along it. */
+  const wall = hall(12, 12, 24);
+  const [mx, mz] = [6.5 * CELL, 6.5 * CELL];
+  const at = { x: mx, y: 0, z: mz };
+  const ahead = { x: mx, y: 1, z: mz - 5 };
   it('looks over the other shoulder when the chosen one is in the stone', () => {
     const eye = new Eye();
     eye.free = (from, way, long) => {
-      // Everything with x > 0.5 is stone.
-      if (way.x <= 0) return from.x > 0.5 ? 0 : long;
-      return Math.max(0, Math.min(long, (0.5 - from.x) / way.x));
+      // Everything half a metre to its right is stone.
+      if (way.x <= 0) return from.x > mx + 0.5 ? 0 : long;
+      return Math.max(0, Math.min(long, (mx + 0.5 - from.x) / way.x));
     };
     eye.tps = true;
     eye.above = 0;
     eye.yaw = -Math.PI / 2;
-    for (let i = 0; i < 120; i++) eye.update(wall, { x: 0, y: 0, z: 0, yaw: eye.yaw, vx: 0, vz: 0, fast: false }, { x: 0, y: 1, z: -5 }, 1 / 60, { calm: true, wide: 1.6 });
+    for (let i = 0; i < 120; i++) eye.update(wall, { ...at, yaw: eye.yaw, vx: 0, vz: 0, fast: false }, ahead, 1 / 60, { calm: true, wide: 1.6 });
     // Its right is +x, where the stone is: it has gone to the left, and far enough back to see the hero.
-    expect(eye.at.x).toBeLessThan(-0.6);
+    expect(eye.at.x - mx).toBeLessThan(-0.6);
     expect(eye.back).toBeGreaterThan(3);
-    expect(new Vector3(eye.at.x, 0, eye.at.z).length()).toBeGreaterThan(2);
+    expect(new Vector3(eye.at.x - mx, 0, eye.at.z - mz).length()).toBeGreaterThan(2);
     // And whoever chose the right shoulder gets it back.
     eye.free = (_f, _w, long) => long;
-    for (let i = 0; i < 180; i++) eye.update(wall, { x: 0, y: 0, z: 0, yaw: eye.yaw, vx: 0, vz: 0, fast: false }, { x: 0, y: 1, z: -5 }, 1 / 60, { calm: true, wide: 1.6 });
-    expect(eye.at.x).toBeGreaterThan(0.9);
+    for (let i = 0; i < 180; i++) eye.update(wall, { ...at, yaw: eye.yaw, vx: 0, vz: 0, fast: false }, ahead, 1 / 60, { calm: true, wide: 1.6 });
+    expect(eye.at.x - mx).toBeGreaterThan(0.9);
   });
 });
 

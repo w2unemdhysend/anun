@@ -2,9 +2,7 @@ import type { Sight } from '../../world/sight';
 import type { IUniform, Vector3, Vector4 } from 'three';
 import { BUILDERS, LOADERS } from '../../rendering/builders';
 import type { Building } from '../../rendering/scenery';
-import { sliced, type Slices } from '../../rendering/slices';
-import { GRADES } from '../../rendering/tiers';
-import type { Tier } from '../../../../perf/tiers';
+import type { Slices } from '../../rendering/slices';
 import { LAWNS, Lawns } from './grass';
 import { planting, sortsOf, thinned } from '../../world/thicket';
 import { nurseryOf, type Sort } from './nursery';
@@ -12,17 +10,15 @@ import type { Scars } from './scars';
 import { Stand } from './stand';
 import { LITTER } from './turf';
 
-const tierOf = (ctx: Building): Tier => (Object.keys(GRADES) as Tier[]).find((t) => GRADES[t] === ctx.grade) ?? 'balanced';
-
-LOADERS.push(async ({ place, grade, store }) => {
+LOADERS.push(async ({ place, grade, store, beside }) => {
   if (!place) return;
-  const list = thinned(await sliced(planting(place), () => new Promise((done) => setTimeout(done))), grade.much);
+  const list = thinned(await beside(planting(place)), grade.much);
   if (list.length) await nurseryOf(store).fetch(sortsOf(list) as Sort[], grade, store);
 });
 
 /** Everything that grows. */
 function* grove(ctx: Building): Slices {
-  const tier = tierOf(ctx);
+  const { tier } = ctx.grade;
   const u = ctx.uniforms;
   const lawn = LAWNS[tier];
   if (lawn && u.uMeadow) {

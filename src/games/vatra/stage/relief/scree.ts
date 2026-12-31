@@ -4,6 +4,7 @@ import { hills, luck } from '../../world/chance';
 import { floorAt } from '../../world/ground';
 import { FLOOR } from '../../world/plan';
 import { FINE } from '../../world/reliefCraft';
+import { bedAt } from '../../world/beds';
 import { wholeAt } from '../../world/soil';
 import { footing } from './ground';
 import { ease, lerp, zoneOf, type Yard } from './site';
@@ -31,7 +32,7 @@ export function* scree(y: Yard): Slices {
       const wild = land.kin === 'woods' || land.kin === 'wilds';
       const [cx, cz] = [(i + 0.5) * FINE, (k + 0.5) * FINE];
       const heap = ease(0.45, 0.8, hills(cx * 0.35, cz * 0.35, 701));
-      const whole = wild ? 0.6 : wholeAt(p, cx, cz, c);
+      const whole = wild ? 0.6 : Math.max(bedAt(p, cx, cz), wholeAt(p, cx, cz, c));
       let many = (ease(1.3, 0.1, far) * 1.1 + ease(1.9, 0.1, rim) * 1.9) * (0.25 + heap) + (1 - whole) * 1.5 * (0.3 + heap) + 0.05 * heap;
       many *= much * (wild ? (WILD[land.id] ?? 0.4) : land.id === 'citadel' || land.id === 'canals' || land.id === 'astral' ? 0.45 : 1);
       for (let n = 0; many > luck(i * 7 + n, k, 702); n++, many -= 1) {

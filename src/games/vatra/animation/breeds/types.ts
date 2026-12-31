@@ -66,4 +66,6 @@ export interface Beast {
    * metres, twelve numbers each as in skeleton.ts), and moves `m.high`, `m.yaw`. `m.place(...)` does the first half of that. `far`: nobody sees it closely.
    */
   drive(m: Mover, f: Foe, x: number, y: number, z: number, dt: number, far: boolean, slow: number, around: Around): void;
+  /** The world has been moved: what it knows of places goes along. Whoever finds that out by itself has none. */
+  shift?(x: number, y: number, z: number): void;
 }

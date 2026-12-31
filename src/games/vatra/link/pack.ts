@@ -4,6 +4,7 @@ import { AFFIXES, type Affix } from '../enemies/champions';
 import { CLASSES, isClass } from '../player/classes';
 import { ROLL } from '../player/moves';
 import { ELEMENTS, type Element } from '../player/weave';
+import { WEIGHTS } from '../player/weight';
 import { isBoss, KINDS } from '../realm/kinds';
 import type { Realm } from '../realm/realm';
 import type { Foe, FoeAct, FoeKind, Hero, Phase } from '../realm/types';
@@ -17,7 +18,7 @@ export const MOST = 1100;
 const FAR = 46;
 /** Metres are sent in steps of a 64th, a whole turn in 256 steps. */
 const FINE = 64;
-const ACTS: readonly FoeAct[] = ['sleep', 'walk', 'wind', 'hit', 'rest', 'dash', 'rise', 'dive', 'daze'];
+const ACTS: readonly FoeAct[] = ['sleep', 'walk', 'wind', 'hit', 'rest', 'dash', 'rise', 'dive', 'daze', 'climb'];
 const PHASES: readonly Phase[] = ['haven', 'seek', 'boss', 'won', 'lost'];
 const { min, max, round, hypot, PI } = Math;
 const share = (v: number): number => round(min(1, max(0, v)) * 255);
@@ -53,6 +54,14 @@ class Eye {
 const packWeave = (w: readonly Element[]): number => w.reduce((n, el, i) => n | ((ELEMENTS.indexOf(el) + 1) << (i * 3)), 0);
 const readWeave = (n: number): Element[] => [0, 1, 2].map((i) => ELEMENTS[((n >> (i * 3)) & 7) - 1]).filter((el) => el !== undefined);
 
+/**
+ * What a hero does with hands and feet, in one byte: comes down, slides, has the sure blow, climbs, dashes, ends somebody. The last two bits
+ * are its weight. When something begins, and where, is told by the news; this says for how long it goes on.
+ */
+export const DOES = { plunge: 1, slide: 2, flow: 4, climb: 8, dash: 16, finish: 32 } as const;
+const packDoes = ({ m, dress }: Hero): number =>
+  (m.plunge !== null ? DOES.plunge : 0) | (m.slide > 0 ? DOES.slide : 0) | (m.flow > 0 ? DOES.flow : 0) | (m.climb ? DOES.climb : 0) | (m.dash > 0 ? DOES.dash : 0) | (m.finish ? DOES.finish : 0) | (WEIGHTS.indexOf(dress.weight) << 6);
+
 /* ------------------------------------------------------------ a hero, as its own player sees it */
 
 export interface Me extends Spot {
@@ -72,8 +81,10 @@ export interface Me extends Spot {
   dx: number;
   dz: number;
   weave: Element[];
+  does: number;
 }
 const ME = 1;
+const ME_LONG = 34;
 export function packMe(h: Hero, round8: number, warp: number, n: number): ArrayBuffer {
   const p = new Pen();
   p.u8(ME);
@@ -90,10 +101,11 @@ export function packMe(h: Hero, round8: number, warp: number, n: number): ArrayB
   p.i8(h.m.dx * 127);
   p.i8(h.m.dz * 127);
   p.u16(packWeave(h.weave));
+  p.u8(packDoes(h));
   return p.bytes;
 }
 export function readMe(bytes: ArrayBuffer): Me | null {
-  if (bytes.byteLength !== 33) return null;
+  if (bytes.byteLength !== ME_LONG) return null;
   const e = new Eye(new DataView(bytes));
   if (e.u8() !== ME) return null;
   const [round8, warp, flags, n] = [e.u8(), e.u8(), e.u8(), e.f()];
@@ -103,7 +115,7 @@ export function readMe(bytes: ArrayBuffer): Me | null {
   const yaw = angle(e.u8());
   const aim = e.spot();
   // Nobody is safe for longer than a leap takes, whatever a guest says.
-  return { round: round8, warp, n, ...at, vx, vy, vz, yaw, aim, grounded: !!(flags & 1), sprinting: !!(flags & 2), roll: (e.u8() / 255) * ROLL, safe: min(1, e.u8() / 100), dx: e.i8() / 127, dz: e.i8() / 127, weave: readWeave(e.u16()) };
+  return { round: round8, warp, n, ...at, vx, vy, vz, yaw, aim, grounded: !!(flags & 1), sprinting: !!(flags & 2), roll: (e.u8() / 255) * ROLL, safe: min(1, e.u8() / 100), dx: e.i8() / 127, dz: e.i8() / 127, weave: readWeave(e.u16()), does: e.u8() };
 }
 
 /* ------------------------------------------------------------ everybody else, as the host sees them */
@@ -134,6 +146,7 @@ export interface HeroNow extends Spot {
   /** The gift works, a beam stands. */
   gifted: boolean;
   ray: boolean;
+  does: number;
 }
 export interface FoeNow extends Spot {
   id: number;
@@ -210,6 +223,7 @@ export function packNow(r: Realm, round8: number, n: number, eye: Spot): ArrayBu
     p.spot(h.aim);
     p.u8(h.path ? PATH_IDS.indexOf(h.path) + 1 : 0);
     p.u8(share(h.gauge));
+    p.u8(packDoes(h));
     if (h.down) p.u8(share(h.raise));
   }
   const kegs = r.barrels.filter((b) => b.fuse >= 0 || hypot(b.vx, b.vy, b.vz) > 0.05).slice(0, 8);
@@ -248,7 +262,7 @@ export function readNow(bytes: ArrayBuffer): Now | null {
       const flags = e.u8();
       const at = e.spot();
       const cls = CLASSES[who >> 4];
-      const h: HeroNow = { seat: who & 15, cls: isClass(cls) ? cls : 'warrior', grounded: !!(flags & 1), sprinting: !!(flags & 2), down: !!(flags & 4), raise: 0, gone: !!(flags & 8), ...at, vx: e.i8() / 4, vy: e.i8() / 4, vz: e.i8() / 4, yaw: angle(e.u8()), hp: e.u16(), max: e.u16(), shield: e.u8(), roll: (e.u8() / 255) * ROLL, dx: e.i8() / 127, dz: e.i8() / 127, weave: readWeave(e.u16()), aim: e.spot(), path: PATH_IDS[e.u8() - 1] ?? null, gauge: e.u8() / 255, gifted: !!(flags & 16), ray: !!(flags & 32) };
+      const h: HeroNow = { seat: who & 15, cls: isClass(cls) ? cls : 'warrior', grounded: !!(flags & 1), sprinting: !!(flags & 2), down: !!(flags & 4), raise: 0, gone: !!(flags & 8), ...at, vx: e.i8() / 4, vy: e.i8() / 4, vz: e.i8() / 4, yaw: angle(e.u8()), hp: e.u16(), max: e.u16(), shield: e.u8(), roll: (e.u8() / 255) * ROLL, dx: e.i8() / 127, dz: e.i8() / 127, weave: readWeave(e.u16()), aim: e.spot(), path: PATH_IDS[e.u8() - 1] ?? null, gauge: e.u8() / 255, gifted: !!(flags & 16), ray: !!(flags & 32), does: e.u8() };
       if (h.down) h.raise = e.u8() / 255;
       now.heroes.push(h);
     }

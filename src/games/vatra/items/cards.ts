@@ -2,6 +2,8 @@ import { dice } from '../audio/dice';
 import type { PathId } from '../classes/paths';
 import type { ClassId, Skill } from '../player/classes';
 import type { Slot } from '../player/moves';
+import { wears } from '../equipment/stats';
+import type { Worn } from '../equipment/types';
 import { gather, GRADES, limit, plain, type Gain, type Grade, type Satchel } from './items';
 
 /** What a hero may choose from with every level: three cards, of which one is taken and kept for the rest of the run. */
@@ -168,8 +170,8 @@ export function fits(id: CardId, cls: ClassId, path: PathId | null, cards: Cards
   const c = CARDS[id];
   return (!c.cls || c.cls === cls) && (!c.path || c.path === path) && !c.not?.includes(cls) && (cards[id] ?? 0) < c.most;
 }
-/** Everything one hero has: what lies in the satchel of the party, and the own cards. */
-export function gainOf(s: Satchel, cards: Cards, cls: ClassId, path: PathId | null): Gain {
+/** Everything one hero has: what lies in the satchel of the party, the own cards, and what is worn. */
+export function gainOf(s: Satchel, cards: Cards, cls: ClassId, path: PathId | null, worn?: Worn): Gain {
   const g = gather(plain(), s);
   for (const id in cards) {
     const n = cards[id as CardId]!;
@@ -177,7 +179,7 @@ export function gainOf(s: Satchel, cards: Cards, cls: ClassId, path: PathId | nu
     // Another class, or another path in the sanctuary: what does not fit rests.
     if (n && (!c.cls || c.cls === cls) && (!c.path || c.path === path)) c.adds?.(g, n);
   }
-  return limit(g);
+  return limit(worn ? wears(g, worn, cls) : g);
 }
 /** A button with the cards that change it. Worked out once for every set of cards. */
 const dealt = new WeakMap<Cards, Map<string, Skill>>();

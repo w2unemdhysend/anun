@@ -1,3 +1,4 @@
+import { bedAt } from './beds';
 import { landAt } from './biomes/registry';
 import { hills } from './chance';
 import { cellAt, pitAt, wallAt } from './ground';
@@ -23,8 +24,13 @@ function isles(land: BiomeId, u: number, v: number, seed: number): number {
   return k ? ease(0.8 - k * 0.55, 1.02 - k * 0.55, hills(u / 5.2, v / 5.2, seed + 75) * 0.75 + hills(u / 1.7, v / 1.7, seed + 76) * 0.25) * 0.9 : 0;
 }
 
-/** 1 where every slab lies in its place, 0 where there is bare earth or rock. Around 0.5 every second one is broken or gone. */
+/** 1 where every slab lies in its place, 0 where there is bare earth or rock. Around 0.5 every second one is broken or gone. A tree has the ground for itself. */
 export function wholeAt(p: Place, x: number, z: number, c = cellAt(p, x, z)): number {
+  const whole = pavedAt(p, x, z, c);
+  return whole > 0 ? whole * (1 - bedAt(p, x, z)) : 0;
+}
+/** The same before anything grew there. */
+export function pavedAt(p: Place, x: number, z: number, c = cellAt(p, x, z)): number {
   if (c < 0) return 0;
   const [i, k] = [c % p.w, Math.floor(c / p.w)];
   const land = landAt(p, i, k);
@@ -54,5 +60,7 @@ export function mossAt(p: Place, x: number, z: number, c = cellAt(p, x, z)): num
   const g = grainAt(p, c % p.w, Math.floor(c / p.w));
   const [u, v] = [x - g.x, z - g.z];
   const n = hills(u / 7.3, v / 7.3, g.seed + 81) * 0.6 + hills(u / 2.1, v / 2.1, g.seed + 82) * 0.4;
-  return Math.max(0, Math.min(1, ease(0.44, 0.74, n + 0.2 * (1 - ease(0, 1.8, wallAt(p, x, z))))));
+  // Under a tree it is damp and nobody walks: moss creeps out from its foot.
+  const bed = bedAt(p, x, z);
+  return Math.max(0, Math.min(1, Math.max(ease(0.44, 0.74, n + 0.2 * (1 - ease(0, 1.8, wallAt(p, x, z)))), bed * ease(0.3, 0.62, n * 0.45 + hills(u / 0.8, v / 0.8, g.seed + 83) * 0.35 + bed * 0.2))));
 }

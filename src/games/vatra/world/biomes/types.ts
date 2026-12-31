@@ -17,6 +17,8 @@ export interface Lay {
   lane: 2 | 3;
   /** How likely a way is a bridge, with nothing to its sides. */
   bridge: number;
+  /** Metres from the floor up to where the vault springs from the walls: in the ways, and in the largest halls. */
+  high: { way: number; hall: number };
 }
 /** What the ground itself does. Numbers are how many of them a room has on average. */
 export interface Nature {

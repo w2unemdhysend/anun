@@ -6,11 +6,15 @@ import type { CardId, Cards } from '../items/cards';
 import type { Offer, Stand } from '../items/economy';
 import type { Gain, ItemId, ShardId } from '../items/items';
 import type { Boons } from '../progression/forge';
+import type { GearLook, Loot, Worn } from '../equipment/types';
 import type { Body } from '../physics/body';
+import type { Handling } from '../player/binds';
 import type { ClassId } from '../player/classes';
 import type { Moves, Slot } from '../player/moves';
 import type { Brew, Element } from '../player/weave';
 import type { Spot } from '../world/plan';
+import type { FateNow } from '../modes/fate';
+import type { WeatherId } from '../world/weather';
 
 /** What a player wants in one step. Directions are those of the world: the camera has been taken into account already. */
 export interface Input {
@@ -30,8 +34,14 @@ export interface Input {
   /** The gift of the class, and a hand laid on whatever one stands in front of. */
   gift: boolean;
   use: boolean;
+  /** The jump is still held down, and so is the key that is only for climbing. */
+  held: boolean;
+  climb: boolean;
+  /** What the player has chosen in the settings: when a hero takes hold of an edge by itself, and where a dodge goes (player/binds.ts). */
+  climbs: Handling['climbs'];
+  dodges: Handling['dodges'];
 }
-export const IDLE = (aim: Spot): Input => ({ x: 0, z: 0, aim, primary: false, heavy: false, special: false, sprint: false, roll: false, jump: false, element: null, flask: null, gift: false, use: false });
+export const IDLE = (aim: Spot): Input => ({ x: 0, z: 0, aim, primary: false, heavy: false, special: false, sprint: false, roll: false, jump: false, element: null, flask: null, gift: false, use: false, held: false, climb: false, climbs: 'jump', dodges: 'walk' });
 
 /** Where it was one step ago, so that a picture can be drawn between two steps. */
 export interface Drawn {
@@ -96,13 +106,19 @@ export interface Hero extends Body, Drawn {
   boon: Gain;
   /** Nothing hurts for so long: somebody is choosing a card. */
   ward: number;
+  /** What this hero wears, how that looks to everybody, and how heavy it is. */
+  worn: Worn;
+  dress: GearLook;
 }
 
 /** The common dead, the champions' own kinds, the masters of a place, and the dummy. */
 export type FoeKind = 'bones' | 'husk' | 'crawler' | 'stalker' | 'archer' | 'mara' | 'sentinel' | 'knight' | 'morok' | 'warden' | 'colossus' | 'grove' | 'herald' | 'regent' | 'dummy'
   | 'hound' | 'bat' | 'spider' | 'puff' | 'wisp' | 'lancer' | 'drowned' | 'censer' | 'thorn' | 'glass' | 'scarab' | 'dancer' | 'ogre' | 'stag' | 'serpent' | 'ringer';
-/** dive: it is under the ground, and nobody can reach it. daze: a wall has ended its run, and it lies there. */
-export type FoeAct = 'sleep' | 'walk' | 'wind' | 'hit' | 'rest' | 'dash' | 'rise' | 'dive' | 'daze';
+/**
+ * dive: it is under the ground, and nobody can reach it. daze: a wall has ended its run, and it lies there. climb: up a wall to where a
+ * hero stands. `t` is 0 at its foot and `long` on top.
+ */
+export type FoeAct = 'sleep' | 'walk' | 'wind' | 'hit' | 'rest' | 'dash' | 'rise' | 'dive' | 'daze' | 'climb';
 export interface Foe extends Body, Drawn {
   id: number;
   kind: FoeKind;
@@ -209,6 +225,8 @@ export interface Shot extends Spot, Drawn {
   det: boolean;
   /** Out of a guard: what lies in the satchel does nothing for it. */
   tool?: boolean;
+  /** Out of a climb, a kick, a slide or a dash: a sure critical one. */
+  sure?: boolean;
   /** Only to be looked at: whether it hits is decided elsewhere. */
   ghost: boolean;
 }
@@ -253,7 +271,7 @@ export interface Work extends Spot {
 export interface Omen extends Spot {
   id: number;
   shape: 'disc' | 'wave' | 'line' | 'spot';
-  hue: 'cold' | 'fire' | 'spore' | 'arcane' | 'force' | 'water';
+  hue: 'cold' | 'fire' | 'spore' | 'arcane' | 'force' | 'water' | 'storm';
   r: number;
   t: number;
   long: number;
@@ -387,5 +405,36 @@ export type News =
   | { e: 'mode'; now: Now }
   | { e: 'sign'; what: Sign; n: number }
   /** The dead have found something. */
-  | { e: 'evolve'; id: ItemId };
+  | { e: 'evolve'; id: ItemId }
+  /* Parkour. Pulls itself up from where it is to `t`. */
+  | { e: 'climb'; by: number; x: number; y: number; z: number; tx: number; ty: number; tz: number; long: number }
+  | { e: 'kick'; by: number; x: number; y: number; z: number; nx: number; nz: number }
+  | { e: 'dash'; by: number; x: number; y: number; z: number; dx: number; dz: number }
+  /** A dodge that goes downhill has become a slide. */
+  | { e: 'slide'; by: number; x: number; y: number; z: number; dx: number; dz: number }
+  /** Has come straight down out of the height `high`, and hits everybody within r. */
+  | { e: 'plunge'; by: number; x: number; y: number; z: number; r: number; high: number }
+  /** The sure critical blow after a climb, a kick, a slide or a dash begins. */
+  | { e: 'flow'; by: number; x: number; y: number; z: number }
+  /** Ends somebody who is broken. `duo`: two at once. */
+  | { e: 'finish'; by: number; id: number; x: number; y: number; z: number; long: number; duo: boolean }
+  /** `by` is thrown up: by the friend `from`, or a chain pulls them (-1). */
+  | { e: 'launch'; by: number; from: number; x: number; y: number; z: number; how: 'shield' | 'field' | 'chain' }
+  /* The place: a secret wall is down, a hanging fire falls (1) and has landed (2), somebody has let a chain down. */
+  | { e: 'secret'; i: number; by: number }
+  | { e: 'hanging'; i: number; by: number; s: number }
+  | { e: 'lift'; i: number; by: number }
+  /* Gear on the ground, and who has taken it. */
+  | { e: 'loot'; l: Loot }
+  | { e: 'taken'; id: number; by: number }
+  | { e: 'dress'; by: number; look: string }
+  /* Living world: the weather turns, a card of the Deck of Chaos lies open for so many seconds, something happens on the road. */
+  | { e: 'weather'; id: WeatherId }
+  | { e: 'flip'; card: ChaosCard; long: number }
+  | { e: 'event'; what: DriftEvent; s: 'begins' | 'won' | 'lost'; x: number; y: number; z: number }
+  /** All of it at once, for the other end of the line. */
+  | { e: 'fate'; now: FateNow };
+/** Two more of the strong, light as a feather, everything ready again at once, and a storm of all the elements. */
+export type ChaosCard = 'plus' | 'reverse' | 'skip' | 'wild';
+export type DriftEvent = 'runner' | 'beacon';
 export type Phase = 'haven' | 'seek' | 'boss' | 'won' | 'lost';
