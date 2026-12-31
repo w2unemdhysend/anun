@@ -278,7 +278,7 @@ export class Stand {
       const all = lods[names.indexOf(name)]!.length - (cut.has(name) ? 1 : 0);
       // What stands on the hill over a tunnel goes with it, whole.
       const aloft = q.out && aloftAt(ctx.place, q.x, q.z);
-      at.set([q.x, q.y, q.z, q.size, cos(q.turn), sin(q.turn), q.lx, q.lz, q.own, q.dry, q.glow, grounds[n * (1 + 2 * WAYS)]!, q.zone + 2 * round((q.hung || hangs ? 0 : reachOf(name, q.size)) * 16), near, reach, aloft ? 2 : q.hung], n * BOOK.dots * 4);
+      at.set([q.x, q.y, q.z, q.size, cos(q.turn), sin(q.turn), q.lx, q.lz, q.own, q.dry, q.glow, grounds[n * (1 + 2 * WAYS)]!, q.zone + 2 * round((q.hung || hangs ? 0 : reachOf(name, q.size)) * 16), near, reach, aloft ? 2 : /roots$|ledge$/.test(name) ? -1 : q.hung], n * BOOK.dots * 4);
       at.set(grounds.subarray(n * (1 + 2 * WAYS) + 1, (n + 1) * (1 + 2 * WAYS)), n * BOOK.dots * 4 + 16);
       this.far.set([q.x, q.y, q.z, (lo + hi) / 2, hypot(b.wide * q.size, high / 2) + 0.4 + high * hypot(q.lx, q.lz) * 0.5, near, reach, high], n * 8);
       this.which[n] = first.get(name)!;

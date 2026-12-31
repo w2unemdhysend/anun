@@ -1,4 +1,4 @@
-import { BufferGeometry, DoubleSide, FrontSide, InstancedBufferAttribute, InstancedMesh, ShaderMaterial, Vector3, Vector4, type IUniform } from 'three';
+import { BufferGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, ShaderMaterial, Vector3, Vector4, type IUniform } from 'three';
 import { EACH } from '../stage/build';
 import type { Rgb } from '../stage/fx';
 import { STAIN, STONE, STONE_SHADE } from '../stage/glsl';
@@ -179,7 +179,7 @@ export class Kit {
         return ctx.lit(STAIN, uniforms, [], OVER);
       case 'sheet': {
         const [cloth, carved] = [defines.includes('CLOTH'), defines.includes('CARVED') && defines.includes('MAPS') && ctx.grade.fine > 0];
-        return ctx.lit(SHEET, { ...uniforms, uCarve: { value: carved ? CARVED : 0 } }, [...defines, ...(cloth && post ? ['SOFT'] : [])], { side: spec.both ? DoubleSide : FrontSide, alphaToCoverage: cloth && post });
+        return ctx.lit(SHEET, { ...uniforms, uCarve: { value: carved ? CARVED : 0 } }, [...defines, ...(cloth && post ? ['SOFT'] : [])], { side: DoubleSide, alphaToCoverage: cloth && post });
       }
       case 'gleam':
         return ctx.lit(GLEAM, uniforms, [], OVER);
@@ -195,7 +195,7 @@ export class Kit {
         return ctx.lit(EDDY, uniforms, [], { ...OVER, side: DoubleSide });
       default:
         // Both are always there: a shader for all of them must find a stack of pictures where it looks for one.
-        return ctx.lit(STONE, { uKit: { value: null }, ...uniforms }, spec.both || defines.some((d) => d === 'GROUND' || d === 'CEILING' || d === 'STAYS') ? defines : [...defines, 'HOLLOW'], { side: spec.both ? DoubleSide : FrontSide });
+        return ctx.lit(STONE, { uKit: { value: null }, ...uniforms }, spec.both || defines.some((d) => d === 'GROUND' || d === 'CEILING' || d === 'STAYS') ? defines : [...defines, 'HOLLOW'], { side: DoubleSide });
     }
   }
 

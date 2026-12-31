@@ -1,5 +1,5 @@
 import type { Slices } from '../rendering/slices';
-import { AROUND, beyondOf, openSea } from './beyond';
+import { AROUND, beyondOf, covered, openSea } from './beyond';
 import { BiomeRegistry } from './biomes/registry';
 import { hills, luck } from './chance';
 import { CELL, PIT, RISE, type BiomeId, type Place } from './plan';
@@ -52,12 +52,16 @@ export interface Afar {
   high(x: number, z: number): number;
   /** The same inside of it, for all that world/beyond.ts leaves open: behind the first rows of houses, over halls. NaN where there is something else. */
   inside(x: number, z: number): number;
+  /** The lowest of the ground beside the ways around a point, NaN where there is none of it. */
+  near(x: number, z: number): number;
   /** Whether nothing at all lies at a point inside of the box, and nobody walks there. */
   open(x: number, z: number): boolean;
   /** Whether there is nothing but water there, inside of the box. */
   salt(x: number, z: number): boolean;
   /** Metres to where one can walk, inside of the box. */
   behind(x: number, z: number): number;
+  /** The lowest that may lie over a point inside of the box: none on a way under the sky (Infinity), over its vault where it has one, anything elsewhere (-Infinity). */
+  least(x: number, z: number): number;
   /** Where the water lies, NaN without any. */
   readonly sea: number;
   /** About as high as this lies what one walks on. */
@@ -206,12 +210,22 @@ export function* afarOf(p: Place, reach: number): Slices<Afar | null> {
     // Under what is there already it goes on for a bit.
     return h === h ? h - 0.6 : under(e);
   };
-  const a: Afar = { land, zone, box: { x0, z0, x1, z1 }, reach, high: rim === 'abyss' ? () => NaN : high, inside, open: (x, z) => {
+  const a: Afar = { land, zone, box: { x0, z0, x1, z1 }, reach, high: rim === 'abyss' ? () => NaN : high, inside, near: (x, z) => {
+      const e = clamp(floor(z + AROUND), 0, b.d - 2) * b.w + clamp(floor(x + AROUND), 0, b.w - 2);
+      let low = Infinity;
+      for (const h of [b.high[e]!, b.high[e + 1]!, b.high[e + b.w]!, b.high[e + b.w + 1]!]) if (h < low) low = h;
+      return low < Infinity ? low : NaN;
+    }, open: (x, z) => {
       const e = at(x, z);
       const c = b.cell[e]!;
       const hall = c >= 0 && !BiomeRegistry[p.zone[c] && p.from ? p.from : p.biome].open;
       return b.high[e] !== b.high[e] && (hall || b.far[e]! > 1.4);
-    }, salt: (x, z) => shore === true && openSea(p, x, z, sea), behind: (x, z) => b.far[at(x, z)]!, sea, base, things: [] };
+    }, salt: (x, z) => shore === true && openSea(p, x, z, sea), behind: (x, z) => b.far[at(x, z)]!, least: (x, z) => {
+      const e = at(x, z);
+      const c = b.cell[e]!;
+      // The walls beside a way are part of it.
+      return c < 0 || b.far[e]! > 1.6 ? -Infinity : covered(p, c) ? p.high[c]! + 1.2 : Infinity;
+    }, sea, base, things: [] };
   yield;
   a.things = yield* strewn(a, seed, away, coast, [px, pz]);
   return a;

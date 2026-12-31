@@ -7,6 +7,7 @@ import { gridHeight } from '../../world/outline';
 import { CELL } from '../../world/plan';
 import { CAP } from '../../world/reliefCraft';
 import { openingOf, passingsOf, portalOf, spanOf, type Gateway, type Passing } from '../../world/transitions';
+import { blocks } from './blocks';
 import { crag } from './crags';
 import { archOf, band, battlements, boulder, box, face, frameOf, FRONT, gap, grown, lid, ring, room, soffit, solid, SPRING, stony, tube, type Frame, type Knot } from './fronts';
 import { clamp, ease, lerp, type Yard } from './site';
@@ -70,7 +71,8 @@ function* house(f: Frame, kind: Gateway, alone: number): Slices {
   };
   const tidy = kind === 'citygate' || kind === 'tollhouse' || kind === 'viaduct';
   const over = kind === 'tollhouse' ? g.top + 4.3 : g.top + 2.7;
-  const top = (a: number): number => (tidy ? over : Math.max(hill(a) + 0.2, torn(a, g.top + 1.9, 2.6)));
+  // Whole blocks lie there or none: half a row more, and it never ends below the hill behind it.
+  const top = (a: number): number => (tidy ? over : Math.max(hill(a) + 0.2, torn(a, g.top + 1.9, 2.6)) + craft.course[1] / 2);
   const floor: Edge = () => g.y - 0.4;
   const long = craft.stone;
   const wide = 2.5 + 0.8 * luck(seed, 1, 653);
@@ -81,9 +83,11 @@ function* house(f: Frame, kind: Gateway, alone: number): Slices {
     const lo = (a: number): number => (a > left && a < right ? arch(a) + 0.2 : g.y + CAP - 0.05);
     const windows = kind === 'tollhouse' ? [-0.52, 0, 0.52].map((k) => mid + k * half * 1.2) : [];
     const holes = windows.map((a) => ({ a: a - from - 0.36, b: a - from + 0.36, y0: g.top + 2.15, y1: g.top + 3.35 }));
-    yield* masonry(y, run, { lo: (s) => lo(from + s), hi: (s) => top(from + s), steps, long, craft, stands: false, ...(holes.length ? { holes } : {}) });
-    for (const a of windows) window(f, a, g.top + 2.15, 0.72, 1.2);
-    yield* crest(y, run, { top: (s) => top(from + s) - 0.06, deep: 1.1, over: tidy ? 0.1 : 0.05, long: tidy ? [0.42, 0.52] : [0.5, 1.2], thick: tidy ? 0.24 : 0.4, wild: tidy ? 0.05 : 0.22, craft, tint: 0.85 });
+    if (tidy) {
+      yield* masonry(y, run, { lo: (s) => lo(from + s), hi: (s) => top(from + s), steps, long, craft, stands: false, ...(holes.length ? { holes } : {}) });
+      for (const a of windows) window(f, a, g.top + 2.15, 0.72, 1.2);
+      yield* crest(y, run, { top: (s) => top(from + s) - 0.06, deep: 1.1, over: 0.1, long: [0.42, 0.52], thick: 0.24, wild: 0.05, craft, tint: 0.85 });
+    } else yield* blocks(y, run, { lo: (s) => lo(from + s), hi: (s) => top(from + s), steps, long, craft, deep: 1.1 });
     if (kind === 'citygate') battlements(f, left - 0.9, right + 0.9, FRONT - 0.52, FRONT + 0.02, () => over, seed);
     yield* masonry(y, face(f, g.cell, right, -0.5, left, -0.5), { lo: (s) => arch(right - s) + 0.1, hi: () => g.top + 2, steps, long, craft, stands: false });
     // A row of longer stones over it.
@@ -140,8 +144,12 @@ function* house(f: Frame, kind: Gateway, alone: number): Slices {
             yield* masonry(y, run, { lo: () => g.y + CAP, hi: up, steps, long, craft, stands: false });
             yield* crest(y, run, { top: () => g.y + CAP, deep: 1, over: -0.04, long: [0.6, 1.3], thick: 0.2, wild: 0.05, craft, tint: 0.9 });
           }
-        } else yield* masonry(y, run, { lo: () => lower - 0.2, hi: up, steps, long, craft, stands: false });
-        yield* crest(y, run, { top: (s) => up(s) - (stage ? 0.08 : 0.02), deep: stage ? 1.2 : 0.7, over: stage ? 0.03 : 0.09, long: [0.5, 1.2], thick: stage ? 0.4 : 0.26, wild: stage && kind !== 'citygate' ? 0.24 : 0.04, craft, tint: 0.95 });
+        } else if (kind === 'citygate' && !fallen) yield* masonry(y, run, { lo: () => lower - 0.2, hi: up, steps, long, craft, stands: false });
+        else {
+          yield* blocks(y, run, { lo: () => lower - 0.2, hi: up, steps, long, craft, deep: Math.min(1.2, (a1 - a0) / 2 - 0.02) });
+          continue;
+        }
+        yield* crest(y, run, { top: (s) => up(s) - (stage ? 0.08 : 0.02), deep: stage ? 1.2 : 0.7, over: stage ? 0.03 : 0.09, long: [0.5, 1.2], thick: stage ? 0.4 : 0.26, wild: 0.04, craft, tint: 0.95 });
       }
       if (stage && kind === 'citygate' && !fallen) {
         const high = (): number => end((a0 + a1) / 2, 0);
@@ -157,6 +165,16 @@ function* house(f: Frame, kind: Gateway, alone: number): Slices {
   }
 }
 
+/** How deep behind the line of a wall stone may begin and not be seen: between blocks of rock one looks farther in than between hewn ones. */
+function depthAt(f: Frame, a: number, b: number): number {
+  const [x, z] = [f.X(a, b), f.Z(a, b)];
+  let [near, rock] = [4, 0];
+  for (const l of f.y.r.lines) if (l.kind === 'wall') for (const q of l.pts) {
+    const h = Math.hypot(q.x - x, q.z - z);
+    if (h < near) [near, rock] = [h, q.rock];
+  }
+  return rock || BiomeRegistry[f.y.p.zone[f.g.cell] ? f.y.p.from! : f.y.p.biome].kin === 'woods' ? f.craft.crag.out * 1.1 + 0.05 : 0.06;
+}
 /** The rock beside the way is ragged at the mouth: what one sees past its edge is stone, and not the sky. */
 function* ragged(f: Frame, hidden: boolean): Slices {
   const { y, g, X, Z, steps, craft } = f;
@@ -164,7 +182,7 @@ function* ragged(f: Frame, hidden: boolean): Slices {
   for (const b of [-0.85, -2.2, -3.6]) {
     const [l, r] = gap(y, g, X, Z, b);
     if (r - l > g.wide + 3) continue;
-    for (const [from, to] of [[l - 3, l + 0.05], [r - 0.05, r + 3]] as const) {
+    for (const [from, to] of [[l - 3, l - depthAt(f, l, b)], [r + depthAt(f, r, b), r + 3]] as const) {
       let free = false;
       for (let a = from + 0.3; a < to - 0.2; a += 0.3) free ||= wallAt(y.p, X(a, b), Z(a, b)) > 0.05;
       if (free) continue;
@@ -224,7 +242,10 @@ function window(f: Frame, a: number, low: number, wide: number, tall: number): v
 function* body(f: Frame, long: number, top: (a: number) => number): Slices {
   const { y, g, left, right, steps, craft } = f;
   const [a0, a1] = [left - 1.1, right + 1.1];
-  const high = Math.min(top(left), top(right)) - 0.3;
+  // Below the lowest point of the front, whose upper edge may end half a row lower than it should.
+  let high = Infinity;
+  for (let a = left; a <= right; a += 0.25) high = Math.min(high, top(a));
+  high -= 0.3 + craft.course[1] / 2;
   for (const [n, run] of [face(f, g.cell, a0, -long, a0, FRONT), face(f, g.cell, a1, FRONT, a1, -long), face(f, g.cell, a1, -long, a0, -long)].entries())
     yield* masonry(y, run, { lo: () => (n > 1 ? g.top + 0.6 : g.y - 0.4), hi: () => high, steps, long: craft.stone, craft, stands: false });
   lid(f, a0, a1, -long, FRONT, high - 0.06);
@@ -276,18 +297,10 @@ function* viaduct(f: Frame): Slices {
     const m = from + (bay(a) + 0.5) * w;
     return Math.abs(a - m) < w / 2 - pier ? base + 1.7 + Math.sqrt(Math.max(0, (w / 2 - pier) ** 2 - (a - m) ** 2)) : base - 0.1;
   };
-  for (const s of [1, -1] as const) {
-    const run = s > 0 ? face(f, g.cell, from, b1, to, b1) : face(f, g.cell, to, b0, from, b0);
-    const at = (q: number): number => (s > 0 ? from + q : to - q);
-    yield* masonry(y, run, { lo: (q) => small(at(q)), hi: (q) => end(at(q)), steps, long: craft.stone, craft, stands: false });
-    // Where a bay has fallen nothing is left hanging over it.
-    if (s > 0) yield* crest(y, run, { gone: (q) => small(at(q)) > base && end(at(q)) < small(at(q)) + 0.25, top: (q) => end(at(q)) - 0.05, deep: b1 - b0, over: 0.12, long: [0.6, 1.3], thick: 0.3, wild: 0.08, craft, tint: 0.95 });
-    yield;
-  }
+  yield* blocks(y, face(f, g.cell, from, b1, to, b1), { lo: (q) => small(from + q), hi: (q) => end(from + q), steps, long: craft.stone, craft, deep: b1 - b0, behind: true });
   for (let n = 0; n < many[0]! + many[1]! + 3; n++) {
     const m = from + (n + 0.5) * w;
-    if (end(m) < crown + 0.2) continue;
-    soffit(f, small, m - w / 2 + pier + 0.001, m + w / 2 - pier - 0.001, b0, b1, 1.8);
+    if (end(m) < crown + 0.4 + craft.course[1]) continue;
     if (y.fine > 1) for (const back of [false, true]) yield* ring(f, { mid: m, half: w / 2 - pier, arch: (a) => base + 1.7 + Math.sqrt(Math.max(0, (w / 2 - pier) ** 2 - (a - m) ** 2)), wide: 0.34, out: back ? 0.06 - b0 : b1 + 0.06, deep: 0.3, seed: seed + n, back });
   }
   // The way is crossed on the lower storey; beside it stand high piers under every third part of the upper one, down to the ground there is.
@@ -334,10 +347,10 @@ function* hole(f: Frame): Slices {
   const lean = (yy: number): number => 0.55 * ease(g.y + SPRING, g.top + 1.2, yy) * ease(g.top + 5, g.top + 1.4, yy) - 0.13 * Math.max(0, yy - g.top - 1.2);
   yield* crag(y, face(f, g.cell, from, FRONT, to, FRONT), {
     lo: (s) => (from + s > left && from + s < right ? brow(from + s) + 0.15 : g.y + 2.6), hi: (s) => up(from + s),
-    out: (yy, s) => lean(yy) + 0.35 * hills(s * 0.6 + seed, yy * 0.5, 670) - 0.1, mean: (yy) => lean(yy) - 0.1, ao: (yy) => lerp(0.6, 1, ease(g.top, g.top + 1.5, yy)), size: 0.95, deep: 1.1, back: true,
+    out: (yy, s) => lean(yy) + 0.35 * hills(s * 0.6 + seed, yy * 0.5, 670) - 0.1, mean: (yy) => lean(yy) - 0.1, ao: (yy) => lerp(0.6, 1, ease(g.top, g.top + 1.5, yy)), size: 0.95, deep: 1.1, back: true, hangs: true,
   });
   // What one sees of it from inside.
-  yield* crag(y, face(f, g.cell, right, -0.5, left, -0.5), { lo: (s) => smooth(right - s) + 0.05, hi: () => g.top + 2, out: () => 0, ao: () => 0.6, size: 0.9, deep: 0.8 });
+  yield* crag(y, face(f, g.cell, right, -0.5, left, -0.5), { lo: (s) => smooth(right - s) + 0.05, hi: () => g.top + 2, out: () => 0, ao: () => 0.6, size: 0.9, deep: 0.8, hangs: true });
   yield;
   for (const [a, b0, b1] of [[left, FRONT + 0.2, deep - 0.6], [right, deep - 0.6, FRONT + 0.2]] as const) {
     // Above the heads the sides lean in.
@@ -447,7 +460,7 @@ function* joint(y: Yard, q: Passing, next: () => number): Slices {
   for (const s of [1, -1] as const) {
     const [from, to] = s > 0 ? [left - 0.6, right + 0.6] : [right + 0.6, left - 0.6];
     // Two rows of blocks back to back: they hang from the vault over the joint, and stand out of the walls a little.
-    yield* crag(y, face(f, q.cell, from, 0.5 * s, to, 0.5 * s), { lo: (e) => { const a = from + s * e; return a > left && a < right ? smooth(a) - 0.5 * luck(Math.floor(a * 1.2 + 50), seed, 692) : g.y + 2; }, hi: () => most, out: (yy, e) => 0.3 * hills(e * 0.7 + seed, yy * 0.5, 693) - 0.1, ao: () => 0.6, size: 0.8, deep: 0.7, high: true });
+    yield* crag(y, face(f, q.cell, from, 0.5 * s, to, 0.5 * s), { lo: (e) => { const a = from + s * e; return a > left && a < right ? smooth(a) - 0.5 * luck(Math.floor(a * 1.2 + 50), seed, 692) : g.y + 2; }, hi: () => most, hangs: true, out: (yy, e) => 0.3 * hills(e * 0.7 + seed, yy * 0.5, 693) - 0.1, ao: () => 0.6, size: 0.8, deep: 0.7, high: true });
     const a = s > 0 ? left : right;
     const [b0, b1] = s > 0 ? [1.1, -1.1] : [-1.1, 1.1];
     yield* crag(y, face(f, q.cell, a, b0, a, b1), { lo: () => g.y - 0.5, hi: () => high + 1, out: (yy, e) => 0.06 + 0.12 * Math.sin(Math.min(1, e / 2.2) * Math.PI) + 0.5 * ease(g.y + 2.6, g.y + 4.6, yy), mean: () => -0.05, ao: (yy) => lerp(0.45, 0.85, ease(g.y, g.y + 1.4, yy)), size: 0.7, deep: 0.9 });

@@ -115,5 +115,11 @@ export const SLACK = 6;
 export function shownAt(d: number, r: number, lods: Lods): { full: boolean; plain: boolean } {
   return { full: d - r < lods[0] + SLACK, plain: lods[1] > lods[0] && d + r > lods[0] - BAND - SLACK && d - r < lods[1] + SLACK };
 }
+/**
+ * How far away stone is still drawn in its full shape. From the side a land under the open sky goes over into its plain shape at the first line.
+ * What lies above the ways has no plain shape, so the mountain over a hall stays as far as anything does, or one would look through under its top.
+ */
+export const stoneTo = (o: { high: boolean; open: boolean }, side: boolean, far: number, lods: Lods): number =>
+  !o.open || !side ? far + 4 : o.high ? Math.max(far + 4, lods[2]) : Math.min(far + 4, lods[0] + SLACK);
 /** How much of the full shape is left at a distance: 1 near, 0 from the first of the three on. The same is in stage/glsl-afar.ts. */
 export const fullAt = (d: number, lods: Lods): number => Math.max(0, Math.min(1, (lods[0] - d) / BAND));

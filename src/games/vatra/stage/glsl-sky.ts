@@ -374,6 +374,15 @@ uniform vec4 uGates[GATES];
 uniform vec4 uWidth;
 /** The dark of the hall behind them. w: 1 when the eye is in there, 0 when it is under the sky, below 0 when both have a sky. */
 uniform vec4 uShut;
+/** What the fires of the place light up, and how large it is. */
+uniform highp sampler2DArray uWays;
+uniform vec4 uField;
+/** The dust that a hall ends in. The fires back there light it up, as they do before every stone (rendering/atmosphere.ts), or where stone is no longer drawn there would be a dark hole. */
+vec3 dust(vec3 d) {
+  vec3 c = vec3(0.0);
+  for (int i = 0; i < 3; i++) c += texture(uWays, vec3((uEye.xz + d.xz * (74.0 + 18.0 * float(i))) * uField.xy, 2.0)).rgb;
+  return uShut.rgb + c / 3.0 * uSkied.w;
+}
 /** Whether one looks under the sky or into the hall. Every gate that one looks through changes that. */
 float open(vec3 d) {
   float s = uShut.w > 0.5 ? -1.0 : 1.0;
@@ -392,9 +401,9 @@ void main() {
   vec3 d = normalize(vWay);
   if (uShut.w > -0.5 && open(d + vec3(1e-5)) < 0.0) {
     #ifdef DIRECT
-    gl_FragColor = vec4(tone(uShut.rgb), 1.0);
+    gl_FragColor = vec4(tone(dust(d)), 1.0);
     #else
-    gl_FragColor = vec4(uShut.rgb, 1.0);
+    gl_FragColor = vec4(dust(d), 1.0);
     #endif
     return;
   }

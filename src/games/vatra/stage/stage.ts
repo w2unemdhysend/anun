@@ -545,7 +545,6 @@ export class Stage {
     const s = this.scenery;
     if (s) this.gaze(s.place, hero, dt, eye.above);
     this.mask.follow(eye.above, c, this.gazed ? behind(this.sight, eye.at, eye.above) : 0);
-    this.paint.look(this.mask.view.cutaway < 0.5);
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
     (u.uRight!.value as Vector3).setFromMatrixColumn(c.matrixWorld, 0);

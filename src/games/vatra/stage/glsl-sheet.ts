@@ -80,6 +80,9 @@ void main() {
   #endif
   #endif
   vec3 G = normalize(vNor);
+  #ifndef CLOTH
+  if (!gl_FrontFacing) G = -G;
+  #endif
   // On its narrow sides the way along it points straight at the eye: there it is the way into the wall.
   vec3 along = vTan - G * dot(vTan, G), B = vec3(0.0, 1.0, 0.0), N = G;
   vec3 T = dot(along, along) > 0.01 ? normalize(along) : normalize(vec3(-G.z, 0.0, G.x) + 1e-5);

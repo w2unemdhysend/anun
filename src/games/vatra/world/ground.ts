@@ -16,6 +16,14 @@ function of(p: Place): Relief {
   return relief;
 }
 
+/** Metres to the edge of the terrace that runs through a square. */
+function beside(r: Relief, s: number, u: number, v: number): number {
+  const q = r.turn.get(s);
+  if (!q) return read(r.edge, r.w, u, v);
+  const [a, b] = [u - Math.floor(u), v - Math.floor(v)];
+  return (q[0] * (1 - a) + q[1] * a) * (1 - b) + (q[2] * (1 - a) + q[3] * a) * b;
+}
+
 /** The cell the ground belongs to at a point, -1 in stone. Rooms grow a little into the rock around them. */
 export function cellAt(p: Place, x: number, z: number): number {
   const r = of(p);
@@ -28,7 +36,7 @@ export function cellAt(p: Place, x: number, z: number): number {
   const mix = r.mix[s]!;
   if (mix) {
     if (mix & WALL && read(r.wall, r.w, u, v) < 0) return -1;
-    if (mix & RIM ? read(r.pit, r.w, u, v) < 0 : mix & STEP && read(r.edge, r.w, u, v) < 0) c = r.low[s]!;
+    if (mix & RIM ? read(r.pit, r.w, u, v) < 0 : mix & STEP && beside(r, s, u, v) < 0) c = r.low[s]!;
   }
   // Behind a gate that has fallen.
   return p.kind[c] === VOID ? -1 : c;

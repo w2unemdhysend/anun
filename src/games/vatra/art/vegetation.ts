@@ -1,5 +1,5 @@
 import { drain } from '../rendering/slices';
-import { AROUND, beyondIn, beyondOf, covered, type Beyond } from '../world/beyond';
+import { AROUND, behind, beyondIn, beyondOf, climbAt, close, covered, under, type Beyond } from '../world/beyond';
 import { cellAt, floorAt, wallAt } from '../world/ground';
 import { gridHeight } from '../world/outline';
 import { PIT, type Place } from '../world/plan';
@@ -59,7 +59,8 @@ export function* netting(p: Place, step = 1): Generator<void, Net> {
   if (!all) nets.set(p.level, (all = new Map()));
   const had = all.get(step);
   if (had) return had;
-  const { w, d, far, high, cell }: Beyond = yield* beyondIn(p);
+  const b: Beyond = yield* beyondIn(p);
+  const { w, d, far, high, cell } = b;
   const sunk = new Float32Array(w * d).fill(NaN);
   const squares = new Uint8Array(w * d);
   const gone = new Uint8Array(w * d);
@@ -77,7 +78,9 @@ export function* netting(p: Place, step = 1): Generator<void, Net> {
     const crest = bare(q, i, k, step);
     if (crest || !own(q) || !own(f) || !own(g) || !own(h)) gone[q] = 1;
     if (k % step || i % step) continue;
-    const over = cell[q]! >= 0 && covered(p, cell[q]!);
+    const roof = (e: number): boolean => cell[e]! >= 0 && covered(p, cell[e]!);
+    // At its edge the hill over a tunnel takes a square that the crest would leave out.
+    const over = roof(q) || (crest && (roof(f) || roof(g) || roof(h)));
     if (none(q, step, over) || (crest && !over && step < 2)) squares[q]! |= NONE;
     else if (over) squares[q]! |= HILL;
     else if (step > 1 && (crest || within(q) || within(f) || within(g) || within(h))) {
@@ -92,11 +95,17 @@ export function* netting(p: Place, step = 1): Generator<void, Net> {
     if (c < 0) continue;
     const at = (): number => gridHeight(p, c, i - AROUND, k - AROUND);
     if (!own(e)) {
-      if (within(e)) sunk[e] = at() - 0.5;
+      if (within(e)) {
+        const g = at();
+        sunk[e] = g - 0.5 - under(climbAt(b, e, g, step));
+      }
       continue;
     }
-    const near = far[e]! < 2.4 * step && !!(gone[e]! | (i >= step ? gone[e - step]! : 0) | (k >= step ? gone[e - step * w]! : 0) | (i >= step && k >= step ? gone[e - step * w - step]! : 0));
-    sunk[e] = near ? min(high[e]! - 0.9, at() + 0.1) : high[e]!;
+    const near = far[e]! < 2.4 * step && !!(+close(p, b, e) | gone[e]! | (i >= step ? gone[e - step]! : 0) | (k >= step ? gone[e - step * w]! : 0) | (i >= step && k >= step ? gone[e - step * w - step]! : 0));
+    if (near) {
+      const g = at();
+      sunk[e] = behind(high[e]!, g, close(p, b, e) ? climbAt(b, e, g, step) : 0);
+    } else sunk[e] = high[e]!;
   }
   const made = { sunk, squares };
   all.set(step, made);

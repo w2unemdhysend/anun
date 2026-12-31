@@ -221,6 +221,12 @@ bool hatched(float k) {
   float line = abs(fract((gl_FragCoord.x + gl_FragCoord.y) * uHatch) - 0.5) * 2.0;
   return k > line * 0.74 + dither(gl_FragCoord.xy) * 0.24 + 0.01;
 }
+/** What an eye that has come into a stone would have right before it: the inner side of that very stone. It gives way, and one looks out as if nothing were there. */
+bool within(vec3 p) {
+  return uIso < 0.5 && hatched(smoothstep(0.9, 0.45, length(p - uEye)));
+}
+/** How much of the light from everywhere reaches the back of a shell. */
+const float BEHIND = 0.62;
 `;
 
 /* ------------------------------------------------------------ stone */
@@ -402,7 +408,10 @@ void main() {
     gl_FragColor = done(night(vPos));
     return;
   }
-  vec3 G = normalize(vNor);
+  // From behind it is as much a stone as from the front: whoever stands under a roof or beside a broken one sees its other side. Light gets there last.
+  float side_ = gl_FrontFacing ? 1.0 : -1.0;
+  if (!gl_FrontFacing && within(vPos)) discard;
+  vec3 G = normalize(vNor) * side_;
   #ifdef SKIRT
   G = normalize(mix(normalize(cross(dFdx(vPos), dFdy(vPos))), G, 0.35));
   #endif
@@ -410,7 +419,7 @@ void main() {
   if (IS_BAKED && vKit.x >= 0.0) {
     baked = texture(uKit, vec3(vKit, 1.0));
     vec3 fine = texture(uKit, vec3(vKit, 0.0)).xyz * 2.0 - 1.0;
-    if (dot(fine, fine) > 0.2) G = normalize(vTurn * fine);
+    if (dot(fine, fine) > 0.2) G = normalize(vTurn * fine) * side_;
   }
   vec3 a = abs(G), N = G;
   Face one, two;
@@ -603,6 +612,7 @@ void main() {
     }
     ao *= vOcc.x;
   }
+  if (!gl_FrontFacing) ao *= BEHIND;
   // As it is set above, this changes nothing without a carving.
   ao *= baked.r;
   alb *= mix(1.0, 1.35, baked.g * step(mat, 1.5)) * (1.0 - 0.7 * baked.b);

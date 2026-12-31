@@ -1,9 +1,9 @@
 import type { Slices } from '../../rendering/slices';
 import { BiomeRegistry } from '../../world/biomes/registry';
 import { luck } from '../../world/chance';
-import { liftAt, wallAt } from '../../world/ground';
+import { floorAt, liftAt, pitAt, wallAt } from '../../world/ground';
 import { gridHeight } from '../../world/outline';
-import { CELL, DX, DZ, RAMP, RISE } from '../../world/plan';
+import { CELL, DX, DZ, PIT, RAMP, RISE, VOID } from '../../world/plan';
 import { mossAt } from '../../world/soil';
 import { crag } from './crags';
 import { COPING } from './paving';
@@ -44,6 +44,46 @@ export function* ledges(y: Yard, first: number): Slices {
       if (++work % 4 === 0) yield;
     }
   }
+  corners(y);
+}
+
+const AROUND = [[1, 1], [-1, 1], [-1, -1], [1, -1]] as const;
+/** Where walls of different height come together at one corner of the grid, each has its own depth, and one could look in between their backs. In the ground there stands dark stone, a little way behind the corner on every side that is higher than the lowest. */
+function corners(y: Yard): void {
+  const { p } = y;
+  for (let k = 1; k < p.d; k++)
+    for (let i = 1; i < p.w; i++) {
+      const [x, z] = [i * CELL, k * CELL];
+      let ramp = false;
+      const high = AROUND.map(([a, b]) => {
+        const c = (k - (b < 0 ? 1 : 0)) * p.w + i - (a < 0 ? 1 : 0);
+        ramp ||= p.kind[c] === RAMP;
+        return p.kind[c] === VOID || p.kind[c] === PIT ? NaN : gridHeight(p, c, x + a * 0.01, z + b * 0.01);
+      });
+      const some = high.filter((h) => h === h);
+      const low = Math.min(...some);
+      const many = new Set(some.map((h) => Math.round(h * 20))).size;
+      if (many < 2 || (many < 3 && !ramp && !(high[0] === high[2] && high[1] === high[3]))) continue;
+      const m = y.masses.at(x, z, zoneOf(p, k * p.w + i));
+      m.built = m.seed = m.moss = m.wet = 0;
+      m.rock = 1;
+      m.tint = 0.17;
+      high.forEach((h, q) => {
+        if (!(h > low + 0.1)) return;
+        const [a, b] = AROUND[q]!;
+        // As far in as the ground of this side covers it.
+        const under = (u: number, v: number): boolean => pitAt(p, x + a * u, z + b * v) > 0.1 && floorAt(p, x + a * u, z + b * v) > h - 0.2;
+        const r = [0.7, 0.5, 0.35].find((r) => under(r, r) && under(r, 0.2) && under(0.2, r));
+        if (!r) return;
+        const [foot, top] = [low - 0.1, h - 0.25];
+        // The neighbours across x and across z. Beside a lower one it ends as near to the edge as the ground goes.
+        const [cx, cz] = a * b > 0 ? [high[(q + 1) & 3]!, high[(q + 3) & 3]!] : [high[(q + 3) & 3]!, high[(q + 1) & 3]!];
+        const ex = cx > h - 0.1 ? 0 : under(0.06, r) ? 0.06 : 0.2;
+        const ez = cz > h - 0.1 ? 0 : under(r, 0.06) ? 0.06 : 0.2;
+        m.f(m.v(x + a * r, foot, z + b * ez, -a, 0, 0, 0.1), m.v(x + a * r, foot, z + b * r, -a, 0, 0, 0.1), m.v(x + a * r, top, z + b * r, -a, 0, 0, 0.15), m.v(x + a * r, top, z + b * ez, -a, 0, 0, 0.15));
+        m.f(m.v(x + a * ex, foot, z + b * r, 0, 0, -b, 0.1), m.v(x + a * r, foot, z + b * r, 0, 0, -b, 0.1), m.v(x + a * r, top, z + b * r, 0, 0, -b, 0.15), m.v(x + a * ex, top, z + b * r, 0, 0, -b, 0.15));
+      });
+    }
 }
 
 const plane: Plane = { ox: 0, oy: 0, oz: 0, ux: 0, uy: 0, uz: 0, vx: 0, vy: 0, vz: 0 };

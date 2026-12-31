@@ -66,7 +66,7 @@ vec3 stream(vec2 s) {
 }
 void main() {
   // Walls are thick, but not without end.
-  if (relief(vPos.xz).g < -0.65) discard;
+  if (relief(vPos.xz).g < -1.2) discard;
   vec4 L = liquid(vPos.xz);
   vec3 V = normalize(uEye - vPos);
   float edge = L.x + (noise(vec3(vPos.xz * 0.9, 2.0)) - 0.5) * 0.7;
@@ -147,7 +147,7 @@ uniform vec3 uChasm;
 ${SEEN}
 void main() {
   vec4 R = relief(vPos.xz);
-  if (R.g < -0.65) discard;
+  if (R.g < -1.2) discard;
   vec2 q = vPos.xz + vKind * 13.0;
   float t = uTime * (0.05 + 0.02 * vKind);
   vec2 bend = vec2(noise(vec3(q * 0.16 + t * 0.4, 1.0)), noise(vec3(q * 0.16 - t * 0.3, 6.0))) - 0.5;

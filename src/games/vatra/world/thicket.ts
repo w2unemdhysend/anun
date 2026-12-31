@@ -321,6 +321,23 @@ function* edging(p: Place): Generator<void, Edge[]> {
   return out;
 }
 
+/** How far from the stem the roots that go over an edge are thick (scripts/vatra/grove-list.js grew them). Farther out the shader leaves out those that lie on nothing. */
+export const OVER_EDGE = 3.4;
+/** Whether an edge goes straight on for that far on both sides, with level ground behind it and under it. */
+function straight(p: Place, b: Edge): boolean {
+  const [nx, nz] = [sin(b.turn), cos(b.turn)];
+  for (let r = 1; r <= OVER_EDGE + 0.01; r += 0.6) for (let n = 0; n < 32; n++) {
+    // How far along the edge, and how far out over it.
+    const [u, v] = [cos((n * PI) / 16) * r, sin((n * PI) / 16) * r];
+    if (abs(v) < 0.45) continue;
+    const high = (o: number): number => {
+      const [x, z] = [b.x + nz * u + nx * o, b.z - nx * u + nz * o];
+      return wallAt(p, x, z) < 0 ? 99 : pitAt(p, x, z) < 0 ? -99 : floorAt(p, x, z);
+    };
+    if (high(v) < (v < 0 ? b.y : b.low) - 0.4 || (v > 0 && high(0.75) > b.low + 0.6)) return false;
+  }
+  return true;
+}
 /**
  * Whether a tree can grow there: on level ground, never on stairs, a bridge, a ledge or a roof. In a town and in a hall everything is paved, so it needs a bed of
  * its own there, with all of the stones around it on the same ground, and room for one more slab between them and a wall.
@@ -367,7 +384,7 @@ export function sow(p: Place): Plant[] {
       for (const b of edgesOf(p)) {
         if (left <= 0) break;
         // Its roots were grown over one step: a higher edge or a slope would leave them in the air.
-        if (b.of !== 'step' || b.room !== room.id || abs(b.y - b.low - RISE) > 0.2 || rnd() > 0.4) continue;
+        if (b.of !== 'step' || b.room !== room.id || abs(b.y - b.low - RISE) > 0.2 || !straight(p, b) || rnd() > 0.7) continue;
         const [nx, nz] = [sin(b.turn), cos(b.turn)];
         const on = cellAt(p, b.x - nx * 0.6, b.z - nz * 0.6);
         if (on < 0 || p.loft[on]) continue;

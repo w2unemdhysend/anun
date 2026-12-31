@@ -123,23 +123,23 @@ void main() {
   #endif
   // Dot by dot, and what one of them leaves out the other one draws. From above everything is near.
   if (IS_FADES && hatched(clamp((length(vPos - uEye) - uNear) / 3.0, 0.0, 1.0) * uCome * step(uIso, 0.5)) != plain_) discard;
-  #ifdef PLAIN
-  if (!gl_FrontFacing) discard;
-  #else
+  #ifndef PLAIN
   if (IS_UPPER) {
     if (hatched(1.0 - uCutawayAlpha)) discard;
-  } else if (!gl_FrontFacing || uCutawayAlpha < 0.99) {
+  } else if ((!gl_FrontFacing && uIso > 0.5) || uCutawayAlpha < 0.99) {
     float foot = relief(vPos.xz).r;
-    if ((!gl_FrontFacing && uIso < 0.5) || bitten(vPos, broken(vPos, foot, ROCK_REACH))) discard;
-    if (!gl_FrontFacing) {
+    if (bitten(vPos, broken(vPos, foot, ROCK_REACH))) discard;
+    if (!gl_FrontFacing && uIso > 0.5) {
       gl_FragColor = done(night(vPos));
       return;
     }
     // A wall leans back a little as it rises. What lies on top of it is no wall.
     LOFT = clamp(vPos.y - foot - 1.0, 0.0, 8.0) * 0.22 * smoothstep(0.75, 0.45, normalize(vNor).y);
   }
+  if (!gl_FrontFacing && within(vPos)) discard;
   #endif
-  vec3 G = normalize(vNor), N = G;
+  // The back of a stone is stone: the underside of a slab, the inner side of a wall that has broken open.
+  vec3 G = normalize(vNor) * (gl_FrontFacing ? 1.0 : -1.0), N = G;
   float broad = noise(vPos * 0.23) * 0.6 + noise(vPos * 0.71) * 0.4;
   vec3 w = clamp(vec3(vMix.y, vMix.z, 1.0 - vMix.y - vMix.z), 0.0, 1.0);
   vec3 alb = vec3(0.0);
@@ -206,6 +206,7 @@ void main() {
     rough = mix(rough, 0.9, t.a);
   }
   #endif
+  if (!gl_FrontFacing) ao *= BEHIND;
   Surface q = surface(alb, clamp(rough, 0.2, 1.0), 0.0, ao * vMix.x);
   q.scatter = soft;
   q.scatterHue = alb;

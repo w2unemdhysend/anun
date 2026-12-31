@@ -57,14 +57,19 @@ export class Ceiling {
       if (i === w - 1 && k % 24 === 23) yield;
     }
     yield;
-    // Where a wall runs aslant or in a curve its squares would end before it: one more point into the stone, or one would see out there.
-    const was = this.far.slice();
-    for (let k = 1; k < d - 1; k++) for (let i = 1; i < w - 1; i++) {
-      const c = k * w + i;
-      if (was[c]! >= 0 || r.wall[k * skip * r.w + i * skip]! >= 0) continue;
-      if (was[c - 1]! >= 0 || was[c + 1]! >= 0 || was[c - w]! >= 0 || was[c + w]! >= 0) this.far[c] = 0;
+    // Where a wall runs aslant or in a curve its squares would end before it: one more point into the stone, or one would see out there. In a rounded corner the room itself reaches over cells nobody walks on.
+    for (let go = 0; go < 4; go++) {
+      const was = this.far.slice();
+      for (let k = 1; k < d - 1; k++) for (let i = 1; i < w - 1; i++) {
+        const c = k * w + i;
+        if (was[c]! >= 0) continue;
+        const wall = r.wall[k * skip * r.w + i * skip]!;
+        if (go && wall < 0) continue;
+        if (wall >= 0 && p.kind[Math.min(p.d - 1, Math.floor(k / per)) * p.w + Math.min(p.w - 1, Math.floor(i / per))] !== VOID) continue;
+        if (was[c - 1]! >= 0 || was[c + 1]! >= 0 || was[c - w]! >= 0 || was[c + w]! >= 0) this.far[c] = Math.max(0, Math.min(wall, 2.9));
+      }
+      yield;
     }
-    yield;
     // Beyond three metres the relief knows no distances: go on from there.
     const { far } = this;
     const near = (c: number, e: number, by: number): void => {
@@ -184,7 +189,10 @@ export function* vaults(y: Yard, first: number): Slices {
         // Its stones end in straight lines and an arch does not: they go on behind it, where nobody looks.
         return top.over(run.cell[e.j]!, e.x + e.nx * 0.2, e.z + e.nz * 0.2) + (top.bays[p.room[run.cell[e.j]!]!] ? 1.2 : 0.4);
       };
-      if (bare(p, run)) yield* crag(y, run, { lo, hi, out: (yy, q) => -0.3 + 0.5 * hills(q * 0.4 + run.id, yy * 0.3, 421) + 0.1 * Math.max(0, yy - lo(q)), ao: () => 0.85, size: 1.5, deep: 0.8 });
+      // A column of rock is as high as its middle asks for. Where the next cell lies higher it goes on up to the vault of that one, or there would be a hole above it.
+      const half = craft.crag.wide[1] * (y.fine < 2 ? 1.3 : 0.76) + 0.1;
+      const rock: Edge = (q) => Math.max(hi(q), hi(Math.max(0, q - half)), hi(Math.min(run.long, q + half)));
+      if (bare(p, run)) yield* crag(y, run, { lo, hi: rock, out: (yy, q) => -0.3 + 0.5 * hills(q * 0.4 + run.id, yy * 0.3, 421) + 0.1 * Math.max(0, yy - lo(q)), ao: () => 0.85, size: 1.5, deep: 0.8, hangs: true });
       else yield* masonry(y, run, { lo, hi, steps: s, long: [craft.stone[1] * 0.9, craft.stone[1] * 1.7], craft, back: 0.05, stands: false });
       if (++work % 3 === 0) yield;
     }
@@ -202,7 +210,9 @@ export function* vaults(y: Yard, first: number): Slices {
     const [q, o] = [Math.floor(i / per), Math.floor(k / per)];
     const c = o * p.w + q;
     if (p.kind[c] !== VOID && covered(p, c)) return c;
-    // Where the rock has given way: whoever is beside it.
+    // Where the rock has given way: whose ground it is there, or whoever is beside it.
+    const own = r.own[(k * (GRID / 0.5) + 1) * (r.w - 1) + i * (GRID / 0.5) + 1]!;
+    if (own >= 0 && p.kind[own] !== VOID && covered(p, own)) return own;
     const [a, b] = [(i % per) * 2 < per - 1 ? -1 : 1, (k % per) * 2 < per - 1 ? -1 : 1];
     for (const [e, f] of [[a, 0], [0, b], [a, b], [-a, 0], [0, -b]] as const) {
       const n = c + e + f * p.w;
@@ -211,6 +221,8 @@ export function* vaults(y: Yard, first: number): Slices {
     return -1;
   };
   let [cell, laid] = [-1, 0];
+  /** Whose vault each square is part of. */
+  const whom = new Int32Array(w * d).fill(-1);
   let m!: Mass;
   let rock = false;
   const at = (q: number, a: number, b: number, h: number): number => (a < 0 || b < 0 || a >= w || b >= d ? h : top.of(cell, Math.max(0, far[q]!), a * GRID, b * GRID));
@@ -241,6 +253,7 @@ export function* vaults(y: Yard, first: number): Slices {
       if (++laid % 60 === 0) yield;
       cell = owner(i, k);
       if (cell < 0) continue;
+      whom[c] = cell;
       const x = (i + 0.5) * GRID;
       const z = (k + 0.5) * GRID;
       m = masses.at(x, z, zoneOf(p, cell), true);
@@ -256,6 +269,35 @@ export function* vaults(y: Yard, first: number): Slices {
       if (bays && across(bays, x, z)) m.q(corner(i + 1, k), corner(i + 1, k + 1), corner(i, k + 1), corner(i, k));
       else m.q(corner(i, k), corner(i + 1, k), corner(i + 1, k + 1), corner(i, k + 1));
     }
+  }
+  // In a rounded corner the vault of a hall and that of a tunnel meet beside the line on which the opening between them stands: there the step from one to the other is closed as well.
+  const empty = (i: number, k: number): boolean => p.kind[Math.floor(k / per) * p.w + Math.floor(i / per)] === VOID;
+  for (let k = 0; k < d - 1; k++) {
+    for (let i = 0; i < w - 1; i++) {
+      const c = k * w + i;
+      if (whom[c]! < 0) continue;
+      for (const [e, f] of [[1, 0], [0, 1]] as const) {
+        const n = whom[c + e + f * w]!;
+        if (n < 0 || n === whom[c] || !(empty(i, k) || empty(i + e, k + f))) continue;
+        const [x0, z0, x1, z1] = [(i + e) * GRID, (k + f) * GRID, (i + 1) * GRID, (k + 1) * GRID];
+        const height = (cell: number, a: number, b: number): number => top.of(cell, far[b * w + a]!, a * GRID, b * GRID);
+        const [a0, a1, b0, b1] = [height(whom[c]!, i + e, k + f), height(whom[c]!, i + 1, k + 1), height(n, i + e, k + f), height(n, i + 1, k + 1)];
+        if (Math.max(Math.abs(a0 - b0), Math.abs(a1 - b1)) < 0.03) continue;
+        // It looks towards the higher one.
+        const s = a0 + a1 > b0 + b1 ? -1 : 1;
+        m = masses.at(x0, z0, zoneOf(p, n), true);
+        const raw = top.raw(n, x0, z0);
+        m.built = 1 - raw;
+        m.rock = raw;
+        m.seed = m.wet = m.moss = 0;
+        m.tint = 0.4;
+        const at = (x: number, h: number, z: number): number => m.v(x, h, z, e * s, 0, f * s, 0.6);
+        const [p0, p1, q0, q1] = [at(x0, Math.min(a0, b0), z0), at(x1, Math.min(a1, b1), z1), at(x0, Math.max(a0, b0), z0), at(x1, Math.max(a1, b1), z1)];
+        if (e * s > 0 || f * s < 0) m.q(p1, p0, q0, q1);
+        else m.q(p0, p1, q1, q0);
+      }
+    }
+    if (k % 24 === 23) yield;
   }
   yield* ribs(y, top);
   yield* groins(y, top);
@@ -537,7 +579,31 @@ function* fronts(y: Yard, top: Ceiling, first: number): Slices {
         const h = beyondAt(p, e.x - nx * 1.5, e.z - nz * 1.5);
         return Math.max(p.high[c]! + 3.2, h === h ? h + 0.5 : 0);
       };
-      if (cave(p, c)) yield* crag(y, run, { lo, hi, out: () => 0.05, ao: () => 0.7, size: 1.5, deep: 0.8 });
+      // A column of rock is as high as its middle asks for, and the vault behind it rises away from the walls: every column goes up to the highest point within its width.
+      const half = craft.crag.wide[1] * (y.fine < 2 ? 1.3 : 0.76) + 0.1;
+      const rock: Edge = (s) => Math.max(hi(s), hi(Math.max(0, s - half)), hi(Math.min(run.long, s + half)));
+      if (cave(p, c)) {
+        yield* crag(y, run, { lo, hi: rock, out: () => 0.05, ao: () => 0.7, size: 1.5, deep: 0.8, hangs: true });
+        // The columns lean apart here and there and stand further back than the edge of the higher vault: that one goes on over them as far as a wall behind them, or a steep look would pass between them.
+        const BACK = 0.7;
+        const m = y.masses.at((run.x[0]! + run.x[run.x.length - 1]!) / 2, (run.z[0]! + run.z[run.z.length - 1]!) / 2, zoneOf(p, c), true);
+        m.built = 0;
+        m.rock = 1;
+        m.seed = m.wet = m.moss = 0;
+        m.tint = 0.4;
+        let last: readonly number[] | null = null;
+        for (let s = 0; s <= run.long; s++) {
+          const e = along(run, s);
+          const [x, z] = [e.x - nx * BACK, e.z - nz * BACK];
+          const h = top.over(run.cell[e.j]! + nx + nz * p.w, e.x + nx * 0.01, e.z + nz * 0.01);
+          const next = [m.v(x, top.over(run.cell[e.j]!, x, z) - 0.04, z, nx, 0, nz, 0.35), m.v(x, h, z, nx, 0, nz, 0.35), m.v(x, h, z, 0, -1, 0, 0.35), m.v(e.x, h, e.z, 0, -1, 0, 0.6)];
+          if (last) {
+            m.f(last[0]!, next[0]!, next[1]!, last[1]!);
+            m.f(last[2]!, next[2]!, next[3]!, last[3]!);
+          }
+          last = next;
+        }
+      }
       else yield* masonry(y, run, { lo, hi, steps: new Steps(-40, 70, craft.course[1] * 1.1, craft.course[1] * 1.8, p.seed + 4), long: craft.stone, craft, stands: false });
       yield;
     }

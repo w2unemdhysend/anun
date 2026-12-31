@@ -208,7 +208,8 @@ export function* outline(p: Place): Generator<void, Outline[]> {
   /** Around a corner of the grid: 0 where nothing may move. */
   const still = (vi: number, vk: number, kind: Outline['kind']): number => {
     let [lo, hi, gate] = [Infinity, -Infinity, false];
-    for (const [a, b] of [[0, 0], [-1, 0], [0, -1], [-1, -1]] as const) {
+    const round: number[] = [];
+    for (const [a, b] of [[0, 0], [-1, 0], [-1, -1], [0, -1]] as const) {
       const [i, k] = [vi + a, vk + b];
       if (i < 0 || k < 0 || i >= p.w || k >= p.d) continue;
       const c = k * p.w + i;
@@ -228,10 +229,13 @@ export function* outline(p: Place): Generator<void, Outline[]> {
       }
       if (what === RAMP) return 0;
       const h = p.level[c]! * RISE;
+      round.push(h);
       lo = Math.min(lo, h);
       hi = Math.max(hi, h);
     }
     if (gate) return 0;
+    // Where the edge of one terrace ends at that of another both have to come to the same point, or there would be no wall between them.
+    if (kind === 'step' && new Set(round).size > 2) return 0;
     return kind !== 'step' && hi - lo > 0.1 ? 0 : 1;
   };
 
@@ -623,17 +627,18 @@ function rounds(p: Place, pts: Pt[], closed: boolean): void {
     for (let q = door0 ? 1 : 0; q <= parts - (all || door1 ? 1 : 0); q++) {
       const w = from + (sweep * q) / parts;
       const [x, z] = [r.x + Math.cos(w) * r.r, r.z + Math.sin(w) * r.r];
-      // The piece belongs to whatever cell was nearest there.
+      // The piece belongs to whatever cell is nearest to its middle: from a corner it goes on along the next one, which may lie lower.
+      const [hx, hz] = [r.x + Math.cos(w + sweep / parts / 2) * r.r, r.z + Math.sin(w + sweep / parts / 2) * r.r];
       let near = a;
       let best = Infinity;
       for (let e = 0; e < len; e++) {
         const s = pts[(j + e) % n]!;
         const f = pts[(j + e + 1) % n]!;
-        const far = Math.hypot((s.x + f.x) / 2 - x, (s.z + f.z) / 2 - z);
+        const far = Math.hypot((s.x + f.x) / 2 - hx, (s.z + f.z) / 2 - hz);
         if (far < best) [near, best] = [s, far];
       }
       const last = q === parts && !all;
-      out.push({ x, z, nx: 0, nz: 0, cell: last ? pts[(j + len - 1) % n]!.cell : near.cell, low: -1, rock: last ? b.rock : 0, hard: true, free: 0 });
+      out.push({ x, z, nx: 0, nz: 0, cell: last ? b.cell : near.cell, low: -1, rock: last ? b.rock : 0, hard: true, free: 0 });
     }
     // Where the ring would come too near to somebody's way, the wall stays as it was.
     const seen = { x: 0, z: 0, d: 0 };

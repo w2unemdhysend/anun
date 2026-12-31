@@ -7,6 +7,9 @@ import { shared } from '../rendering/shared';
 import { drain } from '../rendering/slices';
 import { GRADES, type Grade } from '../rendering/tiers';
 import { Translator } from '../rendering/translate';
+import { AFAR } from '../stage/glsl-afar';
+import { HEAVEN } from '../stage/glsl-air';
+import { ABYSS, LAVA } from '../stage/glsl-lava';
 import { LOOKS } from '../stage/looks';
 import { swatches } from '../stage/swatches';
 import { dig } from '../world/dig';
@@ -77,7 +80,7 @@ describe('the sides of a thing', () => {
   const code = { vertex: 'void main() {}', fragment: 'void main() {}' };
   it('are no reason for another shader, and the card is told of them where it draws', () => {
     const paint = new Materials(GRADES.high, {});
-    const [one, both, hollow] = [paint.lit(code), paint.lit(code, {}, [], { side: DoubleSide }), paint.lit({ ...code, asks: ['HOLLOW'] }, {}, ['HOLLOW'])];
+    const [one, both] = [paint.lit(code), paint.lit(code, {}, [], { side: DoubleSide })];
     const said: string[] = [];
     const state = { setMaterial: () => void said.push('one side'), disable: (what: number) => void said.push(what === 0x0b44 ? 'both' : '?') };
     bothSides({ state } as never);
@@ -86,11 +89,8 @@ describe('the sides of a thing', () => {
       (state.setMaterial as (m: ShaderMaterial, turned: boolean) => void)(m, false);
       return said.join();
     };
-    paint.look(true);
-    expect([one, both, hollow].map(drawn)).toEqual(['one side', 'one side,both', 'one side,both']);
-    paint.look(false);
-    expect([one, both, hollow].map(drawn)).toEqual(['one side', 'one side,both', 'one side']);
-    expect([one, both, hollow].map((m) => m.side)).toEqual([FrontSide, FrontSide, FrontSide]);
+    expect([one, both].map(drawn)).toEqual(['one side', 'one side,both']);
+    expect([one, both].map((m) => m.side)).toEqual([FrontSide, FrontSide]);
     expect(paint.kindOf(one)).toBe(paint.kindOf(both));
   });
 });
@@ -113,6 +113,24 @@ describe('what the lands are made of', () => {
     }
     return [...new Set(out)];
   };
+  it('is there from every side: nobody looks through a roof from below, or through a floor from under it', () => {
+    // The far land is one skin over the world, and lava, fog and water lie at the bottom of something.
+    const skins = [AFAR, LAVA, ABYSS, HEAVEN].map((q) => q.vertex);
+    const thin: string[] = [];
+    for (const biome of BIOMES) {
+      const uniforms = shared(GRADES.high);
+      const s = new Scenery(dig({ biome, tier: 3, seed: 7 }), 1, { renderer: null, grade: GRADES.high, store, paint: new Materials(GRADES.high, uniforms), uniforms, times: {}, surroundings: null, shown: () => [] } as unknown as Tools);
+      drain(s.build());
+      drain(s.finish());
+      s.root.traverse((q) => {
+        const m = (q as Mesh).material as ShaderMaterial | undefined;
+        if (!m || m.transparent || m.depthWrite === false || m.userData.both || skins.some((v) => m.vertexShader.endsWith(v))) return;
+        thin.push(`${biome}: ${q.name || Object.keys(m.defines).join(' ')}`);
+      });
+      s.dispose();
+    }
+    expect([...new Set(thin)]).toEqual([]);
+  });
   it('is known before the first of them comes, for all fourteen', () => expect(missing(GRADES.high, BIOMES)).toEqual([]));
   it('is known on strong and on weak machines', () => {
     expect(missing(GRADES.ultra, ['astral', 'coast', 'crypts'])).toEqual([]);

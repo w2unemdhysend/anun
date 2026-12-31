@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { pathsOf, type PathId } from '../classes/paths';
 import { CARDS } from '../items/cards';
 import type { Grade } from '../items/items';
@@ -55,9 +55,13 @@ const Card = ({ f, i, on, take, look, verb }: { f: Face; i: number; on: boolean;
 const Table = ({ g, title, sub, faces, at, look, take, verb, more, quick, children }: { g: Play; title: string; sub?: string; faces: readonly Face[]; at: number; look(i: number): void; take(i: number): void; verb: string; more?: string; quick?: string; children?: ComponentChildren }) => {
   const box = useRef<HTMLElement>(null);
   const x = screen.value.choice;
-  // Keys, the pointer and a gamepad all mean the same one: it has the focus.
-  useEffect(() => {
+  // Keys, the pointer and a gamepad all mean the same one: it has the focus. Where the page itself puts it says nothing of what somebody wants:
+  // heard as a wish, a late one would call the card before back, that one this one again, and the page would never come to an end.
+  const own = useRef(false);
+  useLayoutEffect(() => {
+    own.current = true;
     box.current?.querySelector<HTMLElement>('.ic-card[data-on]')?.focus({ preventScroll: true });
+    own.current = false;
   }, [at, faces.map((f) => f.key).join()]);
   return (
     <section ref={box} class="ic-table" data-over data-many={faces.length > 4 || undefined} data-two={faces.length === 2 || undefined} role="dialog" aria-label={title}>
@@ -68,7 +72,7 @@ const Table = ({ g, title, sub, faces, at, look, take, verb, more, quick, childr
       </header>
       <div class="ic-row ir-grow">
         {faces.map((f, i) => (
-          <Card key={f.key} f={f} i={i} on={at === i} verb={verb} look={() => look(i)} take={() => take(i)} />
+          <Card key={f.key} f={f} i={i} on={at === i} verb={verb} look={() => own.current || look(i)} take={() => take(i)} />
         ))}
       </div>
       <footer class="ir-grow">

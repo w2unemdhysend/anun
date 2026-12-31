@@ -33,7 +33,7 @@ export const footing = (wall: number, edge: number): number => (1 - 0.5 * Math.e
 /** The earth under everything: every point of the lattice, cut off at the rims of pits and at terraces. */
 export function* ground(y: Yard): Slices {
   const { p, r, masses, fine } = y;
-  const { w, d, lift, wall, pit, edge, own, low, mix } = r;
+  const { w, d, lift, wall, pit, edge, own, low, mix, turn } = r;
   const sw = w - 1;
   // One corner for all squares around it, as long as they are of one height and in one piece.
   const seen = new Int32Array(w * d).fill(-1);
@@ -81,7 +81,8 @@ export function* ground(y: Yard): Slices {
   /** A square of which only the part is there where f is above zero. */
   const piece = (m: Mass, c: number, i: number, k: number, f: Float32Array, sign: number, off: number, rim: boolean): void => {
     const at = k * w + i;
-    const h = [sign * f[at]! + off, sign * f[at + w]! + off, sign * f[at + w + 1]! + off, sign * f[at + 1]! + off];
+    const q4 = (f === edge && turn.get(k * sw + i)) || [f[at]!, f[at + 1]!, f[at + w]!, f[at + w + 1]!];
+    const h = [sign * q4[0] + off, sign * q4[2] + off, sign * q4[3] + off, sign * q4[1] + off];
     const [us, vs] = [[0, 0, 1, 1], [0, 1, 1, 0]];
     let n = 0;
     for (let a = 0; a < 4; a++) {
@@ -107,6 +108,12 @@ export function* ground(y: Yard): Slices {
     }
     // Where the rim goes exactly through a corner two of its points are one.
     for (let q = 1; q < n - 1; q++) if (Math.abs((pu[q]! - pu[0]!) * (pv[q + 1]! - pv[0]!) - (pv[q]! - pv[0]!) * (pu[q + 1]! - pu[0]!)) > 1e-6) m.t(ids[0]!, ids[q]!, ids[q + 1]!);
+  };
+
+  /** How deep a square lies under the steps on it. A flight may have grown into the cell beside it, but its steps have not. */
+  const deep = (s: number): number => {
+    const e = own[s]!;
+    return p.kind[e] === RAMP && Math.floor((Math.floor(s / sw) + 0.5) * (FINE / CELL)) * p.w + Math.floor(((s % sw) + 0.5) * (FINE / CELL)) === e ? stairDepth(p, e) : 0;
   };
 
   /* The square that is being laid. */
@@ -164,7 +171,7 @@ export function* ground(y: Yard): Slices {
       }
       // Flights of stairs are laid on top of it.
       const ramp = p.kind[c] === RAMP;
-      under = ramp ? stairDepth(p, c) : 0;
+      under = deep(s);
       sx = ramp ? UP[p.dir[c]!]! : 0;
       sz = ramp ? UP[(p.dir[c]! + 3) & 3]! : 0;
       if (!large) {
@@ -191,6 +198,49 @@ export function* ground(y: Yard): Slices {
       for (let q = 0; q < n; q++) m.t(mid, ids[q]!, ids[q + 1 === n ? 0 : q + 1]!);
     }
     yield;
+  }
+  // Where the ground of one cell lies higher than that of its neighbour (over a flight of stairs it does, by what the last step is lower) there is earth between them.
+  for (let k = 0; k < d - 1; k++) {
+    for (let i = 0; i < sw; i++) {
+      const s = k * sw + i;
+      for (const [o, ax, az, bx, bz] of [[1, 1, 0, 1, 1], [sw, 1, 1, 0, 1]] as const) {
+        if (own[s]! < 0 || (o === 1 ? i + 1 >= sw : k + 2 >= d) || own[s + o]! < 0) continue;
+        const both = mix[s]! | mix[s + o]!;
+        if (both & RIM) continue;
+        const [g0, g1] = [(k + az) * w + i + ax, (k + bz) * w + i + bx];
+        // Beside a terrace there are two: one up to its edge, and one on the ground below it.
+        for (const sign of both & STEP ? [1, -1] : [1]) {
+          const [e, f] = [s, s + o].map((q) => (sign < 0 && mix[q]! & STEP ? low[q]! : own[q]!)) as [number, number];
+          // Where two lands meet each goes on under the other one (below).
+          if (e < 0 || f < 0 || p.kind[e] === PIT || p.kind[f] === PIT || p.zone[e] !== p.zone[f]) continue;
+          const [de, df] = [mix[s]! & STEP ? 0 : deep(s), mix[s + o]! & STEP ? 0 : deep(s + o)];
+          if (e === f && de === df) continue;
+          let [t0, t1] = [0, 1];
+          if (both & STEP) {
+            const [r0, r1] = [sign * edge[g0]!, sign * edge[g1]!];
+            if (r0 <= 0 && r1 <= 0) continue;
+            if (r0 < 0) t0 = r0 / (r0 - r1);
+            if (r1 < 0) t1 = r0 / (r0 - r1);
+          }
+          const [x0, z0, x1, z1] = [(i + ax + (bx - ax) * t0) * FINE, (k + az + (bz - az) * t0) * FINE, (i + ax + (bx - ax) * t1) * FINE, (k + az + (bz - az) * t1) * FINE];
+          const high = (q: number, depth: number, x: number, z: number, t: number): number =>
+            gridHeight(p, q, x, z) + lift[g0]! * (1 - t) + lift[g1]! * t - depth - soil(masses.at(x, z, zoneOf(p, q)), q, x, z);
+          const [e0, e1, f0, f1] = [high(e, de, x0, z0, t0), high(e, de, x1, z1, t1), high(f, df, x0, z0, t0), high(f, df, x1, z1, t1)];
+          // More than that is a terrace, and has a wall (steps.ts).
+          const most = Math.max(Math.abs(e0 - f0), Math.abs(e1 - f1));
+          if (most < 0.004 || most > 0.6) continue;
+          // It looks from the higher one to the lower one.
+          const down = e0 + e1 > f0 + f1;
+          const m = masses.at(x0, z0, zoneOf(p, down ? e : f));
+          soil(m, down ? e : f, x0, z0);
+          const [nx, nz] = [(o === 1 ? 1 : 0) * (down ? 1 : -1), (o === 1 ? 0 : 1) * (down ? 1 : -1)];
+          const ao = footing(wall[s]!, 0) * 0.8;
+          const [a, b, g, h] = [m.v(x0, e0, z0, nx, 0, nz, ao), m.v(x1, e1, z1, nx, 0, nz, ao), m.v(x1, f1, z1, nx, 0, nz, ao * 0.6), m.v(x0, f0, z0, nx, 0, nz, ao * 0.6)];
+          m.f(a, b, g, h);
+        }
+      }
+    }
+    if (k % 24 === 23) yield;
   }
   // It goes on under the walls, less far than those are thick: where they give way to the eye above, one would see it end in teeth.
   const on = new Map<number, number>();

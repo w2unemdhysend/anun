@@ -365,8 +365,9 @@ function* beyond(p: Place, out: Stones, rims: Rims, o: Rich): Slices {
           const n = rims.at(a, b);
           const house = !isOpen(p, a, b) && n >= 0 && rims.style[n] === HOUSE;
           const theirs = house ? rims.top[n]! : -99;
-          // Its own wall above the roofs beside it. Where there is none it goes down into the water.
-          const low = house ? theirs : sea && !isOpen(p, a, b) ? base - 3.5 : NaN;
+          // Its own wall above the roofs beside it. Where there is none it goes down into the water, or into the ground of whatever lies there: from a terrace one also sees the backs of houses.
+          const beside = (s: number): number => beyondAt(p, x + DX[dir]! * 2.3 + DZ[dir]! * s, z + DZ[dir]! * 2.3 + DX[dir]! * s) || base;
+          const low = house ? theirs : isOpen(p, a, b) ? NaN : sea ? base - 3.5 : Math.min(base, beside(-1.8), beside(0), beside(1.8)) - 0.5;
           // Over the wall of a tunnel. It stands a little behind it.
           if (isOpen(p, a, b) && roofed(p, b * p.w + a) && top > base + CAP + 0.5) out.put('front', x + DX[dir]! * 1.5, base + CAP - 0.5, z + DZ[dir]! * 1.5, face(DX[dir]!, DZ[dir]!), [0, base, 0, 6], [0, 0, 0, 0], 1, (top - base - CAP + 0.5) / 6);
           if (top > low + 0.3) out.put('front', x + DX[dir]! * 2, low - 0.2, z + DZ[dir]! * 2, face(DX[dir]!, DZ[dir]!), [0, base, 0, 6], [0, 0, 0, 0], 1, (top - low + 0.2) / 6);

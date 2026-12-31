@@ -197,6 +197,8 @@ export function stocked(s: Site, rooms: RoomPlan[]): void {
 /** Once everything has its place: uneven ground, and all that stands on it goes up and down with it. */
 export function* settled({ p }: Site): Generator<void, void> {
   p.urns = p.urns.filter((q) => openAt(p, q.x, q.y + 0.5, q.z));
+  // The rails of a flight come after them: no barrel stands in the post at its end.
+  p.barrels = p.barrels.filter((q) => openAt(p, q.x, q.y + 0.5, q.z, 0.3));
   yield* heaveOf(p);
   sink(p);
   lifted(p);

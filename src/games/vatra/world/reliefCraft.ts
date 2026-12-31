@@ -33,6 +33,8 @@ export interface Relief {
   own: Int32Array;
   low: Int32Array;
   mix: Uint8Array;
+  /** Where three terraces meet, a corner of a square may count from another line than the square itself, for which its upper side is the lower one. For those squares: metres from their own line to their four corners. */
+  turn: Map<number, readonly [number, number, number, number]>;
   /** The grid as it was. A gate that has fallen since then is stone. */
   kind: Uint8Array;
   lines: Outline[];
@@ -91,7 +93,7 @@ function* shape(real: Place): Generator<void, Relief> {
   const squares = sw * (d - 1);
   const lines = yield* outline(p);
   yield;
-  const r: Relief = { w, d, wall: new Float32Array(n).fill(FAR), pit: new Float32Array(n).fill(FAR), lift: new Float32Array(n), edge: new Float32Array(n).fill(FAR), own: new Int32Array(squares), low: new Int32Array(squares).fill(-1), mix: new Uint8Array(squares), kind: p.kind.slice(), lines };
+  const r: Relief = { w, d, wall: new Float32Array(n).fill(FAR), pit: new Float32Array(n).fill(FAR), lift: new Float32Array(n), edge: new Float32Array(n).fill(FAR), own: new Int32Array(squares), low: new Int32Array(squares).fill(-1), mix: new Uint8Array(squares), turn: new Map(), kind: p.kind.slice(), lines };
   // What the grid says.
   for (let k = 0; k < d - 1; k++) {
     const row = Math.floor(k / PER) * p.w;
@@ -113,12 +115,24 @@ function* shape(real: Place): Generator<void, Relief> {
   const rimHigh = new Int32Array(squares).fill(-1);
   const rimLow = new Int32Array(squares).fill(-1);
   const rimKind = new Uint8Array(squares);
+  const rimLine = new Int32Array(squares).fill(-1);
   const best = new Float32Array(n);
+  /**
+   * Whether a square belongs to a room behind the wall, which a rim has nothing to do with: its cell is no neighbour of the two that meet there.
+   * A rim reaches three metres and a wall may be only one cell thick, so there would be a hole in the firm ground of the room next door.
+   */
+  const foreign = (i: number, k: number, q: { cell: number; low: number }): boolean => {
+    const here = Math.min(p.d - 1, Math.floor(k / PER)) * p.w + Math.min(p.w - 1, Math.floor(i / PER));
+    const c = p.kind[here] !== VOID ? here : wallCell[Math.min(d - 2, k) * sw + Math.min(sw - 1, i)]!;
+    if (c < 0) return false;
+    const off = (o: number): boolean => o < 0 || Math.abs((c % p.w) - (o % p.w)) > 1 || Math.abs(Math.floor(c / p.w) - Math.floor(o / p.w)) > 1;
+    return off(q.cell) && off(q.low);
+  };
   let work = 0;
   for (const kind of ['wall', 'pit', 'step'] as const) {
     const field = kind === 'wall' ? r.wall : kind === 'pit' ? r.pit : r.edge;
     best.fill(FAR * FAR);
-    for (const l of lines) {
+    for (const [n1, l] of lines.entries()) {
       if (l.kind !== kind) continue;
       const m = l.pts.length;
       for (let j = 0; j < (l.closed ? m : m - 1); j++) {
@@ -127,6 +141,8 @@ function* shape(real: Place): Generator<void, Relief> {
         const ll = dx * dx + dz * dz || 1e-9;
         const len = Math.sqrt(ll);
         const far = FAR;
+        // What lies beyond the end of a line belongs to the one that goes on from there, though both are as near.
+        const past = (t: number): number => (!l.closed && ((t <= 0 && !j) || (t >= 1 && j === m - 2)) ? 1e-5 : 0);
         const [i0, i1] = [Math.max(0, Math.ceil((Math.min(a.x, b.x) - far) / FINE)), Math.min(w - 1, Math.floor((Math.max(a.x, b.x) + far) / FINE))];
         const [k0, k1] = [Math.max(0, Math.ceil((Math.min(a.z, b.z) - far) / FINE)), Math.min(d - 1, Math.floor((Math.max(a.z, b.z) + far) / FINE))];
         for (let k = k0; k <= k1; k++) {
@@ -138,10 +154,11 @@ function* shape(real: Place): Generator<void, Relief> {
             const [qx, qz] = [x - dx * t, z - dz * t];
             const e = qx * qx + qz * qz;
             const at = k * w + i;
-            if (e > best[at]! + 1e-9) continue;
+            const cost = e + past(t);
+            if (cost > best[at]! + 1e-9 || (kind === 'pit' && e < FAR * FAR && foreign(i, k, a))) continue;
             // At a corner both of its pieces are as near: their common normal says on which side one is.
             const side = t <= 0 ? qx * a.nx + qz * a.nz : t >= 1 ? qx * b.nx + qz * b.nz : (qz * dx - qx * dz) / len;
-            best[at] = e;
+            best[at] = cost;
             field[at] = side < 0 ? -Math.sqrt(e) : Math.sqrt(e);
           }
         }
@@ -155,17 +172,18 @@ function* shape(real: Place): Generator<void, Relief> {
             let t = (x * dx + z * dz) / ll;
             t = t < 0 ? 0 : t > 1 ? 1 : t;
             const [qx, qz] = [x - dx * t, z - dz * t];
-            const e = Math.sqrt(qx * qx + qz * qz);
+            const e = Math.sqrt(qx * qx + qz * qz) + past(t);
             const at = k * sw + i;
-            if (e >= Math.abs(list[at]!) - 1e-7 || e > reach) continue;
+            if (e >= Math.abs(list[at]!) - 1e-7 || e > reach || (kind === 'pit' && foreign(i, k, a))) continue;
             const side = t <= 0 ? qx * a.nx + qz * a.nz : t >= 1 ? qx * b.nx + qz * b.nz : (qz * dx - qx * dz) / len;
             list[at] = side < 0 ? -e : e;
             if (kind === 'wall') wallCell[at] = a.cell;
             else {
-              const half = t < 0.5 ? a : b;
-              rimHigh[at] = half.cell;
-              rimLow[at] = half.low;
+              // The whole piece is that of its first point, however long it is.
+              rimHigh[at] = a.cell;
+              rimLow[at] = a.low;
               rimKind[at] = kind === 'pit' ? RIM : STEP;
+              rimLine[at] = n1;
             }
           }
         if (++work % 160 === 0) yield;
@@ -173,6 +191,36 @@ function* shape(real: Place): Generator<void, Relief> {
     }
   }
   const heightOf = (c: number, x: number, z: number): number => gridHeight(p, c, x, z);
+  /** The squares near the end of a terrace's edge: another one goes on there, or passes by. */
+  const knots = new Uint8Array(squares);
+  for (const l of lines) if (l.kind === 'step' && !l.closed) for (const e of [l.pts[0]!, l.pts[l.pts.length - 1]!]) {
+    const [i, k] = [Math.floor(e.x / FINE), Math.floor(e.z / FINE)];
+    for (let b = Math.max(0, k - 6); b < Math.min(d - 1, k + 6); b++) knots.fill(1, b * sw + Math.max(0, i - 6), b * sw + Math.min(sw, i + 6));
+  }
+  /** Metres from a line to the four corners of a square, if one of them counts from another line and lies on its other side. */
+  const turned = (line: number, i: number, k: number): [number, number, number, number] | null => {
+    const l = lines[line]!;
+    const m = l.pts.length;
+    const of = (cx: number, cz: number): number => {
+      let [near, side] = [Infinity, 1];
+      for (let j = 0; j < (l.closed ? m : m - 1); j++) {
+        const [a, b] = [l.pts[j]!, l.pts[(j + 1) % m]!];
+        const [dx, dz, px, pz] = [b.x - a.x, b.z - a.z, cx - a.x, cz - a.z];
+        if (Math.abs(px) > 6 || Math.abs(pz) > 6) continue;
+        const ll = dx * dx + dz * dz || 1e-9;
+        const t = Math.max(0, Math.min(1, (px * dx + pz * dz) / ll));
+        const [qx, qz] = [px - dx * t, pz - dz * t];
+        const far = Math.hypot(qx, qz);
+        if (far > near) continue;
+        near = far;
+        side = t <= 0 ? qx * a.nx + qz * a.nz : t >= 1 ? qx * b.nx + qz * b.nz : qz * dx - qx * dz;
+      }
+      return side < 0 ? -near : near;
+    };
+    const at = k * w + i;
+    const own = [of(i * FINE, k * FINE), of((i + 1) * FINE, k * FINE), of(i * FINE, (k + 1) * FINE), of((i + 1) * FINE, (k + 1) * FINE)] as [number, number, number, number];
+    return [at, at + 1, at + w, at + w + 1].some((g, n) => r.edge[g]! > 0 !== own[n]! > 0) ? own : null;
+  };
   yield;
   for (let k = 0; k < d - 1; k++)
     for (let i = 0; i < sw; i++) {
@@ -194,10 +242,13 @@ function* shape(real: Place): Generator<void, Relief> {
       if (high >= 0 && Math.abs(rim) < 1.5) {
         const low = rimLow[at]!;
         const [x, z] = [(i + 0.5) * FINE, (k + 0.5) * FINE];
-        if (Math.abs(rim) < 0.55) {
+        const turn = rimKind[at] === STEP && knots[at] && Math.abs(rim) < 0.8 ? turned(rimLine[at]!, i, k) : null;
+        if (turn && turn.every((e) => e > 0 === turn[0]! > 0)) c = turn[0]! > 0 ? high : low;
+        else if (Math.abs(rim) < 0.55) {
           mix |= rimKind[at]!;
           c = high;
           r.low[at] = low;
+          if (turn) r.turn.set(at, turn);
         } else {
           // Unless its own cell lies on that side as well.
           const pit = p.kind[c] === PIT;

@@ -1,4 +1,4 @@
-import { FrontSide, Mesh, Vector3, Vector4 } from 'three';
+import { DoubleSide, Mesh, Vector3, Vector4 } from 'three';
 import { BUILDERS, LATER } from '../../rendering/builders';
 import type { Building } from '../../rendering/scenery';
 import type { Slices } from '../../rendering/slices';
@@ -14,7 +14,7 @@ import { airyOf } from '../../world/afar';
 import { afar } from './afar';
 import { pits } from './crags';
 import { plainOf } from './plain';
-import { BAND, SLACK } from '../../world/lodStreaming';
+import { BAND, SLACK, stoneTo } from '../../world/lodStreaming';
 import { gates } from './gates';
 import { portals } from './portal';
 import { ground } from './ground';
@@ -54,7 +54,7 @@ export function* relief(ctx: Building): Slices {
   const masses = yield* cut(p, TIERS.indexOf(ctx.grade.tier) as Fineness);
   const paint = ([0, 1] as const).map((zone) => (zone && !p.from ? null : material(ctx, zone, false)));
   const upper = ([0, 1] as const).map((zone) => (zone && !p.from ? null : material(ctx, zone, true)));
-  const list: { mesh: Mesh; x: number; z: number; r: number; high: boolean; far: boolean }[] = [];
+  const list: { mesh: Mesh; x: number; z: number; r: number; high: boolean; open: boolean }[] = [];
   const far: Mass[] = [];
   const all = masses.joined();
   masses.all.clear();
@@ -64,7 +64,7 @@ export function* relief(ctx: Building): Slices {
     ctx.add(mesh, { casts: true, culled: true });
     const s = g.boundingSphere!;
     const wide = fades(ctx, m.zone);
-    list.push({ mesh, x: s.center.x, z: s.center.z, r: s.radius, high: m.high, far: wide });
+    list.push({ mesh, x: s.center.x, z: s.center.z, r: s.radius, high: m.high, open: wide });
     if (wide && !m.high) far.push(m);
     yield;
   }
@@ -74,7 +74,8 @@ export function* relief(ctx: Building): Slices {
   let at = { x: 0, z: 0 };
   const sort = (): void => {
     const up = (uniforms.uCutawayAlpha!.value as number) > 0.004;
-    for (const q of list) q.mesh.visible = (!q.high || up) && Math.hypot(q.x - at.x, q.z - at.z) < q.r + (q.far && come.value >= 1 && uniforms.uIso!.value < 0.5 ? Math.min(grade.far + 4, grade.lods[0] + SLACK) : grade.far + 4);
+    const side = come.value >= 1 && uniforms.uIso!.value < 0.5;
+    for (const q of list) q.mesh.visible = (!q.high || up) && Math.hypot(q.x - at.x, q.z - at.z) < q.r + stoneTo(q, side, grade.far, grade.lods);
   };
   ctx.near((x, z) => {
     at = { x, z };
@@ -154,7 +155,7 @@ function material(ctx: Building, zone: 0 | 1, high: boolean, plain = false, drif
   if (outer) uniforms.uOuter = { value: zone };
   // Lava lights the faces of its pit. The pictures of weak machines have no room for it.
   const glows = rough && !high && BiomeRegistry[land].pit === 'lava';
-  return ctx.lit(SOLID_ROCK, uniforms, [high ? 'UPPER' : plain ? 'PLAIN' : 'HOLLOW', ...(plain ? ['DETAIL'] : []), ...(wide && !drifts ? ['FADES'] : []), ...(drifts ? ['DRIFTS'] : []), ...(outer ? ['OUTER'] : []), ...(glows ? ['MAGMA'] : []), ...(BiomeRegistry[land].pit !== 'lava' ? ['GRASSY'] : []), ...(look.cover.much > 0 ? ['COVER'] : [])], { side: FrontSide });
+  return ctx.lit(SOLID_ROCK, uniforms, [high ? 'UPPER' : plain ? 'PLAIN' : 'HOLLOW', ...(plain ? ['DETAIL'] : []), ...(wide && !drifts ? ['FADES'] : []), ...(drifts ? ['DRIFTS'] : []), ...(outer ? ['OUTER'] : []), ...(glows ? ['MAGMA'] : []), ...(BiomeRegistry[land].pit !== 'lava' ? ['GRASSY'] : []), ...(look.cover.much > 0 ? ['COVER'] : [])], { side: DoubleSide });
 }
 
 BUILDERS.push(relief);

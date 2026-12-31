@@ -102,6 +102,25 @@ export function breachAt(p: Place, x: number, z: number): number {
   return h;
 }
 
+/**
+ * How much deeper the land outside begins behind the face of the rock beside a way. `climb`: how much higher it lies there than the way.
+ * It rises from under the way to its own height, and would come through between the stones of a high cliff. A low bank stays as it is.
+ */
+export const under = (climb: number): number => Math.min(9, 1.6 * Math.max(0, climb - 2.4));
+/** Whether a point belongs to that row in any case: close behind a cliff. A bank is low, and hides what is behind it. */
+export const close = (p: Place, { far, cell }: Beyond, e: number): boolean => far[e]! < 0.9 && cell[e]! >= 0 && landIn(p, cell[e]!).rim !== 'grove';
+/** How high its first row lies: behind the crest of the rock, not above it. `h`: the land there; `g`: the way beside it; `climb`: how much higher the land beside the point lies, where it goes up to that in one go. */
+export const behind = (h: number, g: number, climb: number): number => Math.min(h - 0.9, g + 0.1 - under(climb));
+/** How much higher the land around a point of the way lies than that. */
+export function climbAt({ w, d, high }: Beyond, e: number, g: number, step: number): number {
+  let most = 0;
+  for (let o = -step; o <= step; o += step) for (let i = -step; i <= step; i += step) {
+    const n = e + i + o * w;
+    if (n >= 0 && n < w * d && high[n]! - g > most) most = high[n]! - g;
+  }
+  return most;
+}
+
 /** How high the bank is that goes up beside a way through woods, and the top of a cliff. */
 export const bankAt = (x: number, z: number): number => 0.65 + 1.5 * hills(x * 0.11, z * 0.11, 601);
 export const cliffAt = (x: number, z: number): number => 5 + 4.6 * hills(x * 0.085, z * 0.085, 603) + 0.9 * hills(x * 0.31, z * 0.31, 604);

@@ -54,8 +54,6 @@ export class Materials {
   /** What decides which shader a material gets. */
   private readonly kinds = new WeakMap<ShaderMaterial, string>();
   private readonly codes = new Map<string, number>();
-  /** Shells of stone (HOLLOW). From above one looks into those that are broken off, and their inner sides are drawn as well. */
-  private readonly hollow = new Set<ShaderMaterial>();
 
   constructor(
     readonly grade: Grade,
@@ -66,7 +64,7 @@ export class Materials {
     const g = this.grade;
     return { LAMPS: g.lamps, DETAIL: g.detail, ...(g.shadow ? { SHADOWS: g.taps } : {}), ...(g.deep ? { DEEP: 1 } : {}), ...(g.fires ? { FIRES: 1 } : {}), ...(g.post ? {} : { DIRECT: 1 }) };
   }
-  private keep(m: ShaderMaterial, more: Partial<ShaderMaterial>, code: Code, defines: readonly string[] = []): ShaderMaterial {
+  private keep(m: ShaderMaterial, more: Partial<ShaderMaterial>, code: Code): ShaderMaterial {
     Object.assign(m, more);
     // What one sees through may ask for the depth behind it (uDepth, uDepthK) and for the finished picture of all solid things (uBehind).
     if (m.transparent && this.grade.post) m.defines.DEPTHS = 1;
@@ -74,7 +72,6 @@ export class Materials {
     if (!this.grade.post) solid(m);
     this.made.add(m);
     if (m.side === DoubleSide) [m.side, m.userData.both] = [FrontSide, true];
-    else if (defines.includes('HOLLOW')) this.hollow.add(m);
     const text = `${code.vertex}\n${code.fragment}`;
     if (!this.codes.has(text)) this.codes.set(text, this.codes.size);
     this.kinds.set(m, `${this.codes.get(text)} ${JSON.stringify(m.defines)} ${m.side} ${m.transparent} ${m.alphaToCoverage} ${m.vertexColors}`);
@@ -96,7 +93,6 @@ export class Materials {
       }),
       more,
       code,
-      defines,
     );
   }
   /** Something that shines by itself, or does not care. The code brings its own NOISE and TONE. */
@@ -112,13 +108,8 @@ export class Materials {
   *pictures(): Generator<Texture> {
     for (const m of this.made) for (const u of Object.values(m.uniforms)) if ((u.value as Texture | null)?.isTexture) yield u.value as Texture;
   }
-  /** Whether one looks from above. No shader has to be made anew for it. */
-  look(above: boolean): void {
-    for (const m of this.hollow) m.userData.both = above;
-  }
   /** Gives one back before everything else goes. */
   drop(m: ShaderMaterial): void {
-    this.hollow.delete(m);
     if (!this.made.delete(m)) return;
     const kind = this.kinds.get(m)!;
     if (this.spare.has(kind) || this.spare.size >= SPARE) return m.dispose();
@@ -130,7 +121,6 @@ export class Materials {
     for (const m of [...this.made, ...this.spare.values()]) m.dispose();
     this.spare.clear();
     this.made.clear();
-    this.hollow.clear();
   }
 }
 export { NOISE, TONE };

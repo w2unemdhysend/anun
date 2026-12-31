@@ -87,6 +87,39 @@ export class Mass {
     this.t(a, c, d);
   }
 
+  /** The same four where they may lie either way round, as in a strip that folds at a tight corner: turned so that they look where their normals point. Else light would fall on their backs. */
+  f(a: number, b: number, c: number, d: number): void {
+    const { pos, nor } = this;
+    for (const [i, j, k] of [[a, b, c], [a, c, d]] as const) {
+      const [ux, uy, uz] = [pos[j * 3]! - pos[i * 3]!, pos[j * 3 + 1]! - pos[i * 3 + 1]!, pos[j * 3 + 2]! - pos[i * 3 + 2]!];
+      const [vx, vy, vz] = [pos[k * 3]! - pos[i * 3]!, pos[k * 3 + 1]! - pos[i * 3 + 1]!, pos[k * 3 + 2]! - pos[i * 3 + 2]!];
+      const to = (uy * vz - uz * vy) * nor[i * 4]! + (uz * vx - ux * vz) * nor[i * 4 + 1]! + (ux * vy - uy * vx) * nor[i * 4 + 2]!;
+      if (to < 0) this.t(i, k, j);
+      else this.t(i, j, k);
+    }
+  }
+
+  /** The same four of soft ground, whose corners share their normals. Where it breaks off a side may stand across those: it gets corners of its own, or it would be lit as what lies above it. */
+  g(a: number, b: number, c: number, d: number): void {
+    for (const [i, j, k] of [[a, b, c], [a, c, d]] as const) {
+      const { pos, nor } = this;
+      const [ux, uy, uz] = [pos[j * 3]! - pos[i * 3]!, pos[j * 3 + 1]! - pos[i * 3 + 1]!, pos[j * 3 + 2]! - pos[i * 3 + 2]!];
+      const [vx, vy, vz] = [pos[k * 3]! - pos[i * 3]!, pos[k * 3 + 1]! - pos[i * 3 + 1]!, pos[k * 3 + 2]! - pos[i * 3 + 2]!];
+      const [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+      const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      const across = (e: number): boolean => nx * nor[e * 4]! + ny * nor[e * 4 + 1]! + nz * nor[e * 4 + 2]! < 0.25 * 127 * l;
+      if (across(i) || across(j) || across(k)) this.t(this.twin(i, nx / l, ny / l, nz / l), this.twin(j, nx / l, ny / l, nz / l), this.twin(k, nx / l, ny / l, nz / l));
+      else this.t(i, j, k);
+    }
+  }
+  /** The same corner once more, with another normal. */
+  private twin(e: number, nx: number, ny: number, nz: number): number {
+    const n = this.v(this.pos[e * 3]!, this.pos[e * 3 + 1]!, this.pos[e * 3 + 2]!, nx, ny, nz, 1);
+    this.mix.copyWithin(n * 4, e * 4, e * 4 + 4);
+    this.hue.copyWithin(n * 4, e * 4, e * 4 + 4);
+    return n;
+  }
+
   /** Takes over all stones of another one. */
   join(o: Mass): void {
     while (this.pos.length < (this.n + o.n) * 3) this.more();

@@ -3,17 +3,24 @@ import type { Building } from '../../rendering/scenery';
 import type { Uniforms } from '../../rendering/shared';
 import type { Slices } from '../../rendering/slices';
 import { afarOf, DIP, type Afar, type Afoot } from '../../world/afar';
-import { luck } from '../../world/chance';
+import { hills, luck } from '../../world/chance';
 import type { BiomeId, Place } from '../../world/plan';
 import { AFAR } from '../glsl-afar';
 import type { Rgb } from '../fx';
 import type { Slot } from '../looks';
+import { broken, type Spot } from './broken';
 import { Mass } from './mass';
 import { ease } from './site';
 
 const { cos, sin, PI, hypot, max, min, sqrt, abs, floor } = Math;
 /** So many different directions a corner of the box is rounded into. */
 const FAN = 14;
+/** Beside a way the ground inside of the box is cut into so many pieces on each side. */
+const FINE = 4;
+/** A face of rock right over a town has no edge longer than this. */
+const CRAG = 2.4;
+/** Where a small piece is asked whether a way lies under it: its corners, its edges and its middle. */
+const EVEN = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5], [1 / 3, 1 / 3, 1 / 3]] as const;
 
 /** What a thing is made of: how much of it is built, rock and a colour of its own. */
 interface Stuff {
@@ -108,8 +115,8 @@ class Far {
   }
 }
 
-/** The shape of everything beyond a place, in one piece. */
-export function* cutAfar(p: Place, reach: number, fine: boolean): Slices<{ mass: Mass; far: Afar } | null> {
+/** The shape of everything beyond a place, in one piece. Its first `soil` corners are the ground. */
+export function* cutAfar(p: Place, reach: number, fine: boolean): Slices<{ mass: Mass; far: Afar; soil: number } | null> {
   const a = yield* afarOf(p, reach);
   if (!a) return null;
   yield;
@@ -118,13 +125,42 @@ export function* cutAfar(p: Place, reach: number, fine: boolean): Slices<{ mass:
     yield* land(f, a, fine);
     yield* gaps(f, a);
   }
+  const soil = f.m.m;
   if (a.sea === a.sea) yield* water(f, a);
   let n = 0;
   for (const q of a.things) {
     MAKE[q.what](f, q, a, fine);
     if (++n % 60 === 0) yield;
   }
-  return { mass: f.m, far: a };
+  return { mass: f.m, far: a, soil };
+}
+
+/** Where the far ground begins it lies over the near one here and there: that has more hollows than it has corners. A slope goes down from its edge, or one would look in under it. `u`, `v`: away from it. */
+function hang(f: Far, a: Afar, p: Spot, q: Spot, u: number, v: number): void {
+  let [low, bare, over] = [Infinity, false, -Infinity];
+  const n = max(2, Math.ceil(hypot(q[0] - p[0], q[2] - p[2])));
+  for (let i = 0; i <= n; i++) {
+    const [x, y, z] = [0, 1, 2].map((o) => p[o]! + ((q[o]! - p[o]!) * i) / n) as [number, number, number];
+    for (const out of [-0.5, 0.5, 1.5]) {
+      const l = a.least(x + u * out, z + v * out);
+      // Never down into a way.
+      if (l === Infinity) {
+        if (out > 1) continue;
+        return;
+      }
+      over = max(over, l);
+      const h = a.near(x + u * out, z + v * out);
+      if (h !== h) continue;
+      low = min(low, h);
+      bare ||= h < y;
+    }
+  }
+  low = max(low - 0.5, over);
+  if (!bare || low >= max(p[1], q[1]) - 0.05) return;
+  f.paint({ rock: 0.5, hue: MASON });
+  const [nx, ny] = [0.86, 0.51];
+  const at = (s: Spot, y: number, ao: number): number => f.v(s[0], y, s[2], u * nx, ny, v * nx, ao);
+  f.m.f(at(p, min(p[1] - 0.02, low), 0.6), at(q, min(q[1] - 0.02, low), 0.6), at(q, q[1], 0.85), at(p, p[1], 0.85));
 }
 
 /** The ground: a net around the box whose meshes get wider the farther out they lie. */
@@ -182,6 +218,11 @@ function* land(f: Far, a: Afar, fine: boolean): Slices {
       if (i % 48 === 47) yield;
     }
   }
+  for (let i = 0; i < wide; i++) {
+    const [s, t] = [threads[i]!, threads[(i + 1) % wide]!];
+    const [g, h] = [tall[i]!, tall[(i + 1) % wide]!];
+    if (g === g && h === h && hypot(t.x - s.x, t.z - s.z) > 0.1) hang(f, a, [s.x, g - DIP, s.z], [t.x, h - DIP, t.z], -s.u, -s.v);
+  }
   for (let q = 0; q + 1 < rows.length; q++) for (let i = 0; i < wide; i++) {
     const j = (i + 1) % wide;
     const [a0, b0, c0, d0] = [ids[q * wide + i]!, ids[q * wide + j]!, ids[(q + 1) * wide + j]!, ids[(q + 1) * wide + i]!];
@@ -198,21 +239,120 @@ function* land(f: Far, a: Afar, fine: boolean): Slices {
   }
 }
 
-/** The ground inside of the box wherever nothing else is: whoever stands high up looks over the first roofs and into it. */
+/**
+ * The ground inside of the box wherever nothing else is: whoever stands high up looks over the first roofs and into it.
+ * Over a hall it lies on top of its vault and beside it in the street: the slope between them must never come down across the gate that leads from one to the other.
+ */
 function* gaps(f: Far, a: Afar): Slices {
   const { x0, z0, x1, z1 } = a.box;
   const step = 4;
   const [w, d] = [Math.ceil((x1 - x0) / step), Math.ceil((z1 - z0) / step)];
-  const ids = new Int32Array((w + 1) * (d + 1)).fill(-1);
   const at = (i: number, k: number): [number, number] => [min(x1, x0 + i * step), min(z1, z0 + k * step)];
-  const corner = (i: number, k: number): number => {
-    const c = k * (w + 1) + i;
-    if (ids[c]! >= 0) return ids[c]!;
-    const [x, z] = at(i, k);
+  const tall = (x: number, z: number): number => {
     const h = a.inside(x, z);
-    f.paint({ rock: 0.1, hue: MASON });
-    return (ids[c] = f.v(x, h === h ? h : a.base, z, 0, 1, 0, 0.8));
+    return h === h ? h : a.base;
   };
+  // How steep it is, every two metres.
+  const row = 2 * w + 1;
+  const steeps = new Float32Array(row * (2 * d + 1)).fill(-1);
+  const steepAt = (x: number, z: number): number => {
+    const [i, k] = [min(2 * w, max(0, Math.round((x - x0) / 2))), min(2 * d, max(0, Math.round((z - z0) / 2)))];
+    const n = k * row + i;
+    if (steeps[n]! < 0) {
+      const [m, o] = [x0 + i * 2, z0 + k * 2];
+      steeps[n] = hypot(tall(m + 2, o) - tall(m - 2, o), tall(m, o + 2) - tall(m, o - 2)) / 4;
+    }
+    return steeps[n]!;
+  };
+  // How far it is from there to where somebody walks under the sky: what lies farther away is made of larger pieces.
+  const away = new Float32Array(w * d).fill(999);
+  for (let c = 0; c < w * d; c++) for (const [e, o] of [[0.5, 0.5], [0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]] as const) if (a.least(x0 + ((c % w) + e) * step, z0 + (floor(c / w) + o) * step) === Infinity) away[c] = 0;
+  yield;
+  for (const back of [false, true]) for (let n = 0; n < w * d; n++) {
+    const c = back ? w * d - 1 - n : n;
+    const [i, k, s] = [c % w, floor(c / w), back ? 1 : -1];
+    const from = (u: number, v: number, far: number): void => {
+      if (i + u >= 0 && i + u < w && k + v >= 0 && k + v < d) away[c] = min(away[c]!, away[(k + v) * w + i + u]! + far);
+    };
+    from(s, 0, step);
+    from(0, s, step);
+    from(s, s, step * 1.4);
+    from(-s, s, step * 1.4);
+  }
+  yield;
+  const cragAt = (x: number, z: number): number => CRAG + 0.07 * max(0, away[min(d - 1, max(0, floor((z - z0) / step))) * w + min(w - 1, max(0, floor((x - x0) / step)))]! - 12);
+  /** Over a way it stays above its vault. */
+  const over = (x: number, h: number, z: number): Spot => {
+    const l = a.least(x, z);
+    return [x, l < Infinity ? max(h, l) : h, z];
+  };
+  /** What touches a way is cut into pieces of a metre first; the way across one stays whole. */
+  const byWay = (p: Spot, q: Spot): Spot | null => {
+    if (hypot(q[0] - p[0], q[2] - p[2]) < 1.45) return null;
+    for (let n = 0; n <= FINE; n++) if (a.least(p[0] + ((q[0] - p[0]) * n) / FINE, p[2] + ((q[2] - p[2]) * n) / FINE) !== -Infinity) return over((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2);
+    return null;
+  };
+  /** Steep ground is a face of rock: it is cut smaller. */
+  const bySteep = (p: Spot, q: Spot): Spot | null => {
+    const [x, y, z] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2];
+    const wide = hypot(q[0] - p[0], q[2] - p[2]);
+    const long = hypot(wide, q[1] - p[1]);
+    if (long < cragAt(x, z)) return null;
+    // As steep as anywhere along it: a long edge that stayed whole beside short ones that break would be cut around for ever.
+    let steep = wide > 0.01 ? abs(q[1] - p[1]) / wide : 9;
+    for (let n = 0; n <= 2 * FINE && steep < 0.55; n++) steep = steepAt(p[0] + ((q[0] - p[0]) * n) / 2 / FINE, p[2] + ((q[2] - p[2]) * n) / 2 / FINE);
+    return steep < 0.55 ? null : [x, y, z];
+  };
+  /** The pieces of a face of rock stand out of it and back: never beside a way, and not where the land outside begins. */
+  const rough = (s: Spot): Spot => {
+    const [x, y, z] = s;
+    if (a.least(x, z) !== -Infinity) return over(x, y, z);
+    let out = 1.25 * ease(0.4, 1.3, steepAt(x, z)) * ease(1, 4, min(x - x0, x1 - x, z - z0, z1 - z));
+    if (out < 0.02) return s;
+    for (const [i, k] of AROUND8) if (a.least(x + i * 1.8, z + k * 1.8) !== -Infinity) return s;
+    // Cracks go up through it, and its layers lie nearly level.
+    const wave = (n: number): number => 1.3 * hills(x * 0.23 + n, z * 0.23 + y * 0.12, n) + 0.7 * hills(x * 0.5 + y * 0.35, z * 0.5 - y * 0.3 + n, n + 1) - 1;
+    out *= 1 - 0.35 * hills(y * 0.6, x * 0.05 + z * 0.05, 620);
+    return [x + out * wave(621), y + 0.9 * out * wave(625), z + out * wave(623)];
+  };
+  const soft = new Map<string, number>();
+  /** Edges that belong to one piece only: where the ground ends. With the third corner of that piece. */
+  const ends = new Map<string, readonly [Spot, Spot, Spot]>();
+  const lay = (...whole: [Spot, Spot, Spot]): void => {
+    const [p, q, r] = [rough(whole[0]), rough(whole[1]), rough(whole[2])];
+    const [ux, uy, uz, vx, vy, vz] = [q[0] - p[0], q[1] - p[1], q[2] - p[2], r[0] - p[0], r[1] - p[1], r[2] - p[2]];
+    const [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    const l = hypot(nx, ny, nz);
+    if (l < 1e-6) return;
+    const up = ny / l;
+    const rock = max(0.1, 0.94 * ease(0.1, 0.3, 1 - up));
+    // A face of rock has edges, and its picture lies on each piece as that lies. Gentle ground is round.
+    const hard = up < 0.86;
+    f.paint({ rock, hue: MASON });
+    const put = (s: Spot): number => {
+      const [x, y, z] = s;
+      if (hard) return f.v(x, y, z, nx / l, ny / l, nz / l, 0.58 + 0.42 * hills(x * 0.35 + y * 0.3, z * 0.35 - y * 0.3, 624));
+      const key = `${x},${y},${z}`;
+      const had = soft.get(key);
+      if (had !== undefined) return had;
+      const [gx, gz] = [(tall(x + 2, z) - tall(x - 2, z)) / 4, (tall(x, z + 2) - tall(x, z - 2)) / 4];
+      const t = 1 / hypot(1, gx, gz);
+      const id = f.v(x, y, z, -gx * t, t, -gz * t, 0.8);
+      soft.set(key, id);
+      return id;
+    };
+    f.m.t(put(p), put(q), put(r));
+    for (const [s, t, o] of [[p, q, r], [q, r, p], [r, p, q]] as const) {
+      const [m, n] = [`${s[0]},${s[1]},${s[2]}`, `${t[0]},${t[1]},${t[2]}`];
+      const key = m < n ? `${m} ${n}` : `${n} ${m}`;
+      if (!ends.delete(key)) ends.set(key, [s, t, o]);
+    }
+  };
+  const piece = (p: Spot, q: Spot, r: Spot): void => broken(p, q, r, byWay, (s, t, u) => {
+    // None where a way has no vault.
+    for (const [i, j, k] of EVEN) if (a.least(s[0] * i + t[0] * j + u[0] * k, s[2] * i + t[2] * j + u[2] * k) === Infinity) return;
+    broken(s, t, u, bySteep, lay);
+  });
   for (let k = 0; k < d; k++) {
     for (let i = 0; i < w; i++) {
       const [x, z] = at(i, k);
@@ -220,9 +360,26 @@ function* gaps(f: Far, a: Afar): Slices {
       const spots = [[x, z], [u, z], [x, v], [u, v], [(x + u) / 2, (z + v) / 2]] as const;
       // Something is missing there, and nobody walks near it.
       if (!spots.some(([m, n]) => a.open(m, n)) || spots.some(([m, n]) => { const h = a.inside(m, n); return h !== h; })) continue;
-      f.m.q(corner(i, k), corner(i, k + 1), corner(i + 1, k + 1), corner(i + 1, k));
+      const [p, q, r, s] = [over(x, tall(x, z), z), over(x, tall(x, v), v), over(u, tall(u, v), v), over(u, tall(u, z), z)];
+      // Along the shorter way across, or ridges would get teeth.
+      if (abs(p[1] - r[1]) < abs(q[1] - s[1])) {
+        piece(p, q, r);
+        piece(p, r, s);
+      } else {
+        piece(q, r, s);
+        piece(q, s, p);
+      }
     }
-    if (k % 6 === 5) yield;
+    yield;
+  }
+  let many = 0;
+  for (const [p, q, o] of ends.values()) {
+    const l = hypot(q[0] - p[0], q[2] - p[2]);
+    if (l < 0.05) continue;
+    const [u, v] = [(q[2] - p[2]) / l, (p[0] - q[0]) / l];
+    const way = (o[0] - p[0]) * u + (o[2] - p[2]) * v > 0 ? -1 : 1;
+    hang(f, a, p, q, u * way, v * way);
+    if (++many % 200 === 0) yield;
   }
 }
 /** The sea goes on from where the waves of the place end (stage/liquid.ts): below them it begins, a little deeper, and is as high as they are where they have gone flat. */

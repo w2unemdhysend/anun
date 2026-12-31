@@ -4,6 +4,8 @@ import { LAY } from '../rendering/surface';
 import { SOLID_ROCK } from '../stage/glsl-relief';
 import { cut } from '../stage/relief';
 import { front } from '../stage/kits';
+import { cutAfar } from '../stage/relief/afar';
+import { broken, type Spot } from '../stage/relief/broken';
 import { gates } from '../stage/relief/gates';
 import { BED, ground, SKIRT, skirtAt } from '../stage/relief/ground';
 import { Masses } from '../stage/relief/mass';
@@ -11,13 +13,16 @@ import { craftOf } from '../stage/relief/site';
 import { CLOTH, PANEL, WINDOW } from '../stage/sheetPlan';
 import { carvedPanel, cloth, glass, leaf } from '../stage/sheets';
 import { BiomeRegistry } from '../world/biomes/registry';
-import { luck } from '../world/chance';
+import { hills, luck } from '../world/chance';
+import { covered } from '../world/beyond';
 import { dig } from '../world/dig';
-import { floorAt } from '../world/ground';
-import { BAND, BITE, biteOf, fullAt, shownAt, SLACK, Works } from '../world/lodStreaming';
-import { BIOMES, CELL, FLOOR, type BiomeId, type Place } from '../world/plan';
+import { cellAt, floorAt, wallAt } from '../world/ground';
+import { BAND, BITE, biteOf, fullAt, shownAt, SLACK, stoneTo, Works } from '../world/lodStreaming';
+import { BIOMES, CELL, FLOOR, PIT, type BiomeId, type Place } from '../world/plan';
 import { reliefOf } from '../world/reliefCraft';
 import { Sight } from '../world/sight';
+import { WorldChunkStreamer } from '../world/streamer';
+import { orderOf } from '../maps/passage';
 import { PACE } from './pace';
 import { gatewayOf, GATEWAYS, kindsFor, passingsOf, spanOf } from '../world/transitions';
 
@@ -91,6 +96,12 @@ describe('near and far', () => {
     }
     expect(shownAt(lods[0] - BAND - SLACK - 1, 0, lods).plain).toBe(false);
     expect(shownAt(lods[0] + SLACK + 1, 0, lods).full).toBe(false);
+    // The mountain over a hall has no plain shape: it does not end where that of the ways begins.
+    const open = (high: boolean, side = true): number => stoneTo({ high, open: true }, side, 66, lods);
+    expect(open(false)).toBe(70);
+    expect(open(true)).toBeGreaterThanOrEqual(lods[2]);
+    expect(open(true, false)).toBe(70);
+    expect(stoneTo({ high: true, open: false }, true, 66, lods)).toBe(70);
     // Weak machines have no plain shapes when both numbers are the same.
     expect(shownAt(40, 5, [38, 38, 0])).toEqual({ full: true, plain: false });
   });
@@ -144,6 +155,73 @@ describe('where two lands meet', () => {
         expect(right - left, name).toBeGreaterThan(2.2);
         expect(right - left, name).toBeLessThan(q.wide + 3);
       }
+    }
+  });
+  it('keeps the land beyond out of every way: nothing of it stands in a gate or in a street', () => {
+    // The first one is where somebody met a wall of stretched earth in the gate of the foundry.
+    const road = (seed: number, land: BiomeId, leg: number): Place => dig(orderOf(new WorldChunkStreamer(seed, land).leg(leg), 1));
+    const places = [road(77, 'foundry', 0), road(77, 'crypts', 1), road(77, 'coast', 1), ...pairs.map(([biome, from]) => placeOf(biome, from))];
+    for (const p of places) {
+      const m = drain(cutAfar(p, 60, true))?.mass;
+      if (!m) continue;
+      let [many, where] = [0, ''];
+      for (let t = 0; t < m.m; t += 3) {
+        const [a, b, c] = [m.idx[t]! * 3, m.idx[t + 1]! * 3, m.idx[t + 2]! * 3];
+        for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8 - i; j++) {
+          const [x, y, z] = [0, 1, 2].map((e) => (m.pos[a + e]! * i + m.pos[b + e]! * j + m.pos[c + e]! * (8 - i - j)) / 8) as [number, number, number];
+          const cell = cellAt(p, x, z);
+          if (cell < 0 || p.kind[cell] === PIT || !(wallAt(p, x, z) > 0.4)) continue;
+          if (y < floorAt(p, x, z) + 0.1 || (covered(p, cell) && y > p.high[cell]!)) continue;
+          many++;
+          where ||= `${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}`;
+        }
+      }
+      expect(many, `${p.from} ${p.biome} ${p.seed}: at ${where}`).toBe(0);
+    }
+  });
+  it('breaks the slope over a hall into pieces of rock: none is drawn out over it, and nothing gapes between them', () => {
+    // A box whose edges are broken wherever they are long: every edge still has a piece on both sides.
+    const box: Spot[] = [[0, 0, 0], [6, 0, 0], [6, 0, 5], [0, 0, 5], [0, 9, 0], [6, 9, 0], [6, 9, 5], [0, 9, 5]];
+    const sides = new Map<string, number>();
+    const at = (s: Spot): string => s.map((v) => v.toFixed(4)).join(' ');
+    let pieces = 0;
+    for (const [a, b, c, d] of [[0, 1, 2, 3], [4, 7, 6, 5], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]] as const) for (const t of [[a, b, c], [a, c, d]] as const)
+      broken(box[t[0]]!, box[t[1]]!, box[t[2]]!, (p, q) => (Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 1.3 + 2 * hills(p[0] + q[0], p[1] + q[2], 3) ? [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2] : null), (...s) => {
+        pieces++;
+        for (let e = 0; e < 3; e++) {
+          const key = [at(s[e]!), at(s[(e + 1) % 3]!)].sort().join('|');
+          sides.set(key, (sides.get(key) ?? 0) + 1);
+        }
+      });
+    expect(pieces).toBeGreaterThan(100);
+    expect([...sides.values()].filter((n) => n !== 2).length).toBe(0);
+    for (const [land, seed] of [['foundry', 77], ['nave', 77]] as const) {
+      const p = dig(orderOf(new WorldChunkStreamer(seed, land).leg(0), 1));
+      const { mass: m, far } = drain(cutAfar(p, 60, true))!;
+      let [steep, long, off, most] = [0, 0, 0, 0];
+      for (let t = 0; t < m.m; t += 3) {
+        const [a, b, c] = [m.idx[t]! * 3, m.idx[t + 1]! * 3, m.idx[t + 2]! * 3];
+        const q = m.pos;
+        const [x, z] = [(q[a]! + q[b]! + q[c]!) / 3, (q[a + 2]! + q[b + 2]! + q[c + 2]!) / 3];
+        if (x < far.box.x0 + 1 || x > far.box.x1 - 1 || z < far.box.z0 + 1 || z > far.box.z1 - 1 || m.mix[(a / 3) * 4 + 3]! > 0 || m.mix[(a / 3) * 4 + 1]! > 0) continue;
+        const [ux, uy, uz, vx, vy, vz] = [q[b]! - q[a]!, q[b + 1]! - q[a + 1]!, q[b + 2]! - q[a + 2]!, q[c]! - q[a]!, q[c + 1]! - q[a + 1]!, q[c + 2]! - q[a + 2]!];
+        const [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+        const l = Math.hypot(nx, ny, nz);
+        if (l < 1e-4 || Math.abs(ny) / l > 0.6) continue;
+        steep++;
+        // What stands far from every street may be made of larger ones.
+        const near = [0, 1, 2, 3, 4, 5, 6, 7].some((g) => [4, 9].some((r) => far.least(x + Math.cos(g * 0.785) * r, z + Math.sin(g * 0.785) * r) === Infinity));
+        const edge = Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(ux - vx, uy - vy, uz - vz));
+        if (near) most = Math.max(most, edge);
+        if (edge > (near ? 7 : 16)) long++;
+        for (const e of [a, b, c]) if ((m.nor[(e / 3) * 4]! * nx + m.nor[(e / 3) * 4 + 1]! * ny + m.nor[(e / 3) * 4 + 2]! * nz) / 127 / l < 0.9) {
+          off++;
+          break;
+        }
+      }
+      expect(steep, land).toBeGreaterThan(300);
+      expect(long, `${land}: ${long} of ${steep} are long, up to ${most.toFixed(1)}`).toBe(0);
+      expect(off, `${land}: ${off} of ${steep} do not lie as their picture does`).toBe(0);
     }
   });
   it('lets the ground of each land go on into the other one by 0.8 m and more, and ends it below what is there', () => {

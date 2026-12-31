@@ -79,6 +79,8 @@ export interface Liquids {
 }
 
 const { floor, hypot, min, max, sqrt, sin, abs } = Math;
+/** The cells around one: first those at its corners. */
+const ROUND = [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [-1, 0], [1, 0], [0, 1]] as const;
 
 /** `much`: how much of what is only there to be looked at. */
 export function* liquidOf(p: Place, rims: Rims, o: { step?: number; much?: number } = {}): Slices<Liquids> {
@@ -99,10 +101,8 @@ export function* liquidOf(p: Place, rims: Rims, o: { step?: number; much?: numbe
       if (p.kind[c] !== PIT) continue;
       const land = landOf(p, c);
       const q = at(i, k);
-      const y = p.level[c]! * RISE;
-      if (land.pit === 'lava') [what[q], high[q], full[q]] = [KIND.lava, y - p.deep + MOLTEN, 1];
-      else if (molten(land.id)) [what[q], high[q], full[q]] = [KIND.lava, y - p.deep + MOLTEN, 1];
-      else if (land.pit === 'deep') [what[q], high[q], full[q]] = [land.nature.shore ? KIND.sea : KIND.canal, y - SUNK, 1];
+      if (land.pit === 'lava' || molten(land.id)) [what[q], high[q], full[q]] = [KIND.lava, brimOf(p, c), 1];
+      else if (land.pit === 'deep') [what[q], high[q], full[q]] = [land.nature.shore ? KIND.sea : KIND.canal, brimOf(p, c), 1];
     }
   const round = p.water.filter((w) => w.r > 0);
   for (const w of p.water) {
@@ -176,16 +176,16 @@ export function* liquidOf(p: Place, rims: Rims, o: { step?: number; much?: numbe
       let [kind, y] = [what[q]!, high[q]!];
       if (!full[q]) {
         // One cell more: beneath the ragged foot of a wall, and up the beach as far as waves run.
+        // The last one counts: those it has a side with lie nearer than those at its corners.
         kind = 0;
-        for (let b = -1; b <= 1; b++)
-          for (let a = -1; a <= 1; a++) {
-            const [m, n] = [i + a, k + b];
-            if (m < -EDGE || n < -EDGE || m >= p.w + EDGE || n >= p.d + EDGE || !full[at(m, n)] || open[at(m, n)]) continue;
-            const t = what[at(m, n)]!;
-            // A lower floor beside it would lie under it.
-            if (isOpen(p, i, k) && p.level[k * p.w + i]! * RISE < high[at(m, n)]! - (t === KIND.sea ? 0.2 : -0.1)) continue;
-            [kind, y] = [t, high[at(m, n)]!];
-          }
+        for (const [a, b] of ROUND) {
+          const [m, n] = [i + a, k + b];
+          if (m < -EDGE || n < -EDGE || m >= p.w + EDGE || n >= p.d + EDGE || !full[at(m, n)] || open[at(m, n)]) continue;
+          const t = what[at(m, n)]!;
+          // A lower floor beside it would lie under it.
+          if (isOpen(p, i, k) && p.level[k * p.w + i]! * RISE < high[at(m, n)]! - (t === KIND.sea ? 0.2 : -0.1)) continue;
+          [kind, y] = [t, high[at(m, n)]!];
+        }
         if (!kind) continue;
       }
       if (kind === KIND.lava) lay(tiles.lava, i, k, y, kind);
@@ -201,8 +201,19 @@ export function* liquidOf(p: Place, rims: Rims, o: { step?: number; much?: numbe
         lay(tiles.still, i, k, w.y + ANKLE, KIND.pool);
         [what[at(i, k)], high[at(i, k)]] = [KIND.pool, w.y + ANKLE];
       }
-  for (let k = 0; k < p.d; k++)
-    for (let i = 0; i < p.w; i++) if (p.kind[k * p.w + i] === PIT && landOf(p, k * p.w + i).pit === 'chasm' && !full[at(i, k)]) lay(tiles.deep, i, k, p.level[k * p.w + i]! * RISE - p.deep + THICK, 0);
+  const chasm = (i: number, k: number): boolean => i >= 0 && k >= 0 && i < p.w && k < p.d && p.kind[k * p.w + i] === PIT && landOf(p, k * p.w + i).pit === 'chasm' && !full[at(i, k)];
+  for (let k = -1; k <= p.d; k++)
+    for (let i = -1; i <= p.w; i++) {
+      // Its rim wanders over the cells beside it, and the rock has cracks: one cell more, as with water.
+      const highs = new Set<number>();
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+        const c = (k + b) * p.w + i + a;
+        if (!chasm(i + a, k + b)) continue;
+        const y = brimOf(p, c);
+        if (a || b ? !chasm(i, k) && !(isOpen(p, i, k) && p.level[k * p.w + i]! * RISE < y + 0.5) : true) highs.add(y);
+      }
+      for (const y of highs) lay(tiles.deep, i, k, y, 0);
+    }
   yield;
 
   /* ---- every point */
@@ -281,6 +292,14 @@ export function* liquidOf(p: Place, rims: Rims, o: { step?: number; much?: numbe
   const rnd = dice(p.start.x * 13.7 + p.start.z * 7.1 + p.w * 31 + p.d);
   const falls = much < 0.3 ? [] : fallsOf(p, rims, rnd);
   return { x: x0, z: z0, w, d, step, data, tiles, falls, shafts: shaftsOf(p, rnd, much), vents: ventsOf(p, tiles, falls, rnd, much), shore };
+}
+
+/** How high what fills a pit stands: lava, water, or the thick of the fog. */
+export function brimOf(p: Place, c: number): number {
+  const land = landOf(p, c);
+  const y = p.level[c]! * RISE;
+  if (land.pit === 'deep') return y - SUNK;
+  return y - p.deep + (land.pit === 'lava' || molten(land.id) ? MOLTEN : THICK);
 }
 
 /** Far below the foundry it is not fog that glows. */
@@ -459,6 +478,7 @@ function ventsOf(p: Place, tiles: Liquids['tiles'], falls: readonly Fall[], rnd:
   }
   for (let o = 0; o < tiles.deep.length; o += 5) {
     const [x, z, y, zone] = [tiles.deep[o]!, tiles.deep[o + 1]!, tiles.deep[o + 2]!, tiles.deep[o + 3]!];
+    if (!inPit(x, z)) continue;
     if (rnd() < 0.25 + 0.5 * much) put('fog', x + (rnd() - 0.5) * 2, y + 2.5 + rnd() * 3.6, z + (rnd() - 0.5) * 2, 3 + rnd() * 1.6, 1.2, zone);
   }
   for (const q of falls) for (let n = Math.round(2 + 5 * much); n > 0; n--) put('spray', q.x + q.nx * 0.5 - q.nz * (rnd() - 0.5) * q.wide, q.foot, q.z + q.nz * 0.5 + q.nx * (rnd() - 0.5) * q.wide, 0.35 + q.wide * 0.4, 0.8 + rnd() * 0.8, q.zone);

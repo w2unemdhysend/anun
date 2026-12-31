@@ -1,5 +1,7 @@
 import { BREAK, RELIEF, SIGHT } from '../glsl-sight';
 import { WIND } from '../glsl-wind';
+import { RISE } from '../../world/plan';
+import { OVER_EDGE } from '../../world/thicket';
 import { PRESSED } from '../trod';
 import { SCARS, TURF } from './turf';
 
@@ -16,10 +18,11 @@ export const BOOK = { dots: 8, row: 64, side: 128 } as const;
  * aHow: how much it flutters, a chance of its own, what it is (0 bark, 0.5 a picture of leaves, 1 a leaf with its own shape), light that comes in.
  */
 const HEAD = /* glsl */ `
+${RELIEF}
 attribute vec4 aNor, aHow, aTint;
 uniform float uTime, uIso, uCutawayAlpha, uIsoMaskWeight;
 uniform vec3 uEye, uHero;
-/** iAt: where it stands, how big. iWay: cosine and sine of its turn, how far it leans to x and to z. iOwn: chance, how dry, how much it glows. and the ground in the middle of its foot, counted from iAt.y. iMore: land and how far its foot reaches (see REACHES), metres in which it is close, metres after which it is gone, 1 when it hangs in a crown, 2 when it stands on the hill over a tunnel: that goes as a whole when seen from above. */
+/** iAt: where it stands, how big. iWay: cosine and sine of its turn, how far it leans to x and to z. iOwn: chance, how dry, how much it glows. and the ground in the middle of its foot, counted from iAt.y. iMore: land and how far its foot reaches (see REACHES), metres in which it is close, metres after which it is gone, -1 when its roots go over an edge, 1 when it hangs in a crown, 2 when it stands on the hill over a tunnel: that goes as a whole when seen from above. */
 uniform highp sampler2D uPlants;
 uniform highp sampler2D uSeen;
 /** Of each model. Form: how high, how far its top gives way, how much leaves flutter, 1 when it hangs. Skin: sheets of bark, leaves and fine lines, 1 for a fungus (less: a quarter of how much lighter its leaves are). Kind: rough, how much light goes through, how much colours differ, where it is cut when it hides somebody from the view above. Span: between which parts of its reach this level is drawn. */
@@ -46,6 +49,20 @@ float hug(vec2 d, ivec2 at) {
   vec4 p = texelFetch(uPlants, at + ivec2(4 + a / 2, 0), 0), q = (b / 2 == a / 2) ? p : texelFetch(uPlants, at + ivec2(4 + b / 2, 0), 0);
   vec2 h = mix((a & 1) == 0 ? p.xy : p.zw, (b & 1) == 0 ? q.xy : q.zw, fract(turn));
   return r < 1.0 ? mix(iOwn.w, h.x, r) : mix(h.x, h.y, r - 1.0);
+}
+/** The ground at a point, or as high as anything where there is stone: roots that run into it are not seen. */
+float soil(vec2 xz) {
+  vec4 r = relief(xz);
+  return r.g > 0.0 ? r.r : iAt.y + 99.0;
+}
+/** Whether a point of a root still lies on something. Roots that go over an edge were grown over a straight one of ${RISE} m without end (scripts/vatra/grove-list.js), a third of a metre before the stem. */
+bool borne(vec3 own, vec2 xz) {
+  if (length(own.xz) < ${(OVER_EDGE - 0.2).toFixed(1)}) return true;
+  // Where they go down there has to be that edge.
+  if (abs(own.z - 0.35) < 0.65) return soil(iAt.xz + turned(vec3(own.x, 0.0, -0.4)).xz) > iAt.y - 0.4 && soil(iAt.xz + turned(vec3(own.x, 0.0, 1.05)).xz) < iAt.y - ${RISE} * iAt.w + 0.5;
+  float least = soil(xz);
+  for (int n = 0; n < 4; n++) least = min(least, soil(xz + 0.6 * (n < 2 ? vec2(float(n * 2 - 1), 0.0) : vec2(0.0, float(n * 2 - 5)))));
+  return least > iAt.y + min(own.y, 0.0) - 0.45;
 }
 vec3 stand() {
   gModel = int(aNor.w * 127.0 + 0.5);
@@ -81,6 +98,11 @@ vec3 stand() {
     float up = hug(q.xz, at), by = gForm.w < -0.5 ? 1.0 : 1.0 - smoothstep(0.12, ${GRIP.toFixed(2)}, q.y);
     p.y += up * by;
     gOver = q.y - up * (1.0 - by);
+  }
+  // Where it lies on nothing it goes down into the earth before that, and the rest of it is left out (see main).
+  if (iMore.w < -0.5 && q.y < 2.0 && !borne(position * iAt.w, p.xz)) {
+    p.y = min(p.y, soil(p.xz)) - 2.2;
+    gOver = -15.0;
   }
   float stiff = (1.0 - 0.9 * clamp(-gScar.w, 0.0, 1.0)) * (1.0 - burnt * 0.8);
   p += wind(vec3(iAt.x, iAt.y + gForm.x, iAt.z), gForm.y * iAt.w * gHigh * gHigh * stiff, iOwn.x);
@@ -122,7 +144,7 @@ flat varying vec4 vOwn, vForm, vSkin, vKind;
 flat varying vec4 vFade;
 /** How much of this corner is broken off, because it stands before ground that is seen from above. Then how far beyond the walls it still has light, and how high it is over the ground under it. */
 varying vec3 vGive;
-${RELIEF}${SIGHT}${BREAK}
+${SIGHT}${BREAK}
 void main() {
   vec3 p = stand();
   vec4 span = texelFetch(uModels, ivec2(3, gModel), 0);
@@ -216,6 +238,7 @@ void main() {
   float along = clamp(dot(to, way) / dot(way, way), 0.0, 1.0);
   give = max(give, smoothstep(mix(1.9, 1.35, wood), mix(0.85, 0.6, wood), length(to - way * along)) * step(along, 0.95) * (1.0 - uIso));
   if (hatched(give)) discard;
+  if (vGive.z < -3.0) discard;
   // One level goes as the next one comes, dot for dot.
   float dots = dither(gl_FragCoord.xy);
   if (dots >= vFade.y || dots < vFade.z) discard;
@@ -262,7 +285,11 @@ void main() {
   // Whatever stands under a crown is dark, but not black.
   if (bark) ao = mix(0.55, 1.0, ao);
   if (bark) {
-    inside = !stump && !gl_FrontFacing;
+    // Only the view from above cuts a stem open. Whoever stands low may see the under side of a root, which has none of its own: that is bark as well.
+    if (!stump && !gl_FrontFacing) {
+      if (uCutawayAlpha < 0.99) inside = true;
+      else N = G = -G;
+    }
     alb = t.rgb * mix(vec3(1.0), vTint, 0.6);
     ao *= mix(0.45, 1.0, t.a);
     rough = 0.9;

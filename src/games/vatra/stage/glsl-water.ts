@@ -136,7 +136,7 @@ vec2 wash(vec2 q) {
 #endif
 void main() {
   #ifndef SEA
-  if (relief(vPos.xz).g < -0.9) discard;
+  if (relief(vPos.xz).g < -1.2) discard;
   #endif
   vec4 L = liquid(vPos.xz);
   vec3 to = uEye - vPos;

@@ -1,5 +1,5 @@
 import { RELIEF } from '../stage/glsl-sight';
-import { BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, Vector3, Vector4, type Texture } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, InstancedMesh, Matrix4, Mesh, Vector3, Vector4, type Texture } from 'three';
 import type { Code } from '../rendering/pbrMaterials';
 import type { Building } from '../rendering/scenery';
 import type { Slices } from '../rendering/slices';
@@ -206,7 +206,7 @@ export function* layScans(ctx: Building, all: readonly Laid[], o: { casts?: bool
         uScan: { value: pictures.albedo }, uScanN: { value: pictures.normal ?? null }, uScanO: { value: pictures.orm ?? null },
         uC: { value: rock?.maps?.uC ?? null }, uN: { value: rock?.maps?.uN ?? null }, uTint: { value: new Vector3(...(rock?.skin.tint ?? [1, 1, 1])) }, uScale: { value: 1 / (rock?.skin.metres ?? 4) },
         uStone: { value: new Vector4(...look.rock, grey ?? 1) }, uCover: { value: new Vector4(...look.cover.hue, look.cover.much) },
-      }, [...(grey ? ['STONY'] : []), ...(here ? ['ROCK'] : []), stays ? 'STAYS' : 'HOLLOW']);
+      }, [...(grey ? ['STONY'] : []), ...(here ? ['ROCK'] : []), stays ? 'STAYS' : 'HOLLOW'], { side: DoubleSide });
       paints.set(key, paint);
     }
     const spots = list.map((q) => {
