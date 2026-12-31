@@ -1,3 +1,4 @@
+import assets from 'virtual:vatra-assets';
 import type { BiomeId } from '../world/plan';
 import { LOOKS, type Drawn, type Slot } from '../stage/looks';
 import type { Family, ScanId } from './scanList';
@@ -93,8 +94,8 @@ const HOME = 'textures/vatra/';
 /** What somebody lays there by hand goes before what came with the game. */
 const ENDS = ['png', 'jpg', 'webp'] as const;
 /** Their names are known when the game is built, and nothing but the names: so nobody asks for a file that is not there. */
-const HERE: ReadonlySet<string> = new Set(Object.keys(import.meta.glob(['/public/textures/vatra/**/*.{webp,png,jpg}', '/public/assets/vatra/models/*.glb'])).map((f) => f.slice('/public/'.length)));
-const isHere = (path: string): boolean => HERE.has(path);
+const HERE: ReadonlySet<string> = new Set(assets);
+export const isHere = (path: string): boolean => HERE.has(path);
 const isSet = (name: string): name is SetId => Object.hasOwn(SETS, name);
 
 export type Files = Partial<Record<Kind, string>>;

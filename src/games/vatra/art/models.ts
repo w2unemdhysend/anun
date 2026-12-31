@@ -1,10 +1,11 @@
 import { BufferAttribute, BufferGeometry, Mesh, type Material, type Object3D, type Texture } from 'three';
+import assets from 'virtual:vatra-assets';
 import type { BiomeId } from '../world/plan';
 
 /** A model is called what its file is called: k-column. Whoever puts a file of the same name there replaces it. */
 const FOLDER = `${import.meta.env.BASE_URL}assets/vatra/models/`;
 /** What is in that folder, as the build has seen it: only the names go into the game. */
-const files = Object.keys(import.meta.glob('/public/assets/vatra/models/*.glb')).map((f) => f.slice(f.lastIndexOf('/') + 1));
+const files = assets.filter((f) => f.endsWith('.glb')).map((f) => f.slice(f.lastIndexOf('/') + 1));
 const HERE: ReadonlySet<string> = new Set(files);
 
 /** What a corner is made of, see stage/pieces.ts. LEAF is only in files: carved leaves are gilded in one land and stone in the next. */

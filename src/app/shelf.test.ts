@@ -124,14 +124,14 @@ it('fetches ahead what a player will need, and only what is missing', async () =
   expect(net).toHaveBeenCalledTimes(1);
 });
 
-describe('the lands of VATRA', () => {
-  const lands = { 'textures/vatra/cobbles/albedo.webp': '1', 'assets/vatra/models/barrel.glb': '2', 'assets/vatra/draco/draco_decoder.js': '3' };
+describe('VATRA and its lands', () => {
+  const lands = { 'assets/vatra-a1.js': '', 'assets/vatra-b2.css': '', 'textures/vatra/cobbles/albedo.webp': '1', 'assets/vatra/models/barrel.glb': '2', 'assets/vatra/draco/draco_decoder.js': '3' };
   it('come when somebody goes there, and stay', async () => {
     const { ask, shelf, net } = setUp(lands);
     await shelf.fill();
     expect(net).not.toHaveBeenCalled();
     for (const path of Object.keys(lands)) for (let i = 0; i < 2; i++) expect(await ask(path)).toBe(`net ${path}`);
-    expect(net).toHaveBeenCalledTimes(3);
+    expect(net).toHaveBeenCalledTimes(Object.keys(lands).length);
   });
   it('are fetched again when a model has changed, though it lies in assets/', async () => {
     const old = setUp(lands);

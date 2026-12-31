@@ -19,8 +19,8 @@ interface Kept {
 const NAME = 'anun';
 const PAGE = 'index.html';
 const LAST = 'last-build';
-/** Fetched ahead: the game itself, what the arenas are made of, voices and stickers. Not the workshop pages or rare alphabets, nor the many lands of VATRA. */
-const AHEAD = /^(assets\/(?!Kit-|scenes-|vatra\/).*\.(js|css)|textures\/(?!vatra\/).*\.(webp|png|jpe?g|hdr)|voices\/|bluemoji\/.*\.(webp|png|svg|gif))/;
+/** Fetched ahead: the game itself, what the arenas are made of, voices and stickers. Not the workshop pages or rare alphabets, nor VATRA, which comes when somebody reaches for its cartridge. */
+const AHEAD = /^(assets\/(?!Kit-|scenes-|vatra[-/]).*\.(js|css)|textures\/(?!vatra\/).*\.(webp|png|jpe?g|hdr)|voices\/|bluemoji\/.*\.(webp|png|svg|gif))/;
 
 /**
  * Keeps the game in the browser. The page always comes from the network, so nobody is left on an old version; all that it

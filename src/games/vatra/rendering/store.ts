@@ -1,6 +1,6 @@
 import { ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture, type BufferGeometry, type WebGLRenderer } from 'three';
 import files from 'virtual:vatra-textures';
-import { kindsIn } from '../art/assetManifest';
+import { isHere, kindsIn } from '../art/assetManifest';
 import type { BiomeId } from '../world/plan';
 import { LOOKS, SLOTS, type Drawn, type Skin, type Slot } from '../stage/looks';
 import { isSheet, sheetsOf } from '../stage/sheetPlan';
@@ -267,10 +267,8 @@ export class Store {
 }
 
 export type Kind = 'albedo' | 'normal' | 'roughness' | 'ao' | 'height' | 'metallic' | 'emissive';
-/** What lies there, by name only: nothing of it is fetched by this. */
-const FILES: ReadonlySet<string> = new Set(Object.keys(import.meta.glob('/public/textures/vatra/*/*.webp')).map((f) => f.slice('/public/textures/vatra/'.length, -5)));
 /** Which files of a ready set a tier reads. The smaller ones know only its colours. */
 export function kindsOf(name: string, detail: number): Partial<Record<Kind, string>> {
   const all: Kind[] = detail > 1 ? ['albedo', 'normal', 'roughness', 'ao', 'height', 'metallic', 'emissive'] : ['albedo', 'emissive'];
-  return Object.fromEntries(all.filter((k) => k === 'albedo' || FILES.has(`${name}/${k}`)).map((k) => [k, k]));
+  return Object.fromEntries(all.filter((k) => k === 'albedo' || isHere(`textures/vatra/${name}/${k}.webp`)).map((k) => [k, k]));
 }

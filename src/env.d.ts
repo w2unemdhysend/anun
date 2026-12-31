@@ -10,3 +10,8 @@ declare module 'virtual:bluemoji' {
   const slots: ResolvedSlot[];
   export default slots;
 }
+/** All pictures and models of VATRA in public/, as vite.config.ts finds them: assets/vatra/models/k-column.glb. */
+declare module 'virtual:vatra-assets' {
+  const files: readonly string[];
+  export default files;
+}

@@ -1,5 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
+import assets from 'virtual:vatra-assets';
+import packs from 'virtual:vatra-textures';
 import { describe, expect, it } from 'vitest';
 import { FAMILIES, KINDS, SETS, SKIES, kindsIn, kindsOfSlot, modelHere, sheetOf, skyFor, skyOf, spaceOf, type PictureSet, type SetId, type SkyId } from '../art/assetManifest';
 import { leftIn } from '../art/leavings';
@@ -22,6 +24,20 @@ const ids = Object.keys(SCANS) as ScanId[];
 const families = [...new Set(ids.map((id) => SCANS[id].family))];
 const fetched = sets.filter((q) => SETS[q].licence === 'cc0');
 const credits = readFileSync(resolve(TEXTURES, 'CREDITS.txt'), 'utf8');
+
+describe('the list of files the game is given', () => {
+  it('names every picture and model that is there, and nothing else', () => {
+    const under = (dir: string): string[] => readdirSync(resolve(PUBLIC, dir), { recursive: true, encoding: 'utf8' }).map((f) => `${dir}/${f.replaceAll('\\', '/')}`);
+    const there = [...under('textures/vatra').filter((f) => /\.(webp|png|jpg)$/.test(f)), ...under('assets/vatra/models').filter((f) => f.endsWith('.glb'))];
+    expect(there.length).toBeGreaterThan(400);
+    expect(assets).toEqual(there.sort());
+  });
+  it('knows the packs of single lands among them', () => {
+    expect(packs).toContain('models/cliffs-albedo.webp');
+    for (const f of packs) expect(assets).toContain(`textures/vatra/${f}`);
+    expect(packs).not.toContain('ashlar/albedo.webp');
+  });
+});
 
 describe('pictures of VATRA', () => {
   it('bends colours and nothing else', () => {

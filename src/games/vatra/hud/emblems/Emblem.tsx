@@ -1,9 +1,11 @@
+import assets from 'virtual:vatra-assets';
 import type { Grade } from '../../items/items';
 import { artOf, cellOf, SHEET, type EmblemId } from './art';
 import { layer, TONES, type Layer, type Tone } from './tones';
 
-const painted = Object.keys(import.meta.glob('/public/textures/vatra/icons/items.webp')).length > 0;
-const SHEET_URL = `${import.meta.env.BASE_URL}textures/vatra/icons/items.webp`;
+const ITEMS = 'textures/vatra/icons/items.webp';
+const painted = assets.includes(ITEMS);
+const SHEET_URL = `${import.meta.env.BASE_URL}${ITEMS}`;
 
 /** The metals of all emblems. Once on a page, before the first of them. */
 export const Metals = () => (

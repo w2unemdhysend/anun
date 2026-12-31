@@ -1,7 +1,7 @@
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { defineConfig, minify, transformWithOxc, type Connect, type Plugin } from 'vite';
 import { dress } from './src/boot/dress.ts';
@@ -54,26 +54,58 @@ function bluemojiPack(): Plugin {
 }
 
 /**
- * The files of picture packs for the lands of VATRA: public/textures/vatra/<land>/<slot>-<kind>.webp, see
- * src/games/vatra/stage/pictures.ts. The game asks only for what is in this list.
+ * What public/ holds for VATRA, by name only, so that the game asks for nothing that is not there.
+ * virtual:vatra-assets: all pictures and models, as paths in public/. virtual:vatra-textures: of these the picture packs
+ * for its lands, <land>/<slot>-<kind>.webp, see src/games/vatra/stage/pictures.ts.
  */
-function vatraTextures(): Plugin {
-  const id = 'virtual:vatra-textures';
-  const dir = resolve(import.meta.dirname, 'public/textures/vatra');
-  const file = /^[a-z0-9]+-(albedo|normal|roughness|ao|height)\.(webp|png|jpg)$/;
-  const list = (): string[] =>
-    !existsSync(dir) ? [] : readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).flatMap((e) => readdirSync(resolve(dir, e.name)).filter((f) => file.test(f)).map((f) => `${e.name}/${f}`)).sort();
+function vatraAssets(): Plugin {
+  const pub = resolve(import.meta.dirname, 'public');
+  const asset = /^(textures\/vatra\/.+\.(webp|png|jpg)|assets\/vatra\/models\/[^/]+\.glb)$/;
+  const pack = /^textures\/vatra\/([^/]+\/[a-z0-9]+-(albedo|normal|roughness|ao|height)\.(webp|png|jpg))$/;
+  const nameOf = (path: string): string => relative(pub, path).replaceAll('\\', '/');
+  const all = (): string[] =>
+    ['textures/vatra', 'assets/vatra/models']
+      .map((d) => resolve(pub, d))
+      .filter((d) => existsSync(d))
+      .flatMap((d) => readdirSync(d, { recursive: true, encoding: 'utf8' }).map((f) => nameOf(resolve(d, f))))
+      .filter((f) => asset.test(f))
+      .sort();
+  const lists = new Map([
+    ['\0virtual:vatra-assets', all],
+    ['\0virtual:vatra-textures', () => all().flatMap((f) => pack.exec(f)?.[1] ?? [])],
+  ]);
   return {
-    name: 'anun-vatra-textures',
-    resolveId: (source) => (source === id ? `\0${id}` : undefined),
-    load: (source) => (source === `\0${id}` ? `export default ${JSON.stringify(list())}` : undefined),
+    name: 'anun-vatra-assets',
+    resolveId: (source) => (lists.has(`\0${source}`) ? `\0${source}` : undefined),
+    load(source) {
+      const list = lists.get(source);
+      return list && `export default ${JSON.stringify(list())}`;
+    },
     configureServer(server) {
       const refresh = (path: string) => {
-        if (!resolve(path).startsWith(dir)) return;
-        const mod = server.moduleGraph.getModuleById(`\0${id}`);
-        if (mod) server.moduleGraph.invalidateModule(mod);
+        if (!asset.test(nameOf(path))) return;
+        for (const id of lists.keys()) {
+          const mod = server.moduleGraph.getModuleById(id);
+          if (mod) server.moduleGraph.invalidateModule(mod);
+        }
+        server.ws.send({ type: 'full-reload' });
       };
       server.watcher.on('add', refresh).on('unlink', refresh);
+    },
+  };
+}
+
+/** three's DRACOLoader names five decoders of its own, and the build would lay out every one. VATRA has its decoder in public/assets/vatra/draco/. */
+function ownDraco(): Plugin {
+  return {
+    name: 'anun-own-draco',
+    apply: 'build',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!/[\\/]three[\\/].*[\\/]DRACOLoader\.js$/.test(id)) return;
+      const bare = code.replace(/new URL\( '\.\.\/libs\/draco\/[^']+', import\.meta\.url \)\.toString\(\)/g, "''");
+      if (bare === code || bare.includes('import.meta.url')) this.error('DRACOLoader names its decoders in another way now');
+      return { code: bare, map: null };
     },
   };
 }
@@ -99,20 +131,24 @@ function offline(): Plugin {
   return {
     name: 'anun-offline',
     apply: 'build',
-    generateBundle(_, bundle) {
-      const sw = bundle['sw.js'];
-      if (sw?.type !== 'chunk' || sw.imports.length) return this.error('sw.js has to stand on its own');
-      const stock: Record<string, string> = {};
-      for (const name of Object.keys(bundle)) if (name.startsWith('assets/')) stock[name] = '';
-      for (const e of readdirSync(pub, { recursive: true, withFileTypes: true })) {
-        const file = resolve(e.parentPath, e.name);
-        const path = file.slice(pub.length + 1).replaceAll('\\', '/');
-        // The page an invite opens is not part of the game.
-        if (e.isFile() && !path.startsWith('join/')) stock[path] = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 8);
-      }
-      const code = sw.code.replace(/(["'`])%STOCK%\1/, () => JSON.stringify(stock));
-      if (code === sw.code) this.error('sw.js has no place for the list of files');
-      sw.code = code;
+    generateBundle: {
+      // Vite throws away chunks that were only a stylesheet. Before that they would be on the list and never be found.
+      order: 'post',
+      handler(_, bundle) {
+        const sw = bundle['sw.js'];
+        if (sw?.type !== 'chunk' || sw.imports.length) return this.error('sw.js has to stand on its own');
+        const stock: Record<string, string> = {};
+        for (const name of Object.keys(bundle)) if (name.startsWith('assets/')) stock[name] = '';
+        for (const e of readdirSync(pub, { recursive: true, withFileTypes: true })) {
+          const file = resolve(e.parentPath, e.name);
+          const path = file.slice(pub.length + 1).replaceAll('\\', '/');
+          // The page an invite opens is not part of the game.
+          if (e.isFile() && !path.startsWith('join/')) stock[path] = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 8);
+        }
+        const code = sw.code.replace(/(["'`])%STOCK%\1/, () => JSON.stringify(stock));
+        if (code === sw.code) this.error('sw.js has no place for the list of files');
+        sw.code = code;
+      },
     },
   };
 }
@@ -159,7 +195,7 @@ export default defineConfig({
   define: { __BUILD__: JSON.stringify(build()) },
   // Relative base: the same build works on user pages, project pages and any static host.
   base: './',
-  plugins: [bluemojiPack(), vatraTextures(), invitePage(), firstPicture(), offline()],
+  plugins: [bluemojiPack(), vatraAssets(), ownDraco(), invitePage(), firstPicture(), offline()],
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 900,
