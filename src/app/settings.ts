@@ -72,7 +72,7 @@ const DEFAULTS: Settings = {
   cardGlow: 'subtle',
   comfort: false,
   perf: FRESH,
-  game: 'anun',
+  game: 'adun',
   gameRules: cleanAllRules(null),
   bots: 3,
   botLevel: 'smart',
@@ -97,7 +97,7 @@ function wantsCalm(): boolean {
 function load(): Settings {
   try {
     const saved = (storage.cached('settings') ?? {}) as Partial<Settings> & Record<string, unknown>;
-    // Names from older versions. Before there were several games, ANUN's rules were saved on their own; graphics were one
+    // Names from older versions. ADUN was called ANUN. Before there were several games, its rules were saved on their own; graphics were one
     // switch, sound was one volume, and the look was one arena, one deck and one card back.
     const { rules, quality, volume, muted, theme: _theme, skin: _skin, back: _back, ...raw } = saved;
     if (isPicture(raw.avatar)) {
@@ -124,7 +124,7 @@ function load(): Settings {
       festive: raw.festive !== false,
       shake: raw.shake !== false,
       game: isGameId(raw.game) ? raw.game : DEFAULTS.game,
-      gameRules: cleanAllRules(raw.gameRules ?? { anun: rules }),
+      gameRules: cleanAllRules({ adun: (raw.gameRules as Record<string, unknown> | undefined)?.anun ?? rules, ...raw.gameRules }),
       bots: Number.isInteger(raw.bots) ? Math.min(ROOM_SEATS - 1, Math.max(1, raw.bots!)) : DEFAULTS.bots,
       botLevel: oneOf(raw.botLevel, ['chill', 'smart', 'ruthless'], DEFAULTS.botLevel),
     };
@@ -182,7 +182,7 @@ effect(() => {
 
 /** What the host's own player finds their seat with after a reload. It never leaves this tab; guests have a SessionIdentity. */
 export function playerToken(): string {
-  const key = 'anun.token';
+  const key = 'adun.token';
   let token = sessionStorage.getItem(key);
   if (!token) {
     token = crypto.randomUUID();

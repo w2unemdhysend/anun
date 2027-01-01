@@ -1,5 +1,5 @@
 /**
- * People who shout "ANUN!". Every voice is three short recordings in public/voices, fetched only for those who sit at the
+ * People who shout "ADUN!". Every voice is three short recordings in public/voices, fetched only for those who sit at the
  * table or are tried on in the shop. Nothing here touches Web Audio, so it can be tested.
  */
 

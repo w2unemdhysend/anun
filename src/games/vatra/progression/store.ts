@@ -6,11 +6,11 @@ import { forge, ledgerOf, raise, type Ledger } from './forge';
 
 export const KEYS = {
   /** The satchel of maps/satchel.ts. It can be read without waiting, so the first picture is drawn from it. */
-  bag: 'anun.vatra.satchel',
+  bag: 'adun.vatra.satchel',
   /** On the shelf. */
   ledger: 'ledger',
   /** The same as text: where there is no shelf, and for the moment in which a page is closed. */
-  spare: 'anun.vatra.ledger',
+  spare: 'adun.vatra.ledger',
 };
 
 /** The record of this browser: in IndexedDB, or as text where that is blocked, or only in memory where both are. */
@@ -134,9 +134,11 @@ export class Vault {
 
 /* ------------------------------------------------------------ files */
 
-const APP = 'anun.io/vatra';
+const APP = 'adun.io/vatra';
+/** In files from before 2027. */
+const FORMER = 'anun.io/vatra';
 const VERSION = 1;
-/** The record as the text of an .anun file, in the same wrapping as a whole profile. */
+/** The record as the text of an .adun file, in the same wrapping as a whole profile. */
 export const packLedger = (l: Ledger): string => JSON.stringify({ app: APP, ...l, v: VERSION });
 
 /** Throws a BundleError when the file is not one of these. */
@@ -146,9 +148,9 @@ export function unpackLedger(text: string): Ledger {
     raw = JSON.parse(text) as Record<string, unknown>;
   } catch {
     // A cut-off file still starts with our own mark.
-    throw new BundleError(text.includes(APP) ? 'damaged' : 'foreign');
+    throw new BundleError(text.includes(APP) || text.includes(FORMER) ? 'damaged' : 'foreign');
   }
-  if (!raw || typeof raw !== 'object' || raw.app !== APP) throw new BundleError('foreign');
+  if (!raw || typeof raw !== 'object' || (raw.app !== APP && raw.app !== FORMER)) throw new BundleError('foreign');
   if (typeof raw.v !== 'number' || raw.v > VERSION) throw new BundleError('newer');
   return forge(raw);
 }

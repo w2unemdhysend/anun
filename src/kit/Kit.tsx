@@ -2,8 +2,8 @@ import { signal } from '@preact/signals';
 import { render, type ComponentChildren } from 'preact';
 import { settings } from '../app/settings';
 import type { Theme } from '../app/theme';
-import { anun } from '../games/anun/core';
-import { RuleCards } from '../games/anun/ui/RuleCards';
+import { adun } from '../games/adun/core';
+import { RuleCards } from '../games/adun/ui/RuleCards';
 import '../games/spygrid/spygrid.css';
 import { FRAMES } from '../profile/cosmetics';
 import { fontsReady } from '../scene/cardInk';
@@ -71,7 +71,7 @@ const Parts = () => (
       {() =>
         Object.entries(type).map(([name, { $value: v }]) => (
           <p key={name}>
-            <span style={{ fontFamily: `${v.fontFamily}, "${v.fontFamily} Variable"`, fontWeight: v.fontWeight, fontSize: v.fontSize, lineHeight: v.lineHeight }}>ANUN 0123 Їжак</span>
+            <span style={{ fontFamily: `${v.fontFamily}, "${v.fontFamily} Variable"`, fontWeight: v.fontWeight, fontSize: v.fontSize, lineHeight: v.lineHeight }}>ADUN 0123 Їжак</span>
             <small>{`${name}: ${v.fontFamily} ${v.fontWeight}, ${v.fontSize}`}</small>
           </p>
         ))
@@ -136,7 +136,7 @@ const Parts = () => (
       )}
     </Boards>
     <Boards name="kit-rules" title={words.rules}>
-      {() => <RuleCards rules={anun.defaultRules} locked={false} set={() => {}} />}
+      {() => <RuleCards rules={adun.defaultRules} locked={false} set={() => {}} />}
     </Boards>
     <Boards name="kit-art" title={words.art}>
       {() => (
@@ -264,7 +264,7 @@ function save(): void {
   const html = `<!doctype html><html lang="${settings.value.lang}" data-kit><meta charset="utf-8"><title>${words.title}</title><link rel="stylesheet" href="${fonts}"><style>${rules.join('\n')}</style><body>${page.outerHTML}</body></html>`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-  a.download = 'anun-figma-kit.html';
+  a.download = 'adun-figma-kit.html';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }

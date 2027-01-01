@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 import { sfx } from '../audio/sfx';
-import type { Demo } from '../games/anun/demo';
+import type { Demo } from '../games/adun/demo';
 import type { Stage } from '../games/types';
 import type { Arena } from '../scene/arena';
 import { Cooldown } from '../stickers/cooldown';

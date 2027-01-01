@@ -11,4 +11,4 @@ export function textStore(which: 'localStorage' | 'sessionStorage'): TextStore |
 }
 
 /** The one place that decides where profiles are kept. */
-export const storage: ProfileStorage = new LocalProfileStorage(textStore('localStorage'), idbShelf('anun-profile'));
+export const storage: ProfileStorage = new LocalProfileStorage(textStore('localStorage'), idbShelf('adun-profile'));

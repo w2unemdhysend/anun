@@ -3,7 +3,7 @@ import type { Tier } from '../../../perf/tiers';
 import { Echo, type Space } from './acoustics';
 import { CLEAR } from './dive';
 
-/** Where sounds go: straight to the ear, into the room around them, and the same two for the music. The mixer of ANUN.io is one as well. */
+/** Where sounds go: straight to the ear, into the room around them, and the same two for the music. The mixer of ADUN.io is one as well. */
 export interface Outs {
   readonly sfx: AudioNode;
   readonly room: AudioNode;
@@ -21,7 +21,7 @@ const LONG = 0.1;
 /** What is left of everything in the breath before a hard blow. */
 const BREATH = { sfx: 0.1, music: 0.4, ease: 0.018 } as const;
 
-/** The desk of one game. All of it ends in the two sliders of ANUN.io, which stay the masters. */
+/** The desk of one game. All of it ends in the two sliders of ADUN.io, which stay the masters. */
 export class Desk implements Outs {
   readonly sfx: GainNode;
   readonly room: GainNode;

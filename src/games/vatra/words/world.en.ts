@@ -25,6 +25,6 @@ export const worldEn: World = {
     sparks: (n) => `Table Sparks: ${n}`,
     lay: (n) => `Put in ${n} sparks`,
     take: 'Take the sparks back',
-    poor: 'Matches in the other games of ANUN.io give Table Sparks, ANUN most of all.',
+    poor: 'Matches in the other games of ADUN.io give Table Sparks, ADUN most of all.',
   },
 };

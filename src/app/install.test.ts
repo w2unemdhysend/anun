@@ -14,7 +14,7 @@ const sizeOf = (file: string): string => {
 describe('the game on a home screen', () => {
   it('is described for the browser, wherever the site lives', () => {
     expect(page).toContain('<link rel="manifest" href="./manifest.webmanifest" />');
-    expect(manifest.name).toBe('ANUN.io');
+    expect(manifest.name).toBe('ADUN.io');
     expect(manifest.display).toBe('standalone');
     for (const path of [manifest.start_url, manifest.scope, ...manifest.icons.map((i) => i.src)]) expect(path).toMatch(/^\.\//);
   });

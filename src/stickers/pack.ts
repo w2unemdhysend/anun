@@ -13,7 +13,7 @@ export interface Sticker extends ResolvedSlot {
 }
 
 /** One record per slot the player has replaced. */
-const files = idbShelf('anun-bluemoji');
+const files = idbShelf('adun-bluemoji');
 const MAX_FILE = 6 * 1024 * 1024;
 
 function base(slot: ResolvedSlot): Sticker {

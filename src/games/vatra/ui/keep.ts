@@ -26,7 +26,7 @@ export function cleanKept(raw: unknown): Kept {
   };
 }
 
-const KEY = 'anun.vatra';
+const KEY = 'adun.vatra';
 export function load(): Kept {
   try {
     return cleanKept(JSON.parse(textStore('localStorage')?.getItem(KEY) ?? 'null'));

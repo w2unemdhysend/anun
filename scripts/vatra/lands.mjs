@@ -85,10 +85,10 @@ try {
   await cmd('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   await cmd('Page.navigate', { url: 'http://localhost:5199/' });
   await sleep(900);
-  await ev(`localStorage.setItem('anun.settings', JSON.stringify({ lang: 'en', name: 'A', comfort: false, perf: { preset: '${TIER}' } })); location.reload()`);
+  await ev(`localStorage.setItem('adun.settings', JSON.stringify({ lang: 'en', name: 'A', comfort: false, perf: { preset: '${TIER}' } })); location.reload()`);
   await sleep(1200);
-  await until(`!!document.querySelector('.hub .gc') && !window.anun?.state.loading.value`);
-  await ev(`window.anun.state.screen.value = 'vatra'`);
+  await until(`!!document.querySelector('.hub .gc') && !window.adun?.state.loading.value`);
+  await ev(`window.adun.state.screen.value = 'vatra'`);
   await until(`window.vatra?.progress?.value === null`);
   await ev(`vatra.enter()`);
   mkdirSync(folder, { recursive: true });

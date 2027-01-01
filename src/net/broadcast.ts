@@ -34,7 +34,7 @@ export const broadcastAdapter: NetworkAdapter = {
 
   host: (code) =>
     new Promise<HostPort>((resolve, reject) => {
-      const ch = new BroadcastChannel(`anun-${code}`);
+      const ch = new BroadcastChannel(`adun-${code}`);
       const guests = new Map<string, ReturnType<typeof link>>();
       const listeners: ((l: Link) => void)[] = [];
       let live = false;
@@ -67,7 +67,7 @@ export const broadcastAdapter: NetworkAdapter = {
 
   join: (code) =>
     new Promise<Link>((resolve, reject) => {
-      const ch = new BroadcastChannel(`anun-${code}`);
+      const ch = new BroadcastChannel(`adun-${code}`);
       const me = crypto.randomUUID();
       const l = link(ch, me, HOST, () => ch.close());
       const timer = setTimeout(() => {

@@ -34,7 +34,7 @@ function bluemojiPack(): Plugin {
     return [...known, ...extra].filter((s) => s.found || hasDrawing(s.id));
   };
   return {
-    name: 'anun-bluemoji-pack',
+    name: 'adun-bluemoji-pack',
     resolveId: (source) => (source === id ? `\0${id}` : undefined),
     load(source) {
       if (source !== `\0${id}`) return;
@@ -75,7 +75,7 @@ function vatraAssets(): Plugin {
     ['\0virtual:vatra-textures', () => all().flatMap((f) => pack.exec(f)?.[1] ?? [])],
   ]);
   return {
-    name: 'anun-vatra-assets',
+    name: 'adun-vatra-assets',
     resolveId: (source) => (lists.has(`\0${source}`) ? `\0${source}` : undefined),
     load(source) {
       const list = lists.get(source);
@@ -98,7 +98,7 @@ function vatraAssets(): Plugin {
 /** three's DRACOLoader names five decoders of its own, and the build would lay out every one. VATRA has its decoder in public/assets/vatra/draco/. */
 function ownDraco(): Plugin {
   return {
-    name: 'anun-own-draco',
+    name: 'adun-own-draco',
     apply: 'build',
     enforce: 'pre',
     transform(code, id) {
@@ -116,7 +116,7 @@ function ownDraco(): Plugin {
  */
 function lateStyles(): Plugin {
   return {
-    name: 'anun-late-styles',
+    name: 'adun-late-styles',
     apply: 'build',
     transform(code, id) {
       if (id !== '\0vite/preload-helper.js') return;
@@ -136,7 +136,7 @@ function invitePage(): Plugin {
     next();
   };
   return {
-    name: 'anun-invite-page',
+    name: 'adun-invite-page',
     configureServer: (server) => void server.middlewares.use(answer),
     configurePreviewServer: (server) => void server.middlewares.use(answer),
   };
@@ -146,7 +146,7 @@ function invitePage(): Plugin {
 function offline(): Plugin {
   const pub = resolve(import.meta.dirname, 'public');
   return {
-    name: 'anun-offline',
+    name: 'adun-offline',
     apply: 'build',
     generateBundle: {
       // Vite throws away chunks that were only a stylesheet. Before that they would be on the list and never be found.
@@ -174,7 +174,7 @@ function offline(): Plugin {
 function firstPicture(): Plugin {
   const read = (name: string): string => readFileSync(resolve(import.meta.dirname, 'src/boot', name), 'utf8');
   return {
-    name: 'anun-first-picture',
+    name: 'adun-first-picture',
     configureServer: (server) =>
       void server.watcher.on('change', (file) => {
         if (/src[\\/]boot[\\/]first\.(css|html|ts)$/.test(file)) server.ws.send({ type: 'full-reload' });

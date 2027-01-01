@@ -162,7 +162,7 @@ function openLine({ url, pace = Infinity }: Relay, topic: string, onBody: (line:
 /** What both sides can work out from the room code alone. Slow on purpose: codes are short. */
 async function room(code: string): Promise<{ topic: string; secret: Bytes }> {
   const key = await crypto.subtle.importKey('raw', utf8.encode(code), 'PBKDF2', false, ['deriveBits']);
-  const params = { name: 'PBKDF2', hash: 'SHA-256', salt: utf8.encode('anun-relay-v1'), iterations: 200_000 };
+  const params = { name: 'PBKDF2', hash: 'SHA-256', salt: utf8.encode('adun-relay-v1'), iterations: 200_000 };
   const bits = new Uint8Array(await crypto.subtle.deriveBits(params, key, 384));
   return { topic: hex(bits.slice(0, 16)), secret: bits.slice(16) };
 }

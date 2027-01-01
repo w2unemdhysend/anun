@@ -50,7 +50,7 @@ export interface Grade {
   /** Of the last pass, 0 to 1 each. */
   grain: number;
   vignette: number;
-  /** Times the pixels of the screen, and pictures a second (0: as many as there can be). null: as the plan of ANUN.io has it. */
+  /** Times the pixels of the screen, and pictures a second (0: as many as there can be). null: as the plan of ADUN.io has it. */
   scale: number | null;
   fps: number | null;
 }

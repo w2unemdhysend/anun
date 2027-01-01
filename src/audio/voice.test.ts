@@ -25,7 +25,7 @@ function mp3(bytes: Uint8Array): { seconds: number; channels: number; whole: boo
   return { seconds, channels, whole: at === bytes.length };
 }
 
-describe('the recordings of voices that shout ANUN', () => {
+describe('the recordings of voices that shout ADUN', () => {
   it.each(VOICE_IDS)('%s has three takes, short enough to shout and small enough to fetch in the middle of a game', (id) => {
     for (const take of TAKES) {
       const file = resolve(PUBLIC, fileOf(id, take));

@@ -1,6 +1,6 @@
 import { textStore } from '../../../app/storage';
 
-const KEY = 'anun.vatra.seat';
+const KEY = 'adun.vatra.seat';
 let mine = '';
 
 /**

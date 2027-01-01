@@ -1,7 +1,7 @@
 import type { JSX } from 'preact';
 
 /**
- * Built-in characters, drawn for ANUN.io: flat cut-paper busts on a two-tone ground, no outlines, so
+ * Built-in characters, drawn for ADUN.io: flat cut-paper busts on a two-tone ground, no outlines, so
  * they stay readable at 28 px in a score row. The order matches `profile.portrait` in the dictionaries.
  */
 const INK = '#21090e';

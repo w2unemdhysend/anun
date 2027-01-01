@@ -11,7 +11,7 @@ const isImage = (v: unknown, max: number): v is string => typeof v === 'string' 
 export const isPicture = (v: unknown): v is string => isImage(v, MAX_PICTURE);
 export const isCover = (v: unknown): v is string => isImage(v, MAX_COVER);
 
-/** A whole profile in one piece, as it is written to an .anun file. */
+/** A whole profile in one piece, as it is written to an .adun file. */
 export interface Bundle {
   identity: Identity;
   progress: Progress;
@@ -22,7 +22,9 @@ export interface Bundle {
   stickers: CustomSticker[];
 }
 
-const APP = 'anun.io/profile';
+const APP = 'adun.io/profile';
+/** In files from before 2027. */
+const FORMER = 'anun.io/profile';
 const VERSION = 1;
 
 export type BundleProblem = 'foreign' | 'damaged' | 'newer';
@@ -40,9 +42,9 @@ export function unpackProfile(text: string): Bundle {
     raw = JSON.parse(text) as Record<string, unknown>;
   } catch {
     // A cut-off backup still starts with our own mark.
-    throw new BundleError(text.includes(APP) ? 'damaged' : 'foreign');
+    throw new BundleError(text.includes(APP) || text.includes(FORMER) ? 'damaged' : 'foreign');
   }
-  if (!raw || typeof raw !== 'object' || raw.app !== APP) throw new BundleError('foreign');
+  if (!raw || typeof raw !== 'object' || (raw.app !== APP && raw.app !== FORMER)) throw new BundleError('foreign');
   if (typeof raw.v !== 'number' || raw.v > VERSION) throw new BundleError('newer');
 
   const picture = isPicture(raw.picture) ? raw.picture : null;

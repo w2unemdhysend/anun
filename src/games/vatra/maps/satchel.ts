@@ -86,7 +86,7 @@ export function bring(s: Satchel, ash: number, tiers: readonly number[], rnd: ()
   return { ...s, ash: s.ash + ash, stones: sorted([...s.stones, ...fresh]) };
 }
 
-const KEY = 'anun.vatra.satchel';
+const KEY = 'adun.vatra.satchel';
 export function load(): Satchel {
   try {
     return satchel(JSON.parse(textStore('localStorage')?.getItem(KEY) ?? 'null'));

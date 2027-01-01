@@ -314,7 +314,7 @@ describe('5. together', () => {
 });
 
 describe('5. what stays', () => {
-  it('goes into an .anun file and comes out whole, rewards with it', () => {
+  it('goes into an .adun file and comes out whole, rewards with it', () => {
     const l = { ...forge(null), tier: 6, loop: 2, drift: 7 };
     expect(rewardsDue(l)).toEqual(['walker', 'breaker', 'sovereign']);
     const back = unpackLedger(packLedger(l));

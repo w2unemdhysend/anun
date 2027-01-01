@@ -4,7 +4,7 @@ import { stickerId } from '../../../../stickers/custom';
 import { takeFile, type Fault } from '../../intake';
 import type { OwnTemplate, Slot } from '../../meme';
 import { editPack, freshId, keepPicture, MAX_ITEMS, MAX_PACKS, ownPacks, pictureOf, savePack, type OwnPack } from '../../own';
-import { fileName, MAX_PACK_FILE, readPack, SUFFIX, writePack, type PackFault } from '../../packfile';
+import { ENDINGS, fileName, MAX_PACK_FILE, readPack, writePack, type PackFault } from '../../packfile';
 import { ARRANGEMENTS } from './places';
 
 /** Everything that comes into the packs and goes out of them. It goes on when the workshop is closed. */
@@ -76,7 +76,7 @@ export async function addFiles(pack: string, files: readonly File[]): Promise<vo
   busy.value = null;
 }
 
-export const isPackFile = (file: File): boolean => file.name.toLowerCase().endsWith(SUFFIX);
+export const isPackFile = (file: File): boolean => ENDINGS.some((end) => file.name.toLowerCase().endsWith(end));
 
 /** A pack out of a file. Its new id, or null. */
 export async function openPack(file: File, unnamed: string): Promise<string | null> {

@@ -120,7 +120,7 @@ export function firstPicture(files: Record<string, number>, words: Record<'uk' |
 
   const failed = (e: Event): void => {
     if (!(e.target instanceof HTMLScriptElement)) return;
-    const say = words[tongue(localStorage.getItem('anun.settings'))];
+    const say = words[tongue(localStorage.getItem('adun.settings'))];
     const fail = find('fail');
     fail.firstElementChild!.textContent = say.failed;
     const again = fail.lastElementChild as HTMLButtonElement;

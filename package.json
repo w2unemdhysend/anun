@@ -1,9 +1,9 @@
 {
-  "name": "anun-io",
+  "name": "adun-io",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "ANUN.io: a 3D multiplayer colour-matching card game that runs entirely in the browser.",
+  "description": "ADUN.io: a 3D multiplayer colour-matching card game that runs entirely in the browser.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

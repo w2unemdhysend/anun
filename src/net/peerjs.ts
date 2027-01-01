@@ -1,7 +1,7 @@
 import { Peer, type DataConnection, type PeerOptions } from 'peerjs';
 import { NetError, type HostPort, type Link, type NetworkAdapter, type Quick } from './adapter';
 
-const PREFIX = 'anun-io-v1-';
+const PREFIX = 'adun-io-v1-';
 const JOIN_TIMEOUT = 16000;
 /** Replaces the PeerJS defaults: the relay hosts listed there no longer resolve. relay.ts covers for them. */
 const STUN: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];

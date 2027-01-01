@@ -15,7 +15,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RAW = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("VATRA_SOUND_RAW", "G:/ANUN-assets/phase4/sound")
+RAW = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("VATRA_SOUND_RAW", "G:/ADUN-assets/phase4/sound")
 AGENT = {"User-Agent": "asset-fetch/1.0"}
 GIT = "https://raw.githubusercontent.com/lavenderdotpet/CC0-Public-Domain-Sounds/HEAD/"
 

@@ -12,7 +12,7 @@ import { BACKS, SKINS, type BackId, type SkinId } from '../scene/palette';
 import { isCustomId, type StickerRef } from '../stickers/custom';
 
 /** Raise it whenever messages change or a game is added, so that nobody plays with an old version. */
-export const PROTOCOL = 6;
+export const PROTOCOL = 7;
 /** The room itself. A game may seat fewer. */
 export const ROOM_SEATS = 12;
 export const MAX_NAME = 14;

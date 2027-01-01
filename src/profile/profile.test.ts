@@ -9,8 +9,8 @@ import { favouriteRule, winRate } from './stats';
 import { LocalProfileStorage, type FileStore, type TextStore } from './storage';
 import { stickerId } from '../stickers/custom';
 
-const bots: Room = { players: 4, humans: 1, hosting: true, game: 'anun' };
-const friends: Room = { players: 9, humans: 3, hosting: false, game: 'anun' };
+const bots: Room = { players: 4, humans: 1, hosting: true, game: 'adun' };
+const friends: Room = { players: 9, humans: 3, hosting: false, game: 'adun' };
 
 describe('levels', () => {
   it('starts at 1 and asks for a little more XP every level', () => {
@@ -39,7 +39,7 @@ describe('career stats', () => {
     p = earn(p, { round: { won: true }, match: { won: true, rules: ['stacking'] } }, bots).next;
     expect(p.stats).toMatchObject({ matches: 3, onlineWins: 1, botWins: 1, friendMatches: 1, hosted: 0, points: 80, table: 9 });
     expect(winRate(p.stats)).toBeCloseTo(2 / 3);
-    expect(favouriteRule(p.stats)).toEqual({ game: 'anun', rule: 'stacking', n: 3 });
+    expect(favouriteRule(p.stats)).toEqual({ game: 'adun', rule: 'stacking', n: 3 });
   });
 
   it('keeps the best of peaks instead of adding them', () => {
@@ -237,7 +237,7 @@ describe('storage', () => {
 
   it('reads damaged records as a fresh start', () => {
     const m = memory();
-    m.lines.set('anun.profile', '{"xp":');
+    m.lines.set('adun.profile', '{"xp":');
     expect(cleanProgress(new LocalProfileStorage(m.text, m.files).cached('progress'))).toEqual(freshProgress());
   });
 });

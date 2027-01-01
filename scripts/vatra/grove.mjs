@@ -13,8 +13,8 @@ import { rolldown } from 'rolldown';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
-const LIBRARY = process.env.LIBRARY ?? 'G:/ANUN-assets/raw/github/ProcThreeTree';
-const RAW = process.env.RAW ?? 'G:/ANUN-assets/grove/raw';
+const LIBRARY = process.env.LIBRARY ?? 'G:/ADUN-assets/raw/github/ProcThreeTree';
+const RAW = process.env.RAW ?? 'G:/ADUN-assets/grove/raw';
 mkdirSync(RAW, { recursive: true });
 const file = `${RAW}/bake.mjs`;
 const three = `${root}/node_modules/three`;

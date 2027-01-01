@@ -1,4 +1,4 @@
-import { DRAW2, REVERSE, SKIP } from '../games/anun/engine';
+import { DRAW2, REVERSE, SKIP } from '../games/adun/engine';
 import { SUITS, type SuitTone } from './palette';
 
 /** Shapes, lettering and signs that every deck is drawn with, in a 200 x 300 space. */
@@ -10,7 +10,7 @@ export type Ctx = CanvasRenderingContext2D;
 export const INK_WHITE = '#fff6e6';
 
 export const fontsReady = (): Promise<unknown> =>
-  Promise.all([document.fonts.load(`900 80px ${FONT}`, '0123456789+ANUN'), document.fonts.load(`700 20px ${FONT}`, 'Ї')]).catch(() => null);
+  Promise.all([document.fonts.load(`900 80px ${FONT}`, '0123456789+ADUN'), document.fonts.load(`700 20px ${FONT}`, 'Ї')]).catch(() => null);
 
 /* ------------------------------------------------------------ primitives */
 

@@ -5,7 +5,7 @@ No meme picture or GIF lies in this repository or on the site. The game shows ea
 - **[Imgflip](https://imgflip.com)**: about half of the list. Its [terms](https://imgflip.com/terms) allow showing its pictures on other sites with a link back, so keep the link under the picture.
 - **[Memegen](https://github.com/jacebrowning/memegen)** by Jace Browning: the other half, read from one fixed version of the repository. Most places for words come from there too, under the licence below.
 
-The pictures belong to the people, films and shows they come from. Neither site owns them, and neither do we. If one of them is yours and you want it out of the game, please [open an issue](https://github.com/w2unemdhysend/anun/issues).
+The pictures belong to the people, films and shows they come from. Neither site owns them, and neither do we. If one of them is yours and you want it out of the game, please [open an issue](https://github.com/w2unemdhysend/adun/issues).
 
 ## Places for words
 

@@ -24,7 +24,7 @@ interface Words {
 }
 
 const en: Words = {
-  title: 'ANUN.io interface kit',
+  title: 'ADUN.io interface kit',
   lead: 'Every screen and component in both themes, as plain layers for Figma. Import this page once the counter is gone.',
   done: 'Everything is ready to import',
   save: 'Save as one HTML file',
@@ -44,7 +44,7 @@ const en: Words = {
   progress: (done, all) => `Taking screens apart: ${done} of ${all}`,
   scenes: {
     hub: 'Hub, cartridge shelf',
-    menu: 'ANUN main menu',
+    menu: 'ADUN main menu',
     online: 'Play with friends',
     lobby: 'Lobby and rule cards',
     game: 'Match with the 3D table',
@@ -63,7 +63,7 @@ const en: Words = {
 };
 
 const uk: Words = {
-  title: 'Інтерфейс ANUN.io',
+  title: 'Інтерфейс ADUN.io',
   lead: 'Усі екрани й елементи в обох темах, розкладені на прості шари для Figma. Імпортуй сторінку, коли лічильник зникне.',
   done: 'Усе готове до імпорту',
   save: 'Зберегти одним HTML-файлом',
@@ -83,7 +83,7 @@ const uk: Words = {
   progress: (done, all) => `Розкладаю екрани: ${done} з ${all}`,
   scenes: {
     hub: 'Хаб, полиця картриджів',
-    menu: 'Головне меню ANUN',
+    menu: 'Головне меню ADUN',
     online: 'Гра з друзями',
     lobby: 'Лобі й картки правил',
     game: 'Партія за 3D-столом',

@@ -16,17 +16,19 @@ export interface Kept {
   again: boolean;
 }
 
-const words = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 40) : []);
+/** The card game and the advice to shout had another name until 2027. */
+const nameOf = (id: string): string => (id === 'anun' ? 'adun' : id);
+const words = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 40).map(nameOf) : []);
 
 export function cleanKept(raw: unknown): Kept {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Kept>;
-  const seen = Object.entries(r.seen && typeof r.seen === 'object' ? r.seen : {}).flatMap(([game, list]) => (words(list).length ? [[game, words(list)] as const] : []));
+  const seen = Object.entries(r.seen && typeof r.seen === 'object' ? r.seen : {}).flatMap(([game, list]) => (words(list).length ? [[nameOf(game), words(list)] as const] : []));
   return { seen: Object.fromEntries(seen), done: words(r.done), again: r.again === true };
 }
 
 /** The records of the player tell who already knows a game. */
 const PLAYED: Record<GameId, (s: Stats) => boolean> = {
-  anun: (s) => s.rounds > 0,
+  adun: (s) => s.rounds > 0,
   spygrid: (s) => s.gridWords > 0 || s.gridWins > 0,
   memes: (s) => s.memes > 0,
 };
@@ -45,7 +47,7 @@ export const restart = (): Kept => ({ seen: {}, done: [], again: true });
 
 /* ------------------------------------------------------------ in this browser */
 
-const KEY = 'anun.lessons';
+const KEY = 'adun.lessons';
 const read = (): unknown => {
   try {
     return JSON.parse(textStore('localStorage')?.getItem(KEY) ?? 'null');

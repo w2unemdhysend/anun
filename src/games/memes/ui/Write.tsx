@@ -16,7 +16,7 @@ import { MemeCanvas } from './MemeCanvas';
 import { Pic } from './show/bits';
 import { Hero } from './show/Hero';
 
-const SHELF = 'anun.memes.draft';
+const SHELF = 'adun.memes.draft';
 /** An answer of the host that takes longer than this is not coming. */
 const PATIENCE = 3000;
 

@@ -17,8 +17,8 @@ export const LEASE = 90_000;
 /** Longer than any evening of games. */
 const FORGET = 12 * 60 * 60 * 1000;
 const MAX_PLAYERS = 20;
-const BROWSER_KEY = 'anun.players';
-const TAB_KEY = 'anun.player';
+const BROWSER_KEY = 'adun.players';
+const TAB_KEY = 'adun.player';
 
 interface Player {
   id: string;

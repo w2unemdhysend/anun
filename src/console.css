@@ -1,4 +1,4 @@
-/* The console around the game: the first screen, the television, ANUN's main menu and the MyDesign studio.
+/* The console around the game: the first screen, the television, ADUN's main menu and the MyDesign studio.
    The table with the cartridges is in room.css. */
 
 /* ------------------------------------------------------------ television */
@@ -339,7 +339,7 @@
   }
 }
 
-/* ------------------------------------------------------------ ANUN's main menu and the online page */
+/* ------------------------------------------------------------ ADUN's main menu and the online page */
 
 .table-window {
   min-width: 0;

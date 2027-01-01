@@ -3,7 +3,7 @@
     python -X utf8 scripts/vatra/sound/build.py            all of it
     python -X utf8 scripts/vatra/sound/build.py steps-ice  only these sheets, the others stay as they are
 
-The raw recordings are fetched by fetch.py and lie outside the repository (VATRA_SOUND_RAW, or G:/ANUN-assets/phase4/sound).
+The raw recordings are fetched by fetch.py and lie outside the repository (VATRA_SOUND_RAW, or G:/ADUN-assets/phase4/sound).
 Each sheet is one mono file with silence between the sounds. MP3 is the one format that every browser reads with
 decodeAudioData. Decoders put a little silence in front of it, not all of them the same, so every file begins with a short
 tone: the game looks for it and knows how far everything has moved (audio/takes.ts).

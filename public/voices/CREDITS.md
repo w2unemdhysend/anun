@@ -1,6 +1,6 @@
 # Voices
 
-The people who shout "ANUN!" do not exist. Their voices were generated for this game with
+The people who shout "ADUN!" do not exist. Their voices were generated for this game with
 [Qwen3-TTS VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (1.7B, by the Qwen team,
 Apache License 2.0) from written descriptions such as "a cheerful old lady who is about to win at cards".
 No recording of a real person was used and nobody in particular is imitated.

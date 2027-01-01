@@ -99,7 +99,7 @@ export const en: ForgeWords = {
     breaker: ['Horizon Breaker', 'Beat a tier 5 master or pass six lands on one endless road'],
     sovereign: ['Ashen Sovereign', 'Beat a tier 10 master or reach loop 2'],
   },
-  reward: { title: 'Rewards', where: 'You will find them in your ANUN.io profile.', won: 'Received' },
+  reward: { title: 'Rewards', where: 'You will find them in your ADUN.io profile.', won: 'Received' },
   news: {
     title: 'New',
     reward: (name) => `Reward: ${name}`,
@@ -115,7 +115,7 @@ export const en: ForgeWords = {
   },
   file: {
     title: 'Backup',
-    text: 'Everything from the sanctuary in one .anun file: ash, stones, improvements and the codex.',
+    text: 'Everything from the sanctuary in one .adun file: ash, stones, improvements and the codex.',
     out: 'Save to a file',
     into: 'Load from a file',
     found: 'In this file',

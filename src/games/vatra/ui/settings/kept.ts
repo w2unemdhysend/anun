@@ -5,8 +5,8 @@ import type { Preset } from '../../../../perf/tiers';
 import { cleanGraphics, plainly, type Graphics } from '../../config/graphics';
 import { cleanHandling, HANDLING, type Handling } from '../../player/binds';
 
-/** What the two pages of settings write, and everybody else reads. It lies in this browser, beside the settings of ANUN.io. */
-export const KEPT = { graphics: 'anun.vatra.graphics', handling: 'anun.vatra.handling' } as const;
+/** What the two pages of settings write, and everybody else reads. It lies in this browser, beside the settings of ADUN.io. */
+export const KEPT = { graphics: 'adun.vatra.graphics', handling: 'adun.vatra.handling' } as const;
 
 function read(key: string): unknown {
   try {
@@ -37,7 +37,7 @@ export function setHandling(more: Partial<Handling>): void {
   handling.value = { ...handling.peek(), ...more };
   write(KEPT.handling, handling.peek());
 }
-/** One preset for ANUN.io and VATRA. What was changed by hand goes. */
+/** One preset for ADUN.io and VATRA. What was changed by hand goes. */
 export function choosePreset(preset: Exclude<Preset, 'custom'>): void {
   setGraphics(plainly(graphics.peek()));
   setPreset(preset);

@@ -4,9 +4,13 @@ import { cleanPack, freshId, MAX_ITEMS, type OwnPack } from './own';
 
 /** A pack as one file that a friend can open. It holds JSON: what the pack says, and its pictures by name. */
 
-const KIND = 'anun-memes';
+const KIND = 'adun-memes';
+/** In packs from before 2027. */
+const FORMER = 'anun-memes';
 const VERSION = 1;
-export const SUFFIX = '.anunmemes';
+export const SUFFIX = '.adunmemes';
+/** Every ending a pack may have: the second one is from before 2027. */
+export const ENDINGS = [SUFFIX, '.anunmemes'] as const;
 /** A full pack of the largest pictures. Nothing longer is read. */
 export const MAX_PACK_FILE = 19_000_000;
 /** No sheet of ours is larger. A small file can hold a picture that fills the memory of a phone. */
@@ -72,7 +76,7 @@ export function readPack(text: string): { pack: OwnPack; pictures: Map<string, s
   } catch {
     return { fault: 'foreign' };
   }
-  if (!raw || typeof raw !== 'object' || raw.kind !== KIND || typeof raw.v !== 'number') return { fault: 'foreign' };
+  if (!raw || typeof raw !== 'object' || (raw.kind !== KIND && raw.kind !== FORMER) || typeof raw.v !== 'number') return { fault: 'foreign' };
   if (raw.v > VERSION) return { fault: 'newer' };
   const body = (raw.pack && typeof raw.pack === 'object' ? raw.pack : {}) as Record<string, unknown>;
   const pack = cleanPack({ id: freshId(), name: body.name, items: body.items });

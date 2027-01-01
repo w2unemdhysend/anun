@@ -5,7 +5,7 @@ type Pair = readonly [name: string, text: string];
 /** The weather, the Deck of Chaos and what happens on the road. `{0}` is a number out of the rules, see ./world.ts. */
 export interface World {
   weathers: Record<WeatherId, Pair>;
-  /** The same names as on the cards of ANUN. */
+  /** The same names as on the cards of ADUN. */
   cards: Record<ChaosCard, Pair>;
   events: Record<DriftEvent, { name: string; begins: string; won: string; lost: string }>;
   /** While somebody stands at the beacon. */
@@ -49,6 +49,6 @@ export const worldUk: World = {
     sparks: (n) => `Іскри столу: ${n}`,
     lay: (n) => `Поклади іскри: ${n}`,
     take: 'Забери іскри',
-    poor: 'Іскри столу дають за матчі в інших іграх ANUN.io, найбільше за ANUN.',
+    poor: 'Іскри столу дають за матчі в інших іграх ADUN.io, найбільше за ADUN.',
   },
 };

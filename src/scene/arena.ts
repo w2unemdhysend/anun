@@ -29,7 +29,7 @@ import {
   type Object3D,
   type Texture,
 } from 'three';
-import { DRAW2, faceIndex, FACE_WILD } from '../games/anun/engine';
+import { DRAW2, faceIndex, FACE_WILD } from '../games/adun/engine';
 import { FrameGate } from '../perf/pace';
 import { pixelRatio, type Plan } from '../perf/tiers';
 import { BOARD, picturesOf, setsOf, SHARED, type Finish } from './boards';

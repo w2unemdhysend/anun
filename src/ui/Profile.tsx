@@ -216,7 +216,7 @@ const Backup = () => {
     const url = URL.createObjectURL(new Blob([exportProfile()], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${settings.value.name.trim().replace(/[^\p{L}\p{N}]+/gu, '-') || 'anun-profile'}.anun`;
+    a.download = `${settings.value.name.trim().replace(/[^\p{L}\p{N}]+/gu, '-') || 'adun-profile'}.adun`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
     setNote({ text: tr.saved, bad: false });
@@ -278,7 +278,7 @@ const Backup = () => {
       <input
         ref={input}
         type="file"
-        accept=".anun,application/json"
+        accept=".adun,.anun,application/json"
         hidden
         onChange={(e) => {
           const el = e.currentTarget;

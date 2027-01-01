@@ -161,7 +161,7 @@ describe('the sign of a card', () => {
     }
   });
 
-  it('goes behind the word ANUN! while that is up, and stays in front of the cards', () => {
+  it('goes behind the word ADUN! while that is up, and stays in front of the cards', () => {
     e.show('+2', CARD, 0, true);
     run(0.3);
     let m!: MeshStandardMaterial;

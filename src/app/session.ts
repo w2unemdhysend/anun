@@ -27,7 +27,7 @@ export const table = {
   onLeave: (): void => {},
 };
 
-const ROOM_KEY = 'anun.room';
+const ROOM_KEY = 'adun.room';
 
 let send: ((m: ToHost) => void) | null = null;
 /** The open room this tab is in, as a guest or as its host. A table on this device only has none. */
@@ -38,7 +38,7 @@ export const host = signal<HostGame | null>(null);
 let chief = '';
 /** Who this tab is in the rooms it plays in. */
 const identity = new SessionIdentity({ tab: textStore('sessionStorage'), browser: textStore('localStorage'), now: Date.now, newId: () => crypto.randomUUID() });
-const PAGE_LOCK = 'anun.page.';
+const PAGE_LOCK = 'adun.page.';
 let present: Promise<unknown> | null = null;
 /** Frees players whose tab was killed without a goodbye. A page holds a lock for as long as it lives, and no longer. */
 async function rollCall(): Promise<void> {

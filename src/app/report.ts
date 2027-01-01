@@ -52,5 +52,5 @@ export function hide(text: string, secrets: readonly (string | undefined)[]): st
 
 export function reportOf(facts: Record<string, string | number | null | undefined>, errors: readonly string[]): string {
   const known = Object.entries(facts).filter(([, v]) => v !== undefined && v !== null && v !== '');
-  return ['ANUN.io report', ...known.map(([k, v]) => `${k}: ${v}`), errors.length ? `Errors:\n${errors.map((e) => `- ${e}`).join('\n')}` : 'Errors: none'].join('\n');
+  return ['ADUN.io report', ...known.map(([k, v]) => `${k}: ${v}`), errors.length ? `Errors:\n${errors.map((e) => `- ${e}`).join('\n')}` : 'Errors: none'].join('\n');
 }

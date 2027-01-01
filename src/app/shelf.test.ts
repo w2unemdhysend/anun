@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Shelf, type Asked, type Stock } from './shelf';
 
-const BASE = 'https://play.test/anun/';
+const BASE = 'https://play.test/adun/';
 
 /** The browser's store, as far as the shelf uses it. */
 function store() {
@@ -12,7 +12,7 @@ function store() {
     keys: async () => [...kept.keys()].map((url) => ({ url })),
     delete: async (key: string) => kept.delete(key),
   };
-  return { kept, open: async () => cache };
+  return { kept, open: async () => cache, delete: async (_name: string) => true };
 }
 
 function setUp(stock: Stock, shelves = store()) {
@@ -56,7 +56,7 @@ describe('the files of the game', () => {
   });
 
   it('still arrive when the browser refuses to store anything', async () => {
-    const { ask } = setUp({ 'voices/a.mp3': '1' }, { kept: new Map(), open: () => Promise.reject(new Error('no room')) });
+    const { ask } = setUp({ 'voices/a.mp3': '1' }, { kept: new Map(), open: () => Promise.reject(new Error('no room')), delete: async () => false });
     expect(await ask('voices/a.mp3')).toBe('net voices/a.mp3');
   });
 });
@@ -110,6 +110,13 @@ describe('a new version', () => {
     ]);
     expect(shelves.kept.has(`${BASE}index.html`)).toBe(true);
   });
+});
+
+it('throws away what was kept while the game had its old name', async () => {
+  const shelves = store();
+  const gone = vi.spyOn(shelves, 'delete');
+  await setUp({}, shelves).shelf.tidy();
+  expect(gone.mock.calls).toEqual([['anun']]);
 });
 
 it('fetches ahead what a player will need, and only what is missing', async () => {

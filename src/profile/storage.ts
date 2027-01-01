@@ -40,9 +40,9 @@ export interface FileStore {
   keys(): Promise<string[]>;
 }
 
-export const RECORDS: Record<Part, string> = { settings: 'anun.settings', progress: 'anun.profile' };
+export const RECORDS: Record<Part, string> = { settings: 'adun.settings', progress: 'adun.profile' };
 /** Used only where the browser has no IndexedDB. */
-const SPARE = { picture: 'anun.picture', cover: 'anun.cover', owned: 'anun.owned' };
+const SPARE = { picture: 'adun.picture', cover: 'adun.cover', owned: 'adun.owned' };
 const STICKER = 'sticker:';
 
 /** This browser only: text in localStorage, pictures as binary files in IndexedDB. */

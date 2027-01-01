@@ -16,7 +16,9 @@ interface Kept {
   delete(key: string): Promise<boolean>;
 }
 
-const NAME = 'anun';
+const NAME = 'adun';
+/** What the game was called until 2027. */
+const FORMER = 'anun';
 const PAGE = 'index.html';
 const LAST = 'last-build';
 /** Fetched ahead: the game itself, what the arenas are made of, voices and stickers. Not the workshop pages or rare alphabets, nor VATRA, which comes when somebody reaches for its cartridge. */
@@ -30,7 +32,7 @@ export class Shelf {
   constructor(
     private readonly stock: Stock,
     private readonly base: string,
-    private readonly store: { open(name: string): Promise<Kept> },
+    private readonly store: { open(name: string): Promise<Kept>; delete(name: string): Promise<boolean> },
     private readonly fetch: (url: string, how?: RequestInit) => Promise<Response>,
   ) {}
 
@@ -45,6 +47,7 @@ export class Shelf {
 
   /** Throws away what this build has no use for. A tab that is still open may ask for the scripts of the build before it. */
   async tidy(): Promise<void> {
+    await this.store.delete(FORMER);
     const shelf = await this.store.open(NAME);
     const before = (await (await shelf.match(this.base + LAST))?.json()) as string[] | undefined;
     const mine = Object.keys(this.stock).map((path) => this.keyOf(path)!);

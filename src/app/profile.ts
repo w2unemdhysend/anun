@@ -115,7 +115,7 @@ export function credit(deeds: Deeds, hold = 0): void {
   const room = lobby.peek();
   const before = progress.peek();
   const { next, haul } = earn(before, deeds, {
-    game: room?.game ?? 'anun',
+    game: room?.game ?? 'adun',
     players: room?.seats.length ?? 1,
     humans: room?.seats.filter((s) => !s.bot).length ?? 1,
     hosting: room?.seats.find((s) => s.id === myId.peek())?.host ?? false,

@@ -81,7 +81,7 @@ function combine(shares: Bytes[]): Bytes {
 /* ------------------------------------------------------------ sealing */
 
 /** Ties the content to its version, so that an old table cannot be passed off as a newer one. */
-const label = (p: Pick<BackupPiece, 'stamp' | 'need'>): Bytes => new TextEncoder().encode(`anun-backup ${p.stamp.term} ${p.stamp.version} ${p.need}`);
+const label = (p: Pick<BackupPiece, 'stamp' | 'need'>): Bytes => new TextEncoder().encode(`adun-backup ${p.stamp.term} ${p.stamp.version} ${p.need}`);
 
 /** Call it with every new version of the table, and send each keeper its own piece. `state` has to be plain JSON. */
 export async function sealBackup(state: unknown, stamp: Stamp, keepers: readonly string[], need = majority(keepers.length)): Promise<Map<string, BackupPiece>> {

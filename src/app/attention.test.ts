@@ -4,8 +4,8 @@ import { Awake, Nudge, tabTitle } from './attention';
 describe('the title of the tab', () => {
   it('calls the player back only when they are away and the table waits for them', () => {
     expect(tabTitle(true, true, 'Your turn')).toMatch(/^Your turn/);
-    expect(tabTitle(true, false, 'Your turn')).toBe('ANUN.io');
-    expect(tabTitle(false, true, 'Your turn')).toBe('ANUN.io');
+    expect(tabTitle(true, false, 'Your turn')).toBe('ADUN.io');
+    expect(tabTitle(false, true, 'Your turn')).toBe('ADUN.io');
   });
 });
 

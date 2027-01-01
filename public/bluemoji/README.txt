@@ -1,4 +1,4 @@
-ANUN.io: Bluemoji folder
+ADUN.io: Bluemoji folder
 ========================
 
 This folder holds all 108 emoji from https://bluemoji.io/ in the original blue,

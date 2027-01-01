@@ -54,8 +54,10 @@ export function cleanStats(raw: unknown): Stats {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Stats>;
   const out = freshStats();
   for (const k of [...COUNTS, ...PEAKS]) out[k] = whole(r[k]);
-  for (const [key, n] of Object.entries(r.rules && typeof r.rules === 'object' ? r.rules : {}).slice(0, 80)) {
-    if (/^[\w-]{1,24}:[\w-]{1,24}$/.test(key) && whole(n)) out.rules[key] = whole(n);
+  for (const [saved, n] of Object.entries(r.rules && typeof r.rules === 'object' ? r.rules : {}).slice(0, 80)) {
+    // The card game had another name until 2027.
+    const key = saved.replace(/^anun:/, 'adun:');
+    if (/^[\w-]{1,24}:[\w-]{1,24}$/.test(key) && whole(n)) out.rules[key] = whole((out.rules[key] ?? 0) + whole(n));
   }
   return out;
 }

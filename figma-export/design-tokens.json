@@ -1,5 +1,5 @@
 {
-  "$description": "ANUN.io interface. Written by \"npm run figma:export\" from src/theme.css: change the colours there.",
+  "$description": "ADUN.io interface. Written by \"npm run figma:export\" from src/theme.css: change the colours there.",
   "core": {
     "color": {
       "ink": {
@@ -1108,7 +1108,7 @@
   },
   "$themes": [
     {
-      "id": "anun-dark",
+      "id": "adun-dark",
       "name": "Dark",
       "selectedTokenSets": {
         "core": "source",
@@ -1116,7 +1116,7 @@
       }
     },
     {
-      "id": "anun-light",
+      "id": "adun-light",
       "name": "Light",
       "selectedTokenSets": {
         "core": "source",

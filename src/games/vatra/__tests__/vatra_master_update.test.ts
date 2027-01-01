@@ -338,7 +338,7 @@ describe('5. the world goes on around them', () => {
   it('turns a card every 90 seconds, but only for sparks brought from the table', () => {
     expect([EVERY, OPEN]).toEqual([90, 30]);
     // One match at the table is enough for a run.
-    const table = { game: 'anun', players: 4, humans: 1, hosting: true };
+    const table = { game: 'adun', players: 4, humans: 1, hosting: true };
     expect(earn(freshProgress(), { match: { won: false, rules: [] } }, table).next.sparks).toBeGreaterThanOrEqual(STAKE);
     const flips = (deck: boolean) => {
       const r = make('warrior', hall(), { run: { ...freshRun('expedition', plainStone(1), [], 5), fate: freshFate(null, deck), time: 80 }, sparks: deck });

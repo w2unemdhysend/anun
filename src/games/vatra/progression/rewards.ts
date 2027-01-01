@@ -1,6 +1,6 @@
 import type { Ledger } from './forge';
 
-/** What VATRA gives for the profile of ANUN.io. One step is one tier of the medal `vatra`, and everything else hangs on that medal. */
+/** What VATRA gives for the profile of ADUN.io. One step is one tier of the medal `vatra`, and everything else hangs on that medal. */
 export interface Reward {
   id: 'walker' | 'breaker' | 'sovereign';
   /** One of them is enough. 0: this way does not lead there. */

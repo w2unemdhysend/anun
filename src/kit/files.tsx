@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
-import { DRAW2, FACE_WILD, REVERSE, SKIP } from '../games/anun/engine';
-import { AnunArt } from '../games/anun/ui/Cartridge';
-import { BluffingDiagram, DrawMatchDiagram, ForcePlayDiagram, FormatDiagram, JumpInDiagram, SevenZeroDiagram, StackingDiagram, TimerDiagram } from '../games/anun/ui/ruleArt';
+import { DRAW2, FACE_WILD, REVERSE, SKIP } from '../games/adun/engine';
+import { AdunArt } from '../games/adun/ui/Cartridge';
+import { BluffingDiagram, DrawMatchDiagram, ForcePlayDiagram, FormatDiagram, JumpInDiagram, SevenZeroDiagram, StackingDiagram, TimerDiagram } from '../games/adun/ui/ruleArt';
 import { MemesArt } from '../games/memes/ui/Cartridge';
 import { WordsArt } from '../games/planned';
 import { PACK_IDS, type Color } from '../games/spygrid/engine';
@@ -29,14 +29,14 @@ export const WIFI = { strong: 'wifi', weak: 'wifi-weak', poor: 'wifi-poor', conn
 
 /** Every picture of every house rule, by the value it explains. */
 export const RULES: Record<string, ComponentChildren> = {
-  ...Object.fromEntries((['off', 'same', 'progressive'] as const).map((v) => [`anun-stacking-${v}`, <StackingDiagram v={v} />])),
+  ...Object.fromEntries((['off', 'same', 'progressive'] as const).map((v) => [`adun-stacking-${v}`, <StackingDiagram v={v} />])),
   ...Object.fromEntries(
     Object.entries({ 'seven-zero': SevenZeroDiagram, 'jump-in': JumpInDiagram, 'draw-to-match': DrawMatchDiagram, 'force-play': ForcePlayDiagram, bluffing: BluffingDiagram }).flatMap(([name, Art]) =>
-      [false, true].map((v) => [`anun-${name}-${v ? 'on' : 'off'}`, <Art v={v} />]),
+      [false, true].map((v) => [`adun-${name}-${v ? 'on' : 'off'}`, <Art v={v} />]),
     ),
   ),
-  ...Object.fromEntries((['quick', 'blitz', 'classic'] as const).map((v) => [`anun-format-${v}`, <FormatDiagram v={v} />])),
-  ...Object.fromEntries(([0, 10, 15, 20, 30] as const).map((v) => [`anun-timer-${v || 'off'}`, <TimerDiagram v={v} />])),
+  ...Object.fromEntries((['quick', 'blitz', 'classic'] as const).map((v) => [`adun-format-${v}`, <FormatDiagram v={v} />])),
+  ...Object.fromEntries(([0, 10, 15, 20, 30] as const).map((v) => [`adun-timer-${v || 'off'}`, <TimerDiagram v={v} />])),
   ...Object.fromEntries(([4, 5, 6] as const).map((v) => [`spygrid-size-${v}`, <SizeArt size={v} />])),
   ...Object.fromEntries((['duel', 'trio', 'coop'] as const).map((v) => [`spygrid-mode-${v}`, <ModeArt mode={v} />])),
   ...Object.fromEntries([1, 2].map((v) => [`spygrid-black-signals-${v}`, <BlacksArt n={v} />])),
@@ -47,7 +47,7 @@ export const RULES: Record<string, ComponentChildren> = {
 
 /** Covers of the cartridges and the pictures on the menu cards. The two logos depend on the theme and are apart. */
 export const ART: Record<string, ComponentChildren> = {
-  'cartridge-anun': <AnunArt />,
+  'cartridge-adun': <AdunArt />,
   'cartridge-spygrid': <SpyArt />,
   'cartridge-voxrush': <WordsArt />,
   'cartridge-memeforge': <MemesArt />,
@@ -107,7 +107,7 @@ export function kitFiles(css: string): Record<string, string> {
     ...AGENT_NAMES.map((name, i) => [`icons/suits/spygrid-${name}.svg`, standalone(<Emblem color={i as Color} size={24} />, colors('light'), TINTS[i as Color].base)]),
     ...all('icons/rules', RULES),
     ...all('art', ART),
-    ...both('art/logo-anun', <Logo />),
+    ...both('art/logo-adun', <Logo />),
     ...all('art/avatars', Object.fromEntries([...Array(PORTRAIT_COUNT).keys()].map((n) => [`portrait-${n + 1}`, <Portrait n={n} />]))),
     ...all('art/avatars', Object.fromEntries([...Array(EMBLEM_COUNT).keys()].map((n) => [`emblem-${n + 1}`, <Badge n={n} />]))),
     ...Object.entries(CARDS).map(([name, art]) => [`cards/${name}.svg`, `${cardSvg(art)}\n`]),

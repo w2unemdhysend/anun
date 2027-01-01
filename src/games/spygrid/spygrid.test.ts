@@ -451,7 +451,7 @@ describe('the room', () => {
     me.sit('c2');
     host.setRules({ mode: 'duel' });
     expect(me.roles()).toEqual([null]);
-    host.selectGame('anun');
+    host.selectGame('adun');
     expect(me.roles()).toEqual([undefined]);
   });
 
@@ -504,7 +504,7 @@ describe('the room', () => {
     expect(me.view().phase).toBe('over');
     host.start();
     expect(me.view().words.filter((w) => first.includes(w))).toEqual([]);
-    const again = new HostGame('ROOM42', null, { game: 'anun', rules: {} }, savedHost());
+    const again = new HostGame('ROOM42', null, { game: 'adun', rules: {} }, savedHost());
     const b: ToGuest[] = [];
     again.attachLocal('host-token', profile('Host'), (m) => void b.push(m));
     expect((b.find((m) => m.t === 'game') as { view: PlayerView }).view.words).toEqual(me.view().words);

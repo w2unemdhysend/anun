@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, chooseAction, createMatch, DRAW2, viewFor, type Action, type GameState } from '../../games/anun/engine';
+import { applyAction, chooseAction, createMatch, DRAW2, viewFor, type Action, type GameState } from '../../games/adun/engine';
 import { HeartbeatMonitor, toSignal, type PeerState } from './heartbeatMonitor';
 import {
   candidateFor,
@@ -133,8 +133,8 @@ describe('identity of a player', () => {
       me.release();
     }
     const odd = memory();
-    odd.setItem('anun.player', '{"id":7}');
-    odd.setItem('anun.players', '[null,{"id":"x","tokens":3}]');
+    odd.setItem('adun.player', '{"id":7}');
+    odd.setItem('adun.players', '[null,{"id":"x","tokens":3}]');
     expect(b.open(odd, odd).in('ROOM42').playerId).toMatch(/^id-/);
   });
 });

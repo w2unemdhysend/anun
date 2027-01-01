@@ -246,16 +246,16 @@ class Sfx {
 
   /** The calls without a person in them. */
   private readonly calls: Record<Exclude<CallId, VoiceId>, () => void> = {
-    // A robot announcer: a buzz pushed through the shapes a mouth makes for "a-nun".
+    // A robot announcer: a buzz pushed through the shapes a mouth makes for "a-dun".
     hype: () => {
       const ctx = mixer.ctx!;
       const t = ctx.currentTime + 0.02;
       const out = ctx.createGain();
-      const env = [[0, 0.0001], [0.03, 0.9], [0.2, 0.8], [0.25, 0.32], [0.31, 0.32], [0.35, 1], [0.66, 0.85], [0.72, 0.4], [0.95, 0.3], [1.05, 0.0001]] as const;
+      const env = [[0, 0.0001], [0.03, 0.9], [0.2, 0.8], [0.24, 0.05], [0.31, 0.05], [0.335, 1], [0.66, 0.85], [0.72, 0.4], [0.95, 0.3], [1.05, 0.0001]] as const;
       out.gain.setValueAtTime(0.0001, t);
       for (const [at, v] of env.slice(1)) out.gain.exponentialRampToValueAtTime(v, t + at);
-      // First three formants of A, N, U, N.
-      const mouth = [[780, 1200, 2500], [280, 1500, 2600], [360, 900, 2300], [280, 1500, 2600]] as const;
+      // First three formants of A, D, U, N. The mouth is shut for the D, and then it bursts open.
+      const mouth = [[780, 1200, 2500], [260, 1750, 2700], [360, 900, 2300], [280, 1500, 2600]] as const;
       const starts = [0, 0.22, 0.33, 0.68];
       const buzz = ctx.createGain();
       buzz.gain.value = 0.5;
@@ -283,7 +283,9 @@ class Sfx {
       const loud = ctx.createGain();
       loud.gain.value = 0.9;
       this.route(out, loud);
-      this.noise({ dur: 0.34, f: 900, to: 7000, q: 0.8, gain: 0.12, attack: 0.3 });
+      this.noise({ dur: 0.02, f: 3000, q: 0.8, gain: 0.3, at: 0.33, attack: 0.002 });
+      // The rush before it stops where the mouth shuts, or the D would sound like an S.
+      this.noise({ dur: 0.24, f: 900, to: 5000, q: 0.8, gain: 0.12, attack: 0.2 });
       this.tone({ f: 96, to: 44, dur: 0.4, gain: 0.45, at: 0.34 });
     },
     fanfare: () => {

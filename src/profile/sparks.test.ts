@@ -10,13 +10,13 @@ const table = (game: string): Room => ({ game, players: 4, humans: 1, hosting: t
 describe('sparks of the table', () => {
   it('leaves some after every match, and nothing after a round', () => {
     let p = freshProgress();
-    p = earn(p, { round: { won: true } }, table('anun')).next;
+    p = earn(p, { round: { won: true } }, table('adun')).next;
     expect(p.sparks).toBe(0);
-    p = earn(p, { match: { won: false, rules: [] } }, table('anun')).next;
-    expect(p.sparks).toBe(LEAVES.anun);
+    p = earn(p, { match: { won: false, rules: [] } }, table('adun')).next;
+    expect(p.sparks).toBe(LEAVES.adun);
     expect(p.sparks).toBeGreaterThanOrEqual(STAKE);
     p = earn(p, { match: { won: true, rules: [] } }, table('spygrid')).next;
-    expect(p.sparks).toBe(LEAVES.anun! + LEAVES.spygrid!);
+    expect(p.sparks).toBe(LEAVES.adun! + LEAVES.spygrid!);
   });
   it('names only tables there are', () => {
     for (const id of Object.keys(LEAVES)) expect(GAME_IDS).toContain(id);
@@ -25,7 +25,7 @@ describe('sparks of the table', () => {
   });
   it('never runs over', () => {
     let p = freshProgress();
-    for (let i = 0; i < 60; i++) p = earn(p, { match: { won: false, rules: [] } }, table('anun')).next;
+    for (let i = 0; i < 60; i++) p = earn(p, { match: { won: false, rules: [] } }, table('adun')).next;
     expect(p.sparks).toBe(MOST_SPARKS);
   });
   it('opens an old record without loss, and keeps out what is no number', () => {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SHELF, type Shelf } from '../games/cores';
-import { chooseAction, type PlayerView } from '../games/anun/engine';
+import { chooseAction, type PlayerView } from '../games/adun/engine';
 import type { GameCore } from '../games/types';
 import { FRAMES, gateOf, isAward } from '../profile/cosmetics';
 import type { HostPort, Link } from './adapter';
@@ -47,7 +47,7 @@ const shelf: Shelf = { cores: { ...SHELF.cores, spies }, planned: [{ id: 'later'
 /** A room whose guests talk over an in-memory link, through JSON like the real thing. */
 const profile = (name: string): Profile => ({ name, avatar: 'e1', back: 'ember', frame: 'none', title: 'rookie', level: 1, medal: null });
 
-function room(setup: ConstructorParameters<typeof HostGame>[2] = { game: 'anun', rules: {} }, saved: ReturnType<typeof savedHost> = null, name = 'Host', games: Shelf = shelf) {
+function room(setup: ConstructorParameters<typeof HostGame>[2] = { game: 'adun', rules: {} }, saved: ReturnType<typeof savedHost> = null, name = 'Host', games: Shelf = shelf) {
   let arrive: (l: Link) => void = () => {};
   const port: HostPort = { onGuest: (cb) => void (arrive = cb), close: () => {} };
   const host = new HostGame('ROOM42', port, setup, saved, games);
@@ -123,7 +123,7 @@ describe('hidden information', () => {
     expect(bob.views()).toHaveLength(1);
   });
 
-  it('never sends an ANUN hand to another player', () => {
+  it('never sends an ADUN hand to another player', () => {
     const { host, me, join } = room();
     const ann = join('Ann');
     host.start();
@@ -152,7 +152,7 @@ describe('switching games', () => {
     host.addBot('ruthless');
     const before = me.lobby().seats;
     host.start();
-    expect(me.lobby()).toMatchObject({ game: 'anun', playing: true });
+    expect(me.lobby()).toMatchObject({ game: 'adun', playing: true });
     host.backToLobby();
     host.selectGame('spies');
     expect(ann.lobby()).toMatchObject({ game: 'spies', playing: false, rules: { cards: 2 } });
@@ -163,12 +163,12 @@ describe('switching games', () => {
   });
 
   it('remembers the rules of each game', () => {
-    const { host, me } = room({ game: 'anun', rules: { anun: { timer: 10, stacking: 'nonsense' } } });
+    const { host, me } = room({ game: 'adun', rules: { adun: { timer: 10, stacking: 'nonsense' } } });
     expect(me.lobby().rules).toMatchObject({ timer: 10, stacking: 'progressive' });
     host.setRules({ jumpIn: true });
     host.selectGame('spies');
     host.setRules({ cards: 5 });
-    host.selectGame('anun');
+    host.selectGame('adun');
     expect(me.lobby().rules).toMatchObject({ timer: 10, jumpIn: true });
     expect(me.lobby().rules).not.toHaveProperty('cards');
     host.selectGame('spies');
@@ -180,10 +180,10 @@ describe('switching games', () => {
     host.addBot('smart');
     host.selectGame('later');
     host.selectGame('constructor');
-    expect(me.lobby().game).toBe('anun');
+    expect(me.lobby().game).toBe('adun');
     host.start();
     host.selectGame('spies');
-    expect(me.lobby().game).toBe('anun');
+    expect(me.lobby().game).toBe('adun');
   });
 
   it('starts only with a number of players the game supports', () => {
@@ -206,7 +206,7 @@ describe('switching games', () => {
     first.join('Bob');
     first.host.start();
     const saved = savedHost();
-    const again = new HostGame('ROOM42', null, { game: 'anun', rules: {} }, saved, shelf);
+    const again = new HostGame('ROOM42', null, { game: 'adun', rules: {} }, saved, shelf);
     const got: ToGuest[] = [];
     again.attachLocal('host-token', profile('Host'), (m) => void got.push(m));
     expect(got.at(-1)).toMatchObject({ t: 'game', game: 'spies', resync: true, view: { key: ['KEY-0', 'KEY-1', 'KEY-2'] } });
@@ -409,7 +409,7 @@ describe('a table that can move to another player', () => {
     const got: ToGuest[] = [];
     next.attachLocal(ann.token, profile('Ann'), (m) => void got.push(m), ann.player);
     expect(got[0]).toEqual({ t: 'welcome', id });
-    expect(last({ got })).toMatchObject({ game: 'anun', resync: true, view: before[1] });
+    expect(last({ got })).toMatchObject({ game: 'adun', resync: true, view: before[1] });
     const { lobby } = got.filter((m) => m.t === 'lobby').at(-1)!;
     expect(lobby.seats.map((s) => [s.name, s.host, s.bot])).toEqual([['Host', false, null], ['Ann', true, null], ['Bob', false, null], [expect.any(String), false, 'chill']]);
     next.close();
@@ -422,7 +422,7 @@ describe('a table that can move to another player', () => {
     guest.say({ t: 'profile', profile: { ...profile('Ann'), avatar: picture } });
     const copy = host.copy();
     expect(JSON.stringify(copy)).not.toContain(picture);
-    const next = new HostGame('ROOM42', null, { game: 'anun', rules: {} }, inherited(copy, copy.seats[0]!.id, { [guest.id()!]: picture }), shelf);
+    const next = new HostGame('ROOM42', null, { game: 'adun', rules: {} }, inherited(copy, copy.seats[0]!.id, { [guest.id()!]: picture }), shelf);
     const got: ToGuest[] = [];
     next.attachLocal('host-token', profile('Host'), (m) => void got.push(m));
     expect(got).toContainEqual({ t: 'avatar', id: guest.id(), data: picture });
@@ -436,7 +436,7 @@ describe('a table that can move to another player', () => {
     guest.say({ t: 'profile', profile: { ...profile('Ann'), cover } });
     const copy = host.copy();
     expect(JSON.stringify(copy)).not.toContain(cover);
-    const next = new HostGame('ROOM42', null, { game: 'anun', rules: {} }, inherited(copy, copy.seats[0]!.id, {}, { [guest.id()!]: cover }), shelf);
+    const next = new HostGame('ROOM42', null, { game: 'adun', rules: {} }, inherited(copy, copy.seats[0]!.id, {}, { [guest.id()!]: cover }), shelf);
     const got: ToGuest[] = [];
     next.attachLocal('host-token', profile('Host'), (m) => void got.push(m));
     expect(got).toContainEqual({ t: 'cover', id: guest.id(), data: cover });
@@ -448,7 +448,7 @@ describe('a table that can move to another player', () => {
     const [a, b, c] = [join('Ann', ann), join('Bob', bob), join('Cat')];
     host.start();
     const saved = { ...inherited(host.copy(), a.id()!, {}), here: [b.id()!] };
-    const next = room({ game: 'anun', rules: {} }, saved, 'Ann');
+    const next = room({ game: 'adun', rules: {} }, saved, 'Ann');
     expect(states(next.me.lobby())).toEqual(['Host (away)', 'Ann*', 'Bob', 'Cat (away)']);
     vi.advanceTimersByTime(20_000);
     expect(states(next.me.lobby())).toEqual(['Host (away)', 'Ann*', 'Bob (away)', 'Cat (away)']);
@@ -463,12 +463,12 @@ describe('a table that can move to another player', () => {
     host.addBot('smart');
     me.say({ t: 'auto', on: true });
     expect(host.seq).toBeGreaterThan(seen);
-    const again = room({ game: 'anun', rules: {} }, savedHost());
+    const again = room({ game: 'adun', rules: {} }, savedHost());
     expect(last(again.me).seq).toBeGreaterThanOrEqual(host.seq);
   });
 
   it('stands still on request, and plays afterwards what has come in meanwhile', () => {
-    const { host, me, join } = room({ game: 'anun', rules: { anun: { timer: 10, bluffing: false } } });
+    const { host, me, join } = room({ game: 'adun', rules: { adun: { timer: 10, bluffing: false } } });
     const guest = join('Ann', ann);
     host.start();
     const boxes = [me, guest];
@@ -580,7 +580,7 @@ describe('a table that can move to another player', () => {
       join('Bob', bob);
       if (playing) host.start();
       host.vacate();
-      const next = room({ game: 'anun', rules: {} }, inherited(host.copy(), guest.id()!, {}), 'Ann');
+      const next = room({ game: 'adun', rules: {} }, inherited(host.copy(), guest.id()!, {}), 'Ann');
       expect(states(next.me.lobby()).filter((n) => !n.includes('Bob'))).toEqual(playing ? ['Host (away)', 'Ann*'] : ['Ann*']);
       // Left on purpose: the seat is free for anybody.
       if (playing) expect(next.join('Cat').id()).toBe(host.copy().seats[0]!.id);
@@ -632,14 +632,14 @@ describe('votes', () => {
     const { me, join } = room();
     const ann = join('Ann');
     me.say({ t: 'vote', game: 'spies' });
-    for (const game of ['anun', 'toString', 7, {}]) ann.say({ t: 'vote', game });
+    for (const game of ['adun', 'toString', 7, {}]) ann.say({ t: 'vote', game });
     expect(me.lobby().seats.map((s) => s.vote)).toEqual([null, null]);
   });
 });
 
-describe('ANUN on the shared host', () => {
+describe('ADUN on the shared host', () => {
   it('plays a whole match with bots and a silent player, then plays again', async () => {
-    const { host, me } = room({ game: 'anun', rules: { anun: { timer: 10 } } });
+    const { host, me } = room({ game: 'adun', rules: { adun: { timer: 10 } } });
     for (const level of ['chill', 'smart', 'ruthless'] as const) host.addBot(level);
     const finish = async () => {
       for (let i = 0; i < 4000 && me.views<PlayerView>().at(-1)!.phase !== 'matchEnd'; i++) await vi.advanceTimersByTimeAsync(5000);
@@ -654,7 +654,7 @@ describe('ANUN on the shared host', () => {
   });
 
   it('lets only the host start the next round', async () => {
-    const { host, me, join } = room({ game: 'anun', rules: { anun: { stacking: 'off', format: 'classic' } } });
+    const { host, me, join } = room({ game: 'adun', rules: { adun: { stacking: 'off', format: 'classic' } } });
     const ann = join('Ann');
     host.addBot('smart');
     host.start();

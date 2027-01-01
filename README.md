@@ -1,8 +1,8 @@
-# ANUN.io
+# ADUN.io
 
 A party room for 2 to 12 friends that runs entirely in the browser. No server, no accounts: one player opens a room, sends the link, and everyone plays peer to peer. The room stays together while the host changes the game in it.
 
-Four games are playable today: **ANUN**, a 3D card game, **SpyGrid**, a word game for teams of spies, **MemeForge**, where everybody writes on pictures and rates what the others wrote, and **VATRA**, 3D fights in fourteen lands for 1 to 4 heroes. One more cartridge, VoxRush, stands on the shelf marked "Coming soon". Guests can vote for it, but it has no rules yet and cannot be started.
+Four games are playable today: **ADUN**, a 3D card game, **SpyGrid**, a word game for teams of spies, **MemeForge**, where everybody writes on pictures and rates what the others wrote, and **VATRA**, 3D fights in fourteen lands for 1 to 4 heroes. One more cartridge, VoxRush, stands on the shelf marked "Coming soon". Guests can vote for it, but it has no rules yet and cannot be started.
 
 The interface starts in English, with an instant `EN / UA` switch.
 
@@ -31,14 +31,14 @@ The workflow in `.github/workflows/deploy.yml` tests, builds and publishes. All 
 
 The site opens on the shelf of cartridges. Putting one in switches an old television off and on again, and the game's own main menu appears. An invite link skips all of this and leads straight into the room. Only somebody without a name is asked for one first.
 
-ANUN's menu has six ways to go: **Play with bots** (1 to 11 rivals, three levels), **Play with friends**, **MyDesign**, **Profile and medals**, **How to play** and **Settings**, and **Eject cartridge** back to the shelf. SpyGrid's menu has the same ways to go. In MemeForge the first one opens the workshop: memes without a match, packs of your own and the album. Arrow keys choose, `Enter` opens, `Esc` goes back.
+ADUN's menu has six ways to go: **Play with bots** (1 to 11 rivals, three levels), **Play with friends**, **MyDesign**, **Profile and medals**, **How to play** and **Settings**, and **Eject cartridge** back to the shelf. SpyGrid's menu has the same ways to go. In MemeForge the first one opens the workshop: memes without a match, packs of your own and the album. Arrow keys choose, `Enter` opens, `Esc` goes back.
 
 ## How a game with friends works
 
 - **Create a room** gives you a 6-character code and an invite link, `join#CODE`. The older form, `?room=CODE`, works too. For friends next to you, the button beside it shows the link as a QR code (`src/app/qr.ts`, no library).
 - The host picks a cartridge on the shelf in the lobby. Everyone else sees the choice and its rules, and can vote for another game.
 - After a match the results show **What next?** with every game. The host picks one and it starts at once, for the same people in the same seats. Guests press the game they would like, and everybody sees who wants what. The host can also take everybody back to the lobby. **Switch game** is in the in-game menu, too.
-- The host's browser runs the game. Each guest receives only what that seat may see: in ANUN, their own hand; in SpyGrid, the colours of closed words go to captains only; in MemeForge, nobody learns who made a meme or how others rated it before the scores. The host's browser holds everything, so a curious host could look.
+- The host's browser runs the game. Each guest receives only what that seat may see: in ADUN, their own hand; in SpyGrid, the colours of closed words go to captains only; in MemeForge, nobody learns who made a meme or how others rated it before the scores. The host's browser holds everything, so a curious host could look.
 - **The room outlives its host.** If the host reloads, the room comes back and guests reconnect on their own. If the host's browser is gone for good, the others notice after about 14 seconds, agree on a new host within a few more, and play on with the same cards, scores and turn. The old host can come back through the same link as an ordinary player. This takes at least three people: with two, the game waits for the host for about a minute and then ends, because a single guest would otherwise have to hold a readable copy of the host's cards.
 - A host who leaves through the menu passes the table on right away, with any number of people, and a bot plays in the empty seat. The new host has to keep the tab open now.
 - A player who drops out keeps the seat and the cards, and a bot-like autopilot moves for them until they return. The game reconnects on its own for about a minute, and for as long as the device itself has no internet. After that, or after closing the tab, the same link in the same browser leads back to the same seat. A name alone never opens somebody's seat; it takes a secret that only that browser and the host know. In the lobby a place is kept for a minute.
@@ -53,7 +53,7 @@ Every finished match in a room counts, whatever the game: 3 points for the first
 
 ### The first match
 
-Somebody who has never played a game gets a few short tips right at the table: what fits, what the button is for, when to press ANUN! Each is shown once, and all of them end with that match. Profiles with matches behind them see none. **Settings → Tips at the table** switches them off or brings them back (`src/app/lessons.ts`, and a `lessons.ts` in every game that decides which tip suits the moment).
+Somebody who has never played a game gets a few short tips right at the table: what fits, what the button is for, when to press ADUN! Each is shown once, and all of them end with that match. Profiles with matches behind them see none. **Settings → Tips at the table** switches them off or brings them back (`src/app/lessons.ts`, and a `lessons.ts` in every game that decides which tip suits the moment).
 
 ### On a phone
 
@@ -98,7 +98,7 @@ The studio saves four designs. Each one is a mix of ten layers, and the lobby sw
 | **Cards** | Twelve decks and nineteen backs, with optional symbols for colour-blind players |
 | **Effects** | Thirteen styles for special cards. Everybody sees their own choice |
 | **Music** | Seven tunes, played by the browser from notes. There are no audio files |
-| **Calls** | Six sounds and eight voices for `ANUN!`, with three takes of every voice. The whole table hears the caller's choice, and sees it: the word has six animations, or a new one each time. [Where the voices come from](public/voices/CREDITS.md) |
+| **Calls** | Six sounds and eight voices for `ADUN!`, with three takes of every voice. The whole table hears the caller's choice, and sees it: the word has six animations, or a new one each time. [Where the voices come from](public/voices/CREDITS.md) |
 | **Forge** | Twenty ways to forge a finished meme, from an anvil to a dragon. Everybody sees the author's choice |
 
 `Q` and `E` switch layers, `Z` opens the full-screen preview, `1` to `4` pick a saved design. The table in the preview is real: click a card to throw it. Locked things can be tried on before they are bought.
@@ -165,7 +165,7 @@ The card in the corner of the home screen and the lobby opens the profile. There
 - **Overview.** Name, title, level, coins, showcase medal, medal completion and career statistics.
 - **Look and stickers.** Your own photo or a built-in avatar, a frame, up to 16 stickers of your own, and what the keys `1` to `9` throw.
 - **Medals.** 23 medals with three tiers each. Rounds, matches and medals pay XP and coins. Frames and most of the newer designs open at a level, or earlier for coins. Titles come with medals. **Unlock All Cosmetics (Sandbox)** opens everything at once.
-- **Backup.** **Export profile** saves one `.anun` file, and **Import profile** restores it in another browser. Clearing the site's data in the browser deletes the profile, so keep a copy.
+- **Backup.** **Export profile** saves one `.adun` file, and **Import profile** restores it in another browser. Clearing the site's data in the browser deletes the profile, so keep a copy.
 
 Friends in the room see your avatar, frame, title, level and medal. An uploaded sticker is reduced to 128 pixels and sent to each player once. After that every throw sends only its short ID. A sticker flies to a free place on the table, rocks there for a few seconds and peels off. The next one has to wait: 5 seconds, then 10, then 15, and from the beginning after half a minute of quiet. The host keeps to the same pause, so nobody can flood the table. **Settings → Hide peer-uploaded custom stickers** shows a neutral emoji instead.
 
@@ -183,30 +183,30 @@ All 108 emoji from [bluemoji.io](https://bluemoji.io/) are included in `public/b
 
 **Licence.** The artwork belongs to bluemoji.io. Its [licence](https://bluemoji.io/license) (version of 7 June 2023) allows free use in personal, entertainment and non-profit projects, and commercial use only as part of a larger work. It asks for a visible credit, so keep the "bluemoji.io" link in the emoji tray. Check the current terms before you publish.
 
-## Controls in ANUN
+## Controls in ADUN
 
 | | Mouse and keyboard | Touch |
 | --- | --- | --- |
 | Look through the hand | Hover, or arrow keys | Slide a finger across the cards |
 | Play a card | Click, or `Enter` | Tap the raised card, or flick it up |
 | Draw | `D`, or click the pile | Draw button |
-| ANUN! | `Space` while the button is there | ANUN! button |
-| Quick Play: the game plays this turn for you | `A`, or `Space` while there is no ANUN! button | Quick Play button |
+| ADUN! | `Space` while the button is there | ADUN! button |
+| Quick Play: the game plays this turn for you | `A`, or `Space` while there is no ADUN! button | Quick Play button |
 | Lazy Mode: the game plays every turn for you | `L` | Switch next to Quick Play, or the pause menu |
-| Catch a player who forgot ANUN! | `C` | Button |
+| Catch a player who forgot ADUN! | `C` | Button |
 | Challenge a +4 | Button | Button |
 | Pick a colour | `1` to `4` | Tap a sector |
 | Throw an emoji | `1` to `9`, or the emoji button | Emoji button |
 | Mute, close | `M`, `Esc` | Buttons |
 
-## ANUN: rules where tables disagree
+## ADUN: rules where tables disagree
 
-The usual rules apply. These are the calls ANUN makes where house rules differ:
+The usual rules apply. These are the calls ADUN makes where house rules differ:
 
 - **Decks.** 108 cards for up to 6 players, 216 from 7 players.
 - **Two players.** Reverse works as Skip.
 - **Opening card.** An action card takes effect at once: Skip and +2 hit the first player, and on Reverse the dealer leads. On a Wild the first player picks the colour. A Wild +4 never opens a round.
-- **ANUN!** The button appears when you hold two cards and can play one of them right now. Press it, then play: the shout comes with the card. If you forget, the button stays until you call late or someone catches you, which costs 2 cards.
+- **ADUN!** The button appears when you hold two cards and can play one of them right now. Press it, then play: the shout comes with the card. If you forget, the button stays until you call late or someone catches you, which costs 2 cards.
 - **Bluffing on.** You may play a +4 while holding the active colour, and the next player may challenge it. A caught bluffer draws the whole stack. A wrong challenger draws the stack plus 2.
 - **Bluffing off.** A +4 is only allowed without the active colour, except as an answer to a penalty stack, where it is always allowed.
 - **7–0.** Going out on a 7 or a 0 wins before any swap. A one-card hand you get in a swap counts as already announced.
@@ -271,7 +271,7 @@ Fights in fourteen lands, alone or with up to three friends. It has rooms, codes
 - **Bodies.** Everybody has a weight. Foes can be thrown into walls, into pits and at each other. Heavy ones have a second bar: when it is full, they fall to one knee for three seconds and take half as much damage again.
 - **Flasks.** They fill up only from what one kills and breaks.
 - **Friends.** Whoever falls lies there for a while. A friend who stands beside them for three seconds gets them up again.
-- **What stays.** Ash brought home pays for ten lasting improvements at the anvil. The same book has a page for every land one has seen, mastery of the classes, and a button that saves it all as an `.anun` file. It is kept in the browser (IndexedDB).
+- **What stays.** Ash brought home pays for ten lasting improvements at the anvil. The same book has a page for every land one has seen, mastery of the classes, and a button that saves it all as an `.adun` file. It is kept in the browser (IndexedDB).
 - **Settings of its own.** The pause page has all of the graphics one by one, with what each costs on this computer and a picture that changes at once, and all keys, the mouse, a gamepad and the buttons for thumbs. It also sets how smoothly bodies and the camera follow, how much they sway, the volume of steps, and how clearly foes stand out from dark ground and behind walls.
 - **The long night.** The altar also opens an older mode seen from above: 20 minutes around a fire, with weapons that strike by themselves.
 
@@ -292,7 +292,7 @@ The host's browser runs the fight and the others connect to it directly, or thro
 | Folder | What is in it |
 | --- | --- |
 | `src/games` | The game registry. `types.ts` is the contract, `cores.ts` the host's list, `index.tsx` the visible list |
-| `src/games/anun` | Everything that is only ANUN: `engine/` (pure, deterministic rules and bots), host driver, animation director, HUD, rule cards |
+| `src/games/adun` | Everything that is only ADUN: `engine/` (pure, deterministic rules and bots), host driver, animation director, HUD, rule cards |
 | `src/games/spygrid` | Everything that is only SpyGrid: `engine.ts` with the deal, clue check, seats and bots beside it (pure and tested), `words/`, the screen in `ui/` |
 | `src/games/memes` | Everything that is only MemeForge: `engine.ts` and `score.ts` (pure and tested), `library.ts` with the list of memes and `art/` that loads them, `letters.ts` for the text, `motion.ts` for text that moves, `forge/` with the animations, `own.ts` for packs and the album (IndexedDB), the screens in `ui/` |
 | `src/games/vatra` | Everything that is only VATRA. The rules are pure and tested: `realm/` (one step of the world), `world/` with `world/biomes/` (the lands as data), `classes/`, `combat/`, `alchemy/`, `enemies/`, `physics/`. `camera/` and `player/` turn keys into aims, `link/` has the rooms, `stage/` the picture, `hud/` the screens, `audio/` the sound, `words/` the texts. The long night lives in `sim/`, `net/`, `view/` and `ui/` |
@@ -300,7 +300,7 @@ The host's browser runs the fight and the others connect to it directly, or thro
 | `src/net` | `HostGame` (the authority, knows no game's rules), `Room` (a room seen from one browser, as a guest or as the host, and the change between the two), message format, and transports |
 | `src/network/resilience` | Heartbeat, player identity, the sealed copy of the table and the election of the next host. Pure and tested, without timers or network; `Room` does what it says |
 | `src/app` | Session, settings, what is on the screen now, and the report about a problem |
-| `src/profile` | Levels, medals, statistics, unlocks, designs and packs, the `.anun` file, and `ProfileStorage`: the one interface a cloud save would have to implement |
+| `src/profile` | Levels, medals, statistics, unlocks, designs and packs, the `.adun` file, and `ProfileStorage`: the one interface a cloud save would have to implement |
 | `src/perf` | Performance levels, device guess, frame limiter and dynamic scaling. Pure and tested; `src/app/perf.ts` connects them to the settings |
 | `src/scene` | Three.js arena, tables and their rooms, effects, card artwork, table layout for 2 to 12 players: `layout.ts` shares the window between corners, rivals, piles, prompts and hand, so nothing overlaps |
 | `src/ui` | Shared menus: shelf, main menu, MyDesign studio, lobby, table frame, after-match buttons, icons, input |
@@ -323,8 +323,8 @@ The profile, room, stickers, sound, language, Glow and Eye-Comfort come from the
 
 ## An independent project
 
-ANUN.io is a free, non-commercial hobby project. It is not made, sponsored or approved by any publisher of card or board games, and it is not connected with any of them.
+ADUN.io is a free, non-commercial hobby project. It is not made, sponsored or approved by any publisher of card or board games, and it is not connected with any of them.
 
 The cards, tables, frames and medals were made for this game. Work by other people is listed with its source and licence: [textures](public/textures/CREDITS.md), [voices and sounds](public/voices/CREDITS.md), [emoji](#bluemoji) and [memes](src/games/memes/CREDITS.md).
 
-If something here belongs to you and should not be here, please [open an issue](https://github.com/w2unemdhysend/anun/issues). It will be looked at quickly.
+If something here belongs to you and should not be here, please [open an issue](https://github.com/w2unemdhysend/adun/issues). It will be looked at quickly.

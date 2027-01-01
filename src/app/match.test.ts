@@ -44,8 +44,8 @@ describe('messages of a match whose game is still loading', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    games = { anun: new Slow(), spygrid: new Slow(), memes: new Slow() };
-    games.anun!.here = true;
+    games = { adun: new Slow(), spygrid: new Slow(), memes: new Slow() };
+    games.adun!.here = true;
     shown = [];
     match = new Match(
       (game) => games[game]!,
@@ -56,10 +56,10 @@ describe('messages of a match whose game is still loading', () => {
   afterEach(() => vi.useRealTimers());
 
   it('are shown at once where nothing is missing', () => {
-    arrive('anun', 1);
-    arrive('anun', 2);
-    expect(shown).toEqual(['anun0:1@10', 'anun0:2@20']);
-    expect(games.anun!.tries).toBe(0);
+    arrive('adun', 1);
+    arrive('adun', 2);
+    expect(shown).toEqual(['adun0:1@10', 'adun0:2@20']);
+    expect(games.adun!.tries).toBe(0);
   });
 
   it('wait in their order, each is shown once, and they keep the time of their arrival', async () => {
@@ -103,9 +103,9 @@ describe('messages of a match whose game is still loading', () => {
     expect(shown).toEqual([]);
     await games.memes!.come();
     expect(shown).toEqual(['memes0:1@10']);
-    arrive('anun', 1);
+    arrive('adun', 1);
     expect(games.memes!.stages[0]!.dispose).toHaveBeenCalledTimes(1);
-    expect(shown.at(-1)).toBe('anun0:1@10');
+    expect(shown.at(-1)).toBe('adun0:1@10');
   });
 
   it('belong to the match they came for, even if the same game is started anew meanwhile', async () => {

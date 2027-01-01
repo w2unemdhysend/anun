@@ -112,7 +112,7 @@ export const en: Options = {
   failed: 'The new picture could not be built. The old one stays.',
   picture: {
     preset: 'Preset',
-    presetHint: 'The same preset works in all of ANUN.io. Choosing one clears what you changed on this page.',
+    presetHint: 'The same preset works in all of ADUN.io. Choosing one clears what you changed on this page.',
     own: (preset) => `Your own settings, based on ${preset}`,
     clear: 'Back to the preset',
     mine: 'changed by you',
@@ -131,7 +131,7 @@ export const en: Options = {
     aos: { off: 'Off', light: 'Simple', full: 'Fine' },
     rays: ['Beams and mist', 'Light one can see in the air.'],
     ray: ['Off', 'Painted', 'With dust', 'Followed'],
-    glow: ['Glow', 'The same slider as in ANUN.io.'],
+    glow: ['Glow', 'The same slider as in ADUN.io.'],
     stone: ['Stone', 'Flat is the fastest. With depth, joints move as you walk past.'],
     stones: { flat: 'Flat', slopes: 'With relief', deep: 'With depth' },
     sharp: ['Sharpness of floors', 'How clear stone stays when seen at a flat angle. Costs little.'],

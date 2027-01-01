@@ -4,8 +4,8 @@ import { maskId } from '../../../ui/mask';
 import { walk, type Step } from '../../../ui/trail';
 import type { Color, Mode, PackId, Rules } from '../engine';
 import { Mark, TINTS } from './emblems';
-// The stopwatch plays ANUN's scene.
-import '../../anun/ui/ruleArt.css';
+// The stopwatch plays ADUN's scene.
+import '../../adun/ui/ruleArt.css';
 
 /** Pictures on SpyGrid's rule cards: always the same slate tiles, so the board is recognised at once. */
 
@@ -105,7 +105,7 @@ export const BlacksArt = ({ n }: { n: number }) => (
 /** Circumference of the ring whose thick stroke fills the dial. */
 const DIAL = 2 * Math.PI * 19;
 
-/** ANUN's stopwatch and its scene. Here it runs twice: once for the captain's clue, once for the agents who turn the words over. */
+/** ADUN's stopwatch and its scene. Here it runs twice: once for the captain's clue, once for the agents who turn the words over. */
 export const TimerArt = ({ s }: { s: number }) => {
   const left = `${((s / 120) * DIAL).toFixed(2)} ${DIAL.toFixed(2)}`;
   return (

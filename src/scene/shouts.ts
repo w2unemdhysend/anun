@@ -1,9 +1,9 @@
-/** How the ANUN! shout moves. Pure numbers: one letter is one unit high and one wide, the middle of the word is at zero. */
+/** How the ADUN! shout moves. Pure numbers: one letter is one unit high and one wide, the middle of the word is at zero. */
 
 export const LOOKS = ['burst', 'deal', 'stomp', 'mosaic', 'neon', 'ribbon'] as const;
 export type LookId = (typeof LOOKS)[number];
 
-export const LETTERS = ['A', 'N', 'U', 'N', '!'] as const;
+export const LETTERS = ['A', 'D', 'U', 'N', '!'] as const;
 /** The middle of each letter. */
 export const SLOTS = [-1.86, -0.8, 0.28, 1.36, 2.13] as const;
 
@@ -186,7 +186,7 @@ export function puff(k: number, t: number): Pose {
 const ROWS = 7;
 const GLYPHS = [
   ['..###..', '.#####.', '.##.##.', '##...##', '#######', '##...##', '##...##'],
-  ['##...##', '###..##', '####.##', '#######', '##.####', '##..###', '##...##'],
+  ['#####..', '######.', '##..###', '##...##', '##..###', '######.', '#####..'],
   ['##...##', '##...##', '##...##', '##...##', '##...##', '#######', '.#####.'],
   ['##...##', '###..##', '####.##', '#######', '##.####', '##..###', '##...##'],
   ['##', '##', '##', '##', '##', '..', '##'],

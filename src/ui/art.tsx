@@ -8,18 +8,19 @@ import { Portrait } from './portraits';
 
 const LETTERS = {
   A: 'M0 100L33 0H67L100 100H71L65 82H35L29 100ZM42 60H58L50 30Z',
+  D: 'M0 0H50C81 0 100 19 100 50C100 81 81 100 50 100H0ZM29 24V76H49C64 76 71 67 71 50C71 33 64 24 49 24Z',
   N: 'M0 100V0H30L72 52V0H100V100H70L28 48V100Z',
   U: 'M0 0H29V55C29 70 36 76 50 76C64 76 71 70 71 55V0H100V58C100 88 80 100 50 100C20 100 0 88 0 58Z',
 };
 const MARK = [
   { d: LETTERS.A, suit: 0, turn: -7, y: 6 },
-  { d: LETTERS.N, suit: 3, turn: 4, y: -3 },
+  { d: LETTERS.D, suit: 3, turn: 4, y: -3 },
   { d: LETTERS.U, suit: 2, turn: -3, y: 4 },
   { d: LETTERS.N, suit: 1, turn: 6, y: -4 },
 ];
 
 export const Logo = ({ small = false }: { small?: boolean }) => (
-  <svg class={`logo${small ? ' small' : ''}`} viewBox="-14 -34 600 206" role="img" aria-label="ANUN.io">
+  <svg class={`logo${small ? ' small' : ''}`} viewBox="-14 -34 600 206" role="img" aria-label="ADUN.io">
     {MARK.map((m, i) => (
       <g key={i} class="logo-tile" style={{ '--i': i }}>
         <g transform={`translate(${i * 121 + 58} ${70 + m.y}) rotate(${m.turn})`}>

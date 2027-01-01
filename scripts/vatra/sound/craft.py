@@ -6,9 +6,9 @@ import numpy as np
 from scipy import signal
 
 SR = 44100
-RAW = os.environ.get("VATRA_SOUND_RAW", "G:/ANUN-assets/phase4/sound")
+RAW = os.environ.get("VATRA_SOUND_RAW", "G:/ADUN-assets/phase4/sound")
 # Recordings that came later lie in a folder of their own. fetch.py brings all of them into the first one.
-MORE = os.environ.get("VATRA_SOUND_MORE", "G:/ANUN-assets/phase6/sound")
+MORE = os.environ.get("VATRA_SOUND_MORE", "G:/ADUN-assets/phase6/sound")
 
 
 def db(v):

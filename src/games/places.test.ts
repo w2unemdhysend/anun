@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { anun } from './anun/core';
-import type { GameState as Cards } from './anun/engine';
+import { adun } from './adun/core';
+import type { GameState as Cards } from './adun/engine';
 import { memes } from './memes/core';
 import type { GameState as Forge } from './memes/engine';
 import { spygrid } from './spygrid/core';
@@ -12,21 +12,21 @@ describe('places at the end of a match', () => {
     expect(placesOf([5, 9, 5, 1])).toEqual([2, 1, 2, 4]);
   });
 
-  describe('in ANUN', () => {
+  describe('in ADUN', () => {
     const match = (phase: Cards['phase'], format: Cards['rules']['format'], rows: [points: number, total: number][], winner: number) =>
-      ({ ...anun.create({ players: rows.length, rules: { ...anun.defaultRules, format }, seed: 1 }).state, phase, result: { winner, reason: 'out', gained: 40, rows: rows.map(([points, total], seat) => ({ seat, cards: [], points, total })) } }) as Cards;
+      ({ ...adun.create({ players: rows.length, rules: { ...adun.defaultRules, format }, seed: 1 }).state, phase, result: { winner, reason: 'out', gained: 40, rows: rows.map(([points, total], seat) => ({ seat, cards: [], points, total })) } }) as Cards;
 
     it('come out with the match, not with a round', () => {
-      expect(anun.result!(anun.create({ players: 3, rules: anun.defaultRules, seed: 1 }).state)).toBeNull();
-      expect(anun.result!(match('roundEnd', 'classic', [[0, 90], [40, 0]], 0))).toBeNull();
+      expect(adun.result!(adun.create({ players: 3, rules: adun.defaultRules, seed: 1 }).state)).toBeNull();
+      expect(adun.result!(match('roundEnd', 'classic', [[0, 90], [40, 0]], 0))).toBeNull();
     });
     it('follow the cards that are left in a short match', () => {
-      expect(anun.result!(match('matchEnd', 'quick', [[12, 0], [0, 40], [3, 0], [12, 0]], 1))).toEqual({ places: [3, 1, 2, 3] });
+      expect(adun.result!(match('matchEnd', 'quick', [[12, 0], [0, 40], [3, 0], [12, 0]], 1))).toEqual({ places: [3, 1, 2, 3] });
       // The winner of a stalemate still holds cards, and somebody else may hold as few.
-      expect(anun.result!(match('matchEnd', 'quick', [[5, 0], [5, 40]], 1))).toEqual({ places: [2, 1] });
+      expect(adun.result!(match('matchEnd', 'quick', [[5, 0], [5, 40]], 1))).toEqual({ places: [2, 1] });
     });
     it('follow the points in a long one', () => {
-      expect(anun.result!(match('matchEnd', 'classic', [[12, 120], [0, 510], [3, 340]], 1))).toEqual({ places: [3, 1, 2] });
+      expect(adun.result!(match('matchEnd', 'classic', [[12, 120], [0, 510], [3, 340]], 1))).toEqual({ places: [3, 1, 2] });
     });
   });
 

@@ -1,6 +1,6 @@
 /** What reaches a player who is looking at something else: the title of the tab, a nudge from the phone, a screen that does not go dark. */
 
-const NAME = 'ANUN.io';
+const NAME = 'ADUN.io';
 export const tabTitle = (away: boolean, waited: boolean, words: string): string => (away && waited ? `${words} · ${NAME}` : NAME);
 
 /** Shorter than this between two waits, and it is still the same turn: a card was only being shown. */

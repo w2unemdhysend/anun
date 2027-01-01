@@ -77,9 +77,9 @@ export function designTokens(css: string): Record<string, unknown> {
   const { core, dark, light } = readThemes(css);
   const same = (hex: string): string => hex;
   const set = (values: Values): Tree => ({ ...branch(values, same), shadow: shadows(values) });
-  const theme = (name: string, on: Theme): object => ({ id: `anun-${on}`, name, selectedTokenSets: { core: 'source', [on]: 'enabled' } });
+  const theme = (name: string, on: Theme): object => ({ id: `adun-${on}`, name, selectedTokenSets: { core: 'source', [on]: 'enabled' } });
   return {
-    $description: 'ANUN.io interface. Written by "npm run figma:export" from src/theme.css: change the colours there.',
+    $description: 'ADUN.io interface. Written by "npm run figma:export" from src/theme.css: change the colours there.',
     core: {
       ...branch(core, same),
       font: each(FONTS, (v) => ({ $type: 'fontFamily', $value: v })),

@@ -4,7 +4,7 @@ import { patch } from '../app/settings';
 import type { Theme } from '../app/theme';
 import * as S from '../app/state';
 import type { GameId } from '../games/cores';
-import { hud } from '../games/anun/state';
+import { hud } from '../games/adun/state';
 import { fontsReady } from '../scene/cardInk';
 import type { Arena } from '../scene/arena';
 import { loadLater } from '../ui/later';
@@ -37,7 +37,7 @@ export function open(arena: Arena): void {
     S.modal.value = S.studio.value = S.problem.value = S.connecting.value = null;
     S.trayOpen.value = false;
   };
-  const alone = (screen: 'hub' | 'menu' | 'online', game: GameId = 'anun'): void => {
+  const alone = (screen: 'hub' | 'menu' | 'online', game: GameId = 'adun'): void => {
     if (S.lobby.peek()) session.leave(true);
     patch({ game });
     S.screen.value = screen;
@@ -64,7 +64,7 @@ export function open(arena: Arena): void {
   };
   /** The table with this player on turn and nothing in the air. */
   const turn = async (): Promise<void> => {
-    await match('anun');
+    await match('adun');
     await until(() => hud.peek()?.settled && hud.peek()!.turn === session.mySeat() && hud.peek()!.view.phase === 'play', 30000);
   };
 
@@ -72,7 +72,7 @@ export function open(arena: Arena): void {
     hub: () => alone('hub'),
     menu: () => alone('menu'),
     online: () => alone('online'),
-    lobby: () => room('anun'),
+    lobby: () => room('adun'),
     game: turn,
     stickers: async () => {
       await turn();

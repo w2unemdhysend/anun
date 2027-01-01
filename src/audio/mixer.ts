@@ -3,7 +3,7 @@ class Mixer {
   ctx: AudioContext | null = null;
   music!: GainNode;
   sfx!: GainNode;
-  /** Whoever shouts "ANUN!". */
+  /** Whoever shouts "ADUN!". */
   voice!: GainNode;
   /** Send into the small synthetic room that gives everything the same space. */
   room!: GainNode;

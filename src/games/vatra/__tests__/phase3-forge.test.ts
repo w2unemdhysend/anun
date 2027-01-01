@@ -237,7 +237,7 @@ describe('files', () => {
   it('goes out and comes back whole', () => {
     const l = buy(home(forge(null), { tier: 6 }).ledger, 'heart');
     const text = packLedger(l);
-    expect(JSON.parse(text)).toMatchObject({ app: 'anun.io/vatra', v: 1 });
+    expect(JSON.parse(text)).toMatchObject({ app: 'adun.io/vatra', v: 1 });
     expect(unpackLedger(text)).toEqual(l);
   });
 
@@ -253,7 +253,7 @@ describe('files', () => {
     const text = packLedger(forge(null));
     expect(why(text.slice(0, 60))).toBe('damaged');
     expect(why('hello')).toBe('foreign');
-    expect(why('{"app":"anun.io/profile","v":1}')).toBe('foreign');
+    expect(why('{"app":"adun.io/profile","v":1}')).toBe('foreign');
     expect(why('null')).toBe('foreign');
     expect(why(text.replace('"v":1', '"v":2'))).toBe('newer');
     expect(why(text)).toBe('fine');
@@ -446,7 +446,7 @@ describe('words', () => {
     for (const [k, s] of a) expect(`${k} ${s.replace(/[^а-яіїєґ]/giu, '')}`).toBe(`${k} `);
     for (const [k, s] of b) {
       expect(`${k} ${s.replace(/[^ыэъё'"]/giu, '')}`).toBe(`${k} `);
-      expect(`${k} ${s.replace(/ANUN\.io|VATRA|\.anun/g, '').replace(/[^a-z]/gi, '')}`).toBe(`${k} `);
+      expect(`${k} ${s.replace(/ADUN\.io|VATRA|\.adun/g, '').replace(/[^a-z]/gi, '')}`).toBe(`${k} `);
     }
     for (const [k, s] of [...a, ...b]) expect(`${k}: ${s}`).not.toMatch(/undefined|NaN|\{|  /);
   });

@@ -88,7 +88,7 @@ export interface Snapshot {
   here?: string[];
 }
 
-const SAVE_KEY = 'anun.host';
+const SAVE_KEY = 'adun.host';
 const STALE = 2 * 60 * 60 * 1000;
 const SILENCE = 14000;
 /** How long a seat waits for its owner before somebody else may have it. */

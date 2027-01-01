@@ -31,7 +31,7 @@ it('switches to Ukrainian at once and remembers it on the next visit', async () 
 });
 
 it('falls back to English when the saved language is unknown', async () => {
-  store.set('anun.settings', JSON.stringify({ lang: 'xx', name: 'Bora' }));
+  store.set('adun.settings', JSON.stringify({ lang: 'xx', name: 'Bora' }));
   const { settings } = await import('./settings');
   expect(settings.value).toMatchObject({ lang: 'en', name: 'Bora' });
 });
@@ -46,7 +46,7 @@ it('lights playable cards softly at first, whatever the glow of the table, and r
 
   vi.resetModules();
   expect((await import('./settings')).settings.value.cardGlow).toBe('vivid');
-  store.set('anun.settings', JSON.stringify({ cardGlow: 'blinding' }));
+  store.set('adun.settings', JSON.stringify({ cardGlow: 'blinding' }));
   vi.resetModules();
   expect((await import('./settings')).settings.value.cardGlow).toBe('subtle');
 });
@@ -64,14 +64,14 @@ it('remembers the performance preset, its overrides and the FPS counter', async 
 });
 
 it('turns the old graphics switch into a preset', async () => {
-  store.set('anun.settings', JSON.stringify({ quality: 'low' }));
+  store.set('adun.settings', JSON.stringify({ quality: 'low' }));
   const { settings } = await import('./settings');
   expect(settings.value.perf.preset).toBe('low');
   expect(settings.value).not.toHaveProperty('quality');
 });
 
 it('gives music and effects the one volume there was before they were split, and the same silence', async () => {
-  store.set('anun.settings', JSON.stringify({ volume: 0.35, muted: true }));
+  store.set('adun.settings', JSON.stringify({ volume: 0.35, muted: true }));
   const { settings } = await import('./settings');
   expect(settings.value).toMatchObject({ music: 0.35, sfx: 0.35, musicOff: true, sfxOff: true });
   expect(settings.value).not.toHaveProperty('volume');
@@ -87,7 +87,7 @@ it('remembers music and effects separately once they are changed', async () => {
 });
 
 it('gives the shouts a volume of their own, which starts where the effects are', async () => {
-  store.set('anun.settings', JSON.stringify({ sfx: 0.4, sfxOff: true }));
+  store.set('adun.settings', JSON.stringify({ sfx: 0.4, sfxOff: true }));
   const first = await import('./settings');
   expect(first.settings.value).toMatchObject({ voice: 0.4, voiceOff: true });
   first.patch({ voice: 0.1, voiceOff: false });
@@ -119,7 +119,7 @@ it('edits only the slot that is on, and finds all four after a restart', async (
 });
 
 it('moves a look saved before there were slots into slot 1', async () => {
-  store.set('anun.settings', JSON.stringify({ theme: 'club', skin: 'noir', back: 'tide', name: 'Bora' }));
+  store.set('adun.settings', JSON.stringify({ theme: 'club', skin: 'noir', back: 'tide', name: 'Bora' }));
   const { design, settings } = await import('./settings');
   expect(settings.value.slot).toBe(0);
   expect(design.value).toMatchObject({ theme: 'club', skin: 'noir', back: 'tide', vfx: 'shockwave', music: 'solar', call: 'fanfare' });
@@ -127,7 +127,7 @@ it('moves a look saved before there were slots into slot 1', async () => {
 });
 
 it('lets it snow in winter for everybody who has not said no, also with settings from before there was snow', async () => {
-  store.set('anun.settings', JSON.stringify({ name: 'Bora' }));
+  store.set('adun.settings', JSON.stringify({ name: 'Bora' }));
   const first = await import('./settings');
   expect(first.settings.value.festive).toBe(true);
   first.patch({ festive: false });

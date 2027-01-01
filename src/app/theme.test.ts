@@ -112,7 +112,7 @@ describe('the choice of a player', () => {
     const win = os(true);
     const first = await visit(win);
     first.patch({ scheme: 'light' });
-    expect(JSON.parse(store.get('anun.settings')!).scheme).toBe('light');
+    expect(JSON.parse(store.get('adun.settings')!).scheme).toBe('light');
 
     const second = await visit(win);
     expect(second.theme.value).toBe('light');
@@ -129,7 +129,7 @@ describe('the choice of a player', () => {
   });
 
   it('is not confused by the table look that older versions kept under the name "theme"', async () => {
-    store.set('anun.settings', JSON.stringify({ theme: 'neon' }));
+    store.set('adun.settings', JSON.stringify({ theme: 'neon' }));
     const { settings } = await visit(os(false));
     expect(settings.value.scheme).toBe('system');
   });

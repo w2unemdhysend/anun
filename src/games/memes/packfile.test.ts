@@ -55,10 +55,10 @@ describe('a pack in a file', () => {
     expect(text).not.toContain('~00000000000');
   });
   it('has a name that every system accepts', () => {
-    expect(fileName('Наш офіс')).toBe('Наш офіс.anunmemes');
-    expect(fileName('../a\\b:c*?"<>|\u0000d. ')).toBe('a b c d.anunmemes');
-    expect(fileName('  ')).toBe('memes.anunmemes');
-    expect(fileName('...')).toBe('memes.anunmemes');
+    expect(fileName('Наш офіс')).toBe('Наш офіс.adunmemes');
+    expect(fileName('../a\\b:c*?"<>|\u0000d. ')).toBe('a b c d.adunmemes');
+    expect(fileName('  ')).toBe('memes.adunmemes');
+    expect(fileName('...')).toBe('memes.adunmemes');
   });
 });
 
@@ -68,7 +68,7 @@ describe('a file from somebody else', () => {
     return 'fault' in got ? got.fault : null;
   };
   it('is refused with a reason when it is not a pack', () => {
-    for (const text of ['', 'hello', '{', 'null', '[]', '7', '"x"', '{}', '{"kind":"anun-profile"}']) expect([text, fault(text)]).toEqual([text, 'foreign']);
+    for (const text of ['', 'hello', '{', 'null', '[]', '7', '"x"', '{}', '{"kind":"adun-profile"}']) expect([text, fault(text)]).toEqual([text, 'foreign']);
     expect(fault(file((r) => (r.v = 2)))).toBe('newer');
     expect(fault(file((r) => (r.v = 'x')))).toBe('foreign');
     expect(fault(file((r) => (r.pack.items = [])))).toBe('empty');
@@ -94,7 +94,7 @@ describe('a file from somebody else', () => {
   it('has no pictures that would fill the memory, and none that are none', () => {
     for (const data of [png(30_000, 30_000), png(0, 40), `data:image/png;base64,${btoa('not a picture at all, really not')}`]) {
       const id = stickerId(data);
-      expect(fault(JSON.stringify({ kind: 'anun-memes', v: 1, pack: { name: 'x', items: [{ id, w: 640, h: 480, slots: [] }] }, pictures: { [id]: data } }))).toBe('empty');
+      expect(fault(JSON.stringify({ kind: 'adun-memes', v: 1, pack: { name: 'x', items: [{ id, w: 640, h: 480, slots: [] }] }, pictures: { [id]: data } }))).toBe('empty');
     }
   });
   it('has its numbers brought within limits', () => {
@@ -127,7 +127,7 @@ describe('a file from somebody else', () => {
   });
   it('never has more templates than a pack can hold', () => {
     const many = Array.from({ length: MAX_ITEMS + 20 }, (_, i) => png(100 + i, 100));
-    const text = JSON.stringify({ kind: 'anun-memes', v: 1, pack: { name: 'x', items: many.map((d) => ({ id: stickerId(d), w: 640, h: 480, slots: [] })) }, pictures: Object.fromEntries(many.map((d) => [stickerId(d), d])) });
+    const text = JSON.stringify({ kind: 'adun-memes', v: 1, pack: { name: 'x', items: many.map((d) => ({ id: stickerId(d), w: 640, h: 480, slots: [] })) }, pictures: Object.fromEntries(many.map((d) => [stickerId(d), d])) });
     const got = read(text);
     expect(got.pack.items).toHaveLength(MAX_ITEMS);
     expect(got.pictures.size).toBe(MAX_ITEMS);

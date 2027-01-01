@@ -3,14 +3,14 @@ import { en } from '../i18n/en';
 import { uk } from '../i18n/uk';
 import { memes as memesEn } from '../i18n/memes/en';
 import { memes as memesUk } from '../i18n/memes/uk';
-import { anunLessons, ANUN_LESSONS, type AnunMoment } from './anun/lessons';
+import { adunLessons, ADUN_LESSONS, type AdunMoment } from './adun/lessons';
 import { memesLessons, MEMES_LESSONS } from './memes/lessons';
 import { spyLessons, SPY_LESSONS } from './spygrid/lessons';
 
 describe('what a newcomer is told', () => {
-  describe('in ANUN', () => {
-    const quiet: AnunMoment = { mine: false, phase: 'play', stack: 0, bluff: false, playable: 0, call: 'none', silent: false, touch: false };
-    const at = (m: Partial<AnunMoment>) => anunLessons({ ...quiet, ...m });
+  describe('in ADUN', () => {
+    const quiet: AdunMoment = { mine: false, phase: 'play', stack: 0, bluff: false, playable: 0, call: 'none', silent: false, touch: false };
+    const at = (m: Partial<AdunMoment>) => adunLessons({ ...quiet, ...m });
 
     it('nothing while others are thinking', () => {
       expect(at({})).toEqual([]);
@@ -23,7 +23,7 @@ describe('what a newcomer is told', () => {
       expect(at({ mine: true })).toEqual(['draw']);
     });
     it('to call before the last card but one, and to catch who does not', () => {
-      expect(at({ mine: true, playable: 1, call: 'ready' })[0]).toBe('anun');
+      expect(at({ mine: true, playable: 1, call: 'ready' })[0]).toBe('adun');
       expect(at({ silent: true })[0]).toBe('catch');
     });
     it('what a doubt about a +4 is worth', () => {
@@ -57,7 +57,7 @@ describe('what a newcomer is told', () => {
 
   it('is written in both languages, and short enough for a phone', () => {
     const texts = [
-      ...[uk, en].flatMap((d) => ANUN_LESSONS.flatMap((id) => [d.games.anun.lessons[id](true), d.games.anun.lessons[id](false)])),
+      ...[uk, en].flatMap((d) => ADUN_LESSONS.flatMap((id) => [d.games.adun.lessons[id](true), d.games.adun.lessons[id](false)])),
       ...[uk, en].flatMap((d) => SPY_LESSONS.map((id) => d.games.spygrid.lessons[id])),
       ...[memesUk, memesEn].flatMap((d) => MEMES_LESSONS.map((id) => d.lessons[id])),
     ];

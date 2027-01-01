@@ -1,4 +1,4 @@
-/* ANUN.io interface: chunky card stock on a hot table. Chamfered plates, thick edges, four suit colours. */
+/* ADUN.io interface: chunky card stock on a hot table. Chamfered plates, thick edges, four suit colours. */
 
 /* One number for all HUD light. Every glow below is multiplied by it, so 0 means none is drawn. */
 @property --glow {
@@ -2066,7 +2066,7 @@ em {
   border-width: 4px;
   border-radius: 10px;
 }
-/* The ANUN! word stands here for a moment. */
+/* The ADUN! word stands here for a moment. */
 .pile-hit i, .suit-chip {
   transition: opacity 0.2s;
 }

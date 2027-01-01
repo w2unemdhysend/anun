@@ -26,7 +26,7 @@ const tryForge = (tell: (share: number) => void, enough?: () => boolean): Promis
  * television once it has clicked. Settles when the game is open.
  */
 export async function insertGame(arena: Arena): Promise<void> {
-  const first = window.anunFirst;
+  const first = window.adunFirst;
   if (!first) return;
   loading.value = true;
   const gauge = new Gauge({ code: CODE * 100, table: 50, games: 6, forge: 4 });

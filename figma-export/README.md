@@ -1,6 +1,6 @@
-# ANUN.io in Figma
+# ADUN.io in Figma
 
-[Українською нижче](#anunio-у-figma)
+[Українською нижче](#adunio-у-figma)
 
 ## Two steps
 
@@ -50,7 +50,7 @@ The 3D table, Bluemoji and the small card previews in MyDesign. Everything else 
 
 ---
 
-# ANUN.io у Figma
+# ADUN.io у Figma
 
 ## Два кроки
 

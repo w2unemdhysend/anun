@@ -1217,7 +1217,7 @@
     transform: scale(1.08) rotate(3deg);
   }
 }
-/* The stopwatch itself is ANUN's scene `st-clock`. Two of its laps make one of these: the clue is given, then its words are found. */
+/* The stopwatch itself is ADUN's scene `st-clock`. Two of its laps make one of these: the clue is given, then its words are found. */
 .sg-timer .clue {
   transform-origin: -19px 21px;
   animation: sg-clue calc(var(--t) * 2) infinite;
@@ -1305,7 +1305,7 @@
   9%, 47% { transform: none; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.6); }
   58%, 100% { transform: translateY(-130px); }
 }
-/* As in ANUN: what tells the rule goes on, what only hops and blinks stands still. */
+/* As in ADUN: what tells the rule goes on, what only hops and blinks stands still. */
 [data-calm] .diagram:is(.sg-size, .sg-black) * {
   animation: none;
 }

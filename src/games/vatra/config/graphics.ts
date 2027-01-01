@@ -35,7 +35,7 @@ export interface Graphics {
   plants: number | null;
   far: (typeof FARS)[number] | null;
   edges: (typeof EDGES)[number] | null;
-  /** 0 to 1 each. How much light spills over is the slider of ANUN.io itself. */
+  /** 0 to 1 each. How much light spills over is the slider of ADUN.io itself. */
   grain: number;
   vignette: number;
   /** The picture stands still for a moment when something heavy hits. Shaking is bag.shake. */

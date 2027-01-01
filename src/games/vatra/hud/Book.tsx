@@ -360,7 +360,7 @@ const Backup = () => {
         </div>
       )}
       <p role="status">{said}</p>
-      <input ref={pick} type="file" accept=".anun,application/json" hidden onChange={(e) => (void read(e.currentTarget.files?.[0]), (e.currentTarget.value = ''))} />
+      <input ref={pick} type="file" accept=".adun,.anun,application/json" hidden onChange={(e) => (void read(e.currentTarget.files?.[0]), (e.currentTarget.value = ''))} />
     </div>
   );
 };

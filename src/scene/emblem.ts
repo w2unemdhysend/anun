@@ -139,7 +139,7 @@ interface Piece {
   quarters: MeshStandardMaterial[];
 }
 
-/** How deep a sign is drawn: 0 is right at the eye. While the word ANUN! is up it goes behind that, but not behind any card. */
+/** How deep a sign is drawn: 0 is right at the eye. While the word ADUN! is up it goes behind that, but not behind any card. */
 const squeeze = { value: 0.08 };
 const paint = (power: number): MeshStandardMaterial => {
   // It faces the viewer straight on. Any more shine, and the room would mirror in it as plain white.

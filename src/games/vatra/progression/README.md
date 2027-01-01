@@ -6,9 +6,9 @@ Everything that stays when a run is over: ash, stones, improvements, bests, the 
 | :-- | :-- |
 | `forge.ts` | The record (`Ledger`), the ten improvements, prices, mastery, cleaning and merging. Pure functions, nothing is changed in place |
 | `haul.ts` | `Haul`: what one player brings home. `bringHome()` puts it into the record and says what is new |
-| `rewards.ts` | At what point VATRA gives something for the ANUN.io profile |
+| `rewards.ts` | At what point VATRA gives something for the ADUN.io profile |
 | `codex.ts` | The pages of the fourteen lands, taken straight from the rules of each land |
-| `store.ts` | IndexedDB with plain text and memory behind it, and the `.anun` file |
+| `store.ts` | IndexedDB with plain text and memory behind it, and the `.adun` file |
 | `live.ts` | The record on the page: a signal and the few functions that may change it |
 
 Words: `words/forge.ts` (`forgeWords`, a signal in the language that is on) and `words/fresh.ts` (`freshLine`). Names of lands, foes and classes come from `hall` in `words/now.ts`, those of items from `words/items.ts`.
@@ -45,7 +45,7 @@ The codex: `pagesOf(l)` gives fourteen pages `{ id, known, log, foes, master, ha
 
 Mastery: `mastery(l, cls)` is 0 to 3. `w.mastery.how[n]` says how to get the next step, `w.masteries[cls]` is the title of the last one. All classes can be played from the start.
 
-Rewards: `REWARDS` in order, `l.won` holds those that were given, `w.rewards[id]` has the title and the way to it. The rewards themselves (titles, frames, a card back) lie in the profile of ANUN.io, `w.reward.where` says so.
+Rewards: `REWARDS` in order, `l.won` holds those that were given, `w.rewards[id]` has the title and the way to it. The rewards themselves (titles, frames, a card back) lie in the profile of ADUN.io, `w.reward.where` says so.
 
 The end of a run: `hud/play.ts` calls `takeHome(haul)` and keeps what comes back in its summary as `fresh`, the most telling one first. `freshLine(n, lang.value)` from `words/fresh.ts` makes a line of each. Five or six are enough on a phone; skip empty ones.
 
@@ -57,6 +57,6 @@ The end of a run: `hud/play.ts` calls `takeHome(haul)` and keeps what comes back
 
 ## Where it is kept
 
-`anun.vatra.satchel` in localStorage stays what it was: ash, stones and settings, written at once, so an older version of the page still finds them. The rest is one entry `ledger` in the IndexedDB database `anun-vatra`, written 0.4 s after the last change. When a page is closed the record also goes into `anun.vatra.ledger` as text and is put on the shelf the next time. Two open tabs: the better of both stays.
+`adun.vatra.satchel` in localStorage stays what it was: ash, stones and settings, written at once, so an older version of the page still finds them. The rest is one entry `ledger` in the IndexedDB database `adun-vatra`, written 0.4 s after the last change. When a page is closed the record also goes into `adun.vatra.ledger` as text and is put on the shelf the next time. Two open tabs: the better of both stays.
 
 The hub counts the rewards by itself: `live.ts` raises `stats.vatra` (0 to 3) of the profile, and the medal `vatra` with everything that hangs on it follows from there (`src/profile/medals.ts`, `src/profile/cosmetics.ts`). A new reward is a line in `REWARDS`, a goal of that medal and an entry in `cosmetics.ts`.

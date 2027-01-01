@@ -109,7 +109,7 @@ afterEach(() => {
 
 describe('a game that only people can play', () => {
   it('has no place for bots, and sends those away who were here before', () => {
-    const { host, me } = room('anun');
+    const { host, me } = room('adun');
     host.addBot('smart');
     expect(me.lobby().seats).toHaveLength(2);
     host.selectGame('talks');

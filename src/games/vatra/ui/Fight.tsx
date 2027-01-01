@@ -22,7 +22,7 @@ export const Hud = ({ g }: { g: Game }) => {
         <Sign id="pause" />
       </Button>
       <p class="va-net">
-        ANUN.IO • {code ? w.hud.coop : w.hud.solo}
+        ADUN.IO • {code ? w.hud.coop : w.hud.solo}
         {way && <Sign id={way} label={w.room.way[way]} />}
       </p>
       {foe && (

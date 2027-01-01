@@ -3,7 +3,7 @@
 declare const __BUILD__: string;
 interface Window {
   /** The loading screen that index.html brings along (src/boot/first.ts). */
-  anunFirst?: import('./boot/first').First;
+  adunFirst?: import('./boot/first').First;
 }
 declare module 'virtual:bluemoji' {
   import type { ResolvedSlot } from './stickers/match';

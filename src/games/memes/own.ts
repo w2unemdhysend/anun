@@ -29,7 +29,7 @@ export const kept = signal<Kept[]>([]);
 /** All memes that were on screen since this tab was opened, newest first. */
 export const tonight = signal<Kept[]>([]);
 
-const shelf = idbShelf('anun-memes');
+const shelf = idbShelf('adun-memes');
 const PICTURE = 'pic:';
 
 const list = (raw: unknown): unknown[] => (Array.isArray(raw) ? raw : []);

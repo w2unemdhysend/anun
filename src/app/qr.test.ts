@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkWords, formatBits, qr } from './qr';
 
-const LINK = 'https://w2unemdhysend.github.io/anun/join#AB2CD3';
+const LINK = 'https://w2unemdhysend.github.io/adun/join#AB2CD3';
 
 describe('the QR code of an invite', () => {
   it('computes the check words of the example in the standard', () => {

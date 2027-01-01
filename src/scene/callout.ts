@@ -56,6 +56,21 @@ function glyphs(): Shape[][] {
   hole.lineTo(0.08, -0.1);
   hole.closePath();
   A.holes.push(hole);
+  const D = new Shape();
+  D.moveTo(-0.5, -0.5);
+  D.lineTo(0, -0.5);
+  D.bezierCurveTo(0.31, -0.5, 0.5, -0.31, 0.5, 0);
+  D.bezierCurveTo(0.5, 0.31, 0.31, 0.5, 0, 0.5);
+  D.lineTo(-0.5, 0.5);
+  D.closePath();
+  const eye = new Path();
+  eye.moveTo(-0.21, -0.26);
+  eye.lineTo(-0.21, 0.26);
+  eye.lineTo(-0.01, 0.26);
+  eye.bezierCurveTo(0.14, 0.26, 0.21, 0.17, 0.21, 0);
+  eye.bezierCurveTo(0.21, -0.17, 0.14, -0.26, -0.01, -0.26);
+  eye.closePath();
+  D.holes.push(eye);
   const N = path([[0, 0], [0.28, 0], [0.28, 0.52], [0.7, 0], [1, 0], [1, 1], [0.72, 1], [0.72, 0.48], [0.3, 1], [0, 1]]);
   const U = new Shape();
   U.moveTo(-0.5, 0.5);
@@ -71,7 +86,7 @@ function glyphs(): Shape[][] {
   U.closePath();
   const bar = path([[0.33, 1.04], [0.67, 1.04], [0.6, 0.33], [0.4, 0.33]]);
   const dot = path([[0.36, -0.01], [0.64, -0.01], [0.64, 0.23], [0.36, 0.23]]);
-  return [[A], [N], [U], [N], [bar, dot]];
+  return [[A], [D], [U], [N], [bar, dot]];
 }
 const thick = (shape: Shape | Shape[], depth: number, size: number, bevel = 0.045): ExtrudeGeometry =>
   new ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: size, bevelSegments: 3, curveSegments: 10 });
@@ -205,7 +220,7 @@ function seat(mesh: InstancedMesh, k: number, p: Pose, size = 1): void {
   mesh.setMatrixAt(k, M);
 }
 
-/** The big ANUN! that a call puts in front of everybody, in six ways. */
+/** The big ADUN! that a call puts in front of everybody, in six ways. */
 export class Callout {
   readonly group = new Group();
   /** The word has come up, or has gone. */
@@ -219,8 +234,7 @@ export class Callout {
   constructor() {
     const shapes = glyphs();
     // Every letter is cut once and used by all looks: a dark foot, a paper outline, the colour on top.
-    const cut = [0, 1, 2, 4].map((i) => ({ foot: thick(shapes[i]!, 0.26, 0.105), rim: thick(shapes[i]!, 0.12, 0.085), face: thick(shapes[i]!, 0.1, 0.012, 0.05) }));
-    const cutOf = (i: number) => cut[i === 4 ? 3 : i === 3 ? 1 : i]!;
+    const cut = shapes.map((s) => ({ foot: thick(s, 0.26, 0.105), rim: thick(s, 0.12, 0.085), face: thick(s, 0.1, 0.012, 0.05) }));
     const [paper, ink] = [paint(PAPER, 0.4), paint(INK, 0.3)];
     const faces = LETTERS.map((_, i) => paint(toneOf(i)));
     const sides = LETTERS.map((_, i) => paint(sideOf(i), 0.2));
@@ -228,7 +242,7 @@ export class Callout {
     const word = (group: Group, plain = false): Group[] =>
       LETTERS.map((_, i) => {
         const g = new Group();
-        const { foot: f, rim, face } = cutOf(i);
+        const { foot: f, rim, face } = cut[i]!;
         if (!plain) g.add(new Mesh(f, sides[i]!)).children[0]!.position.set(0.03, -0.055, -0.36);
         g.add(new Mesh(rim, plain || i === 4 ? ink : paper));
         const top = new Mesh(face, plain ? paper : faces[i]!);
@@ -281,7 +295,7 @@ export class Callout {
       const gold = paint({ base: '#ffcf33', light: '#fff0a0', dark: '#c98a00' });
       const all = LETTERS.map((_, i) => {
         const g = new Group();
-        const { foot, rim, face } = cutOf(i);
+        const { foot, rim, face } = cut[i]!;
         const own = new Group();
         if (i < 4) {
           const front = new Mesh(field, faces[i]!);
@@ -411,7 +425,7 @@ export class Callout {
       /** Where each tube goes in and out of the board, as a share of the way round the letter. */
       const inlet = [0.2, 0.93, 0.28, 0.93];
       const stand = (px: number, a: number, b: number): Vector3[] => [new Vector3(px, a, -0.1), new Vector3(px, a, 0), new Vector3(px, b, 0), new Vector3(px, b, -0.1)];
-      const glass = [0, 1, 2].map((i) => {
+      const glass = [0, 1, 2, 3].map((i) => {
         const path = ring(inset(dots(shapes[i]![0]!), 0.082), inlet[i]!);
         return { tube: tubeOf(path, 0.043), map: shine([path], 2.2) };
       });
@@ -432,13 +446,13 @@ export class Callout {
         return { g, gas };
       };
       const all = LETTERS.map((_, i) => {
-        const own = piece(glass[i === 4 ? 3 : i === 3 ? 1 : i]!, ['#ff2438', '#ffb400', '#1fdc4c', '#2f7dff', '#ff2438'][i]!, 2.2, 1);
+        const own = piece(glass[i]!, ['#ff2438', '#ffb400', '#1fdc4c', '#2f7dff', '#ff2438'][i]!, 2.2, 1);
         own.g.position.set(HUNG[i]!, 0, 0);
         if (i === 4) return (own.g.rotation.z = rz), own;
         const { deep, dark } = SUITS[ORDER[i]!]!;
         const shade = paint({ base: deep, light: dark, dark: '#12060a' }, 0);
         for (const u of ['uBase', 'uTop'] as const) (shade.uniforms[u]!.value as Color).multiplyScalar(0.4);
-        const face = new Mesh(cutOf(i).face, shade);
+        const face = new Mesh(cut[i]!.face, shade);
         face.scale.z = 0.3;
         face.position.z = -0.2;
         own.g.add(face);

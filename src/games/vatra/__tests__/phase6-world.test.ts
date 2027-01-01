@@ -503,7 +503,7 @@ describe('the words', () => {
         expect(full.trim()).toBe(full);
         expect(full.length).toBeGreaterThan(1);
         expect(full, full).not.toMatch(/[{}]|undefined|NaN|'|\u2014/);
-        expect(full.replace(/ANUN(\.io)?/g, ''), full).not.toMatch(others);
+        expect(full.replace(/ADUN(\.io)?/g, ''), full).not.toMatch(others);
       }
     // The numbers are those of the rules.
     expect(worldText(worldEn.weathers.storm[1])).toContain('30%');

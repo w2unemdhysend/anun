@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import type { Dict } from '../i18n/uk';
-import { anun } from './anun';
+import { adun } from './adun';
 import { isGameId, PLANNED, type GameId, type PlannedId } from './cores';
 import { memes } from './memes';
 import { WordsArt } from './planned';
@@ -8,9 +8,9 @@ import { spygrid } from './spygrid';
 import type { CartTone, GameModule } from './types';
 
 /** Every playable game with everything it shows. The build fails if a game from ./cores is missing here. */
-export const GAMES: Record<GameId, GameModule> = { anun, spygrid, memes };
+export const GAMES: Record<GameId, GameModule> = { adun, spygrid, memes };
 
-export const gameOf = (id: string): GameModule => GAMES[isGameId(id) ? id : 'anun'];
+export const gameOf = (id: string): GameModule => GAMES[isGameId(id) ? id : 'adun'];
 
 /** What the lobby needs to draw a cartridge, playable or not. */
 export interface Cartridge {

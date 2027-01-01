@@ -2,7 +2,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { codeIn, inviteUrl, vatraCodeIn, vatraUrl } from './adapter';
 
-const SITE = 'https://w2unemdhysend.github.io/anun/';
+const SITE = 'https://w2unemdhysend.github.io/adun/';
 
 describe('the invite link', () => {
   it('leads to the invite page next to the game', () => {
@@ -103,7 +103,7 @@ describe('the invite page', () => {
     expect(open(`${SITE}join/#ab2-cd3`)).toBe(`${SITE}?room=AB2CD3`);
     expect(open(`${SITE}join/#%20AB2%20CD3`)).toBe(`${SITE}?room=AB2CD3`);
     expect(open(`${SITE}join/#"><b>`)).toBe(`${SITE}?room=B`);
-    expect(open(`${SITE}join/#%E0%A4%A`)).toMatch(/^https:\/\/w2unemdhysend\.github\.io\/anun\/(\?room=[A-Z0-9]+)?$/);
+    expect(open(`${SITE}join/#%E0%A4%A`)).toMatch(/^https:\/\/w2unemdhysend\.github\.io\/adun\/(\?room=[A-Z0-9]+)?$/);
   });
 
   it('goes to the main page without a code', () => {
@@ -126,7 +126,7 @@ describe('the invite page', () => {
   });
 
   it('takes along what the game knows and nothing else', () => {
-    expect(open(`${SITE}join/?net=local&game=anun&figma-kit=1#AB2CD3`)).toBe(`${SITE}?room=AB2CD3&game=anun&net=local`);
+    expect(open(`${SITE}join/?net=local&game=adun&figma-kit=1#AB2CD3`)).toBe(`${SITE}?room=AB2CD3&game=adun&net=local`);
   });
 
   it('never leaves the site', () => {

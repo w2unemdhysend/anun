@@ -13,7 +13,7 @@ import { bringHome, cleanHaul, type Fresh, type Haul } from './haul';
 import { rewardsDue, rewardStep } from './rewards';
 import { packLedger, unpackLedger, Vault } from './store';
 
-const vault = new Vault(textStore('localStorage'), idbShelf('anun-vatra'));
+const vault = new Vault(textStore('localStorage'), idbShelf('adun-vatra'));
 
 /** The record of the player. Read it with `.value`, change it only through the functions below. */
 export const ledger = signal<Ledger>(ledgerOf(null, load()));
@@ -24,7 +24,7 @@ export const read = new Promise<void>((go) => void ready.subscribe((on) => on &&
 
 let bag: Signal<Satchel> | null = null;
 
-/** Everything new goes this way: into the picture, onto the shelf, into the satchel of the altar and to the profile of ANUN.io. */
+/** Everything new goes this way: into the picture, onto the shelf, into the satchel of the altar and to the profile of ADUN.io. */
 function set(next: Ledger): void {
   const due = rewardsDue(next);
   const l = !next.open && due.length ? { ...next, won: [...next.won, ...due] } : next;
@@ -125,7 +125,7 @@ export function takeHome(haul: Haul): Fresh[] {
 
 /* ------------------------------------------------------------ files */
 
-export const exportForge = (): { name: string; blob: Blob } => ({ name: `VATRA ${dayOf()}.anun`, blob: new Blob([packLedger(ledger.peek())], { type: 'application/json' }) });
+export const exportForge = (): { name: string; blob: Blob } => ({ name: `VATRA ${dayOf()}.adun`, blob: new Blob([packLedger(ledger.peek())], { type: 'application/json' }) });
 /** What is in a file. Throws a BundleError with a reason. Nothing changes until `takeForge`. */
 export const readForge = (text: string): Ledger => unpackLedger(text);
 export async function takeForge(theirs: Ledger, how: 'merge' | 'replace'): Promise<void> {

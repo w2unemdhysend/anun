@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PlayerView } from '../games/anun/engine';
-import { chooseAction } from '../games/anun/engine';
+import type { PlayerView } from '../games/adun/engine';
+import { chooseAction } from '../games/adun/engine';
 import { NetError, type HostPort, type Link, type NetworkAdapter } from './adapter';
 import { HostGame, savedHost, type Snapshot } from './host';
 import { PROTOCOL, type LobbyState, type Profile, type ToGuest, type ToHost } from './protocol';
@@ -124,7 +124,7 @@ class Browser {
   constructor(
     readonly name: string,
     readonly web: Web,
-    game = 'anun',
+    game = 'adun',
     rules: Record<string, unknown> = {},
   ) {
     const net = web.adapter(this);
@@ -199,7 +199,7 @@ async function pass(ms: number, until: () => boolean = () => false): Promise<voi
   }
 }
 
-async function table(names: string[], game = 'anun', rules: Record<string, unknown> = { anun: { timer: 0 } }) {
+async function table(names: string[], game = 'adun', rules: Record<string, unknown> = { adun: { timer: 0 } }) {
   const web = new Web();
   const all = names.map((n) => new Browser(n, web, game, rules));
   const [host, ...guests] = all as [Browser, ...Browser[]];
@@ -589,7 +589,7 @@ describe('tabs of different versions', () => {
     const old = new Browser('Host', web);
     const opening = web.adapter(old).host(CODE);
     await pass(200);
-    const game = new HostGame(CODE, await opening, { game: 'anun', rules: {} });
+    const game = new HostGame(CODE, await opening, { game: 'adun', rules: {} });
     game.attachLocal('secret-Host', profile('Host'), () => {});
     const guests = ['Ann', 'Bob', 'Cat'].map((n) => new Browser(n, web));
     for (const g of guests) void g.room.join();

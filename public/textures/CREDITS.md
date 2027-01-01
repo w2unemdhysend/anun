@@ -2,7 +2,7 @@
 
 Everything here is made by `scripts/textures.py`; the sources stay untouched.
 
-## Drawings of ANUN.io
+## Drawings of ADUN.io
 
 Made for this game. The originals are kept outside the repository; `scripts/textures.py` looks for them in `figma-export/threejs_textures_pack/`.
 

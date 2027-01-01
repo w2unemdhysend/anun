@@ -5,7 +5,7 @@ import { Btn, Drop } from '../../../../ui/bits';
 import { Icon } from '../../../../ui/icons';
 import type { OwnTemplate } from '../../meme';
 import { dropPack, editPack, MAX_ITEMS, MAX_NAME, MAX_PACKS, ownPacks, type OwnPack } from '../../own';
-import { SUFFIX } from '../../packfile';
+import { ENDINGS } from '../../packfile';
 import { tx } from '../../state';
 import { PlaceEditor } from './PlaceEditor';
 import { shift } from './places';
@@ -134,7 +134,7 @@ const List = () => {
       <input
         ref={file}
         type="file"
-        accept={`${SUFFIX},application/json`}
+        accept={`${ENDINGS.join()},application/json`}
         hidden
         onChange={(e) => {
           const el = e.currentTarget;

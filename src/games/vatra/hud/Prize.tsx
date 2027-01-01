@@ -8,7 +8,7 @@ import { forgeWords } from '../words/forge';
 import { screen } from '../words/now';
 import { Emblem } from './emblems/Emblem';
 
-/** What a step of the medal opens in the profile of ANUN.io. */
+/** What a step of the medal opens in the profile of ADUN.io. */
 const GIVES: Record<RewardId, { title: TitleId; frame: FrameId; back?: 'vatra' }> = {
   walker: { title: 'vatraWalker', frame: 'forged' },
   breaker: { title: 'horizonBreaker', frame: 'horizon', back: 'vatra' },

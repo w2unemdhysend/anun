@@ -43,7 +43,7 @@ describe('the words of the screen', () => {
     it(`${name}: each in the letters of its language`, () => {
       for (const [path, text] of texts(uk)) {
         expect(text, path).not.toMatch(/[ыэъё'"]/i);
-        expect(text.replace(/WASD|Esc|Shift|\.anun|\{\w+\}|\b[A-Z]\b/g, ''), path).not.toMatch(/[a-z]/i);
+        expect(text.replace(/WASD|Esc|Shift|\.adun|\{\w+\}|\b[A-Z]\b/g, ''), path).not.toMatch(/[a-z]/i);
       }
       for (const [path, text] of texts(en)) expect(text, path).not.toMatch(/[а-яіїєґ]/i);
     });

@@ -1,6 +1,6 @@
 import { Matrix4, Mesh, PerspectiveCamera, ShaderMaterial, Vector3, type Quaternion } from 'three';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { cardId } from '../games/anun/engine';
+import { cardId } from '../games/adun/engine';
 import { Arena } from './arena';
 import { CardLayer, cardMaterial, type Card3D } from './cardMesh';
 import { ponder } from './gesture';

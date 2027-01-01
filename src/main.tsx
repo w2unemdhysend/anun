@@ -29,7 +29,7 @@ import { music } from './audio/music';
 import { rainfall } from './audio/rain';
 import { sfx } from './audio/sfx';
 import { gameOf, GAMES } from './games';
-import { Demo } from './games/anun/demo';
+import { Demo } from './games/adun/demo';
 import * as memes from './games/memes/state';
 import { VatraDoor } from './games/vatra/door';
 import { Arena } from './scene/arena';
@@ -211,7 +211,7 @@ function start(): void {
   mountJourney();
   live.demo.open();
   if (FRAME) {
-    window.anunFirst?.gone();
+    window.adunFirst?.gone();
     void import('./kit/scenes').then((kit) => kit.open(arena));
   } else {
     arena.start();
@@ -229,7 +229,7 @@ function start(): void {
     void keepGame(open);
   }
   // Console handle for development. Vite drops this from the production bundle.
-  if (import.meta.env.DEV) Object.assign(window, { anun: { live, session, state, settings, profile, perf, memes } });
+  if (import.meta.env.DEV) Object.assign(window, { adun: { live, session, state, settings, profile, perf, memes } });
 }
 
 // Browsers only allow sound after a gesture.
@@ -247,7 +247,7 @@ for (const type of ['dragover', 'drop'] as const) window.addEventListener(type, 
 watchTrouble();
 watchInstall();
 if (KIT) {
-  window.anunFirst?.gone();
+  window.adunFirst?.gone();
   void import('./kit/Kit').then((kit) => kit.open($('ui')));
 } else try {
   start();
@@ -255,7 +255,7 @@ if (KIT) {
   render(<App />, $('ui'));
 } catch (e) {
   console.error(e);
-  window.anunFirst?.gone();
+  window.adunFirst?.gone();
   state.loading.value = false;
   render(
     <div class="fatal">

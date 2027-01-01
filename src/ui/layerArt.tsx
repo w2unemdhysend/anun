@@ -359,7 +359,7 @@ export const CALL_ART: Record<CallId, () => JSX.Element> = {
 const Word = ({ y = 26, h = 20, glow }: { y?: number; h?: number; glow?: boolean }) => {
   const tones = [RED, YELLOW, GREEN, BLUE];
   const k = h / 20;
-  const paths = ['M0 20L6 0h4l6 20M4 13h8', 'M1 20V1l13 18V0', 'M1 0v12c0 10 13 10 13 0V0', 'M1 20V1l13 18V0'];
+  const paths = ['M0 20L6 0h4l6 20M4 13h8', 'M1 0v20h4c12 0 12-20 0-20z', 'M1 0v12c0 10 13 10 13 0V0', 'M1 20V1l13 18V0'];
   return (
     <g transform={`translate(${48 - 38 * k} ${y}) scale(${k})`} fill="none" stroke-linejoin="round" stroke-linecap="round">
       {[...paths, 'M2 0v12M2 19v1'].map((d, i) => (
@@ -398,7 +398,7 @@ export const SHOUT_ART: Record<ShoutId, () => JSX.Element> = {
         <g key={c} transform={`rotate(${(i - 1.5) * 10} 48 150)`}>
           <path d="M38 16h20v34h-20z" fill={PAPER} stroke={INK} stroke-width="1.5" />
           <path d="M40.5 18.5h15v29h-15z" fill={c} />
-          <path d={['M4 14l5-14 5 14M6 9h6', 'M4 14V0l9 14V0', 'M4 0v9c0 7 9 7 9 0V0', 'M4 14V0l9 14V0'][i]} transform={`translate(${i === 0 ? 39 : 43.5} 26)`} fill="none" stroke={PAPER} stroke-width="3" stroke-linejoin="round" />
+          <path d={['M4 14l5-14 5 14M6 9h6', 'M4 0v14h3c8 0 8-14 0-14z', 'M4 0v9c0 7 9 7 9 0V0', 'M4 14V0l9 14V0'][i]} transform={`translate(${i === 0 ? 39 : 43.5} 26)`} fill="none" stroke={PAPER} stroke-width="3" stroke-linejoin="round" />
         </g>
       ))}
     </Tile>
@@ -413,7 +413,7 @@ export const SHOUT_ART: Record<ShoutId, () => JSX.Element> = {
   ),
   mosaic: () => (
     <Tile back="#16323a">
-      {['.#. #..# #..# #..# #', '#.# ##.# #..# ##.# #', '### #.## #..# #.## #', '#.# #..# #..# #..# .', '#.# #..# .##. #..# #'].flatMap((row, y) =>
+      {['.#. ###. #..# #..# #', '#.# #..# #..# ##.# #', '### #..# #..# #.## #', '#.# #..# #..# #..# .', '#.# ###. .##. #..# #'].flatMap((row, y) =>
         [...row].map((c, x) => c === '#' && <path key={`${x}.${y}`} d={`M${8 + x * 4.1} ${22 + y * 5.7}h3.7v5h-3.7z`} fill={[R, Y, G, B, PAPER][row.slice(0, x).split(' ').length - 1]} />),
       )}
       <path d="M12 12h4v4h-4zM30 8h4v4h-4zM70 10h4v4h-4zM84 58h4v4h-4zM24 60h4v4h-4zM54 61h4v4h-4z" fill={PAPER} opacity=".45" />

@@ -19,7 +19,7 @@ export function dress(page: string, { css, html, js, files, words }: Parts): str
   // A browser draws nothing before the styles in the head have come. Behind the first picture they only hold up the game.
   const styles = page.match(STYLES) ?? [];
   const said = ({ failed, again }: { failed: string; again: string }) => ({ failed, again });
-  const script = `<script>window.anunFirst=(()=>{${js}\nreturn firstPicture(${plain(files)},${plain({ uk: said(words.uk), en: said(words.en) })})})()</script>`;
+  const script = `<script>window.adunFirst=(()=>{${js}\nreturn firstPicture(${plain(files)},${plain({ uk: said(words.uk), en: said(words.en) })})})()</script>`;
   return page
     .replace(STYLES, '')
     .replace('</head>', () => `<style id="load-paint">${css}</style>\n  </head>`)
